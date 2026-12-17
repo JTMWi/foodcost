@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: French begins
+
+- **French:** the shared words, the arranging of Home and the store screens (TVs and kiosks) have French texts, drafted for review by native speakers. The other apps follow.
+
 ## Next: Dutch for the back office
 
 - **Dutch:** the back office (team, roles, backups, books, screens, menus, server settings and the rest) has Dutch texts, drafted for review by native speakers. The server messages, Shifty, the phone app and the other apps already have theirs.

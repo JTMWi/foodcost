@@ -1,0 +1,11 @@
+{
+  "app.loading": "Chargement…",
+  "app.pairIntro": "Cet écran n'est pas encore configuré. Ouvre le back office de {{product}} et ajoute un écran avec ce code.",
+  "app.codeLabel": "Code de jumelage",
+  "app.pairHow": "Dans le back office, choisis Écrans, puis Ajouter un écran, et tape le code. Il est valable 15 minutes.",
+  "app.offline": "Pas de connexion au serveur. Nouvel essai en cours.",
+  "app.nothingToShow": "{{name}} n'a encore rien à afficher. Choisis ce qu'il affiche dans le back office.",
+  "app.mayBeOutOfDate": "Cet écran n'est peut-être plus à jour.",
+  "app.switchedOff": "Les écrans de l'établissement sont désactivés pour cette entreprise.",
+  "app.switchedOffHow": "Un propriétaire ou un admin peut les activer dans le back office, sous Applis. Cet écran reste jumelé et redémarre tout seul."
+}

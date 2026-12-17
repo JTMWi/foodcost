@@ -1,0 +1,9 @@
+{
+  "display.openingHours": "Heures d'ouverture",
+  "display.closed": "Fermé",
+  "display.notice": "Avis",
+  "display.special": "Plat du jour",
+  "display.allergens": "Allergènes",
+  "display.askStaff": "Des informations sur les allergènes sont disponibles. Demande à notre équipe.",
+  "display.nothingYet": "Choisis dans le back office ce que cet écran affiche."
+}

@@ -108,6 +108,7 @@ const languageOf = (path: string) => /locales\/([^/]+)\//.exec(path)?.[1];
 /** The shared components' words in other languages: add `./locales/<language>/*.json` here with a new language. */
 const OWN: Record<string, () => Promise<{ default: Catalogue }>> = {
   nl: () => import("./locales/nl.json"),
+  fr: () => import("./locales/fr.json"),
 };
 
 /**

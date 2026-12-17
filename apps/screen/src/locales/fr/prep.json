@@ -1,0 +1,11 @@
+{
+  "prep.start": "Commencer à recevoir des commandes",
+  "prep.which": "Quelle station cet écran aide-t-il ?",
+  "prep.all": "Toutes les stations",
+  "prep.cancel": "Annuler",
+  "prep.receiving": "Cet écran aide pour les commandes jusqu'à {{time}}.",
+  "prep.stop": "Arrêter les commandes",
+  "prep.failed": "Ça n'a pas marché. Vérifie la connexion et réessaie.",
+  "prep.ordersLarger": "Afficher les commandes en plus grand",
+  "prep.tasksLarger": "Afficher les tâches en plus grand"
+}
