@@ -9,6 +9,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - **Dutch:** "stock" instead of "voorraad" and "site" instead of "vestiging" everywhere (screens, server messages, mail and push, built-in names, compounds such as "stocktelling" and "sitenummer").
 - **Dutch review:** the corrections from the first review round (barcodes, API tokens, asks, account and others) are in, with the English texts that were reworded in the same round.
 
+## Next: less extra wait
+
+- **Kitchen display:** when telling front of house about a dish with extra wait, the cook can now take 1, 2 or 5 minutes off (as far as is left), besides clearing it all. Dutch and French texts included.
+
 ## Next: Dutch wording fix
 
 - **Dutch:** three texts said "bedrag" (money) where a quantity is meant (the amount of a made, wasted or received item, an add-on, and a part of a dish); they say "hoeveelheid" now.

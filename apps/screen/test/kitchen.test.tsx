@@ -241,6 +241,13 @@ describe("a kitchen display", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Tell front of house about the order for Table 4" }));
     expect(screen.getByRole("button", { name: "Clear the extra wait of Penne" })).toBeTruthy();
+    // With 5 minutes on the dish, 1 and 2 minutes can be taken off, not 5 (that is Clear).
+    expect(screen.getByRole("button", { name: "Penne takes 2 minutes less" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Penne takes 5 minutes less" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Steak takes 1 minute less" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Penne takes 2 minutes less" }));
+    await waitFor(() => expect(server.sent("/tickets/o1/wait").map((c) => c.body)[1]).toEqual({ lineId: "l1", minutes: -2 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Tell front of house about the order for Table 4" }));
     expect(screen.queryByRole("button", { name: "Clear the extra wait of Steak" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Steak is out of stock" }));
     await waitFor(() => expect(server.sent("/tickets/o1/out").map((c) => c.body)).toEqual([{ lineId: "l2", out: true }]));
