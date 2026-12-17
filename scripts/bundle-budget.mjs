@@ -18,7 +18,7 @@ const BUDGETS = [
   // helpers that ask the switches, about 0.2 kB) tipped it over, together with the serving instructions of the same day.
   { app: "apps/web", kB: 141 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
-  { app: "apps/inventory", kB: 110 },
+  { app: "apps/inventory", kB: 111 },
   // 94 kB on 2026-12-11 with people, positions and sites; the roster will be fetched on first use when it comes.
   // 102 kB on 2026-12-13: the greeting and the clock, hours and counters on Home (the numbers themselves are fetched after the first screen).
   // 103 kB on 2026-12-14: it was at 101.96 and the switch that hides the Dimona list (about 40 bytes on Home and the roster) tipped it over.

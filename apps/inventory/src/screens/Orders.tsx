@@ -9,7 +9,6 @@ import {
   LinkLine,
   Notice,
   ScreenHeader,
-  SelectField,
   Stepper,
   TextField,
   useStockGroup,
@@ -33,6 +32,8 @@ import {
   type SuggestedLine,
 } from "../api.ts";
 import type { Company } from "../App.tsx";
+import { SitePicker } from "../SitePicker.tsx";
+import { useSite } from "../site.ts";
 import { dayAndTime, money, qty } from "../format.ts";
 import en from "../locales/en/orders.json";
 
@@ -56,7 +57,6 @@ const packText = (packs: number, packQty: number, packUnit: string) =>
 const csv = (id: string) => `/api/kitchen/stock/orders/${id}?format=csv${(1.5).toLocaleString().includes(",") ? "&sep=semicolon" : ""}`;
 
 /** Where the site chosen on the orders screen is kept on this device. */
-const SITE_KEY = "inventory.orderSite";
 
 type KindChoice = "all" | "low_stock" | "production";
 const planDay = (iso: string) =>
@@ -77,12 +77,8 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
   const [kind, setKind] = useState<KindChoice>("all");
   const [notes, setNotes] = useState<PlanNotes | null>(null);
   // A business with several sites orders for each of them: the site chosen here is the one the lists and a new order are for.
-  const [sites, setSites] = useState<{ id: string; name: string }[]>([]);
-  const [site, setSite] = useState(() => localStorage.getItem(SITE_KEY) ?? "");
-  useEffect(() => {
-    api<{ id: string; name: string }[]>("/kitchen/sites").then(setSites, () => {});
-  }, []);
-  const siteId = sites.length > 1 && sites.some((x) => x.id === site) ? site : "";
+  const site = useSite(company);
+  const siteId = site.siteId;
   useEffect(() => {
     // Extra notes about plans: the list works without them, so a failure says nothing.
     api<PlanNotes>(`/kitchen/stock/orders/plan-notes${siteId ? `?site=${siteId}` : ""}`).then(setNotes, () => {});
@@ -128,17 +124,7 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
             {error}
           </Notice>
         ) : null}
-        {sites.length > 1 ? (
-          <SelectField
-            label={t("orders.site")}
-            value={siteId || sites[0]!.id}
-            onChange={(v) => {
-              localStorage.setItem(SITE_KEY, v);
-              setSite(v);
-            }}
-            options={sites.map((x) => ({ value: x.id, label: x.name }))}
-          />
-        ) : null}
+        <SitePicker choice={site} />
         {open.length ? <h2 className="fc-h2">{t("orders.onTheirWayOrNotSent")}</h2> : null}
         {open.map((o) => (
           <LinkLine
