@@ -1,0 +1,22 @@
+{
+  "notify.pushAbout": "Meld me over",
+  "notify.mailAbout": "Mail me over",
+  "notify.published": "Wijzigingen in mijn shifts",
+  "notify.timeoff": "Het antwoord op mijn verlofdagen",
+  "notify.swap": "Shiftruilen waarbij ik betrokken ben",
+  "notify.asks": "Aanvragen die op mijn antwoord wachten (verlofdagen, open shifts, ruilen)",
+  "notify.task": "Een taak die aan mij gegeven is",
+  "notify.tasklate": "Een taak die niet op tijd begonnen is",
+  "notify.notclocked": "Iemand die niet geclockt heeft",
+  "notify.backup": "Een nachtelijke backup die mislukt is",
+  "notify.orderdue": "Een bestelling die vandaag weg moet",
+  "notify.allergen": "Ingrediënten waarvan de allergenen een tweede blik nodig hebben",
+  "notify.news": "Een mededeling van mijn manager",
+  "notify.saved": "Bewaard.",
+  "notify.notSaved": "Dat kon niet bewaard worden. Controleer de verbinding en probeer opnieuw.",
+  "notify.reminder": "Herinner me voordat een shift begint",
+  "notify.reminderOff": "Geen herinnering",
+  "notify.reminder30": "30 minuten ervoor",
+  "notify.reminder60": "1 uur ervoor",
+  "notify.reminder120": "2 uur ervoor"
+}

@@ -1,0 +1,20 @@
+{
+  "push.title": "Meldingen op deze telefoon",
+  "push.about": "Krijg een melding als er iets verandert aan je shifts, ook als de app gesloten is.",
+  "push.switchOn": "Meldingen aanzetten",
+  "push.switchOff": "Op deze telefoon uitzetten",
+  "push.isOn": "Meldingen staan aan voor deze telefoon.",
+  "push.test": "Een testmelding sturen",
+  "push.testSent": "Verstuurd. Ze zou binnen enkele seconden op deze telefoon moeten verschijnen.",
+  "push.testNone": "De test kon niet afgeleverd worden: {{reason}}",
+  "push.install": "Op een iPhone of iPad werken meldingen pas als deze app op je beginscherm staat. Tik op de knop Delen, kies Zet op beginscherm, open de app van daar en kom terug naar deze pagina.",
+  "push.none": "Deze browser kan geen meldingen tonen. Chrome, Safari, Firefox en Edge kunnen het.",
+  "push.blocked": "Meldingen zijn geblokkeerd voor deze app op deze telefoon. Sta ze toe in de instellingen van de telefoon of de browser voor dit adres en kom dan terug.",
+  "push.failed": "De browser kon meldingen niet aanzetten. Controleer de verbinding en probeer opnieuw.",
+  "push.off": "Meldingen staan uit op deze telefoon.",
+  "push.others": "Ook aangezet",
+  "push.device": "{{browser}} op {{system}}",
+  "push.deviceUnknown": "Een browser",
+  "push.remove": "Van de lijst halen",
+  "push.removeAgain": "Tik nog eens om ze van de lijst te halen"
+}

@@ -1,0 +1,16 @@
+{
+  "attendance.title": "Aanwezigheidscijfers",
+  "attendance.kicker": "Clock",
+  "attendance.from": "Van",
+  "attendance.to": "Tot",
+  "attendance.hint": "Alleen tellingen, geen rangschikking en geen score. Vroeg en laat tellen vanaf {{minutes}} minuten. Een ziektedag is een datum en een soort, meer niet.",
+  "attendance.nobody": "In deze periode valt niets te tellen.",
+  "attendance.shifts": "Afgelopen shifts: {{count}}",
+  "attendance.away": "Weg: geannuleerd {{cancelled}}, niet gekomen {{noShow}}, ziek {{sick}}, andere {{other}}",
+  "attendance.times": "Clock in vroeg {{earlyIn}}, laat {{lateIn}}. Clock out vroeg {{earlyOut}}, laat {{lateOut}}.",
+  "attendance.loading": "Laden…",
+  "attendance.late": "Vroeg en laat tellen vanaf (minuten)",
+  "attendance.saveLate": "Bewaren",
+  "attendance.lateSaved": "Bewaard.",
+  "attendance.back": "Terug"
+}
