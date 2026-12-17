@@ -1,0 +1,23 @@
+{
+  "menu.soldOut": "Épuisé",
+  "menu.askStaff": "Demande à notre équipe pour les allergènes",
+  "menu.contains": "Contient : {{list}}",
+  "menu.mayContain": "Peut contenir : {{list}}",
+  "menu.otherCategory": "Aussi à la carte",
+  "menu.nothingYet": "La carte est vide. Ajoute des plats dans l'appli et ils apparaîtront ici.",
+  "menu.offline": "Pas de connexion. La dernière carte est affichée.",
+  "menu.allergen.gluten": "gluten",
+  "menu.allergen.crustaceans": "crustacés",
+  "menu.allergen.eggs": "œufs",
+  "menu.allergen.fish": "poisson",
+  "menu.allergen.peanuts": "arachides",
+  "menu.allergen.soy": "soja",
+  "menu.allergen.milk": "lait",
+  "menu.allergen.nuts": "fruits à coque",
+  "menu.allergen.celery": "céleri",
+  "menu.allergen.mustard": "moutarde",
+  "menu.allergen.sesame": "sésame",
+  "menu.allergen.sulphites": "sulfites",
+  "menu.allergen.lupin": "lupin",
+  "menu.allergen.molluscs": "mollusques"
+}
