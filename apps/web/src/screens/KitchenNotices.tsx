@@ -7,7 +7,7 @@ const t = textsOf("web", en);
 
 interface KitchenNotice {
   id: string;
-  kind: "wait" | "out" | "back" | "changed" | "removed";
+  kind: "wait" | "out" | "back" | "changed" | "removed" | "released";
   label: string;
   dish: string;
   minutes: number | null;
@@ -62,7 +62,7 @@ export function KitchenNotices() {
   return (
     <section className="app-notices" aria-label={t("kitchenNotices.title")} aria-live="assertive">
       {list.map((n) => (
-        <Notice key={n.id} tone={n.kind === "back" ? "info" : "error"}>
+        <Notice key={n.id} tone={n.kind === "back" || n.kind === "released" ? "info" : "error"}>
           <span>
             {n.kind === "wait"
               ? t("kitchenNotices.wait", { count: n.minutes ?? 0, dish: n.dish, label: n.label })
@@ -72,7 +72,9 @@ export function KitchenNotices() {
                   ? t("kitchenNotices.changed", { dish: n.dish, label: n.label })
                   : n.kind === "removed"
                     ? t("kitchenNotices.removed", { dish: n.dish, label: n.label })
-                    : t("kitchenNotices.back", { dish: n.dish, label: n.label })}{" "}
+                    : n.kind === "released"
+                      ? t("kitchenNotices.released", { dish: n.dish, label: n.label })
+                      : t("kitchenNotices.back", { dish: n.dish, label: n.label })}{" "}
             {n.mine || n.everyone ? null : t("kitchenNotices.notYours")}
           </span>{" "}
           <Button

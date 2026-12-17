@@ -1368,6 +1368,12 @@ export interface KitchenOrdersTable {
   created_at: number;
   /** When its last dish was done or taken off; null while the kitchen works on it. */
   closed_at: number | null;
+  /** When the order is wanted, if it was booked ahead (parked until a little before); null = for now. */
+  ready_at: number | null;
+  /** When someone let a parked order go early; null = not released. */
+  released_at: number | null;
+  /** The login (or screen id) that released it. */
+  released_by: string | null;
 }
 
 /** One dish of a kitchen order, as it was when booked: a later change of the dish does not change an order under way. */

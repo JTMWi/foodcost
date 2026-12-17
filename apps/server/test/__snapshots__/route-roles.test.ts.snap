@@ -26,6 +26,7 @@ DELETE /my/calendar: owner admin manager front_of_house cook kitchen_help chef v
 DELETE /my/shift-requests/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 DELETE /my/swaps/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 DELETE /my/time-off/:id: owner admin manager front_of_house cook kitchen_help chef viewer
+DELETE /orders/:id: owner admin manager front_of_house cook kitchen_help chef
 DELETE /packs/:id: owner admin manager
 DELETE /people/:id/contracts/:contractId: owner admin
 DELETE /people/:id/documents/:documentId: owner admin
@@ -158,6 +159,7 @@ GET /orders/history: owner admin manager front_of_house cook kitchen_help chef
 GET /orders/menu: owner admin manager front_of_house cook kitchen_help chef
 GET /orders/notices: owner admin manager front_of_house cook kitchen_help chef
 GET /orders/open: owner admin manager front_of_house cook kitchen_help chef
+GET /orders/parked: owner admin manager front_of_house cook kitchen_help chef
 GET /packs: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /people: owner admin manager chef viewer
 GET /people/:id: owner admin manager chef viewer
@@ -325,6 +327,8 @@ POST /my/swaps/:id/take: owner admin manager front_of_house cook kitchen_help ch
 POST /my/time-off: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /nutrition/test: owner admin manager
 POST /orders: owner admin manager front_of_house cook kitchen_help chef
+POST /orders/:id/park-again: owner admin manager front_of_house cook kitchen_help chef
+POST /orders/:id/release: owner admin manager front_of_house cook kitchen_help chef
 POST /orders/:id/sent-back: owner admin manager front_of_house cook kitchen_help chef
 POST /orders/notices/:id/seen: owner admin manager front_of_house cook kitchen_help chef
 POST /packs: owner admin manager
@@ -426,6 +430,7 @@ PUT /my/timesheet/remark: owner admin manager front_of_house cook kitchen_help c
 PUT /nutrition/settings: owner admin
 PUT /open-on: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /options: owner admin
+PUT /orders/:id/ready-at: owner admin manager front_of_house cook kitchen_help chef
 PUT /people/:id: owner admin
 PUT /people/:id/address: owner admin
 PUT /people/:id/bank-account: owner admin

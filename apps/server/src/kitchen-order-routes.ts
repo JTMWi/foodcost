@@ -1,6 +1,16 @@
 import type { Hono } from "hono";
 import { dishStations, getCourses } from "@foodcost/kitchen";
-import { bookOrder, confirmNotice, openOrders, orderNotices } from "@foodcost/stock";
+import {
+  bookOrder,
+  cancelParked,
+  confirmNotice,
+  moveParked,
+  openOrders,
+  orderNotices,
+  parkAgain,
+  parkedOrders,
+  releaseOrder,
+} from "@foodcost/stock";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -40,13 +50,50 @@ export function kitchenOrderRoutes(app: Hono<Env>, k: Kit) {
     const siteId = c.req.query("siteId") ?? "";
     return c.json({ orders: await run(c, (s) => openOrders(s, { siteId })) });
   });
+  // Orders booked for later and still waiting for their time (`parked`), soonest first.
+  app.get("/orders/parked", async (c) => {
+    if (!allowed(c, "order", "read")) return refuse(c);
+    const siteId = c.req.query("siteId") ?? "";
+    return c.json({ orders: await run(c, (s) => parkedOrders(s, { siteId })), now: Date.now() });
+  });
   app.post("/orders", async (c) => {
     if (!allowed(c, "order", "book")) return refuse(c);
-    const input = await body<{ siteId?: unknown; label?: unknown; note?: unknown; lines?: unknown }>(c);
+    const input = await body<{ siteId?: unknown; label?: unknown; note?: unknown; lines?: unknown; readyAt?: unknown }>(c);
     const id = await run(c, (s) =>
-      bookOrder(s, { siteId: input.siteId, label: input.label, note: input.note, lines: input.lines, userId: c.get("member").userId }),
+      bookOrder(s, {
+        siteId: input.siteId,
+        label: input.label,
+        note: input.note,
+        lines: input.lines,
+        readyAt: input.readyAt,
+        userId: c.get("member").userId,
+      }),
     );
     return c.json({ id }, 201);
+  });
+  // A server lets a parked order go now; a released one that nobody started can wait again; its time can move; it can be taken off.
+  app.post("/orders/:id/release", async (c) => {
+    if (!allowed(c, "order", "book")) return refuse(c);
+    const siteId = c.req.query("siteId") ?? "";
+    const order = await run(c, (s) => releaseOrder(s, { orderId: c.req.param("id"), siteId, by: c.get("member").userId, byUser: true }));
+    return c.json({ order });
+  });
+  app.post("/orders/:id/park-again", async (c) => {
+    if (!allowed(c, "order", "book")) return refuse(c);
+    const siteId = c.req.query("siteId") ?? "";
+    return c.json({ order: await run(c, (s) => parkAgain(s, { orderId: c.req.param("id"), siteId })) });
+  });
+  app.put("/orders/:id/ready-at", async (c) => {
+    if (!allowed(c, "order", "book")) return refuse(c);
+    const siteId = c.req.query("siteId") ?? "";
+    const input = await body<{ readyAt?: unknown }>(c);
+    return c.json({ order: await run(c, (s) => moveParked(s, { orderId: c.req.param("id"), siteId, readyAt: input.readyAt })) });
+  });
+  app.delete("/orders/:id", async (c) => {
+    if (!allowed(c, "order", "book")) return refuse(c);
+    const siteId = c.req.query("siteId") ?? "";
+    await run(c, (s) => cancelParked(s, { orderId: c.req.param("id"), siteId }));
+    return c.json({ ok: true });
   });
   app.get("/orders/notices", async (c) => {
     if (!allowed(c, "order", "book")) return refuse(c);

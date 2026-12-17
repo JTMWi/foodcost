@@ -10,6 +10,8 @@ import {
   finishLines,
   markOut,
   openOrders,
+  releaseOrder,
+  upcomingOrders,
   orderHistory,
   sendBack,
   servingOfLine,
@@ -47,7 +49,8 @@ export function screenOrdersRoutes(db: Db) {
         const stations = await mine(s, d);
         const all = await listStations(s, d.siteId);
         return {
-          orders: await openOrders(s, { siteId: d.siteId, stations: stations.map((x) => x.id) }),
+          orders: await openOrders(s, { siteId: d.siteId, stations: stations.map((x) => x.id), now: kit.now() }),
+          upcoming: await upcomingOrders(s, { siteId: d.siteId, stations: stations.map((x) => x.id), now: kit.now() }),
           stations: stations.map((x) => x.name),
           stationNames: Object.fromEntries(all.map((x) => [x.id, x.name])),
           courses: await getCourses(s),
@@ -101,6 +104,16 @@ export function screenOrdersRoutes(db: Db) {
         }),
       );
       return c.json({ order });
+    });
+    // A cook starts a parked order early: it is then a normal order on every display. The person who booked it is told.
+    app.post("/tickets/:id/release", kit.need(KITCHEN_SCREENS), async (c) => {
+      const d = c.get("screen");
+      const no = await closed(d);
+      if (no) return c.json({ error: no }, 403);
+      await withCompany(db, d.companyId, (s) =>
+        releaseOrder(s, { orderId: c.req.param("id") ?? "", siteId: d.siteId, by: d.deviceId, now: kit.now() }),
+      );
+      return c.json({ ok: true });
     });
     // One dish of the order (`lineId`), or every dish of it that is this display's.
     app.post("/tickets/:id/done", kit.need(KITCHEN_SCREENS), async (c) => {
