@@ -7,7 +7,6 @@ import { createAuth, migrateAuth, type AuthChanges, type AuthConfig } from "../s
 /* The sign-in library changes its own tables after the app's steps: a copy is asked for first, only when there is something to change and accounts to lose. */
 for (const target of TARGETS) {
   describe(`before the sign-in tables change, on ${target.name}`, () => {
-    let db: Db;
     let admin: Db;
     let close: () => Promise<void>;
     const config = (d: Db): AuthConfig => ({
@@ -20,7 +19,7 @@ for (const target of TARGETS) {
     const before = async (c: AuthChanges) => void asked.push(c);
 
     beforeAll(async () => {
-      ({ db, admin, close } = await target.open());
+      ({ admin, close } = await target.open());
     }, 30_000);
     afterAll(async () => close?.());
 
