@@ -15,6 +15,7 @@ import {
   unitShort,
   useAttemptId,
   useUnsavedEntry,
+  wasteName,
 } from "@foodcost/ui";
 import { BarcodeInput } from "@foodcost/ui/scanner";
 import { api, ApiError, type Barcode, type StockView } from "../api.ts";
@@ -161,7 +162,7 @@ export function Movement({
           ? t("movement.putIn", { what, name: it.name, to: where(to) })
           : kind === "moved"
             ? t("movement.movedFromTo", { what, name: it.name, from: where(from), to: where(to) })
-            : t("movement.thrownAway", { what, name: it.name, reason: reason.toLowerCase() }),
+            : t("movement.thrownAway", { what, name: it.name, reason: wasteName(reason).toLowerCase() }),
       );
       setPacks(0);
       setLoose(0);
@@ -279,7 +280,7 @@ export function Movement({
                   label={t("movement.why")}
                   value={reason}
                   onChange={setReason}
-                  options={reasons.map((r) => ({ value: r, label: r }))}
+                  options={reasons.map((r) => ({ value: r, label: wasteName(r) }))}
                 />
               </>
             ) : null}

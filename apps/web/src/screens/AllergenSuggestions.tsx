@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ALLERGEN_NAMES, type Allergen, type Diet } from "@foodcost/costing";
-import { Actions, Button, Notice, textsOf, dateLocale } from "@foodcost/ui";
+import { allergenName, Actions, Button, Notice, textsOf, dateLocale } from "@foodcost/ui";
 import { api, errorText } from "../api.ts";
 import en from "../locales/en/allergenSuggestions.json";
 
@@ -26,7 +26,7 @@ export function Suggestions({ id, use }: { id: string; use: (s: Suggestion) => v
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const names = (list: Allergen[]) => list.map((k) => ALLERGEN_NAMES[k]).join(", ");
+  const names = (list: Allergen[]) => list.map((k) => allergenName(k, ALLERGEN_NAMES[k])).join(", ");
   async function look(refresh: boolean) {
     setBusy(true);
     setError(null);

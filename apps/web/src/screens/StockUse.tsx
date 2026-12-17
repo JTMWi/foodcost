@@ -12,6 +12,7 @@ import {
   textsOf,
   useAttemptId,
   unitShort,
+  wasteName,
 } from "@foodcost/ui";
 import { api, ApiError, setsUpStock } from "../api.ts";
 import { parseNumber, qty, unitOptions } from "../format.ts";
@@ -188,7 +189,7 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
                 label={t("stockUse.why")}
                 value={reason}
                 onChange={setReason}
-                options={reasons.map((r) => ({ value: r, label: r }))}
+                options={reasons.map((r) => ({ value: r, label: wasteName(r) }))}
               />
               {errors.reason ? <Notice tone="error">{errors.reason}</Notice> : null}
               <TextField label={t("stockUse.noteOptional")} value={note} onChange={setNote} />

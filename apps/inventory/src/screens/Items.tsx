@@ -12,6 +12,7 @@ import {
   textsOf,
   unitShort,
   useStockGroup,
+  wasteName,
 } from "@foodcost/ui";
 import { GroupChips } from "../GroupChips.tsx";
 import { api, ApiError, countsStock, type StockView } from "../api.ts";
@@ -185,7 +186,7 @@ export function ItemDetail({ id, company, go, back }: { id: string; company: Com
               <strong>
                 {/* A recipe made for stock adds to it; the same event takes its ingredients off theirs. */}
                 {e.kind === "made" && e.changes.reduce((sum, c) => sum + c.qty, 0) > 0 ? t("items.madeHere") : WHAT()[e.kind]}
-                {e.reason ? `: ${e.reason.toLowerCase()}` : ""}
+                {e.reason ? `: ${wasteName(e.reason).toLowerCase()}` : ""}
               </strong>
             }
             sub={

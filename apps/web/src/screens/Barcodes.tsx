@@ -13,6 +13,7 @@ import {
   useAttemptId,
   useToast,
   unitShort,
+  wasteName,
 } from "@foodcost/ui";
 import { api, ApiError, countsStock, editsPrices, setsUpStock } from "../api.ts";
 import { parseNumber, qty as fmtQty, unitOptions } from "../format.ts";
@@ -352,7 +353,7 @@ function KnownCode({
                   label={t("barcodes.why")}
                   value={reason}
                   onChange={setReason}
-                  options={[{ value: "", label: "" }, ...reasons.map((r) => ({ value: r, label: r }))]}
+                  options={[{ value: "", label: "" }, ...reasons.map((r) => ({ value: r, label: wasteName(r) }))]}
                 />
               ) : (
                 <SelectField
