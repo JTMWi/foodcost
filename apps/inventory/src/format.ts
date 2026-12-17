@@ -40,3 +40,14 @@ export function dayAndTime(ms: number): string {
         minute: "2-digit",
       }).format(d);
 }
+
+/** Reads "1,5" and "1.5" alike; null for anything that is not a number. */
+export const parseNumber = (s: string) => {
+  const n = Number(s.replace(",", ".").trim());
+  return s.trim() && Number.isFinite(n) ? n : null;
+};
+/** Today on this phone's clock, as an ISO date. */
+export const todayIso = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};

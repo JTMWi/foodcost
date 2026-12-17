@@ -118,6 +118,7 @@ const good = (): Record<string, unknown> => ({
   "POST /books/bills": { vendorName: "Metro", number: "F-1", date: "2031-02-01", lines: [] },
   "POST /books/customers": { name: "Catering Co", vatNumber: "BE0123456789", address: "Street 1", email: "a@b.be", paymentDays: 14 },
   "PUT /books/customers/:id": { name: "Catering Co", vatNumber: "", address: "", email: "", paymentDays: 30 },
+  "PUT /books/seller": { name: "Bistro BV", address: "Main St 1", vatNumber: "BE0987654321", iban: "", email: "", phone: "", footer: "" },
   "POST /books/customers/:id/archive": { archived: true },
   "POST /books/sales": { customerId: "none", date: "2031-02-01", lines: [] },
   "POST /books/sales/:id/receive": { date: "2031-02-02", amountCents: 100 },

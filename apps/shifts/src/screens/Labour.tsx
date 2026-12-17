@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Actions, Button, Notice, TextField, numberFormatter, textsOf } from "@foodcost/ui";
+import { Actions, Button, ButtonLink, Notice, TextField, numberFormatter, textsOf } from "@foodcost/ui";
 import { api, problemOf } from "../api.ts";
-import { dayName, hoursOf } from "../days.ts";
+import { addDays, dayName, hoursOf, mondayOf } from "../days.ts";
 import en from "../locales/en/labour.json";
 
 const t = textsOf("shifts", en);
@@ -14,6 +14,11 @@ interface Week {
   noWage: number;
   days: { day: string; cents: number | null }[];
   budget: Status | null;
+  sales: {
+    cents: number | null;
+    plannedPercent: number | null;
+    worked: { cents: number | null; minutes: number; approved: number; percent: number | null };
+  };
 }
 interface Limit {
   limitMinutes: number;
@@ -87,6 +92,8 @@ export function LabourLine({
     },
   );
   const [budgetSaved, setBudgetSaved] = useState(false);
+  const [salesTyped, setSalesTyped] = useState<string | null>(null);
+  const [salesSaved, setSalesSaved] = useState(false);
 
   useEffect(() => {
     api<Week>(`/kitchen/roster/labour?day=${day}&siteId=${encodeURIComponent(siteId)}`).then(
@@ -104,6 +111,7 @@ export function LabourLine({
     );
   }, []);
 
+  useEffect(() => setSalesTyped(null), [siteId, day]);
   useEffect(() => {
     api<{ budget: Budget; mayChange: boolean }>(`/kitchen/roster/labour/budget?siteId=${encodeURIComponent(siteId)}`).then(
       (b) => {
@@ -163,6 +171,27 @@ export function LabourLine({
       setProblem(problemOf(e).message);
     }
   }
+  async function saveSales() {
+    setProblem(null);
+    setSalesSaved(false);
+    try {
+      const amount = typedNumber(salesTyped ?? undefined);
+      await api("/kitchen/roster/labour/sales", {
+        method: "PUT",
+        body: { siteId, week: day, cents: amount === null ? null : Math.round(amount * 100) },
+      });
+      setSalesSaved(true);
+      setSalesTyped(null);
+      setVersion((v) => v + 1);
+    } catch (e) {
+      setProblem(problemOf(e).message);
+    }
+  }
+  // The twelve weeks up to the one shown, for this site.
+  const exportHref = (extra: string) =>
+    `/api/kitchen/roster/labour/export?from=${addDays(mondayOf(day), -77)}&to=${addDays(mondayOf(day), 6)}&siteId=${encodeURIComponent(siteId)}${extra}`;
+  const sales = week.sales;
+  const percent = (n: number) => `${String(n).replace(".", ",")} %`;
   const nameOfPosition = (id: string) => positions.find((p) => p.id === id)?.name ?? t("labour.otherPosition");
   const lines: { key: string; text: string; over: boolean }[] = [];
   const st = week.budget;
@@ -219,7 +248,46 @@ export function LabourLine({
           ))}
         </ul>
       ) : null}
+      {sales?.cents !== null && sales?.cents !== undefined ? (
+        <div className="sh-labour__sales">
+          <p>{t("labour.sales", { amount: money(sales.cents) })}</p>
+          {sales.plannedPercent !== null ? <p>{t("labour.salesPlanned", { percent: percent(sales.plannedPercent) })}</p> : null}
+          {sales.worked.percent !== null ? (
+            <p>{t("labour.salesWorked", { percent: percent(sales.worked.percent) })}</p>
+          ) : sales.worked.approved === 0 ? (
+            <p className="fc-muted">{t("labour.salesNoneApproved")}</p>
+          ) : null}
+        </div>
+      ) : null}
       <p className="fc-muted">{t("labour.estimate")}</p>
+      {budget?.mayChange !== undefined ? (
+        <Actions>
+          <ButtonLink href={exportHref("")} variant="secondary">
+            {t("labour.export")}
+          </ButtonLink>
+          <ButtonLink href={exportHref("&sep=semicolon")} variant="secondary">
+            {t("labour.exportSemicolon")}
+          </ButtonLink>
+        </Actions>
+      ) : null}
+      {budget?.mayChange ? (
+        <details className="sh-labour__markups">
+          <summary>{t("labour.salesTitle")}</summary>
+          <p className="fc-muted">{t("labour.salesHelp")}</p>
+          {salesSaved ? <p role="status">{t("labour.salesSaved")}</p> : null}
+          <TextField
+            label={t("labour.salesField")}
+            inputMode="decimal"
+            value={salesTyped ?? (sales?.cents != null ? String(sales.cents / 100) : "")}
+            onChange={(v) => setSalesTyped(v)}
+          />
+          <Actions>
+            <Button variant="secondary" onClick={() => void saveSales()}>
+              {t("labour.salesSave")}
+            </Button>
+          </Actions>
+        </details>
+      ) : null}
       {budget?.mayChange ? (
         <details className="sh-labour__markups">
           <summary>{t("labour.limits")}</summary>

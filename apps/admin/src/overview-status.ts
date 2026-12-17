@@ -84,6 +84,18 @@ export async function loadStatus(entries: string[], apps: Apps, now = Date.now()
         attention: false,
       };
     }),
+    tryFor("labour", async () => {
+      const r = await api<{ lines: { salesCents: number | null; plannedPercent: number | null; workedPercent: number | null }[] }>(
+        "/kitchen/roster/labour/last-week",
+      );
+      // Sites with sales typed or from the till; one line for them all, from the figures the server already gave as percentages.
+      const shown = r.lines.filter((l) => l.salesCents !== null && (l.workedPercent ?? l.plannedPercent) !== null);
+      if (shown.length === 0) return { text: t("overview.labourNone"), attention: false };
+      const high = Math.max(...shown.map((l) => l.workedPercent ?? l.plannedPercent!));
+      const low = Math.min(...shown.map((l) => l.workedPercent ?? l.plannedPercent!));
+      const range = low === high ? `${low}` : `${low} to ${high}`;
+      return { text: t("overview.labourShare", { share: range.replace(/\./g, ",") }), attention: false };
+    }),
     tryFor("notifications", async () => {
       const r = await api<{ available: boolean; enabled: boolean }>("/kitchen/push/settings");
       return {

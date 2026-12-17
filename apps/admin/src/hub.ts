@@ -60,7 +60,11 @@ export function groupsFor({ role, apps, keeper }: Who): Group[] {
     { id: "access", entries: [...(manages ? [here("team")] : []), ...(may("roles", "read") ? [here("roles")] : [])] },
     {
       id: "staff",
-      entries: staff ? [away("people", "/shifts/#people"), away("positions", "/shifts/#positions"), away("sites", "/shifts/#sites")] : [],
+      entries: [
+        ...(staff ? [away("people", "/shifts/#people"), away("positions", "/shifts/#positions"), away("sites", "/shifts/#sites")] : []),
+        // Wages against sales (labour plan, phase 3): the week's figures sit above the roster in Shifty.
+        ...(may("labour", "read") && apps.shifts ? [away("labour", "/shifts/#roster")] : []),
+      ],
     },
     {
       id: "screens",

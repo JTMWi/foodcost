@@ -16,10 +16,12 @@ import {
   useStockGroup,
 } from "@foodcost/ui";
 import { GroupChips } from "../GroupChips.tsx";
-import { api, ApiError, countsStock, seesNumbers, type StockView, type StocktakeHead } from "../api.ts";
+import { api, ApiError, countsStock, seesNumbers, setsUpStock, type StockView, type StocktakeHead } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, money, packsAndLoose, qty } from "../format.ts";
 import { cached, keep } from "../offline.ts";
+import { cachedStock, keepStock, useSite } from "../site.ts";
+import { SitePicker } from "../SitePicker.tsx";
 import { SyncBar } from "./SyncBar.tsx";
 import en from "../locales/en/home.json";
 
@@ -31,35 +33,39 @@ interface Takes {
 }
 
 export function Home({ company, go }: { company: Company; go: (path: string) => void }) {
-  const [stock, setStock] = useState<StockView | null>(() => cached(company.id, "stock"));
-  const [takes, setTakes] = useState<Takes | null>(() => cached(company.id, "stocktakes"));
+  const site = useSite(company);
+  const [stock, setStock] = useState<StockView | null>(() => cachedStock(company.id, site.siteId));
+  const [takes, setTakes] = useState<Takes | null>(() => cached(company.id, `stocktakes${site.siteId ? `.${site.siteId}` : ""}`));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api<StockView>("/kitchen/stock").then(
+    api<StockView>(`/kitchen/stock${site.query}`).then(
       (v) => {
         setStock(v);
-        keep(company.id, "stock", v);
+        keepStock(company.id, site.siteId, v);
       },
       (e: Error) => {
         if (!(e instanceof ApiError && e.status === 0)) setError(e.message);
       },
     );
-    api<Takes>("/kitchen/stocktakes").then(
+    api<Takes>(`/kitchen/stocktakes${site.query}`).then(
       (got) => {
         setTakes(got);
-        keep(company.id, "stocktakes", got);
+        keep(company.id, `stocktakes${site.siteId ? `.${site.siteId}` : ""}`, got);
       },
       () => {},
     );
-  }, [company.id]);
+  }, [company.id, site.siteId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function start() {
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ stocktake: StocktakeHead }>("/kitchen/stocktakes", { method: "POST", body: {} });
+      const r = await api<{ stocktake: StocktakeHead }>("/kitchen/stocktakes", {
+        method: "POST",
+        body: site.siteId ? { siteId: site.siteId } : {},
+      });
       go(`take/${r.stocktake.id}`);
     } catch (e) {
       setError(e instanceof ApiError && e.status === 0 ? t("home.startingAStocktakeNeedsSignalOnce") : (e as Error).message);
@@ -76,6 +82,13 @@ export function Home({ company, go }: { company: Company; go: (path: string) => 
       <ScreenHeader kicker={stock ? `${company.name}, ${stock.site.name}` : company.name} title={t("home.inventory")} />
       <Body>
         <SyncBar />
+        <SitePicker
+          choice={site}
+          onChange={(id) => {
+            setStock(cachedStock(company.id, id));
+            setTakes(cached(company.id, `stocktakes.${id}`));
+          }}
+        />
         {!secureConnection() ? <Notice>{t("home.foodcostIsOpenedOverPlainHttp", { product: productName() })}</Notice> : null}
         {error ? (
           <Notice tone="error" toast>
@@ -134,6 +147,15 @@ export function Home({ company, go }: { company: Company; go: (path: string) => 
               sub={t("home.whatToOrderPerSupplierAnd")}
               value=""
             />
+            {countsStock(company.role) || setsUpStock(company.role) ? (
+              <LinkLine
+                href="#plans"
+                onOpen={() => go("plans")}
+                label={<strong>{t("home.plans")}</strong>}
+                sub={t("home.plansSub")}
+                value=""
+              />
+            ) : null}
             {seesNumbers(company.role) ? (
               <LinkLine
                 href="#numbers"

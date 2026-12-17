@@ -17,24 +17,26 @@ import { GroupChips } from "../GroupChips.tsx";
 import { api, ApiError, countsStock, type StockView } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dayAndTime, packsAndLoose, qty } from "../format.ts";
-import { cached, keep } from "../offline.ts";
+import { cachedStock, keepStock, useSite } from "../site.ts";
+import { SitePicker } from "../SitePicker.tsx";
 import en from "../locales/en/items.json";
 
 const t = textsOf("inventory", en);
 
 export function Items({ company, go }: { company: Company; go: (path: string) => void }) {
-  const [stock, setStock] = useState<StockView | null>(() => cached(company.id, "stock"));
+  const site = useSite(company);
+  const [stock, setStock] = useState<StockView | null>(() => cachedStock(company.id, site.siteId));
   const [q, setQ] = useState("");
   const [group, setGroup] = useStockGroup("inventory");
   useEffect(() => {
-    api<StockView>("/kitchen/stock").then(
+    api<StockView>(`/kitchen/stock${site.query}`).then(
       (v) => {
         setStock(v);
-        keep(company.id, "stock", v);
+        keepStock(company.id, site.siteId, v);
       },
       () => {},
     );
-  }, [company.id]);
+  }, [company.id, site.siteId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!stock)
     return (
       <Body>
@@ -46,6 +48,7 @@ export function Items({ company, go }: { company: Company; go: (path: string) =>
     <>
       <ScreenHeader kicker={stock.site.name} title={t("items.everythingInStock")} />
       <Body>
+        <SitePicker choice={site} onChange={(id) => setStock(cachedStock(company.id, id))} />
         <GroupChips value={group} onChange={setGroup} />
         <TextField label={t("items.findAnItem")} type="search" value={q} onChange={setQ} />
         {shown.map((i) => (
@@ -105,21 +108,22 @@ const WHAT = (): Record<Entry["kind"], string> => ({
 
 /** One item: how much is where, and what happened to it, newest first. */
 export function ItemDetail({ id, company, go, back }: { id: string; company: Company; go: (path: string) => void; back: () => void }) {
-  const [stock, setStock] = useState<StockView | null>(() => cached(company.id, "stock"));
+  const site = useSite(company);
+  const [stock, setStock] = useState<StockView | null>(() => cachedStock(company.id, site.siteId));
   const [history, setHistory] = useState<Entry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    api<StockView>("/kitchen/stock").then(
+    api<StockView>(`/kitchen/stock${site.query}`).then(
       (v) => {
         setStock(v);
-        keep(company.id, "stock", v);
+        keepStock(company.id, site.siteId, v);
       },
       () => {},
     );
     api<Entry[]>(`/kitchen/stock/items/${id}/history`).then(setHistory, (e: Error) =>
       setError(e instanceof ApiError && e.status === 0 ? t("items.theHistoryNeedsSignal") : e.message),
     );
-  }, [company.id, id]);
+  }, [company.id, id, site.siteId]); // eslint-disable-line react-hooks/exhaustive-deps
   const it = stock?.items.find((i) => i.id === id);
   if (!stock)
     return (

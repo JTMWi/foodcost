@@ -194,10 +194,27 @@ describe("connection security", () => {
     ] as const) {
       const { smtp, config } = await host(opts, { security });
       expect(await why(checkMail(config), config), security).toBe(
-        "The mail host's certificate was not accepted: it signed its certificate itself. Mail is only sent to a host whose certificate checks out.",
+        `The mail host's certificate was not accepted: it signed its certificate itself. Mail is only sent to a host whose certificate checks out. If this is your own mail server and you trust it, switch on "Accept a self-signed certificate" under Server settings, Mail.`,
       );
       expect(smtp.mails).toHaveLength(0);
     }
+  });
+  it("a self-signed certificate is taken only where an owner switched that on, and stays encrypted", async () => {
+    for (const [opts, security] of [
+      [{ starttls: true }, "starttls"],
+      [{ tls: true }, "tls"],
+    ] as const) {
+      const { smtp, config } = await host(opts, { security });
+      const accepting = { ...config, selfSigned: true };
+      await checkMail(accepting);
+      await createMailer(accepting).send(mail);
+      expect(smtp.mails[0]!.encrypted, security).toBe(true);
+    }
+    expect(mailConfigOf({ SMTP_HOST: "h.example.com", SMTP_FROM: "n@example.com", SMTP_SELF_SIGNED: "true" })?.selfSigned).toBe(true);
+    expect(mailConfigOf({ SMTP_HOST: "h.example.com", SMTP_FROM: "n@example.com", SMTP_SELF_SIGNED: "false" })?.selfSigned).toBeUndefined();
+    expect(() => mailConfigOf({ SMTP_HOST: "h.example.com", SMTP_FROM: "n@example.com", SMTP_SELF_SIGNED: "maybe" })).toThrow(
+      /SMTP_SELF_SIGNED/,
+    );
   });
   it("says when the user name or password is refused, or missing", async () => {
     const login = { user: "u", password: "p" };

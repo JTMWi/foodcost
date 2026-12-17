@@ -87,7 +87,6 @@
   "orders.joined": "The order for {{site}} now goes out with this one.",
   "orders.leave": "Send this site's order on its own",
   "orders.left": "This order goes out on its own again.",
-  "orders.site": "Site",
   "orders.deliveryConditions": "Delivery conditions",
   "orders.deliversOn": "Delivers on {{days}}",
   "orders.mon": "Monday",

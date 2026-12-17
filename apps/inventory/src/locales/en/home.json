@@ -17,6 +17,8 @@
   "home.itemsHaveNoPriceAndIsn_other": "{{count}} items have no price and isn't counted in",
   "home.orders": "Orders",
   "home.whatToOrderPerSupplierAnd": "What to order per supplier, and deliveries to tick off",
+  "home.plans": "Plans to make",
+  "home.plansSub": "Batches planned for the days ahead: finish, change or add one",
   "home.numbers": "Numbers",
   "home.worthPerPlaceUsageBetweenStocktakes": "Worth per place, usage between stocktakes, what was thrown away",
   "home.aDeliveryCameIn": "A delivery came in",

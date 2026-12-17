@@ -27,6 +27,11 @@ import {
   getMarkups,
   setMarkups,
   getSiteBudget,
+  setWeekSales,
+  labourCsv,
+  labourReport,
+  mondayOf,
+  addDays,
   setSiteBudget,
   dayOf,
   mayPlan,
@@ -97,6 +102,37 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
     if (!allowed(c, "labour", "read") || !allowed(c, "settings", "write")) return refuse(c);
     const input = await body<{ markups?: unknown }>(c);
     return c.json({ markups: await run(c, (s) => setMarkups(s, input.markups)) });
+  });
+  /** Labour against sales for the last finished week, per site: what the back office overview says (labour plan, phase 3). Totals only. */
+  app.get("/roster/labour/last-week", async (c) => {
+    if (!allowed(c, "labour", "read")) return refuse(c);
+    const monday = mondayOf(new Date().toISOString().slice(0, 10));
+    const week = addDays(monday, -7);
+    const lines = await run(c, (s) => labourReport(s, { from: week, to: week, showSmall: allowed(c, "hr", "read") }));
+    return c.json({ week, lines });
+  });
+  /** The same, week by week and site by site, as a file (CSV; `sep=semicolon` for a spreadsheet with a decimal comma). */
+  app.get("/roster/labour/export", async (c) => {
+    if (!allowed(c, "labour", "read")) return refuse(c);
+    const { from, to } = rangeOf(c.req.query("from"), c.req.query("to"));
+    const csv = await run(c, (s) =>
+      labourCsv(s, {
+        from,
+        to,
+        showSmall: allowed(c, "hr", "read"),
+        siteId: c.req.query("siteId") || undefined,
+        semicolon: c.req.query("sep") === "semicolon",
+      }),
+    );
+    c.header("Content-Type", "text/csv; charset=utf-8");
+    c.header("Content-Disposition", `attachment; filename="labour-${from}-${to}.csv"`);
+    return c.body(csv);
+  });
+  /** The sales of a week at one site, typed by hand (labour plan, phase 3); an empty `cents` takes the figure away. */
+  app.put("/roster/labour/sales", async (c) => {
+    if (!allowed(c, "labour", "read") || !allowed(c, "settings", "write")) return refuse(c);
+    const input = await body<{ siteId?: unknown; week?: unknown; cents?: unknown }>(c);
+    return c.json({ cents: await run(c, (s) => setWeekSales(s, input.siteId, input.week, input.cents)) });
   });
   /**
    * The weekly limits of one site (plan phase 2): hours for the site, an amount, hours per position and per kind of contract. They only

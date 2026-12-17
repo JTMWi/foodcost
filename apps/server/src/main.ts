@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { createAuth, migrateAuth, pruneSecurityEvents, type AuthConfig } from "@foodcost/auth";
-import { parseBackupTime, startNightlyBackups } from "@foodcost/backup";
+import { parseBackupTime, startNightlyBackups, writeUpgradeCopy } from "@foodcost/backup";
 import { configFromEnv, connect, isolationWarning, scrubHistory, sealerFromKey, withCompany } from "@foodcost/db";
 import { sweepInvoices } from "@foodcost/importer";
 import { startOffExtract } from "./off-extract-service.ts";
@@ -216,7 +216,32 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
       : {}),
     ...(env.DEFAULT_TIME_ZONE ? { defaultTimeZone: env.DEFAULT_TIME_ZONE } : {}),
   };
-  await migrateAuth(authConfig);
+  // The sign-in library changes its own tables here, after the app's steps: the same copy is kept first (SQLite), and the same refusal applies.
+  try {
+    await migrateAuth(authConfig, {
+      beforeChange: async (changes) => {
+        if (db.kind !== "sqlite") return;
+        try {
+          const copy = (await writeUpgradeCopy(db, backupDir))!.path;
+          log("upgrade copy", { file: copy, library: [...changes.created, ...changes.added] });
+        } catch (e) {
+          if (env.UPGRADE_WITHOUT_COPY?.trim() === "1")
+            return log(
+              "warning",
+              `No copy of the database could be kept before the sign-in tables change (${(e as Error).message}); going on because UPGRADE_WITHOUT_COPY is set.`,
+            );
+          throw new UpgradeError(
+            `The sign-in tables need an update, and the copy that is kept first could not be written to ${join(backupDir, "server")}: ${(e as Error).message}. ` +
+              "Nothing was changed. Free up space there or make the folder writable, and start again. To update without a copy this once, start with UPGRADE_WITHOUT_COPY=1.",
+          );
+        }
+      },
+    });
+  } catch (e) {
+    if (!(e instanceof UpgradeError)) throw e;
+    console.error(e.message);
+    process.exit(1);
+  }
   const warning = await isolationWarning(db);
   if (warning) log("warning", warning);
 

@@ -21,6 +21,8 @@ import { api, ApiError, type Barcode, type StockView } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { packsAndLoose, plural, qty } from "../format.ts";
 import { cached, keep } from "../offline.ts";
+import { cachedStock, keepStock, useSite } from "../site.ts";
+import { SitePicker } from "../SitePicker.tsx";
 import en from "../locales/en/movement.json";
 
 const t = textsOf("inventory", en);
@@ -49,7 +51,8 @@ export function Movement({
   company: Company;
   go: (path: string) => void;
 }) {
-  const [stock, setStock] = useState<StockView | null>(() => cached(company.id, "stock"));
+  const site = useSite(company);
+  const [stock, setStock] = useState<StockView | null>(() => cachedStock(company.id, site.siteId));
   const [barcodes, setBarcodes] = useState<Barcode[]>(() => cached(company.id, "barcodes") ?? []);
   const [reasons, setReasons] = useState<string[]>(() => cached(company.id, "wasteReasons") ?? []);
   const [item, setItem] = useState(itemId ?? "");
@@ -68,10 +71,10 @@ export function Movement({
   const unsaved = useUnsavedEntry(kind === "received" && !!item && (packs > 0 || loose > 0 || note.trim() !== ""));
 
   useEffect(() => {
-    api<StockView>("/kitchen/stock").then(
+    api<StockView>(`/kitchen/stock${site.query}`).then(
       (v) => {
         setStock(v);
-        keep(company.id, "stock", v);
+        keepStock(company.id, site.siteId, v);
       },
       () => {},
     );
@@ -91,7 +94,7 @@ export function Movement({
       },
       () => {},
     );
-  }, [company.id, kind]);
+  }, [company.id, kind, site.siteId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const it = stock?.items.find((i) => i.id === item);
   const locations = stock?.locations ?? [];
@@ -144,6 +147,7 @@ export function Movement({
           qty: amount,
           unit: it.unit,
           locationId: kind === "received" ? to : from,
+          ...(site.siteId ? { siteId: site.siteId } : {}),
           reason: kind === "wasted" ? reason : null,
           note: note || null,
         };
@@ -162,10 +166,10 @@ export function Movement({
       setPacks(0);
       setLoose(0);
       setNote("");
-      api<StockView>("/kitchen/stock").then(
+      api<StockView>(`/kitchen/stock${site.query}`).then(
         (v) => {
           setStock(v);
-          keep(company.id, "stock", v);
+          keepStock(company.id, site.siteId, v);
         },
         () => {},
       );
@@ -190,6 +194,15 @@ export function Movement({
     <>
       <ScreenHeader kicker={t("movement.stock")} title={TITLE()[kind]} />
       <Body>
+        <SitePicker
+          choice={site}
+          onChange={(id) => {
+            setStock(cachedStock(company.id, id));
+            setItem("");
+            setFrom("");
+            setTo("");
+          }}
+        />
         {done ? <Notice toast>{done}</Notice> : null}
         {error ? (
           <Notice tone="error" toast>

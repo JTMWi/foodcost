@@ -3,6 +3,50 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: roster mail in your own language
+
+- **Mail:** roster mails (new, changed or removed shifts, days off, swaps) are written in the language the person chose under You, Language, as the push notifications already are. A person who chose nothing gets English.
+
+## Next: mail settings, self-signed certificate and test before saving
+
+- **Self-signed certificate:** a new choice under Server settings, Mail ("Accept a self-signed mail certificate", `SMTP_SELF_SIGNED`), off to start. On, a mail host with a certificate it signed itself, or from an authority this server does not know, is accepted; the connection stays encrypted but the host is no longer proven to be the one meant, and the screen says so. A refused certificate now points to this choice.
+- **Test before saving:** the connection test and the test mail on Server settings now try what is typed on the screen, saved or not, and save nothing. They still ask for your password first.
+
+## Next: two safety gaps closed
+
+- **Updates:** when the sign-in library has its own tables to change (new table or column) and accounts exist, a copy of the SQLite database is kept first, as the app's own update steps already did (`foodcost-before-upgrade-*.db`); a copy that can't be written stops the start unless `UPGRADE_WITHOUT_COPY=1`.
+- **Restore:** "Replace everything" no longer removes a recipe that has a production plan here (the plan would have gone with it, outside the change history). The recipe stays and the result says so.
+
+## Next: plans to make in the Stock app
+
+- **Stock app:** a new screen, Plans to make (from Stock home), lists the open batches planned for the chosen site. Plan a batch (recipe, servings, day), change its servings or day, book it as made or only close it, or drop it. Giving a plan to a person, sharing it with other sites and sending it on stay in the phone app.
+
+## Next: the invoice as a document
+
+- **Sales:** each sales invoice or credit note can be shown as a page (Books, Sales, Show invoice): your business details, the customer, the lines, VAT per rate, the total, what is received and what is still open, and where to pay. Print it or save it as a PDF from the print window.
+- **Your details:** name, address, VAT number, bank account, email, phone and a bottom line are typed once on that page and kept for every invoice. They are in the books part of the business backup.
+- **Not yet:** quantity and unit price per line, a structured payment message, and sending the invoice by mail.
+
+## Next: the books in the business backup
+
+- **Backups:** the books are now a part of the business backup (Books, beside Inventory, Stock, Recipes, Menu, Production, Shifts and Tasks). A backup of everything holds them, and one can be made of the books alone.
+- **Restore:** the books come back only into the business they came from and only while its books are still empty (the starting chart is replaced). Posted entries come back posted, with their numbers. When the books already hold entries, the restore leaves them alone and says so; the nightly copy of the server keeps earlier states.
+- **Not in the file:** suppliers' VAT numbers, addresses and bank accounts (Books, Suppliers). They stay in the nightly copy of the server.
+
+## Next: the Stock app counts, moves and orders for the site you choose
+
+- A business with more than one site now sees a Site choice on the Stock app's Home, Items and Movement screens, next to the one Orders already had. The choice is kept on the phone and shared by all of them.
+- Home shows that site's stock and low items and starts a stocktake for it. Items and the Received, Moved and Thrown away screens work on its places. A stocktake of a second site opens with that site's places and items, also without signal.
+- A business with one site sees no change.
+
+## Next: wages against sales, on the roster
+
+- **Shifty, roster:** an owner or admin can type what a site sold in the week. The line above the week then says what planned wages are as a share of sales, and, once the timesheets of the week are approved, the same for the hours really worked. Nothing is shown for worked wages until a timesheet is approved, and no amount appears where it would give away one person's wage.
+- **Sales from our own till** are used when nothing was typed for the week (refunds taken off, VAT included).
+- **Back office overview:** a card "Wages and sales" says what share of last week's sales went on wages.
+- **CSV:** twelve weeks, site by site, from the roster's labour block.
+- No database change; the sales figure is a business setting and travels in the backup with shift planning. Sales from our own till will replace the typed figure later.
+
 ## Next: Accounting, figures across the parts (phase 8)
 
 - **Back office, Books, Figures:** per month from the books: income, food and drink bought (with the change in stock) and staff costs, each as a share of income, and the result. With the till on, a second list sets what the till closed against the takings you booked, per month, and names the days with till sales and no takings entry yet.

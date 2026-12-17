@@ -110,6 +110,7 @@ interface Restored {
   /** Planned production that was gone and is back; older servers send none. */
   plans?: number;
   papers?: number;
+  books?: number;
   skipped: string[];
   batchId: string;
   safetyCopy: string;
@@ -136,6 +137,7 @@ const PART = (): Record<Part, string> => ({
   production: t("backups.partProduction"),
   shifts: t("backups.partShifts"),
   tasks: t("backups.partTasks"),
+  books: t("backups.partBooks"),
 });
 const partNames = (parts: Part[]) => parts.map((p) => PART()[p] ?? p).join(", ");
 /** What a file on the list is: nightly, by hand, and for a backup of parts which ones. */
@@ -697,6 +699,7 @@ function RestoreReview({ cmp: opened, onDone, go }: { cmp: Comparison; onDone: (
                   done.kept ? t("backups.keptAsTheyWereHere", { kept: done.kept }) : "",
                   done.pictures ? t("backups.picturesCameBack", { pictures: done.pictures }) : "",
                   done.papers ? t("backups.papersCameBack", { count: done.papers }) : "",
+                  done.books ? t("backups.booksCameBack", { count: done.books }) : "",
                   done.plans ? t("backups.plansCameBack", { count: done.plans }) : "",
                   done.parts?.length ? t("backups.onlyThesePartsRestored", { parts: partNames(done.parts) }) : "",
                 ]

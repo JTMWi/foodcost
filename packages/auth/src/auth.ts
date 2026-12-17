@@ -319,10 +319,42 @@ export function createAuth(cfg: AuthConfig) {
 }
 export type Auth = ReturnType<typeof createAuth>;
 
-/** Creates or updates Better Auth's tables. Run after the app's own migrations. */
-export async function migrateAuth(cfg: AuthConfig): Promise<void> {
-  const { runMigrations } = await getMigrations(authOptions(cfg));
-  await runMigrations();
+/** What the sign-in library is about to change in the database. */
+export interface AuthChanges {
+  /** Tables it will make. */
+  created: string[];
+  /** Tables that get a new column. */
+  added: string[];
+  /** New indexes. */
+  indexes: number;
+}
+
+/**
+ * Creates or updates Better Auth's tables. Run after the app's own migrations.
+ *
+ * `beforeChange` is asked once, before anything is written, when the library has something to change and the database already holds
+ * accounts: the place to keep a copy first (the app's own steps do that in `upgradeDatabase`, which cannot see these). It may throw to stop.
+ */
+export async function migrateAuth(cfg: AuthConfig, opts: { beforeChange?: (changes: AuthChanges) => Promise<void> } = {}): Promise<void> {
+  const plan = await getMigrations(authOptions(cfg));
+  const changes: AuthChanges = {
+    created: plan.toBeCreated.map((t) => t.table),
+    added: plan.toBeAdded.map((t) => t.table),
+    indexes: plan.toBeAddedIndexes.length,
+  };
+  if (opts.beforeChange && (changes.created.length || changes.added.length || changes.indexes) && (await holdsAccounts(cfg.db)))
+    await opts.beforeChange(changes);
+  await plan.runMigrations();
+}
+
+/** True when the library's user table exists and has a row: a new install has nothing worth a copy. */
+async function holdsAccounts(db: Db): Promise<boolean> {
+  try {
+    const { rows } = await sql<{ id: string }>`select id from users limit 1`.execute(db.kysely);
+    return rows.length > 0;
+  } catch {
+    return false;
+  }
 }
 
 /**

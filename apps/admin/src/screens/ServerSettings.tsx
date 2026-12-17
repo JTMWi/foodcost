@@ -117,6 +117,7 @@ const labels = (): Record<string, string> => ({
   SMTP_HOST: t("serverSettings.mailHost"),
   SMTP_PORT: t("serverSettings.mailPort"),
   SMTP_SECURITY: t("serverSettings.mailSecurity"),
+  SMTP_SELF_SIGNED: t("serverSettings.mailSelfSigned"),
   SMTP_USER: t("serverSettings.mailUser"),
   SMTP_FROM: t("serverSettings.mailFrom"),
   SMTP_PASSWORD: t("serverSettings.mailPassword"),
@@ -153,6 +154,14 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
     api<ServerSettingsAnswer>("/kitchen/server-settings").then(take, (e: Error) => setProblem({ message: e.message, field: null }));
   }, []);
 
+  /** The fields that differ from what is saved, as they are sent. */
+  const changedValues = (from: ServerSettingsAnswer, only: (s: ServerSetting) => boolean = () => true) =>
+    Object.fromEntries(
+      from.settings
+        .filter((s) => s.changeable && s.name !== OLDER && only(s) && (s.value ?? "") !== (draft[s.name] ?? "").trim())
+        .map((s) => [s.name, draft[s.name]!.trim()]),
+    );
+
   async function save(removePassword = false) {
     if (!answer) return;
     setBusy(true);
@@ -161,11 +170,7 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
     setTested(null);
     try {
       // Only what was changed is sent.
-      const values = Object.fromEntries(
-        answer.settings
-          .filter((s) => s.changeable && s.name !== OLDER && (s.value ?? "") !== (draft[s.name] ?? "").trim())
-          .map((s) => [s.name, draft[s.name]!.trim()]),
-      );
+      const values = changedValues(answer);
       const password = removePassword ? { mailPassword: "" } : mailPassword ? { mailPassword } : {};
       take(await api<ServerSettingsAnswer>("/kitchen/server-settings", { method: "PUT", body: { values, ...password } }));
       setMailPassword("");
@@ -180,14 +185,20 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
       setBusy(false);
     }
   }
-  /** Tries the saved mail settings; with `send` a test mail to the person asking follows. The password is asked first. */
+  /** Tries the mail settings, typed ones included; with `send` a test mail to the person asking follows. The password is asked first. */
   async function testMail(send: boolean) {
     setBusy(true);
     setProblem(null);
     setSaved(false);
     setTested(null);
     try {
-      const got = await api<ServerSettingsAnswer>("/kitchen/server-settings/mail-test", { method: "POST", body: { send } });
+      // What is typed and not saved yet is tried too: the test saves nothing.
+      const values = changedValues(answer!, isMail);
+      const typed = {
+        ...(Object.keys(values).length > 0 ? { values } : {}),
+        ...(mailPassword ? { mailPassword } : {}),
+      };
+      const got = await api<ServerSettingsAnswer>("/kitchen/server-settings/mail-test", { method: "POST", body: { send, ...typed } });
       setAnswer(got);
       setTested(got.mail?.lastCheck ?? null);
     } catch (e) {
@@ -266,6 +277,21 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
                   ? t("serverSettings.securityStarttlsHint")
                   : t("serverSettings.securityAutoHint")
           }
+          error={at(s.name)}
+        />
+      );
+    if (s.name === "SMTP_SELF_SIGNED")
+      return (
+        <SelectField
+          key={s.name}
+          label={label}
+          value={value}
+          onChange={set(s.name)}
+          options={[
+            { value: "", label: t("serverSettings.selfSignedNo") },
+            { value: "true", label: t("serverSettings.selfSignedYes") },
+          ]}
+          hint={value === "true" ? t("serverSettings.selfSignedOnHint") : t("serverSettings.selfSignedHint")}
           error={at(s.name)}
         />
       );
@@ -472,17 +498,17 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
                   </Notice>
                 ) : null}
                 <p className="fc-line__sub">
-                  {!mail.saved
+                  {!mail.saved && !mailChanged
                     ? t("serverSettings.testNeedsHost")
                     : mailChanged
-                      ? t("serverSettings.testNeedsSave")
+                      ? t("serverSettings.testTypedHint")
                       : t("serverSettings.testHint")}
                 </p>
                 <Actions>
-                  <Button variant="secondary" disabled={busy || !mail.saved || mailChanged} onClick={() => void testMail(false)}>
+                  <Button variant="secondary" disabled={busy || (!mail.saved && !mailChanged)} onClick={() => void testMail(false)}>
                     {t("serverSettings.testConnection")}
                   </Button>
-                  <Button variant="secondary" disabled={busy || !mail.saved || mailChanged} onClick={() => void testMail(true)}>
+                  <Button variant="secondary" disabled={busy || (!mail.saved && !mailChanged)} onClick={() => void testMail(true)}>
                     {t("serverSettings.sendTestMail")}
                   </Button>
                 </Actions>

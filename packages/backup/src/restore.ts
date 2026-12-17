@@ -226,6 +226,8 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   supplier_papers: { vendor_id: "vendors" },
   task_assignments: { task_id: "tasks", site_id: "sites", shift_id: "shifts", staff_id: "staff" },
   events: { site_id: "sites" },
+  ledger_bills: { vendor_id: "vendors" },
+  ledger_lines: { site_id: "sites" },
 };
 /** References a row can't do without; a row whose reference is missing is left out. */
 const REQUIRED: Partial<Record<BackupTable, string[]>> = {
@@ -291,6 +293,19 @@ const SAME_BUSINESS_ONLY: BackupTable[] = [
   "task_media",
   "supplier_papers",
   "task_assignments",
+  "ledger_accounts",
+  "ledger_journals",
+  "ledger_years",
+  "ledger_entries",
+  "ledger_lines",
+  "ledger_customers",
+  "ledger_bills",
+  "ledger_bill_payments",
+  "ledger_sales",
+  "ledger_sale_receipts",
+  "ledger_bank_lines",
+  "ledger_cash_counts",
+  "ledger_vat_returns",
 ];
 
 interface Unit {
@@ -744,6 +759,12 @@ async function plan(scope: CompanyScope, b: Bundle, sealer: Sealer | null) {
     if (!usedOutside.has("vendors")) usedOutside.set("vendors", new Set());
     usedOutside.get("vendors")!.add(String(r.vendor_id));
   }
+  // Removing a recipe takes its production plans (and their shares) with it, outside the change history: "replace everything"
+  // never removes planned production, so a recipe that has a plan here stays.
+  for (const r of cur.production_plans) {
+    if (!usedOutside.has("recipes")) usedOutside.set("recipes", new Set());
+    usedOutside.get("recipes")!.add(String(r.recipe_id));
+  }
   return { same, cur, bak, sealedLost, pictureOf, ids, lost, curUnits, bakUnits: unitsOf(bak), usedOutside };
 }
 
@@ -829,6 +850,8 @@ export interface RestoreResult {
   plans: number;
   /** Kept papers of suppliers that were gone and are back. */
   papers?: number;
+  /** Posted and draft entries of the books that came back (the books were empty here). */
+  books?: number;
   skipped: string[];
   batchId: string;
 }
@@ -859,6 +882,7 @@ export async function applyBackup(
     orders: 0,
     plans: 0,
     papers: 0,
+    books: 0,
     skipped: [...p.lost],
     batchId: ctx.batchId,
   };
@@ -1273,6 +1297,66 @@ export async function applyBackup(
       continue;
     await q.insertInto("production_plan_shares", r).execute();
   }
+  // The books: only into the business they came from and only while its books hold nothing but the starting chart. A posted
+  // entry can never be written again, so there is no merging: either the books are empty here and come back whole, or they stay as
+  // they are. Written with plain statements, not in the change history (Undo leaves them; the safety copy holds them).
+  const bookTables = [
+    "ledger_accounts",
+    "ledger_journals",
+    "ledger_years",
+    "ledger_entries",
+    "ledger_lines",
+    "ledger_customers",
+    "ledger_bills",
+    "ledger_bill_payments",
+    "ledger_sales",
+    "ledger_sale_receipts",
+    "ledger_bank_lines",
+    "ledger_cash_counts",
+    "ledger_vat_returns",
+  ] as const;
+  if (p.same && p.bak.ledger_entries.length + p.bak.ledger_accounts.length + p.bak.ledger_years.length > 0) {
+    const busy = [
+      "ledger_entries",
+      "ledger_customers",
+      "ledger_bills",
+      "ledger_sales",
+      "ledger_bank_lines",
+      "ledger_cash_counts",
+      "ledger_vat_returns",
+    ] as const;
+    if (busy.some((t) => p.cur[t].length > 0)) {
+      result.skipped.push(
+        "The books were not restored: this business already has entries or records in its books. The nightly copy of the server keeps an earlier state.",
+      );
+    } else {
+      // Only the starting chart is here: it is replaced by the one in the backup.
+      for (const t of ["ledger_accounts", "ledger_journals", "ledger_years"] as const) await q.deleteFrom(t).execute();
+      const before = ["ledger_accounts", "ledger_journals", "ledger_years", "ledger_customers"] as const;
+      for (const t of before) for (const r of p.bak[t]) await q.insertInto(t, r).execute();
+      // Entries go in as drafts with their lines, and are posted last: the database refuses lines for a posted entry.
+      const lines = new Map<string, Row[]>();
+      for (const l of p.bak.ledger_lines) lines.set(String(l.entry_id), [...(lines.get(String(l.entry_id)) ?? []), l]);
+      const entries = [...p.bak.ledger_entries].sort((a, b2) => Number(a.created_at ?? 0) - Number(b2.created_at ?? 0));
+      for (const e of entries) {
+        const posted = e.status === "posted";
+        await q.insertInto("ledger_entries", { ...e, status: "draft", number: null, posted_by: null, posted_at: null }).execute();
+        for (const l of lines.get(String(e.id)) ?? [])
+          await q.insertInto("ledger_lines", { ...l, site_id: has("sites", l.site_id) }).execute();
+        if (posted)
+          await q
+            .updateTable("ledger_entries")
+            .set({ status: "posted", number: e.number, posted_by: e.posted_by, posted_at: e.posted_at })
+            .where("id", "=", e.id)
+            .execute();
+        result.books = (result.books ?? 0) + 1;
+      }
+      // The records that name an entry come after the entries.
+      for (const t of bookTables)
+        if (!(before as readonly string[]).includes(t) && t !== "ledger_entries" && t !== "ledger_lines")
+          for (const r of p.bak[t]) await q.insertInto(t, r).execute();
+    }
+  }
   for (const r of p.bak.events) {
     if (present.get("events")!.has(String(r.id))) continue;
     await q
@@ -1289,6 +1373,7 @@ export async function applyBackup(
     !result.orders &&
     !result.plans &&
     !result.papers &&
+    !result.books &&
     !result.priceChanges &&
     !result.kept
   )
