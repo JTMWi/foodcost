@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: French for the phone app
+
+- **French:** the phone app (recipes, prices, menu, stock, account, sign-in and the rest) has French texts, drafted for review by native speakers.
+
 ## Next: French begins
 
 - **French:** the shared words, the arranging of Home and the store screens (TVs and kiosks) have French texts, drafted for review by native speakers. The other apps follow.

@@ -1,0 +1,9 @@
+{
+  "undo.undoneItSBackAsIt": "Annulé. C'est comme avant.",
+  "undo.couldnTUndo": "Impossible d'annuler : {{err}}",
+  "undo.undoing": "Annulation…",
+  "undo.undo": "Annuler",
+  "undo.close": "Fermer",
+  "undo.deleting": "Suppression…",
+  "undo.keepIt": "Le garder"
+}
