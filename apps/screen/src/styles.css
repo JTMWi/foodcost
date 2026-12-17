@@ -600,6 +600,9 @@ body {
   display: grid;
   gap: 0.5rem;
 }
+.sc-ticket--parked {
+  border-style: dotted;
+}
 .sc-ticket--new {
   border-width: 4px;
   border-style: dashed;
