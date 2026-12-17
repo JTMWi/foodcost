@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: roster checks in Dutch
+
+- **Shifty:** the sentences of the roster checks (rest, breaks, students, extras, minors, Dimona) now come with their values, so a screen in Dutch shows them in Dutch. English wording is unchanged.
+- **Dutch:** every server message that was still English is now translated (books, roster checks).
+
 ## Next: roster mail in your own language
 
 - **Mail:** roster mails (new, changed or removed shifts, days off, swaps) are written in the language the person chose under You, Language, as the push notifications already are. A person who chose nothing gets English.
