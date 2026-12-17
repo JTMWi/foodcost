@@ -7,6 +7,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - **Mail:** roster mails (new, changed or removed shifts, days off, swaps) are written in the language the person chose under You, Language, as the push notifications already are. A person who chose nothing gets English.
 
+## Next: plans to make in the Stock app
+
+- **Stock app:** a new screen, Plans to make (from Stock home), lists the open batches planned for the chosen site. Plan a batch (recipe, servings, day), change its servings or day, book it as made or only close it, or drop it. Giving a plan to a person, sharing it with other sites and sending it on stay in the phone app.
+
 ## Next: the invoice as a document
 
 - **Sales:** each sales invoice or credit note can be shown as a page (Books, Sales, Show invoice): your business details, the customer, the lines, VAT per rate, the total, what is received and what is still open, and where to pay. Print it or save it as a PDF from the print window.

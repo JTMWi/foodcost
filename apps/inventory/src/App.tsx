@@ -20,6 +20,7 @@ import { Review } from "./screens/Review.tsx";
 import { Movement, type MoveKind } from "./screens/Movement.tsx";
 import { ItemDetail, Items } from "./screens/Items.tsx";
 import { OrderDetail, Orders } from "./screens/Orders.tsx";
+import { Plans } from "./screens/Plans.tsx";
 import en from "./locales/en/app.json";
 
 // The reports are opened rarely and need the server anyway: fetched on first use, so the first script stays small.
@@ -169,6 +170,7 @@ export function App() {
     if (section === "take" && id) return <Stocktake key={id} id={id} company={company} go={go} />;
     if (section === "move" && (id === "received" || id === "moved" || id === "wasted"))
       return <Movement key={path} kind={id as MoveKind} itemId={action} company={company} go={go} />;
+    if (section === "plans") return <Plans company={company} go={go} />;
     if (section === "orders") return <Orders company={company} go={go} />;
     if (section === "order" && id) return <OrderDetail key={id} id={id} company={company} go={go} />;
     if (section === "numbers")
