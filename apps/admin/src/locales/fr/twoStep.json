@@ -1,0 +1,17 @@
+{
+  "twoStep.backOffice": "Back office",
+  "twoStep.title": "Connexion en deux étapes",
+  "twoStep.intro": "Avec la connexion en deux étapes, une personne se connecte avec son mot de passe et un code d'une appli sur son téléphone. Tu peux l'exiger de toute personne qui entre dans le back office.",
+  "twoStep.ask": "Exiger la connexion en deux étapes pour entrer dans le back office",
+  "twoStep.on": "Activé",
+  "twoStep.off": "Désactivé",
+  "twoStep.hint": "Tant que c'est activé, une personne sans connexion en deux étapes ne peut pas ouvrir le back office tant qu'elle ne l'a pas activée pour elle-même. Les applis de la cuisine et du planning lui restent ouvertes.",
+  "twoStep.youFirst": "Tu n'as pas toi-même de connexion en deux étapes. Active-la d'abord pour ton propre compte : tu ne peux l'activer ici que si tu pourras encore entrer ensuite.",
+  "twoStep.turnOnMine": "Activer ma connexion en deux étapes",
+  "twoStep.savedOn": "Enregistré. Le back office exige maintenant la connexion en deux étapes.",
+  "twoStep.savedOff": "Enregistré. Le back office n'exige plus la connexion en deux étapes.",
+  "twoStep.keptOut": "Qui ne peut pas entrer maintenant",
+  "twoStep.wouldBeKeptOut": "Qui ne pourrait pas entrer si tu l'actives",
+  "twoStep.everyoneHasIt": "Personne : toutes les personnes autorisées à entrer dans le back office ont la connexion en deux étapes.",
+  "twoStep.withoutHint": "Ces personnes peuvent entrer dans le back office et n'ont pas de connexion en deux étapes. Chacune l'active pour elle-même, sous Connexion en deux étapes dans le dernier onglet de l'appli."
+}

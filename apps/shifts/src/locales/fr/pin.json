@@ -1,0 +1,23 @@
+{
+  "pin.title": "Code PIN pour la tablette de pointage",
+  "pin.none": "Tu n'as pas encore de code PIN. Choisis-en un pour pointer sur la tablette partagée : tu touches ton nom, puis tu le tapes.",
+  "pin.has": "Tu as un code PIN. Il n'est plus jamais affiché ; pour le changer, choisis-en un nouveau.",
+  "pin.rules": "4 à 6 chiffres. Pas 1234 ni le même chiffre répété. Utilise un code PIN que tu n'utilises nulle part ailleurs. Là où une tablette fonctionne sans connexion, 6 chiffres sont nécessaires.",
+  "pin.new": "Nouveau code PIN",
+  "pin.again": "Nouveau code PIN, encore une fois",
+  "pin.differ": "Les deux codes PIN ne sont pas identiques.",
+  "pin.save": "Enregistrer le code PIN",
+  "pin.cancel": "Annuler",
+  "pin.saved": "Ton code PIN est enregistré.",
+  "pin.choose": "Choisir un code PIN",
+  "pin.change": "Choisir un nouveau code PIN",
+  "pin.managerTitle": "Code PIN de pointage",
+  "pin.managerNone": "Pas encore de code PIN. Personne ne peut lire un code PIN ; il peut seulement être effacé ou remplacé.",
+  "pin.managerHas": "A un code PIN. Personne ne peut le lire. Efface-le s'il a été oublié ou s'il est connu de quelqu'un d'autre.",
+  "pin.managerOneTime": "A un code PIN à usage unique qui doit être changé à la tablette.",
+  "pin.clear": "Effacer le code PIN",
+  "pin.cleared": "Le code PIN est effacé. La personne en choisit un nouveau sous Mes services.",
+  "pin.giveOneTime": "Donner un code PIN à usage unique",
+  "pin.oneTimeIs": "Code PIN à usage unique : {{pin}}. Dis-le à la personne maintenant ; il n'est plus affiché ensuite. Elle doit le changer dès la première utilisation.",
+  "pin.ownsTheirs": "Cette personne a un identifiant et choisit son propre code PIN sous Mes services."
+}

@@ -1,0 +1,12 @@
+{
+  "bookFigures.hint": "Calculé à partir des écritures validées, mois par mois. La nourriture, ce sont les achats de nourriture et de boissons avec la variation de stock ; le personnel, ce sont les salaires, les cotisations sociales patronales et les autres frais de personnel. Le chiffre à droite est le résultat du mois.",
+  "bookFigures.none": "Rien n'est encore comptabilisé cette année.",
+  "bookFigures.month": "{{month}} · recettes {{income}}",
+  "bookFigures.shares": "Nourriture {{foodAmount}} ({{food}} % des recettes) · personnel {{staffAmount}} ({{staff}} % des recettes)",
+  "bookFigures.tillTitle": "Caisse face aux livres",
+  "bookFigures.tillHint": "Ce que la caisse a clôturé dans le mois, TVA comprise, face à ce que tu as comptabilisé comme recettes du jour. Le chiffre à droite est la différence : des ventes pas encore comptabilisées, ou comptabilisées à la main pour un autre montant.",
+  "bookFigures.tillNone": "La caisse n'a clôturé aucune vente cette année.",
+  "bookFigures.tillMonth": "{{month}}",
+  "bookFigures.tillSub": "Caisse {{till}} · comptabilisé {{booked}}",
+  "bookFigures.unbooked": "Jours avec des ventes en caisse et sans écriture de recettes du jour : {{days}}."
+}
