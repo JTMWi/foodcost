@@ -17,6 +17,7 @@ import {
   useRecord,
   unitShort,
   dateLocale,
+  allergenName,
 } from "@foodcost/ui";
 import { api, ApiError, confirmsAllergens, editsPrices, errorText, readsReports, seesCosts, seesPrices } from "../api.ts";
 import { NutritionLookup } from "./Nutrition.tsx";
@@ -473,13 +474,16 @@ function IngredientFormBody({
                 label={t("prices.contains")}
                 value={contains}
                 onChange={setContains}
-                options={ALLERGENS.map((k) => ({ value: k, label: ALLERGEN_NAMES[k] }))}
+                options={ALLERGENS.map((k) => ({ value: k, label: allergenName(k, ALLERGEN_NAMES[k]) }))}
               />
               <ToggleChips
                 label={t("prices.mayContainTraces")}
                 value={mayContain.filter((k) => !contains.includes(k))}
                 onChange={setMayContain}
-                options={ALLERGENS.filter((k) => !contains.includes(k)).map((k) => ({ value: k, label: ALLERGEN_NAMES[k] }))}
+                options={ALLERGENS.filter((k) => !contains.includes(k)).map((k) => ({
+                  value: k,
+                  label: allergenName(k, ALLERGEN_NAMES[k]),
+                }))}
               />
               <ToggleChips
                 label={t("prices.suitableFor")}

@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: built-in names in Dutch and French
+
+- **Dutch and French:** the 14 allergens, the waste reasons and the two starting departments of tasks are shown in the person's language. What is stored and sent stays English, and a name a business typed or changed is shown as it is. The English allergen wording still waits for review before the allergen display is switched on; nothing is switched on here.
+
 ## Next: language of a screen, and language choice in Shifty and the back office
 
 - **Screens:** each TV, kitchen display or kiosk can be given its language in the back office (Screens); it opens again once in that language. Left on "the language of the screen's own browser", nothing changes.

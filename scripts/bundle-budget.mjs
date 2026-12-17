@@ -17,7 +17,8 @@ const BUDGETS = [
   // 141 kB on 2026-12-16: it stood at 139.8 and the tabs that follow the optional parts (ADR 0034: the Orders tab without stock, the
   // helpers that ask the switches, about 0.2 kB) tipped it over, together with the serving instructions of the same day.
   // 142 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
-  { app: "apps/web", kB: 142 },
+  // 143 kB on 2026-12-17: it stood at 142.0 and the translated names of allergens, waste reasons and departments (about 0.6 kB with their words) tipped it over.
+  { app: "apps/web", kB: 143 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   // 112 kB on 2026-12-17: it stood at 111.0 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
   { app: "apps/inventory", kB: 112 },

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Actions, Button, Notice, SelectField, TextField, textsOf, dateLocale } from "@foodcost/ui";
+import { departmentName, Actions, Button, Notice, SelectField, TextField, textsOf, dateLocale } from "@foodcost/ui";
 import { api, ApiError, errorText } from "../api.ts";
 import { parseNumber, qty } from "../format.ts";
 import { PutAwayField, readPlaces, type Places } from "../put-away.tsx";
@@ -550,7 +550,7 @@ export function PlanToMake({
                               onChange={(v) => setEdits((cur) => cur.map((x, j) => (j === i ? { ...x, department: v } : x)))}
                               options={[
                                 { value: "", label: t("plan.noDepartment") },
-                                ...departments.map((x) => ({ value: x.id, label: x.name })),
+                                ...departments.map((x) => ({ value: x.id, label: departmentName(x) })),
                               ]}
                             />
                           ) : null}
