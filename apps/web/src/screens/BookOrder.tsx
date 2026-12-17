@@ -1,9 +1,23 @@
 import { useState, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, RecordGate, ScreenHeader, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  Line,
+  Notice,
+  RecordGate,
+  ScreenHeader,
+  SelectField,
+  TextField,
+  dateLocale,
+  textsOf,
+  useRecord,
+} from "@foodcost/ui";
 import { api, errorText, seesOrders, stockOn } from "../api.ts";
 import en from "../locales/en/bookOrder.json";
 
 const t = textsOf("web", en);
+const clock = (ms: number) => new Date(ms).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
 
 interface Site {
   id: string;
@@ -34,6 +48,12 @@ interface OpenOrder {
   id: string;
   label: string;
   lines: OpenLine[];
+}
+interface ParkedOrder {
+  id: string;
+  label: string;
+  readyAt: number;
+  lines: { id: string; name: string; qty: number }[];
 }
 interface Chosen {
   menuItemId: string;
@@ -106,6 +126,15 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
         : Promise.resolve({ orders: [] }),
     `book-open-${siteId}-${reload}`,
   );
+  const parked = useRecord<{ orders: ParkedOrder[] }>(
+    () =>
+      seesOpen
+        ? api<{ orders: ParkedOrder[] }>(`/kitchen/orders/parked?siteId=${encodeURIComponent(siteId)}`)
+        : Promise.resolve({ orders: [] }),
+    `book-parked-${siteId}-${reload}`,
+  );
+  const [wanted, setWanted] = useState("");
+  const [wantedError, setWantedError] = useState<string | null>(null);
   const [label, setLabel] = useState("");
   const [note, setNote] = useState("");
   const [lines, setLines] = useState<Chosen[]>([]);
@@ -122,10 +151,36 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
   const less = (id: string) =>
     setLines((now) => now.flatMap((l) => (l.menuItemId !== id ? [l] : l.qty > 1 ? [{ ...l, qty: l.qty - 1 }] : [])));
 
+  /** Lets a parked order go to the kitchen now, or takes it off. */
+  async function act(id: string, what: "release" | "cancel") {
+    setMessage(null);
+    try {
+      const q = `siteId=${encodeURIComponent(siteId)}`;
+      if (what === "release") await api(`/kitchen/orders/${encodeURIComponent(id)}/release?${q}`, { method: "POST" });
+      else await api(`/kitchen/orders/${encodeURIComponent(id)}?${q}`, { method: "DELETE" });
+      setReload((n) => n + 1);
+    } catch (err) {
+      setMessage({ tone: "error", text: errorText(err) });
+    }
+  }
+
   async function send(e: FormEvent) {
     e.preventDefault();
     setMessage(null);
     setLabelError(label.trim() ? null : t("bookOrder.needLabel"));
+    // The wanted time is today's, on this phone's clock; a minute of slack for a clock a little ahead.
+    let readyAt: number | null = null;
+    if (wanted) {
+      const [h, m] = wanted.split(":").map(Number);
+      const at = new Date();
+      at.setHours(h ?? 0, m ?? 0, 0, 0);
+      readyAt = at.getTime();
+      if (readyAt < Date.now() - 60_000) {
+        setWantedError(t("bookOrder.needFuture"));
+        return;
+      }
+    }
+    setWantedError(null);
     if (!label.trim()) return;
     if (lines.length === 0) return setMessage({ tone: "error", text: t("bookOrder.needDish") });
     setSending(true);
@@ -135,6 +190,7 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
         body: {
           siteId,
           label: label.trim(),
+          ...(readyAt ? { readyAt } : {}),
           ...(note.trim() ? { note: note.trim() } : {}),
           lines: lines.map((l) => ({
             menuItemId: l.menuItemId,
@@ -144,7 +200,13 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
           })),
         },
       });
-      setMessage({ tone: "info", text: t("bookOrder.sent", { label: label.trim() }) });
+      setMessage({
+        tone: "info",
+        text: readyAt
+          ? t("bookOrder.sentLater", { label: label.trim(), time: clock(readyAt) })
+          : t("bookOrder.sent", { label: label.trim() }),
+      });
+      setWanted("");
       setLabel("");
       setNote("");
       setLines([]);
@@ -173,6 +235,14 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
                 hint={t("bookOrder.labelHint")}
                 error={labelError}
                 required
+              />
+              <TextField
+                label={t("bookOrder.wanted")}
+                type="time"
+                value={wanted}
+                onChange={setWanted}
+                hint={t("bookOrder.wantedHint")}
+                error={wantedError}
               />
               <h2>{t("bookOrder.dishes")}</h2>
               {dishes.length === 0 ? <p>{t("bookOrder.noDishes")}</p> : null}
@@ -238,13 +308,52 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
               {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
               <Actions>
                 <Button type="submit" disabled={sending}>
-                  {t("bookOrder.send")}
+                  {wanted ? t("bookOrder.sendLater") : t("bookOrder.send")}
                 </Button>
               </Actions>
             </form>
           );
         }}
       </RecordGate>
+      {seesOpen ? (
+        <RecordGate record={parked}>
+          {(loaded) =>
+            loaded!.orders.length === 0 ? null : (
+              <section>
+                <h2>{t("bookOrder.parked")}</h2>
+                {loaded!.orders.map((o) => (
+                  <div key={o.id}>
+                    <Line
+                      label={o.label}
+                      sub={t("bookOrder.parkedLine", {
+                        time: clock(o.readyAt),
+                        dishes: o.lines.map((l) => t("bookOrder.line", { qty: l.qty, name: l.name })).join(" · "),
+                      })}
+                      value=""
+                    />
+                    <Actions>
+                      <Button
+                        variant="secondary"
+                        label={t("bookOrder.sendNowNamed", { label: o.label })}
+                        onClick={() => void act(o.id, "release")}
+                      >
+                        {t("bookOrder.sendNow")}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        label={t("bookOrder.takeOffNamed", { label: o.label })}
+                        onClick={() => void act(o.id, "cancel")}
+                      >
+                        {t("bookOrder.takeOff")}
+                      </Button>
+                    </Actions>
+                  </div>
+                ))}
+              </section>
+            )
+          }
+        </RecordGate>
+      ) : null}
       {seesOpen ? (
         <RecordGate record={open}>
           {(loaded) => (

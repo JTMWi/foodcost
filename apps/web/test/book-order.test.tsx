@@ -88,4 +88,45 @@ describe("booking an order for the kitchen", () => {
     expect(screen.queryByText("With the kitchen now")).toBeNull();
     expect(server.sent("/kitchen/orders/open")).toHaveLength(0);
   });
+
+  it("parks an order for a time today, lists it, and lets it go now or be taken off", async () => {
+    rememberAccess("floor", ["order.read", "order.book"]);
+    const at = new Date();
+    at.setHours(23, 59, 0, 0);
+    const later = at.getTime();
+    let waiting = false;
+    const server = fakeServer({
+      "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
+      "GET /kitchen/orders/menu": { body: menu },
+      "GET /kitchen/orders/open": { body: { orders: [] } },
+      "GET /kitchen/orders/parked": () => ({
+        body: { orders: waiting ? [{ id: "p1", label: "Table 9", readyAt: later, lines: [{ id: "l1", name: "Penne", qty: 2 }] }] : [] },
+      }),
+      "POST /kitchen/orders": () => {
+        waiting = true;
+        return { status: 201, body: { id: "p1" } };
+      },
+      "POST /kitchen/orders/p1/release": () => {
+        waiting = false;
+        return { body: { order: {} } };
+      },
+    });
+    render(<BookOrder role="floor" go={() => {}} />);
+    fireEvent.change(await screen.findByLabelText(/^Table or name/), { target: { value: "Table 9" } });
+    // A time that has passed is refused before anything is sent.
+    fireEvent.change(screen.getByLabelText(/^Wanted at/), { target: { value: "00:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add Penne" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save for later" }));
+    expect(await screen.findByText("That time has already passed today.")).toBeTruthy();
+    expect(server.sent("/kitchen/orders").filter((c) => c.method === "POST")).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText(/^Wanted at/), { target: { value: "23:59" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save for later" }));
+    expect(await screen.findByText(/The order for Table 9 is saved for/)).toBeTruthy();
+    const body = server.sent("/kitchen/orders").find((c) => c.method === "POST")!.body as { readyAt: number };
+    expect(body.readyAt).toBe(later);
+    expect(await screen.findByText("Saved for later")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Send Table 9 to the kitchen now" }));
+    await waitFor(() => expect(screen.queryByText("Saved for later")).toBeNull());
+    expect(server.sent("/kitchen/orders/p1/release")).toHaveLength(1);
+  });
 });
