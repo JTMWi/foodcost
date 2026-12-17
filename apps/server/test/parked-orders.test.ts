@@ -69,60 +69,60 @@ describe("a parked order", () => {
     expect((await book("Past", Date.now() - HOUR)).status).toBe(400);
     expect((await book("Far", Date.now() + 25 * HOUR)).status).toBe(400);
     const now = await json(await book("Now"));
-    expect((await lists(ids.tv)).open).toContain(now.id);
+    expect((await lists(ids.tv!)).open).toContain(now.id);
   });
 
   it("waits for its time: upcoming on a display, not new, and it can't be accepted or done", async () => {
     const r = await book("Table 5", Date.now() + 2 * HOUR);
     expect(r.status).toBe(201);
     ids.late = (await json(r)).id;
-    const l = await lists(ids.tv);
-    expect(l.open).not.toContain(ids.late);
-    expect(l.upcoming).toEqual([ids.late]);
-    expect((await screen(`/tickets/${ids.late}/accept`, ids.tv, "POST")).status).toBe(400);
-    expect((await screen(`/tickets/${ids.late}/done`, ids.tv, "POST", {})).status).toBe(400);
+    const l = await lists(ids.tv!);
+    expect(l.open).not.toContain(ids.late!);
+    expect(l.upcoming).toEqual([ids.late!]);
+    expect((await screen(`/tickets/${ids.late!}/accept`, ids.tv!, "POST")).status).toBe(400);
+    expect((await screen(`/tickets/${ids.late!}/done`, ids.tv!, "POST", {})).status).toBe(400);
     const parked = await json(await both.call(`/orders/parked?siteId=${ids.site}`, both.owner));
-    expect(parked.orders.map((o: { id: string }) => o.id)).toEqual([ids.late]);
+    expect(parked.orders.map((o: { id: string }) => o.id)).toEqual([ids.late!]);
     expect(
       (await json(await both.call(`/orders/open?siteId=${ids.site}`, both.owner))).orders.map((o: { id: string }) => o.id),
-    ).not.toContain(ids.late);
+    ).not.toContain(ids.late!);
   });
 
   it("turns into a normal order by itself the longest minutes to plate before its time", async () => {
     // Wanted in 20 minutes, the dish takes 30: it is already time to start.
     const soon = await json(await book("Soon", Date.now() + 20 * 60_000));
-    const l = await lists(ids.tv);
+    const l = await lists(ids.tv!);
     expect(l.open).toContain(soon.id);
     expect(l.upcoming).not.toContain(soon.id);
   });
 
   it("is let go early by a cook from a display, and the person who booked it is told once", async () => {
-    expect((await screen(`/tickets/${ids.late}/release`, ids.tv, "POST")).status).toBe(200);
-    expect((await screen(`/tickets/${ids.late}/release`, ids.tv, "POST")).status).toBe(200);
-    const l = await lists(ids.tv);
-    expect(l.open).toContain(ids.late);
+    expect((await screen(`/tickets/${ids.late!}/release`, ids.tv!, "POST")).status).toBe(200);
+    expect((await screen(`/tickets/${ids.late!}/release`, ids.tv!, "POST")).status).toBe(200);
+    const l = await lists(ids.tv!);
+    expect(l.open).toContain(ids.late!);
     expect(l.upcoming).toEqual([]);
     const notices = (await json(await both.call(`/orders/notices?siteId=${ids.site}`, both.owner))).notices.filter(
       (n: { kind: string }) => n.kind === "released",
     );
     expect(notices.map((n: { label: string; dish: string }) => [n.label, n.dish])).toEqual([["Table 5", "Penne"]]);
-    expect((await screen(`/tickets/${ids.late}/accept`, ids.tv, "POST")).status).toBe(200);
+    expect((await screen(`/tickets/${ids.late!}/accept`, ids.tv!, "POST")).status).toBe(200);
   });
 
   it("can be sent now by the server who booked it (no notice for themselves), wait again until accepted, move and be taken off", async () => {
     const id = (await json(await book("Table 6", Date.now() + 3 * HOUR))).id as string;
     const r = await both.call(`/orders/${id}/release?siteId=${ids.site}`, both.owner, "POST");
     expect(r.status).toBe(200);
-    expect((await lists(ids.tv)).open).toContain(id);
+    expect((await lists(ids.tv!)).open).toContain(id);
     const back = await both.call(`/orders/${id}/park-again?siteId=${ids.site}`, both.owner, "POST");
     expect(back.status).toBe(200);
-    expect((await lists(ids.tv)).upcoming).toContain(id);
+    expect((await lists(ids.tv!)).upcoming).toContain(id);
     expect(
       (await both.call(`/orders/${id}/ready-at?siteId=${ids.site}`, both.owner, "PUT", { readyAt: Date.now() + 4 * HOUR })).status,
     ).toBe(200);
     expect((await both.call(`/orders/${id}/ready-at?siteId=${ids.site}`, both.owner, "PUT", { readyAt: "soon" })).status).toBe(400);
     expect((await both.call(`/orders/${id}?siteId=${ids.site}`, both.owner, "DELETE")).status).toBe(200);
-    const l = await lists(ids.tv);
+    const l = await lists(ids.tv!);
     expect([...l.open, ...l.upcoming]).not.toContain(id);
     // Nothing from the server's own release reached them as a notice.
     const mine = (await json(await both.call(`/orders/notices?siteId=${ids.site}`, both.owner))).notices.filter(
@@ -132,8 +132,8 @@ describe("a parked order", () => {
   });
 
   it("can't wait again once the kitchen accepted a dish", async () => {
-    // ids.late was released and accepted above.
-    expect((await both.call(`/orders/${ids.late}/park-again?siteId=${ids.site}`, both.owner, "POST")).status).toBe(400);
-    expect((await both.call(`/orders/${ids.late}?siteId=${ids.site}`, both.owner, "DELETE")).status).toBe(400);
+    // ids.late! was released and accepted above.
+    expect((await both.call(`/orders/${ids.late!}/park-again?siteId=${ids.site}`, both.owner, "POST")).status).toBe(400);
+    expect((await both.call(`/orders/${ids.late!}?siteId=${ids.site}`, both.owner, "DELETE")).status).toBe(400);
   });
 });
