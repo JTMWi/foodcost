@@ -1,0 +1,17 @@
+{
+  "designerBrief.title": "Conseils pour la conception du menu",
+  "designerBrief.intro": "Le design est affiché en plein écran sur une TV. Les prix, et si on le souhaite les noms des plats, ne font pas partie de l'image : le système de menu les écrit par-dessus, ils correspondent donc toujours à la caisse. Merci de faire le design ainsi.",
+  "designerBrief.shape": "Formats d'écran pris en charge : tous, comme 16:9, 9:16 (une TV à la verticale), 16:10, 4:3 et 21:9. Fais le design à la forme de l'écran : un design d'une autre forme est affiché en entier, avec une bande d'une couleur à côté.",
+  "designerBrief.size": "Taille : 1920 par 1080 pixels, ou 3840 par 2160 pour une TV 4K (à l'inverse pour une TV à la verticale).",
+  "designerBrief.file": "Fichier : PNG ou JPG jusqu'à 5 Mo, ou un PDF d'une page jusqu'à 20 Mo. Pas de fichiers Photoshop ou Illustrator.",
+  "designerBrief.empty": "Laisse de l'espace libre là où tu veux placer du texte ou des prix.",
+  "designerBrief.room": "Prévois pour chaque prix la place d'environ huit caractères, comme 123,50 €, et pour chaque nom de plat la place du nom le plus long du menu.",
+  "designerBrief.calm": "Garde le fond calme et uniforme là où va le texte : une couleur ou une texture douce, nettement plus claire ou plus sombre que le texte.",
+  "designerBrief.soldOut": "Un plat épuisé affiche les mots « Épuisé » à la place de son prix, un emplacement de prix doit donc aussi pouvoir contenir ces mots.",
+  "designerBrief.edges": "Garde le texte et les prix à au moins 5 % de chaque bord : certaines TV rognent un peu.",
+  "designerBrief.season": "Un nouveau design avec la même mise en page peut remplacer plus tard l'ancienne image, et chaque prix reste à sa place.",
+  "designerBrief.copy": "Copier les conseils",
+  "designerBrief.copied": "Copié. Colle-les dans un e-mail à ton designer.",
+  "designerBrief.notCopied": "La copie n'a pas fonctionné dans ce navigateur. Sélectionne le texte ci-dessus et copie-le à la main.",
+  "designerBrief.back": "Retour aux menus"
+}

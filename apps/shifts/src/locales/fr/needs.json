@@ -1,0 +1,12 @@
+{
+  "needs.roster": "Planning",
+  "needs.staffingNeeds": "Besoins en personnel",
+  "needs.loading": "Chargement…",
+  "needs.howManyPeople": "De combien de personnes ce site a-t-il besoin à chaque poste chaque jour de la semaine ? Laisse un jour vide quand il ne faut personne. Le planning marque les jours qui en ont moins.",
+  "needs.site": "Site",
+  "needs.addPositionsFirst": "Ajoute d'abord des postes : les besoins sont par poste.",
+  "needs.positionOnDay": "{{position}}, {{day}}",
+  "needs.save": "Enregistrer",
+  "needs.saved": "Enregistré. Le planning marque les jours où il manque du monde.",
+  "needs.back": "Retour au planning"
+}

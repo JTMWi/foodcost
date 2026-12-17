@@ -1,0 +1,4 @@
+{
+  "api.noConnectionToTheServerRight": "Pas de connexion au serveur pour le moment. Vérifie ton signal et réessaie.",
+  "api.somethingWentWrongTryAgain": "Quelque chose s'est mal passé. Réessaie."
+}

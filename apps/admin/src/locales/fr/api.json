@@ -1,0 +1,6 @@
+{
+  "api.canTReachTheServerCheck": "Impossible de joindre le serveur. Vérifie ta connexion et réessaie.",
+  "api.theServerGaveAnAnswerFoodcost": "Le serveur a donné une réponse que {{product}} ne sait pas lire. Réessaie dans un instant.",
+  "api.notDoneThisNeedsYourPassword": "Pas fait : il faut ton mot de passe.",
+  "api.somethingWentWrongTryAgain": "Quelque chose s'est mal passé. Réessaie."
+}

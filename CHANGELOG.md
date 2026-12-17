@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: French for Shifty and the back office
+
+- **French:** Shifty (roster, clock, people, checks) and the back office (team, roles, backups, screens, books, till) have French texts, drafted for review by native speakers.
+
 ## Next: French for the Stock app
 
 - **French:** the Stock app (counting, orders, plans, numbers) has French texts, drafted for review by native speakers.

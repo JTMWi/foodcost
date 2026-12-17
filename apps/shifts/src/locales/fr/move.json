@@ -1,0 +1,22 @@
+{
+  "move.shiftOf": "{{times}}, {{who}}",
+  "move.move": "Déplacer {{shift}}",
+  "move.movingAShift": "Déplacer un service",
+  "move.moving": "Déplacement de {{shift}}. Choisis « Déplacer ici » sur un jour, ou la personne qui le prend. Échap annule.",
+  "move.movingDay": "Déplacement de {{shift}}. Choisis un autre jour, ou la personne qui le prend. Échap annule.",
+  "move.movingDragged": "Déplacement de {{shift}}. Relâche sur un jour, ou sur la personne qui le prend.",
+  "move.moveHere": "Déplacer ici",
+  "move.moveToDay": "Déplacer au {{day}}",
+  "move.leaveItHere": "Le laisser ici",
+  "move.giveTo": "Donner à {{name}}",
+  "move.nobodyYet": "Personne pour l'instant (service ouvert)",
+  "move.cancelMove": "Annuler",
+  "move.movedToDay": "{{shift}} déplacé au {{day}}.",
+  "move.givenTo": "{{times}} le {{day}} est maintenant à {{name}}.",
+  "move.madeOpen": "{{shift}} est maintenant un service ouvert.",
+  "move.leftRepeat": "Il ne suit plus sa répétition.",
+  "move.moveBlocked": "Il ne peut pas être publié ainsi : {{message}}",
+  "move.moveWarned": "Attention : {{message}}",
+  "move.undoMove": "Annuler le déplacement",
+  "move.moveUndone": "Le service est revenu où il était."
+}
