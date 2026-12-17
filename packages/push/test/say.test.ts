@@ -20,9 +20,14 @@ describe("notifications in the person's language", () => {
     expect(sayText("nl", S("{{name}} said no to your shift of {{date}}.", { name: "Sam", date: "2026-12-16" }))).toContain("Sam zei nee");
     expect(dayIn("nl", "2026-12-16")).toMatch(/16/);
     expect(sayText("nl", S("A text nobody translated {{x}}", { x: 1 }))).toBe("A text nobody translated 1");
-    expect(sayText("fr", S("1 new shift"))).toBe("1 new shift");
+    expect(sayText("de", S("1 new shift"))).toBe("1 new shift");
   });
-  it("keeps the values of the English text in every Dutch text", () => {
-    for (const [key, text] of Object.entries(pushTexts("nl"))) expect(holes(text), key).toBe(holes(key));
+  it("writes French", () => {
+    expect(sayText("fr", S("{{name}} said no to your shift of {{date}}.", { name: "Sam", date: "2026-12-16" }))).toContain("Sam a dit non");
+    expect(sayText("fr", S("A text nobody translated {{x}}", { x: 1 }))).toBe("A text nobody translated 1");
+  });
+  it("keeps the values of the English text in every Dutch and French text", () => {
+    for (const language of ["nl", "fr"])
+      for (const [key, text] of Object.entries(pushTexts(language))) expect(holes(text), `${language}: ${key}`).toBe(holes(key));
   });
 });

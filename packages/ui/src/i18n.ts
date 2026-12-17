@@ -66,6 +66,7 @@ export interface Say {
 /** The messages the server sends, in other languages: fetched only with that language, never in English. */
 const SERVER: Record<string, () => Promise<{ default: Catalogue }>> = {
   nl: () => import("./server-texts/nl.json"),
+  fr: () => import("./server-texts/fr.json"),
 };
 
 /**

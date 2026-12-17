@@ -1,4 +1,5 @@
 import { type CompanyScope } from "@foodcost/db";
+import { FR } from "./texts-fr.ts";
 import { NL } from "./texts-nl.ts";
 
 /*
@@ -15,7 +16,7 @@ export interface Said {
 /** A message: `S("{{count}} new shifts", { count: 2 })`. */
 export const S = (key: string, values?: Record<string, SayValue>): Said => (values ? { key, values } : { key });
 
-const CATALOGUES: Record<string, Record<string, string> | undefined> = { nl: NL };
+const CATALOGUES: Record<string, Record<string, string> | undefined> = { nl: NL, fr: FR };
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const ISO_DAY = /^\d{4}-\d\d-\d\d$/;
