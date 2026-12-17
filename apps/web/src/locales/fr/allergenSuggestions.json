@@ -1,0 +1,15 @@
+{
+  "allergenSuggestions.couldNotAsk": "Impossible de demander des infos sur {{code}} : {{error}}",
+  "allergenSuggestions.fromOpenFoodFacts": "Depuis Open Food Facts (openfoodfacts.org). Une simple suggestion : elle est enregistrée quand tu enregistres cet ingrédient.",
+  "allergenSuggestions.listsThere": "Liste : {{contains}}.",
+  "allergenSuggestions.lookAgain": "Chercher à nouveau",
+  "allergenSuggestions.lookUpAllergens": "Chercher les allergènes par code-barres",
+  "allergenSuggestions.lookingUp": "Recherche…",
+  "allergenSuggestions.noBarcodeToLookUp": "Cet ingrédient n'a pas encore de code-barres de produit. Associe-en un d'abord, puis cherche à nouveau.",
+  "allergenSuggestions.notFoundThere": "Open Food Facts ne connaît pas ce code-barres.",
+  "allergenSuggestions.nothingElse": "aucun allergène",
+  "allergenSuggestions.nothingListedThere": "Aucun allergène n'y est indiqué. Cela ne veut pas dire qu'il n'en contient pas : l'info n'a peut-être pas été saisie. Vérifie l'emballage.",
+  "allergenSuggestions.oldAnswer": "Open Food Facts n'a pas pu être joint. Voici la réponse du {{day}}.",
+  "allergenSuggestions.tracesThere": "Peut contenir : {{list}}.",
+  "allergenSuggestions.useThisList": "Utiliser cette liste"
+}

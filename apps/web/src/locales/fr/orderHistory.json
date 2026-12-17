@@ -1,0 +1,19 @@
+{
+  "orderHistory.kicker": "Stock",
+  "orderHistory.title": "Historique des commandes",
+  "orderHistory.intro": "Ce qui a été vendu ces 12 dernières heures, du plus récent au plus ancien. Quand un client renvoie un plat, marque-le : il est enregistré comme jeté avec la raison « Renvoyé par un client », et l'écran de la cuisine l'affiche aussi.",
+  "orderHistory.none": "Rien n'a été vendu ces 12 dernières heures.",
+  "orderHistory.line": "{{qty}} × {{name}}",
+  "orderHistory.when": "{{time}}, {{who}}",
+  "orderHistory.someone": "quelqu'un",
+  "orderHistory.sentBack_one": "{{count}} renvoyé par un client",
+  "orderHistory.sentBack_other": "{{count}} renvoyés par un client",
+  "orderHistory.markSentBack": "Renvoyé par un client",
+  "orderHistory.markNamed": "Marquer un {{name}} comme renvoyé par un client",
+  "orderHistory.confirm": "Oui, un a été renvoyé",
+  "orderHistory.cancel": "Non",
+  "orderHistory.allBack": "Tous renvoyés",
+  "orderHistory.done": "Marqué comme renvoyé par un client.",
+  "orderHistory.back": "Retour au stock",
+  "orderHistory.bookAnOrder": "Enregistrer une commande"
+}

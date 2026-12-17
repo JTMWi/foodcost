@@ -1,0 +1,14 @@
+{
+  "app.recipes": "Recettes",
+  "app.admin": "Admin",
+  "app.prices": "Prix",
+  "app.menu": "Menu",
+  "app.stock": "Stock",
+  "app.you": "Toi",
+  "app.loading": "Chargement…",
+  "app.somethingWentWrong": "Quelque chose s'est mal passé.",
+  "app.recipes2": "recettes",
+  "app.shifts": "Services",
+  "app.home": "Accueil",
+  "app.orders": "Commandes"
+}

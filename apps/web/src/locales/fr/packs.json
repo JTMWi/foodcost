@@ -1,0 +1,16 @@
+{
+  "packs.title": "Autres tailles d'emballage",
+  "packs.intro": "Si le fournisseur vend aussi ceci dans d'autres tailles, ajoute-les. Quand tu commandes, l'appli choisit les emballages qui couvrent ton besoin avec le moins de surplus, et le moins d'emballages à égalité.",
+  "packs.none": "Pas d'autres tailles. Les commandes utilisent l'emballage ci-dessus.",
+  "packs.remove": "Retirer",
+  "packs.removePack": "Retirer l'emballage de {{size}}",
+  "packs.firstPack": "Premier emballage : {{size}}",
+  "packs.size": "Contenu de l'emballage",
+  "packs.unit": "Unité",
+  "packs.price": "Prix de cet emballage (facultatif)",
+  "packs.add": "Ajouter cette taille",
+  "packs.adding": "Ajout…",
+  "packs.enterSize": "Indique le contenu de l'emballage, par exemple 5.",
+  "packs.enterPrice": "Indique un prix comme 12,50.",
+  "packs.wentWrong": "Quelque chose s'est mal passé."
+}

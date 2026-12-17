@@ -1,0 +1,17 @@
+{
+  "reset.typeANewPassword": "Tape un nouveau mot de passe.",
+  "reset.atLeast12Characters": "Utilise au moins 12 caractères. Tu en as {{value}} pour l'instant.",
+  "reset.thePasswordsDifferType": "Les deux mots de passe sont différents. Tape deux fois le même.",
+  "reset.tooManyTriesWaitAMinute": "Trop d'essais. Attends une minute, puis réessaie.",
+  "reset.thisLinkHasBeenUsedOr": "Ce lien a déjà été utilisé ou a expiré. Demande-en un nouveau.",
+  "reset.somethingWentWrongTryAgain": "Quelque chose s'est mal passé. Réessaie.",
+  "reset.passwordChanged": "Mot de passe changé",
+  "reset.chooseANewPassword": "Choisis un nouveau mot de passe",
+  "reset.signInWithTheNewPassword": "Connecte-toi avec ton nouveau mot de passe. Partout où tu étais connecté avant, tu es déconnecté.",
+  "reset.goToSignIn": "Aller à la connexion",
+  "reset.newPassword": "Nouveau mot de passe",
+  "reset.atLeast12CharactersAFew": "Au moins 12 caractères. Quelques mots au hasard font l'affaire.",
+  "reset.newPasswordAgain": "Nouveau mot de passe, encore une fois",
+  "reset.oneMoment": "Un instant…",
+  "reset.saveNewPassword": "Enregistrer le nouveau mot de passe"
+}
