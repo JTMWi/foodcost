@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Dutch for the back office
+
+- **Dutch:** the back office (team, roles, backups, books, screens, menus, server settings and the rest) has Dutch texts, drafted for review by native speakers. The server messages, Shifty, the phone app and the other apps already have theirs.
+
 ## Next: Dutch for Shifty
 
 - **Dutch:** Shifty (roster, My shifts, clock, checks, tasks, papers) has Dutch texts, drafted for review by native speakers.

@@ -1,0 +1,15 @@
+{
+  "bookWages.failed": "Dat lukte niet. Probeer het opnieuw.",
+  "bookWages.title": "Lonen van je sociaal secretariaat",
+  "bookWages.hint": "Vraag het secretariaat om zijn boekhoudbestand (het loondagboek) als CSV met een kolom voor de rekening en kolommen voor debet en credit. Foodcost berekent geen lonen: het bewaart het bestand als één conceptboeking in Diversen. Bekijk ze onder Boekingen en boek ze dan.",
+  "bookWages.file": "Loondagboekbestand",
+  "bookWages.date": "Datum van de lonen",
+  "bookWages.dateHint": "Laat leeg om de laatste datum in het bestand te gebruiken, meestal de laatste dag van de loonperiode.",
+  "bookWages.read": "Het bestand lezen",
+  "bookWages.reading": "Lezen…",
+  "bookWages.pickFile": "Kies eerst een bestand.",
+  "bookWages.saved": "Bewaard als conceptboeking van {{date}}. Boek ze vanuit Boekingen als ze er goed uitziet.",
+  "bookWages.debit": "Debet",
+  "bookWages.credit": "Credit",
+  "bookWages.skippedRow": "Rij {{row}} werd weggelaten: {{reason}}"
+}

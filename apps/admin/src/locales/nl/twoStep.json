@@ -1,0 +1,17 @@
+{
+  "twoStep.backOffice": "Back office",
+  "twoStep.title": "Tweestapsaanmelding",
+  "twoStep.intro": "Met tweestapsaanmelding meldt een persoon zich aan met zijn wachtwoord en een code uit een app op zijn telefoon. Je kunt ze vragen van iedereen die de back office binnengaat.",
+  "twoStep.ask": "Tweestapsaanmelding vragen om de back office binnen te gaan",
+  "twoStep.on": "Aan",
+  "twoStep.off": "Uit",
+  "twoStep.hint": "Zolang dit aanstaat kan iemand zonder tweestapsaanmelding de back office niet openen tot hij ze voor zichzelf aanzet. De apps voor de keuken en het rooster blijven voor hen open.",
+  "twoStep.youFirst": "Je hebt zelf geen tweestapsaanmelding. Zet ze eerst aan voor je eigen account: je kunt dit alleen aanzetten als je achteraf nog binnen kunt.",
+  "twoStep.turnOnMine": "Mijn tweestapsaanmelding aanzetten",
+  "twoStep.savedOn": "Bewaard. De back office vraagt nu tweestapsaanmelding.",
+  "twoStep.savedOff": "Bewaard. De back office vraagt geen tweestapsaanmelding meer.",
+  "twoStep.keptOut": "Wie nu niet binnen kan",
+  "twoStep.wouldBeKeptOut": "Wie niet binnen zou kunnen als je dit aanzet",
+  "twoStep.everyoneHasIt": "Niemand: iedereen die de back office mag binnengaan heeft tweestapsaanmelding.",
+  "twoStep.withoutHint": "Deze mensen mogen de back office binnengaan en hebben geen tweestapsaanmelding. Elk zet ze voor zichzelf aan, onder Tweestapsaanmelding op het laatste tabblad van de app."
+}
