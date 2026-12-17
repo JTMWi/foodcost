@@ -94,8 +94,7 @@
   "serverSettings.testedOk": "The connection works: the mail host answered and took the sign-in. No mail was sent.",
   "serverSettings.testedSent": "The connection works, and a test mail is on its way to {{to}}. Look for it in the inbox, and in the spam folder.",
   "serverSettings.testedFailed": "The test failed. {{reason}}",
-  "serverSettings.testNeedsHost": "Save a mail host and a sender address first, then test.",
-  "serverSettings.testNeedsSave": "Save first: the test tries the saved settings.",
+  "serverSettings.testNeedsHost": "Fill in a mail host and a sender address first, then test.",
   "serverSettings.testHint": "The test tries the saved settings, also before a restart. It asks for your password first.",
   "serverSettings.testConnection": "Test connection",
   "serverSettings.sendTestMail": "Send me a test mail",
@@ -116,5 +115,11 @@
   "serverSettings.offExtractBuilding": "Being built now. This takes a while.",
   "serverSettings.offExtractNotBuilt": "Not built yet. It starts a couple of minutes after the server starts.",
   "serverSettings.offExtractFailed": "The last try failed: {reason} The copy in use stays, and it is tried again within hours.",
-  "serverSettings.offExtractCredit": "Product data from Open Food Facts contributors, under the Open Database Licence (ODbL). Allergen lists from it are only suggestions."
+  "serverSettings.offExtractCredit": "Product data from Open Food Facts contributors, under the Open Database Licence (ODbL). Allergen lists from it are only suggestions.",
+  "serverSettings.testTypedHint": "The test tries what is typed above, saved or not, and saves nothing. It asks for your password first.",
+  "serverSettings.mailSelfSigned": "Accept a self-signed mail certificate",
+  "serverSettings.selfSignedNo": "No, the mail host's certificate must check out (the default)",
+  "serverSettings.selfSignedYes": "Yes, accept a certificate the host signed itself",
+  "serverSettings.selfSignedHint": "Only for a mail host of your own that has no certificate from a known authority.",
+  "serverSettings.selfSignedOnHint": "The connection stays encrypted, but this server no longer checks that the mail host is the one you meant, so someone on the network could pose as it and read the mail. Use it only on a closed network."
 }

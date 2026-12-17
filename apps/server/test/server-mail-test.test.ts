@@ -202,6 +202,40 @@ describe("server settings, mail", () => {
     expect((await listSecurityEvents(db, companyId, {})).filter((e) => e.kind === "mail.test_failed")).toHaveLength(4);
   });
 
+  it("tries what is typed before it is saved, saves nothing, and takes no setting outside the mail ones", async () => {
+    // Saved: no encryption, which this host refuses. Typed: STARTTLS, which it takes.
+    expect(readSettingsFile(file).SMTP_SECURITY).toBe("none");
+    const before = JSON.stringify(readSettingsFile(file));
+    const typed = await call("/server-settings/mail-test", "POST", { values: { SMTP_SECURITY: "starttls" } });
+    expect(typed.status).toBe(200);
+    expect((await mailOf(typed)).lastCheck).toMatchObject({ ok: true, security: "starttls", port: strict.port });
+    expect(JSON.stringify(readSettingsFile(file))).toBe(before);
+    // The saved settings are still tried when nothing is typed.
+    expect((await mailOf(await call("/server-settings/mail-test", "POST", {}))).lastCheck).toMatchObject({ ok: false });
+    // A typed mail password goes only into the try: a wrong one fails, and is not kept.
+    // (This server's .env sets the password, so a typed one is refused like a save.)
+    const pw = await call("/server-settings/mail-test", "POST", { mailPassword: "typed" });
+    expect(pw.status).toBe(400);
+    expect(((await pw.json()) as { field: string }).field).toBe("SMTP_PASSWORD");
+    // A value that would be refused on save is refused here, with its field; another setting is not for this test.
+    const bad = await call("/server-settings/mail-test", "POST", { values: { SMTP_SECURITY: "ssl" } });
+    expect(bad.status).toBe(400);
+    expect(((await bad.json()) as { field: string }).field).toBe("SMTP_SECURITY");
+    const other = await call("/server-settings/mail-test", "POST", { values: { BACKUP_TIME: "03:00" } });
+    expect(other.status).toBe(400);
+    expect(((await other.json()) as { field: string }).field).toBe("BACKUP_TIME");
+  });
+
+  it("takes the choice to accept a self-signed certificate, and only true or false", async () => {
+    expect((await save({ SMTP_SELF_SIGNED: "maybe" })).status).toBe(400);
+    const res = await save({ SMTP_SELF_SIGNED: "true" });
+    expect(res.status).toBe(200);
+    expect(readSettingsFile(file).SMTP_SELF_SIGNED).toBe("true");
+    expect(mergeSettings({}, readSettingsFile(file)).values.SMTP_SELF_SIGNED).toBe("true");
+    await save({ SMTP_SELF_SIGNED: "" });
+    expect(readSettingsFile(file).SMTP_SELF_SIGNED).toBeUndefined();
+  });
+
   it("leaves a mail password the server's own .env sets to that .env", async () => {
     const res = await call("/server-settings", "PUT", { mailPassword: "another" });
     expect(res.status).toBe(400);

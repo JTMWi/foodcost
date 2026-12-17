@@ -7,6 +7,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - **Mail:** roster mails (new, changed or removed shifts, days off, swaps) are written in the language the person chose under You, Language, as the push notifications already are. A person who chose nothing gets English.
 
+## Next: mail settings, self-signed certificate and test before saving
+
+- **Self-signed certificate:** a new choice under Server settings, Mail ("Accept a self-signed mail certificate", `SMTP_SELF_SIGNED`), off to start. On, a mail host with a certificate it signed itself, or from an authority this server does not know, is accepted; the connection stays encrypted but the host is no longer proven to be the one meant, and the screen says so. A refused certificate now points to this choice.
+- **Test before saving:** the connection test and the test mail on Server settings now try what is typed on the screen, saved or not, and save nothing. They still ask for your password first.
+
 ## Next: two safety gaps closed
 
 - **Updates:** when the sign-in library has its own tables to change (new table or column) and accounts exist, a copy of the SQLite database is kept first, as the app's own update steps already did (`foodcost-before-upgrade-*.db`); a copy that can't be written stops the start unless `UPGRADE_WITHOUT_COPY=1`.

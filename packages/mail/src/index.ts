@@ -13,6 +13,11 @@ export interface MailConfig {
   password: string | null;
   /** The sender address, "Name <address>" or just the address. */
   from: string;
+  /**
+   * Accept a certificate the host signed itself (or one from an authority this server does not know). The connection
+   * stays encrypted but the host is no longer proven to be the one meant. Off unless an owner switches it on.
+   */
+  selfSigned?: boolean;
 }
 export interface Mail {
   to: string;
@@ -65,7 +70,18 @@ export function mailConfigOf(env: Record<string, string | undefined>): MailConfi
   if (!isAddress(nameOf(from))) throw new Error("SMTP_FROM must be an address such as noreply@example.com, or Name <noreply@example.com>.");
   if (/[\r\n]/.test(from)) throw new Error("SMTP_FROM must be on one line.");
   const user = env.SMTP_USER?.trim() || null;
-  return { host, port, security, user, password: user ? (env.SMTP_PASSWORD ?? "") : null, from };
+  const selfSignedText = env.SMTP_SELF_SIGNED?.trim().toLowerCase() ?? "";
+  if (selfSignedText && selfSignedText !== "true" && selfSignedText !== "false")
+    throw new Error('SMTP_SELF_SIGNED must be "true" or "false" (or empty).');
+  return {
+    host,
+    port,
+    security,
+    user,
+    password: user ? (env.SMTP_PASSWORD ?? "") : null,
+    from,
+    ...(selfSignedText === "true" ? { selfSigned: true } : {}),
+  };
 }
 
 /** One line only: a line break in a subject or address is how a mail gets extra headers. */
@@ -89,7 +105,9 @@ function transportOf(config: MailConfig, extras: MailExtras) {
     // Not chosen ("auto") takes a host that offers no encryption, but never with a password: that would send it readable.
     requireTLS: config.security === "starttls" || (config.security === "auto" && Boolean(config.user)),
     ignoreTLS: config.security === "none",
-    ...(extras.ca ? { tls: { ca: extras.ca } } : {}),
+    ...(extras.ca || config.selfSigned
+      ? { tls: { ...(extras.ca ? { ca: extras.ca } : {}), ...(config.selfSigned ? { rejectUnauthorized: false } : {}) } }
+      : {}),
     ...(config.user ? { auth: { user: config.user, pass: config.password ?? "" } } : {}),
     connectionTimeout: 15_000,
     greetingTimeout: 15_000,
@@ -138,11 +156,12 @@ export interface MailProblem {
 }
 
 /* The mail library keeps Node's sentence and drops its code, so both are looked for. */
-const CERTIFICATE: [RegExp, string][] = [
-  [/DEPTH_ZERO_SELF_SIGNED_CERT|self[- ]signed certificate(?! in)/i, "it signed its certificate itself"],
+const CERTIFICATE: [RegExp, string, boolean?][] = [
+  [/DEPTH_ZERO_SELF_SIGNED_CERT|self[- ]signed certificate(?! in)/i, "it signed its certificate itself", true],
   [
     /SELF_SIGNED_CERT_IN_CHAIN|UNABLE_TO_VERIFY_LEAF_SIGNATURE|UNABLE_TO_GET_ISSUER_CERT|self[- ]signed certificate in|unable to verify the first|unable to get (local )?issuer/i,
     "its certificate comes from an authority this server does not know",
+    true,
   ],
   [/CERT_HAS_EXPIRED|certificate has expired/i, "its certificate has expired"],
   [/CERT_NOT_YET_VALID|certificate is not yet valid/i, "its certificate is not valid yet (check this server's clock)"],
@@ -170,7 +189,7 @@ export function explainMailError(error: unknown, config: Pick<MailConfig, "host"
 
   const certificate = CERTIFICATE.find(([sign]) => sign.test(all));
   if (certificate || is(/certificate/i))
-    reason = `The mail host's certificate was not accepted: ${certificate ? certificate[1] : "it could not be checked"}. Mail is only sent to a host whose certificate checks out.`;
+    reason = `The mail host's certificate was not accepted: ${certificate ? certificate[1] : "it could not be checked"}. Mail is only sent to a host whose certificate checks out.${certificate && certificate[2] ? ` If this is your own mail server and you trust it, switch on "Accept a self-signed certificate" under Server settings, Mail.` : ""}`;
   else if (is(/wrong version number|packet length too long|unknown protocol|ERR_SSL/i))
     reason =
       config.security === "tls"

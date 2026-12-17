@@ -153,7 +153,7 @@ describe("server settings", () => {
     ...over,
   });
   const mailSettings = (over: Record<string, string | null> = {}) =>
-    (["SMTP_HOST", "SMTP_PORT", "SMTP_SECURE", "SMTP_SECURITY", "SMTP_USER", "SMTP_FROM"] as const).map((name) =>
+    (["SMTP_HOST", "SMTP_PORT", "SMTP_SECURE", "SMTP_SECURITY", "SMTP_SELF_SIGNED", "SMTP_USER", "SMTP_FROM"] as const).map((name) =>
       s(name, over[name] ?? null, over[name] ? "file" : "default"),
     );
 
@@ -178,8 +178,8 @@ describe("server settings", () => {
     expect(screen.getByText(/a mail host that can't do that is refused/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Mail host (SMTP)"), { target: { value: "smtp.example.com" } });
     fireEvent.change(screen.getByLabelText("Mail sender address"), { target: { value: "noreply@example.com" } });
-    // Not saved yet: nothing to test.
-    expect((screen.getByRole("button", { name: "Test connection" }) as HTMLButtonElement).disabled).toBe(true);
+    // Typed and not saved yet: it can be tested before saving.
+    expect((screen.getByRole("button", { name: "Test connection" }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(server.calls.find((c) => c.method === "PUT")?.body).toEqual({
@@ -222,8 +222,9 @@ describe("server settings", () => {
     const test = screen.getByRole("button", { name: "Test connection" }) as HTMLButtonElement;
     expect(test.disabled).toBe(false);
     fireEvent.change(screen.getByLabelText("Mail port"), { target: { value: "465" } });
-    expect(test.disabled).toBe(true);
-    expect(screen.getByText("Save first: the test tries the saved settings.")).toBeTruthy();
+    // A typed change is tried as it is, and says so.
+    expect(test.disabled).toBe(false);
+    expect(screen.getByText(/The test tries what is typed above, saved or not, and saves nothing/)).toBeTruthy();
   });
 
   it("tests the connection and says why it failed, then sends a test mail", async () => {
@@ -276,6 +277,27 @@ describe("server settings", () => {
     );
   });
 
+  it("tests what is typed before it is saved, and sends nothing but the typed mail fields", async () => {
+    const settings = mailSettings({ SMTP_HOST: "smtp.example.com", SMTP_SECURITY: "starttls", SMTP_FROM: "noreply@example.com" });
+    const server = fakeServer({
+      "GET /kitchen/server-settings": { body: answer({ settings, mail: mailStatus({ now: host, saved: host }) }) },
+      "POST /kitchen/server-settings/mail-test": { body: answer({ settings, mail: mailStatus({ now: host, saved: host }) }) },
+    });
+    render(<ServerSettingsScreen go={vi.fn()} />);
+    const port = await screen.findByLabelText("Mail port");
+    fireEvent.change(port, { target: { value: "465" } });
+    fireEvent.change(screen.getByLabelText("Accept a self-signed mail certificate"), { target: { value: "true" } });
+    expect(screen.getByText(/no longer checks that the mail host is the one you meant/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    await waitFor(() => expect(server.sent("/kitchen/server-settings/mail-test")).toHaveLength(1));
+    expect(server.sent("/kitchen/server-settings/mail-test")[0]!.body).toEqual({
+      send: false,
+      values: { SMTP_PORT: "465", SMTP_SELF_SIGNED: "true" },
+    });
+    // Nothing was saved by testing.
+    expect(server.calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
   it("warns when the saved mail settings leave mail off", async () => {
     fakeServer({
       "GET /kitchen/server-settings": {
@@ -315,8 +337,8 @@ describe("server settings", () => {
     expect(screen.queryByText(/^SMTP_PASSWORD, /)).toBeNull();
     expect(screen.queryByRole("button", { name: "Remove the saved mail password" })).toBeNull();
     fireEvent.change(field, { target: { value: "host secret 9" } });
-    // Typed and not saved: the test would still try without it.
-    expect(screen.getByText("Save first: the test tries the saved settings.")).toBeTruthy();
+    // Typed and not saved: the test tries it too.
+    expect(screen.getByText(/The test tries what is typed above, saved or not, and saves nothing/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByText(/A password is saved\. It is never shown/);
     expect(server.calls.find((c) => c.method === "PUT")?.body).toEqual({ values: {}, mailPassword: "host secret 9" });

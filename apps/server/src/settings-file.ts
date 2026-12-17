@@ -211,6 +211,15 @@ export const CHANGEABLE: SettingRule[] = [
     },
   },
   {
+    // Off unless an owner switches it on: the connection stays encrypted but the host is not proven to be the one meant.
+    name: "SMTP_SELF_SIGNED",
+    clean(raw) {
+      const value = raw.toLowerCase();
+      if (value !== "" && value !== "true" && value !== "false") throw new Error('Choose "true" or "false".');
+      return value;
+    },
+  },
+  {
     name: "SMTP_USER",
     clean(raw) {
       if (raw.length > 200) throw new Error("Keep the mail user name to 200 characters.");
