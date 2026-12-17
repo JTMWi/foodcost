@@ -1,0 +1,13 @@
+{
+  "app.somethingWentWrong": "Quelque chose s'est mal passé.",
+  "app.loading": "Chargement…",
+  "app.inventory": "Stock",
+  "app.signInToFoodcostFirstInventory": "Connecte-toi d'abord à {{product}}. Stock utilise le même compte.",
+  "app.chooseOrSetUpYourBusiness": "Tu ne fais pas encore partie d'une entreprise ici. Ouvre {{product}} pour voir quoi faire.",
+  "app.openFoodcost": "Ouvrir {{product}}",
+  "app.inventoryIsTurnedOffForThis": "Stock est désactivé pour cette entreprise. Un propriétaire ou un admin peut l'activer dans {{product}}, dans le back office, sous Applis.",
+  "app.kindOfItems": "Type d'articles",
+  "app.everything": "Tout",
+  "app.stockFood": "Nourriture",
+  "app.inventoryNonFood": "Non alimentaire"
+}
