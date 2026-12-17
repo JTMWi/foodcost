@@ -1,0 +1,22 @@
+{
+  "move.shiftOf": "{{times}}, {{who}}",
+  "move.move": "{{shift}} verplaatsen",
+  "move.movingAShift": "Een shift verplaatsen",
+  "move.moving": "{{shift}} wordt verplaatst. Kies \"Hierheen verplaatsen\" op een dag, of de persoon die ze overneemt. Escape annuleert.",
+  "move.movingDay": "{{shift}} wordt verplaatst. Kies een andere dag, of de persoon die ze overneemt. Escape annuleert.",
+  "move.movingDragged": "{{shift}} wordt verplaatst. Laat los op een dag, of op de persoon die ze overneemt.",
+  "move.moveHere": "Hierheen verplaatsen",
+  "move.moveToDay": "Naar {{day}} verplaatsen",
+  "move.leaveItHere": "Laat ze hier",
+  "move.giveTo": "Aan {{name}} geven",
+  "move.nobodyYet": "Nog niemand (open shift)",
+  "move.cancelMove": "Annuleren",
+  "move.movedToDay": "{{shift}} verplaatst naar {{day}}.",
+  "move.givenTo": "{{times}} op {{day}} is nu van {{name}}.",
+  "move.madeOpen": "{{shift}} is nu een open shift.",
+  "move.leftRepeat": "Ze volgt haar herhaling niet meer.",
+  "move.moveBlocked": "Zo kan ze niet gepubliceerd worden: {{message}}",
+  "move.moveWarned": "Let op: {{message}}",
+  "move.undoMove": "De verplaatsing ongedaan maken",
+  "move.moveUndone": "De shift staat weer waar hij stond."
+}

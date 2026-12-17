@@ -1,0 +1,23 @@
+{
+  "pin.title": "Pincode voor de clock-in-tablet",
+  "pin.none": "Je hebt nog geen pincode. Kies er een om te clocken op de gedeelde tablet: je tikt op je naam en typt hem dan.",
+  "pin.has": "Je hebt een pincode. Hij wordt nooit meer getoond; kies een nieuwe om hem te veranderen.",
+  "pin.rules": "4 tot 6 cijfers. Niet 1234 of steeds hetzelfde cijfer. Gebruik een pincode die je nergens anders gebruikt. Waar een tablet zonder verbinding werkt, zijn 6 cijfers nodig.",
+  "pin.new": "Nieuwe pincode",
+  "pin.again": "Nieuwe pincode nog eens",
+  "pin.differ": "De twee pincodes zijn niet hetzelfde.",
+  "pin.save": "De pincode bewaren",
+  "pin.cancel": "Annuleren",
+  "pin.saved": "Je pincode is bewaard.",
+  "pin.choose": "Een pincode kiezen",
+  "pin.change": "Een nieuwe pincode kiezen",
+  "pin.managerTitle": "Clock-in-pincode",
+  "pin.managerNone": "Nog geen pincode. Niemand kan een pincode lezen; hij kan alleen gewist of vervangen worden.",
+  "pin.managerHas": "Heeft een pincode. Niemand kan hem lezen. Wis hem als hij vergeten is of aan iemand anders bekend is.",
+  "pin.managerOneTime": "Heeft een eenmalige pincode die aan de tablet gewijzigd moet worden.",
+  "pin.clear": "De pincode wissen",
+  "pin.cleared": "De pincode is gewist. Ze kiezen een nieuwe onder Mijn shifts.",
+  "pin.giveOneTime": "Een eenmalige pincode geven",
+  "pin.oneTimeIs": "Eenmalige pincode: {{pin}}. Zeg het de persoon nu; hij wordt niet meer getoond. Die moet hem bij het eerste gebruik veranderen.",
+  "pin.ownsTheirs": "Deze persoon heeft een login en kiest zijn eigen pincode onder Mijn shifts."
+}

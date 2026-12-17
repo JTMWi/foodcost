@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Dutch for Shifty
+
+- **Dutch:** Shifty (roster, My shifts, clock, checks, tasks, papers) has Dutch texts, drafted for review by native speakers.
+
 ## Next: Dutch screens for the phone app, Stock and the store screens
 
 - **Dutch:** the phone app, the Stock app, the store screens (TVs and kiosks) and the shared words now have Dutch texts, drafted for review by native speakers. Pick Dutch under You, Language. Shifty and the back office follow.
