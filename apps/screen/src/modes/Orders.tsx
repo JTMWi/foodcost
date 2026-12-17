@@ -40,10 +40,14 @@ export interface Ticket {
   label: string;
   note: string | null;
   at: number;
+  /** For an order that was parked: when it is wanted. */
+  readyAt?: number | null;
   lines: TicketLine[];
 }
 interface Answer {
   orders: Ticket[];
+  /** Orders booked for later that wait for their time: not to accept or finish, but to see and to start early. */
+  upcoming?: Ticket[];
   stations: string[];
   /** The server's clock when it answered: the timers count on it, not on the screen's own clock. */
   now?: number;
@@ -486,6 +490,41 @@ function Tickets({ look }: { look: OrderLook }) {
           );
         })}
       </div>
+      {data?.upcoming?.length ? (
+        <>
+          <h2>{t("tickets.upcoming")}</h2>
+          <p className="sc-small">{t("tickets.upcomingHint")}</p>
+          <div className="sc-tickets">
+            {data.upcoming.map((o) => (
+              <article key={o.id} className="sc-ticket sc-ticket--parked">
+                <h3>{o.label}</h3>
+                <p className="sc-small">{t("tickets.wantedAt", { time: o.readyAt ? time(o.readyAt) : "" })}</p>
+                {o.note ? <p>{o.note}</p> : null}
+                <ul className="sc-list sc-list--tight">
+                  {o.lines
+                    .filter((l) => l.own)
+                    .map((l) => (
+                      <li key={l.id}>
+                        <strong>{t("tickets.line", { qty: l.qty, name: l.name })}</strong>
+                        {l.addons?.length ? <span> · {t("tickets.with", { addons: l.addons.map((a) => a.name).join(", ") })}</span> : null}
+                        {l.note ? <span> · {l.note}</span> : null}
+                      </li>
+                    ))}
+                </ul>
+                <button
+                  type="button"
+                  className="sc-button"
+                  disabled={busy}
+                  aria-label={t("tickets.startNowNamed", { label: o.label })}
+                  onClick={() => void send(`/tickets/${o.id}/release`)}
+                >
+                  {t("tickets.startNow")}
+                </button>
+              </article>
+            ))}
+          </div>
+        </>
+      ) : null}
     </section>
   );
 }

@@ -73,5 +73,10 @@
   "tickets.servedFailed": "The serving instructions could not be fetched. Tap the dish again.",
   "tickets.servedNone": "This dish has no serving instructions any more.",
   "tickets.servedPicture": "Picture {{n}} of how {{name}} is served",
-  "tickets.servedClose": "Close"
+  "tickets.servedClose": "Close",
+  "tickets.upcoming": "Coming up",
+  "tickets.upcomingHint": "Booked for later. They show up with the other orders a little before their time. Start one now to prepare it earlier.",
+  "tickets.wantedAt": "wanted at {{time}}",
+  "tickets.startNow": "Start now",
+  "tickets.startNowNamed": "Start the order for {{label}} now"
 }

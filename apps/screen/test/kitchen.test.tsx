@@ -617,4 +617,34 @@ describe("a prep display", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByText("Slice against the grain.")).toBeNull();
   });
+
+  it("lists orders booked for later apart from the orders to make, and starts one early with a tap", async () => {
+    let released = false;
+    const parked = { ...ticket("p1", "Table 9", "Tagliatelle"), readyAt: Date.now() + 3_600_000 };
+    const server = fakeServer({
+      "GET /config": config({ shows: "orders" }),
+      "GET /tickets": () => ({
+        body: {
+          orders: released ? [ticket("p1", "Table 9", "Tagliatelle")] : [ticket("o1", "Table 4", "Penne")],
+          upcoming: released ? [] : [parked],
+          stations: [],
+          courses: [],
+          now: Date.now(),
+        },
+      }),
+      "POST /tickets/p1/release": () => {
+        released = true;
+        return { body: { ok: true } };
+      },
+    });
+    render(<App />);
+    expect(await screen.findByText("Coming up")).toBeTruthy();
+    // The parked order is listed, with no Accept or Done of its own, and the other order is not.
+    expect(screen.getByText("1 × Tagliatelle")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /^Accept/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Start the order for Table 9 now" }));
+    await waitFor(() => expect(server.sent("/tickets/p1/release")).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByText("Coming up")).toBeNull());
+    expect(screen.getByText("1 × Tagliatelle")).toBeTruthy();
+  });
 });
