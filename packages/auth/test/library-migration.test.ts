@@ -30,7 +30,7 @@ for (const target of TARGETS) {
     });
 
     it("asks nothing when there is nothing to change", async () => {
-      await createAuth(config(db)).api.signUpEmail({
+      await createAuth(config(admin)).api.signUpEmail({
         body: { email: "o@example.com", password: "correct horse battery staple", name: "O" },
       });
       await migrateAuth(config(admin), { beforeChange: before });
@@ -49,11 +49,11 @@ for (const target of TARGETS) {
       ).rejects.toThrow("no copy");
       expect(asked).toHaveLength(1);
       expect(asked[0]!.created).toContain("two_factors");
-      await expect(sql`select 1 from two_factors`.execute(db.kysely)).rejects.toThrow();
+      await expect(sql`select 1 from two_factors`.execute(admin.kysely)).rejects.toThrow();
       // Allowed: the table comes back.
       await migrateAuth(config(admin), { beforeChange: before });
       expect(asked).toHaveLength(2);
-      await sql`select 1 from two_factors`.execute(db.kysely);
+      await sql`select 1 from two_factors`.execute(admin.kysely);
     });
   });
 }
