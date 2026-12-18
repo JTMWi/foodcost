@@ -28,6 +28,7 @@ const appWords = () => ({
   screens: t("overview.app_screens"),
   till: t("overview.app_till"),
   accounting: t("overview.app_accounting"),
+  floor: t("overview.app_floor"),
 });
 const join = (parts: string[]) => parts.filter(Boolean).join(" · ");
 
@@ -106,7 +107,7 @@ export async function loadStatus(entries: string[], apps: Apps, now = Date.now()
   ]);
   if (has("apps")) {
     // A part the answer does not name is on (ADR 0034).
-    const on = (["kitchen", "stock", "inventory", "till", "shifts", "tasks", "screens", "accounting"] as const)
+    const on = (["kitchen", "stock", "inventory", "till", "shifts", "tasks", "screens", "accounting", "floor"] as const)
       .filter((a) => (a === "accounting" ? apps[a] === true : apps[a] !== false))
       .map((a) => appWords()[a]);
     out.apps = { text: t("overview.apps", { list: on.join(", ") }), attention: false };

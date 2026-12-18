@@ -291,6 +291,8 @@ for (const target of TARGETS) {
           "company_roles",
           "company_settings",
           "events",
+          "floor_tables",
+          "floor_zones",
           "images",
           "ingredient_groups",
           "ingredient_packs",

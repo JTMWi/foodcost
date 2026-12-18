@@ -34,6 +34,7 @@ const MenusScreen = later(() => import("./screens/Menus.tsx").then((m) => m.Menu
 const ServerSettingsScreen = later(() => import("./screens/ServerSettings.tsx").then((m) => m.ServerSettingsScreen));
 const ScreensScreen = later(() => import("./screens/Screens.tsx").then((m) => m.ScreensScreen));
 const BooksScreen = later(() => import("./screens/Books.tsx").then((m) => m.BooksScreen));
+const FloorPlanScreen = later(() => import("./screens/FloorPlan.tsx").then((m) => m.FloorPlanScreen));
 const StationsScreen = later(() => import("./screens/Stations.tsx").then((m) => m.StationsScreen));
 const TillScreen = later(() => import("./screens/Till.tsx").then((m) => m.TillScreen));
 const NotificationsScreen = later(() => import("./screens/Notifications.tsx").then((m) => m.NotificationsScreen));
@@ -57,6 +58,7 @@ const words = () => ({
   group: {
     access: t("app.group_access"),
     books: t("app.group_books"),
+    floor: t("app.group_floor"),
     staff: t("app.group_staff"),
     screens: t("app.group_screens"),
     business: t("app.group_business"),
@@ -75,6 +77,7 @@ const words = () => ({
     clockRules: [t("app.clockRules"), t("app.clockRulesHint")],
     menus: [t("app.menus"), t("app.menusHint")],
     books: [t("app.books"), t("app.booksHint")],
+    floorPlan: [t("app.floorPlan"), t("app.floorPlanHint")],
     stations: [t("app.stations"), t("app.stationsHint")],
     till: [t("app.till"), t("app.tillHint")],
     business: [t("app.business"), t("app.businessHint")],
@@ -209,6 +212,7 @@ export function App() {
     } else if (section === "screens") screen = <ScreensScreen role={company.role} go={go} />;
     else if (section === "clockRules") screen = <ClockRulesScreen />;
     else if (section === "menus") screen = <MenusScreen role={company.role} go={go} />;
+    else if (section === "floorPlan") screen = <FloorPlanScreen role={company.role} go={go} />;
     else if (section === "stations") screen = <StationsScreen role={company.role} go={go} />;
     else if (section === "books") screen = <BooksScreen role={company.role} go={go} tillOn={apps.kitchen && apps.till !== false} />;
     else if (section === "till") screen = <TillScreen role={company.role} go={go} />;

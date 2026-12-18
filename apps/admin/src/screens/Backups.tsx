@@ -68,6 +68,8 @@ interface Overview {
 type Kind =
   | "site"
   | "station"
+  | "floorZone"
+  | "floorTable"
   | "vendor"
   | "group"
   | "ingredient"
@@ -146,6 +148,8 @@ const fileKind = (f: BackupFile) =>
 const ONE = (): Record<Kind, string> => ({
   site: "site",
   station: t("backups.kitchenStation"),
+  floorZone: t("backups.floorZone"),
+  floorTable: t("backups.floorTable"),
   vendor: "vendor",
   group: t("backups.ingredientGroup"),
   ingredient: "ingredient",

@@ -41,6 +41,8 @@ export const PART_LETTER: Record<Part, string> = {
 export const TABLE_PART: Record<BackupTable, Part | "base" | "split"> = {
   sites: "base",
   stations: "base",
+  floor_zones: "base",
+  floor_tables: "base",
   company_roles: "base",
   images: "split",
   events: "split",

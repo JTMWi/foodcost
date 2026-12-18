@@ -40,6 +40,8 @@ import { BACKED_UP_SETTINGS, BACKUP_TABLES, COLUMNS, SCREEN_STATE, SEALED_STAFF_
 export type UnitKind =
   | "site"
   | "station"
+  | "floorZone"
+  | "floorTable"
   | "vendor"
   | "group"
   | "ingredient"
@@ -57,6 +59,8 @@ export type UnitKind =
 export const KIND_LABELS: Record<UnitKind, string> = {
   site: "Sites",
   station: "Kitchen stations",
+  floorZone: "Floor zones",
+  floorTable: "Tables",
   vendor: "Vendors",
   group: "Ingredient groups",
   ingredient: "Ingredients",
@@ -92,6 +96,22 @@ const low = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().toLowe
 const KINDS: KindSpec[] = [
   { kind: "site", table: "sites", children: [], natural: (r) => low(r.name), removable: false, recreate: true },
   { kind: "station", table: "stations", children: [], natural: (r) => `${r.site_id}|${low(r.name)}`, removable: false, recreate: true },
+  {
+    kind: "floorZone",
+    table: "floor_zones",
+    children: [],
+    natural: (r) => `${r.site_id}|${low(r.name)}`,
+    removable: false,
+    recreate: true,
+  },
+  {
+    kind: "floorTable",
+    table: "floor_tables",
+    children: [],
+    natural: (r) => `${r.site_id}|${low(r.name)}`,
+    removable: false,
+    recreate: true,
+  },
   { kind: "vendor", table: "vendors", children: [], natural: (r) => low(r.name), removable: true, recreate: true },
   {
     kind: "group",
@@ -188,6 +208,8 @@ function isScreenRow(r: Row) {
 /** Columns that hold another row's id. */
 const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   stations: { site_id: "sites" },
+  floor_zones: { site_id: "sites" },
+  floor_tables: { site_id: "sites", zone_id: "floor_zones" },
   ingredient_groups: { default_ingredient_id: "ingredients" },
   ingredients: { group_id: "ingredient_groups", vendor_id: "vendors" },
   barcodes: { ingredient_id: "ingredients" },
@@ -232,6 +254,8 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
 /** References a row can't do without; a row whose reference is missing is left out. */
 const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   stations: ["site_id"],
+  floor_zones: ["site_id"],
+  floor_tables: ["site_id"],
   barcodes: ["ingredient_id"],
   ingredient_packs: ["ingredient_id"],
   recipe_lines: ["recipe_id"],

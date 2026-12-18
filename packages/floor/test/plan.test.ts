@@ -1,0 +1,92 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { InputError, withCompany, type Db } from "@foodcost/db";
+import { TARGETS } from "@foodcost/db/testing";
+import { addTable, addZone, listPlan, removeTable, removeZone, renameZone, updateTable } from "../src/index.ts";
+import { BY, world } from "./setup.ts";
+
+/* The floor plan, worked by hand: a terrace of two tables and a main room of one, in business a; business b must never see them. */
+for (const target of TARGETS) {
+  describe(`floor plan on ${target.name}`, () => {
+    let db: Db;
+    let close: () => Promise<void>;
+    const a = <T>(fn: Parameters<typeof withCompany<T>>[2]) => withCompany(db, "a", fn);
+    const b = <T>(fn: Parameters<typeof withCompany<T>>[2]) => withCompany(db, "b", fn);
+    const ids: Record<string, string> = {};
+    const refused = async (p: Promise<unknown>) => {
+      const err = await p.then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(err).toBeInstanceOf(InputError);
+      return err as InputError;
+    };
+
+    beforeAll(async () => {
+      ({ db, close } = await world(target));
+    }, 60_000);
+    afterAll(async () => close());
+
+    it("adds zones and tables, and puts a table without a place on a free spot", async () => {
+      ids.terrace = await a((s) => addZone(s, BY, { siteId: "a-site", name: "  Terrace " }));
+      ids.room = await a((s) => addZone(s, BY, { siteId: "a-site", name: "Main room" }));
+      ids.t1 = await a((s) => addTable(s, BY, { siteId: "a-site", zoneId: ids.terrace, name: "T1", seats: 2, shape: "round" }));
+      ids.t2 = await a((s) => addTable(s, BY, { siteId: "a-site", zoneId: ids.terrace, name: "T2", seats: 4 }));
+      ids.t3 = await a((s) => addTable(s, BY, { siteId: "a-site", zoneId: ids.room, name: "12", seats: 6, shape: "rect", minParty: 4 }));
+      const plan = await a((s) => listPlan(s, "a-site"));
+      expect(plan.zones.map((z) => [z.name, z.tables])).toEqual([
+        ["Terrace", 2],
+        ["Main room", 1],
+      ]);
+      expect(plan.seats).toBe(12);
+      const [t1, t2, t3] = plan.tables;
+      // The grid is six to a row, 150 apart from 20; a rectangle is wider than a square or a circle.
+      expect([t1!.x, t1!.y, t1!.w, t1!.h]).toEqual([20, 20, 90, 90]);
+      expect([t2!.x, t2!.y]).toEqual([170, 20]);
+      expect([t3!.x, t3!.y, t3!.w, t3!.h, t3!.shape, t3!.minParty]).toEqual([320, 20, 140, 80, "rect", 4]);
+      expect(t1!.combinable).toBe(true);
+    });
+
+    it("refuses what does not make sense, naming the field", async () => {
+      expect((await refused(a((s) => addTable(s, BY, { siteId: "a-site", name: "t1", seats: 2 })))).field).toBe("name");
+      expect((await refused(a((s) => addTable(s, BY, { siteId: "a-site", name: "X", seats: 0 })))).field).toBe("seats");
+      expect((await refused(a((s) => addTable(s, BY, { siteId: "a-site", name: "X", seats: 4, minParty: 5 })))).field).toBe("minParty");
+      expect((await refused(a((s) => addTable(s, BY, { siteId: "a-site", name: "X", seats: 4, shape: "star" })))).field).toBe("shape");
+      expect((await refused(a((s) => addTable(s, BY, { siteId: "a-site", name: "X", seats: 4, x: 950, w: 90 })))).field).toBe("x");
+      expect((await refused(a((s) => addTable(s, BY, { siteId: "a-site", name: "X", seats: 4, zoneId: "nope" })))).field).toBe("zoneId");
+      expect((await refused(a((s) => addZone(s, BY, { siteId: "a-site", name: "terrace" })))).field).toBe("name");
+      expect((await refused(a((s) => addZone(s, BY, { siteId: "nowhere", name: "Bar" })))).field).toBe("siteId");
+    });
+
+    it("moves, resizes and changes a table, leaving the rest as it was", async () => {
+      await a((s) => updateTable(s, BY, ids.t2!, { x: 500, y: 400 }));
+      await a((s) => updateTable(s, BY, ids.t2!, { seats: 5, combinable: false, zoneId: null }));
+      const t2 = (await a((s) => listPlan(s, "a-site"))).tables.find((t) => t.id === ids.t2)!;
+      expect(t2).toMatchObject({ name: "T2", seats: 5, x: 500, y: 400, w: 90, h: 90, combinable: false, zoneId: null });
+      // Less seats than the smallest party is refused, and nothing changes.
+      expect((await refused(a((s) => updateTable(s, BY, ids.t3!, { seats: 3 })))).field).toBe("minParty");
+      expect((await a((s) => listPlan(s, "a-site"))).tables.find((t) => t.id === ids.t3)!.seats).toBe(6);
+      expect(await a((s) => updateTable(s, BY, "nope", { seats: 3 }))).toBe(false);
+    });
+
+    it("renames a zone, and takes one away while its tables stay", async () => {
+      expect(await a((s) => renameZone(s, BY, ids.room!, { name: "Dining room" }))).toBe(true);
+      expect(await a((s) => removeZone(s, BY, ids.room!))).toBe(true);
+      const plan = await a((s) => listPlan(s, "a-site"));
+      expect(plan.zones.map((z) => z.name)).toEqual(["Terrace"]);
+      expect(plan.tables.find((t) => t.id === ids.t3)!.zoneId).toBeNull();
+      expect(await a((s) => removeZone(s, BY, ids.room!))).toBe(false);
+    });
+
+    it("takes a table off the plan", async () => {
+      expect(await a((s) => removeTable(s, BY, ids.t3!))).toBe(true);
+      expect((await a((s) => listPlan(s))).seats).toBe(7);
+      expect(await a((s) => removeTable(s, BY, ids.t3!))).toBe(false);
+    });
+
+    it("keeps one business's floor from another", async () => {
+      expect((await b((s) => listPlan(s))).tables).toEqual([]);
+      expect(await b((s) => updateTable(s, BY, ids.t1!, { seats: 9 }))).toBe(false);
+      expect((await refused(b((s) => addTable(s, BY, { siteId: "a-site", name: "Z", seats: 2 })))).field).toBe("siteId");
+    });
+  });
+}
