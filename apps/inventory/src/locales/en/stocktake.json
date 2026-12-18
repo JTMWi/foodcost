@@ -25,5 +25,7 @@
   "stocktake.loose": "loose {{unit}}",
   "stocktake.inAll": "{{total}} {{unit}} in all",
   "stocktake.saveCount": "Save count",
-  "stocktake.in2": "{{name}} in {{value}}"
+  "stocktake.in2": "{{name}} in {{value}}",
+  "stocktake.walkOrder": "Count in walk order",
+  "stocktake.setUpOrder": "Count in the order they are set up"
 }
