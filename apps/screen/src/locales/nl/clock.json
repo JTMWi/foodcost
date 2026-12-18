@@ -47,5 +47,8 @@
   "clock.problemsClear": "Begrepen",
   "clock.queueNoOfflinePin": "Je pincode staat niet op deze tablet. Hij heeft 6 cijfers nodig en één keer verbinding.",
   "clock.showQr": "Clock in met een QR-code",
-  "clock.showPin": "Clock in met een pincode"
+  "clock.showPin": "Clock in met een pincode",
+  "clock.weak.same": "Die pincode is te makkelijk te raden: steeds hetzelfde cijfer. Kies een andere.",
+  "clock.weak.row": "Die pincode is te makkelijk te raden: cijfers op een rij. Kies een andere.",
+  "clock.weak.common": "Die pincode wordt door veel mensen gekozen. Kies een andere."
 }

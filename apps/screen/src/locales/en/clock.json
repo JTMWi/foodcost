@@ -47,5 +47,8 @@
   "clock.problemsClear": "Got it",
   "clock.queueNoOfflinePin": "Your PIN is not on this tablet. It needs 6 digits and a connection once.",
   "clock.showQr": "Clock in with a QR code",
-  "clock.showPin": "Clock in with a PIN"
+  "clock.showPin": "Clock in with a PIN",
+  "clock.weak.same": "That PIN is too easy to guess: the same digit again and again. Choose another.",
+  "clock.weak.row": "That PIN is too easy to guess: digits in a row. Choose another.",
+  "clock.weak.common": "That PIN is one that many people choose. Choose another."
 }

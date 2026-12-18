@@ -19,9 +19,6 @@ body {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
-.fc-actions .fc-button + .fc-button {
-  margin-top: 10px;
-}
 .bo {
   display: flex;
   flex-direction: column;
@@ -124,6 +121,7 @@ body {
   }
   .fc-actions {
     display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
     align-items: flex-start;
     gap: 10px;

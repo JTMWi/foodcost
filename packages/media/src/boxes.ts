@@ -72,9 +72,10 @@ const COLOUR = /^#[0-9a-f]{6}$/;
 const round = (n: number) => Math.round(n * 10000) / 10000;
 
 function colour(v: unknown, field: string, what: string): string {
-  const raw = String(v ?? "")
+  let raw = String(v ?? "")
     .trim()
     .toLowerCase();
+  if (/^[0-9a-f]{6}$/.test(raw)) raw = "#" + raw;
   if (!COLOUR.test(raw))
     throw new InputError(`${what}: give the colour as six digits, like #b4472a.`, field, {
       key: "{{what}}: give the colour as six digits, like #b4472a.",

@@ -434,7 +434,20 @@ function Editor(props: {
         ? inOrder(kinds)
         : [kind === "channel" ? own : kind === "price" && like?.kind === "price" ? (like.channel ?? null) : null];
     const between = 0.01;
-    const first = Math.max(0, (1 - each.length * w - (each.length - 1) * between) / 2);
+    const total = each.length * w + (each.length - 1) * between;
+    // Where a new box starts, so it never lands on another: a price goes to the right of its dish's name, anything else under the lowest box.
+    const nameOfDish = !noDish(kind) && kind === "price" ? boxes.find((b) => b.itemId === dish!.id && b.kind === "name") : undefined;
+    const lowest = boxes.reduce((m, b) => Math.max(m, b.y + b.h), 0);
+    let startX = (1 - total) / 2;
+    let startY = (1 - h) / 2;
+    if (nameOfDish) {
+      startX = nameOfDish.x + nameOfDish.w + 0.02;
+      startY = nameOfDish.y;
+    } else if (boxes.length) {
+      startX = kind === "price" ? 0.92 - total : 0.08;
+      startY = lowest + 0.02 + h <= 1 ? lowest + 0.02 : 0.04;
+    }
+    const first = Math.min(Math.max(0, startX), Math.max(0, 1 - total));
     const made = each.map((its, i): PictureBox =>
       keepInside({
         id: newId(),
@@ -445,7 +458,7 @@ function Editor(props: {
         channel: its,
         icon: false,
         x: first + i * (w + between),
-        y: (1 - h) / 2,
+        y: startY,
         w,
         h,
         font: like?.font ?? null,

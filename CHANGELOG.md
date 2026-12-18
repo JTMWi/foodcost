@@ -3,6 +3,15 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: fixes from the browser test
+
+- **Brand colour:** six digits work without the `#` now, and the hint says so.
+- **Shifty:** the tab bar stays at the bottom of a short page (People with an empty list).
+- **Buttons and links in a row of actions** are spaced by the row itself, so a link and a button always sit level, on a phone and at a desk.
+- **Clock-in kiosk:** a PIN that is too easy to guess is refused when it is typed the first time, not after typing it twice.
+- **Person page (Shifty):** "No PIN yet" gives way at once when a one-time PIN is given or a PIN is cleared.
+- **Picture menus:** a new box lands in free space (a price to the right of its dish's name, other boxes under the lowest one) instead of on top of the others.
+
 ## Next: floor plan furniture and zone outlines
 
 - **Furniture (back office, Floor plan):** benches, bars, counters, sofas, plants, doors, stairs and cupboards from a fixed list. A piece is dragged or moved with the arrow keys, resized in percent of its normal size (the proportions stay, it is never reshaped) and turned in degrees. Furniture only shows on the plan and is never bookable.
