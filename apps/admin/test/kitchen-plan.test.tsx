@@ -76,6 +76,29 @@ describe("the kitchen plan screen", () => {
     expect(server.sent("/kitchen/floor/marks/m1")).toHaveLength(0);
   });
 
+  it("puts a paired screen on the plan, moves it with the arrow keys and takes it off", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const screens = [
+      { id: "sc1", name: "Pass", siteId: "s1", paired: true, config: { spot: { x: 300, y: 300 } } },
+      { id: "sc2", name: "Prep", siteId: "s1", paired: true, config: {} },
+      { id: "sc3", name: "Other site", siteId: "s2", paired: true, config: {} },
+    ];
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/screens": { body: { screens } },
+      "PUT /kitchen/screens/sc1/spot": { body: { ok: true } },
+      "PUT /kitchen/screens/sc2/spot": { body: { ok: true } },
+    });
+    render(<KitchenPlanScreen role="owner" go={() => {}} />);
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Screen Pass" }), { key: "ArrowDown" });
+    await waitFor(() => expect(server.sent("/kitchen/screens/sc1/spot")).toHaveLength(1));
+    expect(server.sent("/kitchen/screens/sc1/spot")[0]!.body).toEqual({ x: 300, y: 310 });
+    expect(screen.queryByRole("button", { name: "Screen Other site" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Screen Prep" }));
+    await waitFor(() => expect(server.sent("/kitchen/screens/sc2/spot")).toHaveLength(1));
+    expect(server.sent("/kitchen/screens/sc2/spot")[0]!.body).toEqual({ x: 475, y: 475 });
+  });
+
   it("reshapes the room by its corner points, and a door put down near a wall settles on it", async () => {
     rememberAccess("owner", ["floor.read", "floor.write"]);
     const walled = {

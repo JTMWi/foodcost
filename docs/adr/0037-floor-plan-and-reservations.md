@@ -57,6 +57,12 @@ moved on a plan. Built in three phases.
   is left out of a file without it; a restore matches a mark by site, station and place.
 - **Screens** (phase 3) keep their spot in their own `config` (so the menu part's backup carries it), not in `floor_marks`.
 
+  Built: `config.spot` `{ x, y }` in thousandths of the room, written only by `setScreenSpot` (`PUT /screens/:id/spot`, `device write`).
+  The Screens form never sends it and `updateScreen` keeps it, so saving a screen's settings does not move it. A restore writes the
+  config as it is, so the spot comes back with the screen. The kitchen plan shows the paired screens of the site as squares to drag.
+- **Phase 2**: a read-only map (`@foodcost/ui/kitchen-map`) lights an item's storage places, from the inventory app's item page and the
+  phone app's Stock screen; it is fetched on first use.
+
 ## Amendment: a draft of the room from photos (John, 18 December)
 John wants a rough plan drawn from photos of a room, for the kitchen and for the front of house. Plan doc: "Kitchen floor plan from photos" (option A).
 - **A draft, never a record.** `POST /floor/draft` takes 3 to 12 photos (each made small in the browser, at most 1.5 MB, JPEG, PNG or WebP by their first bytes) and

@@ -452,6 +452,11 @@ body {
 .bo-floor__mark--station {
   border-radius: var(--fc-radius-control);
 }
+.bo-floor__mark--screen {
+  border-style: double;
+  border-width: 4px;
+  border-radius: 50%;
+}
 .bo-floor__mark--storage {
   border-style: dashed;
   border-radius: 2px;
