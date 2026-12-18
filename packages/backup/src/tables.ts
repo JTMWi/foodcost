@@ -373,6 +373,7 @@ export const COLUMNS = {
     plan_sites: true,
   }),
   staff_positions: c<"staff_positions">({ id: true, staff_id: true, position_id: true }),
+  staff_managers: c<"staff_managers">({ id: true, staff_id: true, manager_id: true, main: true, authorities: true, created_at: true }),
   dimona_declarations: c<"dimona_declarations">({
     id: true,
     contract_id: true,

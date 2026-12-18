@@ -46,7 +46,7 @@ strip on kitchen displays, and the pre-order link to parked orders.
 John wants a floor plan of the kitchen too: work stations, storage places for the Stock app, and the places of screens, created and
 moved on a plan. Built in three phases.
 - **One more plan per site, not a second model.** Walls and furniture say which room they are in (`room`: `dining`, as before, or
-  `kitchen`; migration 0074), `listPlan` takes the room, and the kitchen has its own furniture kinds (`ROOM_KINDS`: fridge, freezer,
+  `kitchen`; migration 0075), `listPlan` takes the room, and the kitchen has its own furniture kinds (`ROOM_KINDS`: fridge, freezer,
   shelving, sink, oven, hob, worktop, dishwasher, besides door, stairs and cupboard). Tables and zones exist in the dining room only.
 - **Marks, not new columns on stations or stock places.** `floor_marks` places one kitchen station (`station_id`) or one stock location
   (`location_id`) on the kitchen plan, with a box and a rotation in thousandths of the room. The `stations` and `stock_locations`

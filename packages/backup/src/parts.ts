@@ -79,6 +79,7 @@ export const TABLE_PART: Record<BackupTable, Part | "base" | "split"> = {
   staff: "shifts",
   employment_contracts: "shifts",
   staff_positions: "shifts",
+  staff_managers: "shifts",
   dimona_declarations: "shifts",
   shift_series: "shifts",
   shifts: "shifts",

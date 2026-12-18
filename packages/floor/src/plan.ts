@@ -731,6 +731,8 @@ async function listMarks(scope: CompanyScope, siteId: string | null): Promise<{ 
       },
     ];
   });
+  // Stations first, then storage places, each by name: the same order every time, whatever the ids are.
+  marks.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "station" ? -1 : 1));
   const placedStations = new Set(marks.map((m) => m.stationId));
   const placedLocations = new Set(marks.map((m) => m.locationId));
   const unplaced: Unplaced[] = [
