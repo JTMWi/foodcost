@@ -39,7 +39,10 @@ export async function setTextOverride(scope: CompanyScope, input: unknown, now =
   if (text != null && typeof text !== "string") throw new InputError("Send the text as words.", "text");
   const clean = (text ?? "").trim();
   if (clean.length > TEXT_MAX)
-    throw new InputError(`Keep a text under ${TEXT_MAX} characters.`, "text", { key: "Keep a text under {{TEXT_MAX}} characters.", values: { TEXT_MAX } });
+    throw new InputError(`Keep a text under ${TEXT_MAX} characters.`, "text", {
+      key: "Keep a text under {{TEXT_MAX}} characters.",
+      values: { TEXT_MAX },
+    });
   const all = await getTextOverrides(scope);
   if (clean === "") {
     const keys = all[part]?.[language];
