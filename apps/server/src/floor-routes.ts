@@ -1,15 +1,20 @@
 import type { Hono } from "hono";
 import {
   addTable,
+  addItem,
   addWall,
   addZone,
   listPlan,
+  removeItem,
   removeTable,
   removeWall,
   removeZone,
-  renameZone,
+  setZoneTables,
+  updateItem,
   updateTable,
   updateWall,
+  updateZone,
+  type ItemInput,
   type TableInput,
   type WallInput,
 } from "@foodcost/floor";
@@ -34,8 +39,15 @@ export function floorRoutes(app: Hono<Env>, k: Kit) {
   });
   app.patch("/floor/zones/:id", async (c) => {
     if (!allowed(c, "floor", "write")) return refuse(c);
-    const input = await body<{ name?: unknown }>(c);
-    if (!(await run(c, (s) => renameZone(s, changeContext(c), c.req.param("id"), { name: input.name }))))
+    const input = await body<{ name?: unknown; area?: unknown }>(c);
+    if (!(await run(c, (s) => updateZone(s, changeContext(c), c.req.param("id"), input))))
+      return c.json({ error: "That zone is gone." }, 404);
+    return c.json({ ok: true });
+  });
+  app.put("/floor/zones/:id/tables", async (c) => {
+    if (!allowed(c, "floor", "write")) return refuse(c);
+    const input = await body<{ tableIds?: unknown }>(c);
+    if (!(await run(c, (s) => setZoneTables(s, changeContext(c), c.req.param("id"), input))))
       return c.json({ error: "That zone is gone." }, 404);
     return c.json({ ok: true });
   });
@@ -78,6 +90,24 @@ export function floorRoutes(app: Hono<Env>, k: Kit) {
   app.delete("/floor/walls/:id", async (c) => {
     if (!allowed(c, "floor", "write")) return refuse(c);
     if (!(await run(c, (s) => removeWall(s, changeContext(c), c.req.param("id"))))) return c.json({ error: "That wall is gone." }, 404);
+    return c.json({ ok: true });
+  });
+  app.post("/floor/items", async (c) => {
+    if (!allowed(c, "floor", "write")) return refuse(c);
+    const input = await body<ItemInput>(c);
+    const id = await run(c, (s) => addItem(s, changeContext(c), input));
+    return c.json({ id }, 201);
+  });
+  app.patch("/floor/items/:id", async (c) => {
+    if (!allowed(c, "floor", "write")) return refuse(c);
+    const input = await body<ItemInput>(c);
+    if (!(await run(c, (s) => updateItem(s, changeContext(c), c.req.param("id"), input))))
+      return c.json({ error: "That piece is gone." }, 404);
+    return c.json({ ok: true });
+  });
+  app.delete("/floor/items/:id", async (c) => {
+    if (!allowed(c, "floor", "write")) return refuse(c);
+    if (!(await run(c, (s) => removeItem(s, changeContext(c), c.req.param("id"))))) return c.json({ error: "That piece is gone." }, 404);
     return c.json({ ok: true });
   });
 }

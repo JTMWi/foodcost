@@ -44,6 +44,7 @@ export const TABLE_PART: Record<BackupTable, Part | "base" | "split"> = {
   floor_zones: "base",
   floor_tables: "base",
   floor_walls: "base",
+  floor_items: "base",
   company_roles: "base",
   images: "split",
   events: "split",
