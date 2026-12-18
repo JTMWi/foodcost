@@ -737,6 +737,16 @@ export interface PushSubscriptionsTable {
   created_at: number;
   last_ok_at: number | null;
 }
+/** How the mail of one invitation went; the id is the invitation's. No row = no mail was tried. */
+export interface InvitationMailTable {
+  id: string;
+  company_id: string;
+  language: string;
+  status: "sent" | "failed";
+  /** Why it failed, one sentence; null when it went out. */
+  reason: string | null;
+  at: number;
+}
 /** A push waiting to go to every phone of one person, or already sent (ADR 0033). */
 export interface PushOutboxTable {
   id: string;
@@ -1654,6 +1664,7 @@ export interface Database {
   shift_absences: ShiftAbsencesTable;
   timesheets: TimesheetsTable;
   mail_outbox: MailOutboxTable;
+  invitation_mail: InvitationMailTable;
   push_subscriptions: PushSubscriptionsTable;
   push_outbox: PushOutboxTable;
   shift_swaps: ShiftSwapsTable;

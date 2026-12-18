@@ -59,5 +59,14 @@
   "team.makeAResetLink": "Ou créer un lien pour choisir un nouveau mot de passe",
   "team.rolesFor": "Rôles de {{name}}",
   "team.frontOfHouse": "Salle (sans les prix)",
-  "team.frontOfHouseHint": "Sert les clients : voit le menu, les recettes et les commandes du jour, marque un plat renvoyé par un client, pointe. Ne voit jamais les prix ni les coûts, et ne compte pas le stock."
+  "team.frontOfHouseHint": "Sert les clients : voit le menu, les recettes et les commandes du jour, marque un plat renvoyé par un client, pointe. Ne voit jamais les prix ni les coûts, et ne compte pas le stock.",
+  "team.mailLanguage": "Langue de l'e-mail",
+  "team.mailLanguageOwn": "Comme la tienne",
+  "team.mailSentTo": "L'e-mail a été envoyé à {{email}}.",
+  "team.mailFailed": "L'e-mail n'est pas parti. {{reason}} Envoie le lien toi-même.",
+  "team.mailOff": "Ce serveur n'envoie pas d'e-mails : envoie-leur le lien toi-même.",
+  "team.mailUnknown": "Aucun e-mail n'est noté pour cette invitation.",
+  "team.mailSentShort": "E-mail envoyé le {{at}}",
+  "team.mailFailedShort": "L'e-mail n'est pas parti : {{reason}}",
+  "team.sendEmailAgain": "Renvoyer l'e-mail"
 }

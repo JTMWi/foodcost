@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: invitation emails
+
+- **Did the email go out?** The Team screen now says, for each invitation, whether its email was sent, failed (with the reason) or could not be tried because the server has no mail host. A failed email can be sent again with one tap; the link works either way.
+- **Dutch and French invitation emails:** when you invite someone you can pick the language of the email (English, Dutch or French); it starts as your own language.
+
 ## Next: draw a room from photos
 
 - **Draft from photos:** on the kitchen plan and on the front-of-house plan, "Draw from photos" takes 3 to 12 photos of the room and draws its walls, doors and windows as a draft, in any shape (L-shapes, angled walls). Measure one wall and type its length to set the size, then keep the draft or throw it away; nothing is on the plan before you keep it, and Undo takes it back. The photos are sent to Anthropic with your business's own key from the invoice reader settings, and are not kept.

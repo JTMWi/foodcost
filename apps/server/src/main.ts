@@ -198,22 +198,7 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     breachedPasswordCheck: env.BREACHED_PASSWORD_CHECK === "true",
     sessionIdleHours,
     productName,
-    // An invitation is mailed when a mail host is set; the link on the screen stays either way.
-    ...(mailer
-      ? {
-          sendInvitation: async (inv) => {
-            try {
-              await mailer.send({
-                to: inv.email,
-                subject: `${productName}: ${inv.inviterName} invited you to ${inv.companyName}`,
-                text: `${inv.inviterName} invited you to join ${inv.companyName} on ${productName}.\n\nOpen this link to set up your account:\n${inv.url}\n\nIf you did not expect this, you can ignore this mail.`,
-              });
-            } catch (e) {
-              log("warning", `The invitation mail could not be sent: ${(e as Error).message.slice(0, 200)}`);
-            }
-          },
-        }
-      : {}),
+    // The mail of an invitation is sent by the team route, which notes how it went (no `sendInvitation` here).
     ...(env.DEFAULT_TIME_ZONE ? { defaultTimeZone: env.DEFAULT_TIME_ZONE } : {}),
   };
   // The sign-in library changes its own tables here, after the app's steps: the same copy is kept first (SQLite), and the same refusal applies.

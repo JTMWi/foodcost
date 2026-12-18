@@ -59,5 +59,14 @@
   "team.makeAResetLink": "Of maak een link om een nieuw wachtwoord te kiezen",
   "team.rolesFor": "Rollen voor {{name}}",
   "team.frontOfHouse": "Zaal (geen prijzen)",
-  "team.frontOfHouseHint": "Bedient gasten: ziet de kaart, recepten en de bestellingen van vandaag, markeert een gerecht als door een gast teruggestuurd, clockt in. Ziet nooit prijzen of kosten, en telt geen stock."
+  "team.frontOfHouseHint": "Bedient gasten: ziet de kaart, recepten en de bestellingen van vandaag, markeert een gerecht als door een gast teruggestuurd, clockt in. Ziet nooit prijzen of kosten, en telt geen stock.",
+  "team.mailLanguage": "Taal van de mail",
+  "team.mailLanguageOwn": "Zoals die van jou",
+  "team.mailSentTo": "De mail is verstuurd naar {{email}}.",
+  "team.mailFailed": "De mail is niet verstuurd. {{reason}} Stuur de link zelf door.",
+  "team.mailOff": "Deze server verstuurt geen mail, dus stuur de link zelf door.",
+  "team.mailUnknown": "Voor deze uitnodiging is geen mail genoteerd.",
+  "team.mailSentShort": "Mail verstuurd op {{at}}",
+  "team.mailFailedShort": "Mail niet verstuurd: {{reason}}",
+  "team.sendEmailAgain": "De mail opnieuw sturen"
 }
