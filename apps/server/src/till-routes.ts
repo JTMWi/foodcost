@@ -1,7 +1,7 @@
 import type { Hono } from "hono";
 import { claimTill, listTills, revokeDevice, setTillNationalNumbers } from "@foodcost/auth";
 import { InputError } from "@foodcost/db";
-import { listDepartments, saveDepartments, setTillFields, tillDishes } from "@foodcost/kitchen";
+import { getTillDisplay, listDepartments, saveDepartments, setTillDisplay, setTillFields, tillDishes } from "@foodcost/kitchen";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -29,6 +29,20 @@ export function tillRoutes(app: Hono<Env>, k: Kit) {
     if (!allowed(c, "menu", "write")) return refuse(c);
     const input = await body<{ departments?: unknown }>(c);
     return c.json({ departments: await run(c, (s) => saveDepartments(s, changeContext(c), input.departments)) });
+  });
+  // How a site's till screen looks (Training shown as a band or a background, layout preset, order of the tabs): managers only.
+  app.get("/tills/display", async (c) => {
+    if (!allowed(c, "device", "read")) return refuse(c);
+    const siteId = c.req.query("siteId");
+    if (!siteId) throw new InputError("Choose a site.", "siteId");
+    return c.json({ display: await run(c, (s) => getTillDisplay(s, siteId)), mayChange: allowed(c, "device", "write") });
+  });
+  app.put("/tills/display", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const input = await body<{ siteId?: unknown } & Record<string, unknown>>(c);
+    const display = await run(c, (s) => setTillDisplay(s, input.siteId, input));
+    await log(c, "till.display", { site: input.siteId });
+    return c.json({ display });
   });
   app.get("/tills", async (c) => {
     if (!allowed(c, "device", "read")) return refuse(c);

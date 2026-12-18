@@ -133,4 +133,13 @@ export {
   cleanVatNumber,
   showVatNumber,
 } from "./options.ts";
+export {
+  getTillDisplay,
+  setTillDisplay,
+  LAYOUT_PRESETS,
+  STANDARD_DISPLAY,
+  TILL_TABS,
+  TRAINING_DISPLAYS,
+  type TillDisplay,
+} from "./till-display.ts";
 export { listDepartments, saveDepartments, setTillFields, tillDishes, type Department, type TillDish } from "./till-fields.ts";

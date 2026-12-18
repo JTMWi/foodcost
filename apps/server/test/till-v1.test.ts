@@ -144,6 +144,38 @@ describe("what a hub reads", () => {
     });
   });
 
+  it("how Training is shown and how the screen is arranged, set per site by a manager, and who counts as a till manager", async () => {
+    const standard = await json(await hub("/site"));
+    expect(standard.trainingDisplay).toBe("band");
+    expect(standard.layout).toEqual({ preset: "standard", tabs: ["order", "tables", "tickets"] });
+    const put = (who: string, body: unknown) => both.call("/tills/display", who, "PUT", body);
+    const mine = { siteId: ids.site, trainingDisplay: "background", preset: "ticket_left", tabs: ["tickets", "order"] };
+    expect((await put(both.cook, mine)).status).toBe(403);
+    expect((await put(both.manager, { ...mine, trainingDisplay: "red" })).status).toBe(400);
+    expect((await put(both.manager, { ...mine, preset: "wild" })).status).toBe(400);
+    expect((await put(both.manager, { ...mine, siteId: "nowhere" })).status).toBe(400);
+    expect((await put(both.manager, mine)).status).toBe(200);
+    const settings = await json(await hub("/site"));
+    expect(problems(tillSettingsSchema, settings)).toEqual([]);
+    expect(settings.trainingDisplay).toBe("background");
+    // The tab left out comes back at the end: a tab is never lost.
+    expect(settings.layout).toEqual({ preset: "ticket_left", tabs: ["tickets", "order", "tables"] });
+    expect((await both.call(`/tills/display?siteId=${ids.site}`, both.cook)).status).toBe(403);
+    const read = await json(await both.call(`/tills/display?siteId=${ids.site}`, both.manager));
+    expect(read.mayChange).toBe(true);
+
+    // A person is a till manager when their login may change devices.
+    expect((await both.call("/apps", both.owner, "PUT", { shifts: true })).status).toBe(200);
+    const made = async (name: string, userId: string | undefined) =>
+      (await json<{ id: string }>(await both.call("/people", both.owner, "POST", { name, userId }))).id;
+    const person = await made("Mia", both.userIds.manager);
+    const cook = await made("Cy", both.userIds.cook);
+    const staff = (await json<TillStaff>(await hub("/staff"))).staff;
+    expect(staff.find((p) => p.staffId === person)!.manager).toBe(true);
+    expect(staff.find((p) => p.staffId === cook)!.manager).toBe(false);
+    expect((await both.call("/apps", both.owner, "PUT", { shifts: false })).status).toBe(200);
+  });
+
   it("the establishment unit number as ten digits, whatever way it was typed, and null when it is not one", async () => {
     expect((await json(await hub("/site"))).establishmentNumber).toBeNull();
     for (const [typed, sent] of [
@@ -390,8 +422,8 @@ describe("staff, the clock and the kitchen", () => {
     const before = await json<TillStaff>(await hub("/staff"));
     expect(problems(tillStaffSchema, before)).toEqual([]);
     expect(before.staff.filter((p) => ["Ann", "Bob"].includes(p.name))).toEqual([
-      { staffId: ids.ann, name: "Ann", nationalNumber: null },
-      { staffId: ids.bob, name: "Bob", nationalNumber: null },
+      { staffId: ids.ann, name: "Ann", nationalNumber: null, manager: false },
+      { staffId: ids.bob, name: "Bob", nationalNumber: null, manager: false },
     ]);
     expect(await sentLog()).toEqual([]);
 

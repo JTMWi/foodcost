@@ -33,10 +33,27 @@ const base = {
   "GET /kitchen/tills": { body: { tills: [{ id: "h1", name: "Counter", siteId: "s1", lastSeenAt: null }] } },
   "GET /kitchen/tills/products": { body: products },
   "GET /kitchen/menu-versions": { body: versions },
+  "GET /kitchen/tills/display": {
+    body: { display: { trainingDisplay: "band", layout: { preset: "standard", tabs: ["order", "tables", "tickets"] } } },
+  },
+  "PUT /kitchen/tills/display": { body: { display: {} } },
 };
 const all = () => rememberAccess("owner", ["device.read", "device.write", "menu.write"]);
 
 describe("the Till screen", () => {
+  it("sets how Training shows, the layout and the order of the tabs for a site", async () => {
+    all();
+    const server = fakeServer(base);
+    render(<TillScreen role="owner" go={() => {}} />);
+    fireEvent.change(await screen.findByLabelText(/^Training mode shows as/), { target: { value: "background" } });
+    fireEvent.change(screen.getByLabelText(/^Layout/), { target: { value: "ticket_left" } });
+    fireEvent.click(screen.getByRole("button", { name: "Move Tickets up" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save the look" }));
+    expect(await screen.findByText(/The till picks it up/)).toBeTruthy();
+    const put = server.sent("/kitchen/tills/display").find((c) => c.method === "PUT");
+    expect(put?.body).toEqual({ siteId: "s1", trainingDisplay: "background", preset: "ticket_left", tabs: ["order", "tickets", "tables"] });
+  });
+
   it("lists the connected till and connects one to a site that has none, with the code in capitals", async () => {
     all();
     const server = fakeServer({ ...base, "POST /kitchen/tills": { status: 201, body: { id: "h2" } } });

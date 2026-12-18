@@ -740,6 +740,7 @@ export const SETTING_PART: Record<string, Part | "base"> = {
   "labour.markups": "shifts",
   "labour.budget": "shifts",
   "labour.sales": "shifts",
+  "till.display": "menu",
   "production.lookAheadDays": "production",
   "tasks.departments": "tasks",
   "menus.logo": "menu",

@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: how the till screen looks
+
+- **Till, back office:** under Till, "How the till screen looks" sets, per site, whether Training mode shows as a red band around the screen or a light red background, which of three layouts the till uses, and the order of its working tabs (Order, Tables, Tickets). Managers change it; the till reads it when it syncs. The till contract is 0.6.0: settings carry `trainingDisplay` and `layout`, and each person on the staff list says whether they are a manager (whoever may change devices), so the till can keep its Training switch, Kas and Reports for them. Nothing here changes what the till registers.
+
 ## Next: asks go to the manager first
 
 - **Managers:** when someone asks for days off, an open shift or a swap, the phone notice goes to their manager first (the main manager, or an extra manager who has that authority). If none of their managers may answer, everyone who may answer is told, as before. Anyone with reach can still answer.
