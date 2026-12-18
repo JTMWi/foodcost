@@ -44,6 +44,7 @@ export type UnitKind =
   | "floorTable"
   | "floorWall"
   | "floorItem"
+  | "floorMark"
   | "vendor"
   | "group"
   | "ingredient"
@@ -65,6 +66,7 @@ export const KIND_LABELS: Record<UnitKind, string> = {
   floorTable: "Tables",
   floorWall: "Walls",
   floorItem: "Furniture",
+  floorMark: "Kitchen plan places",
   vendor: "Vendors",
   group: "Ingredient groups",
   ingredient: "Ingredients",
@@ -120,7 +122,7 @@ const KINDS: KindSpec[] = [
     kind: "floorWall",
     table: "floor_walls",
     children: [],
-    natural: (r) => `${r.site_id}|${r.points}`,
+    natural: (r) => `${r.site_id}|${r.room}|${r.points}`,
     removable: false,
     recreate: true,
   },
@@ -128,7 +130,7 @@ const KINDS: KindSpec[] = [
     kind: "floorItem",
     table: "floor_items",
     children: [],
-    natural: (r) => `${r.site_id}|${r.kind}|${r.x}|${r.y}`,
+    natural: (r) => `${r.site_id}|${r.room}|${r.kind}|${r.x}|${r.y}`,
     removable: false,
     recreate: true,
   },
@@ -199,6 +201,14 @@ const KINDS: KindSpec[] = [
     recreate: true,
   },
   {
+    kind: "floorMark",
+    table: "floor_marks",
+    children: [],
+    natural: (r) => `${r.site_id}|${r.station_id ?? ""}|${r.location_id ?? ""}`,
+    removable: false,
+    recreate: true,
+  },
+  {
     kind: "stock",
     table: "stock_items",
     children: [{ table: "stock_levels", fk: "stock_item_id", label: "stock levels" }],
@@ -233,6 +243,7 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   floor_tables: { site_id: "sites", zone_id: "floor_zones" },
   floor_walls: { site_id: "sites" },
   floor_items: { site_id: "sites" },
+  floor_marks: { site_id: "sites", station_id: "stations", location_id: "stock_locations" },
   ingredient_groups: { default_ingredient_id: "ingredients" },
   ingredients: { group_id: "ingredient_groups", vendor_id: "vendors" },
   barcodes: { ingredient_id: "ingredients" },
@@ -282,6 +293,7 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   floor_tables: ["site_id"],
   floor_walls: ["site_id"],
   floor_items: ["site_id"],
+  floor_marks: ["site_id"],
   barcodes: ["ingredient_id"],
   ingredient_packs: ["ingredient_id"],
   recipe_lines: ["recipe_id"],

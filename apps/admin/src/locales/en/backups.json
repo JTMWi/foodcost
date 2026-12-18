@@ -8,6 +8,7 @@
   "backups.floorTable": "table",
   "backups.floorWall": "wall",
   "backups.floorItem": "piece of furniture",
+  "backups.floorMark": "place on the kitchen plan",
   "backups.ingredientGroup": "ingredient group",
   "backups.menuItem": "menu item",
   "backups.stockLocation": "stock location",

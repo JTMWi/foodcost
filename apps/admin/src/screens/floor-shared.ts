@@ -30,7 +30,23 @@ export interface Wall {
   points: Point[];
   thickness: number;
 }
-export type ItemKind = "bench" | "bar" | "counter" | "sofa" | "plant" | "door" | "stairs" | "cupboard";
+export type ItemKind =
+  | "bench"
+  | "bar"
+  | "counter"
+  | "sofa"
+  | "plant"
+  | "door"
+  | "stairs"
+  | "cupboard"
+  | "fridge"
+  | "freezer"
+  | "shelving"
+  | "sink"
+  | "oven"
+  | "hob"
+  | "worktop"
+  | "dishwasher";
 /** What each kind of furniture measures at 100 %, in thousandths of the room (the server holds the same list). */
 export const ITEM_SIZES: Record<ItemKind, { w: number; h: number }> = {
   bench: { w: 160, h: 50 },
@@ -41,8 +57,21 @@ export const ITEM_SIZES: Record<ItemKind, { w: number; h: number }> = {
   door: { w: 90, h: 20 },
   stairs: { w: 120, h: 160 },
   cupboard: { w: 100, h: 50 },
+  fridge: { w: 80, h: 80 },
+  freezer: { w: 80, h: 80 },
+  shelving: { w: 140, h: 50 },
+  sink: { w: 100, h: 70 },
+  oven: { w: 90, h: 80 },
+  hob: { w: 100, h: 80 },
+  worktop: { w: 220, h: 70 },
+  dishwasher: { w: 80, h: 70 },
 };
-export const ITEM_KINDS = Object.keys(ITEM_SIZES) as ItemKind[];
+/** Which furniture can be added in which room (the server holds the same lists). */
+export const ROOM_KINDS: Record<"dining" | "kitchen", ItemKind[]> = {
+  dining: ["bench", "bar", "counter", "sofa", "plant", "door", "stairs", "cupboard"],
+  kitchen: ["fridge", "freezer", "shelving", "sink", "oven", "hob", "worktop", "dishwasher", "door", "stairs", "cupboard"],
+};
+export const ITEM_KINDS = ROOM_KINDS.dining;
 export interface Item {
   id: string;
   kind: ItemKind;
@@ -81,6 +110,22 @@ export function itemName(kind: ItemKind): string {
       return t("floor.item_stairs");
     case "cupboard":
       return t("floor.item_cupboard");
+    case "fridge":
+      return t("floor.item_fridge");
+    case "freezer":
+      return t("floor.item_freezer");
+    case "shelving":
+      return t("floor.item_shelving");
+    case "sink":
+      return t("floor.item_sink");
+    case "oven":
+      return t("floor.item_oven");
+    case "hob":
+      return t("floor.item_hob");
+    case "worktop":
+      return t("floor.item_worktop");
+    case "dishwasher":
+      return t("floor.item_dishwasher");
   }
 }
 export const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));

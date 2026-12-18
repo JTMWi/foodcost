@@ -5,7 +5,7 @@ import en from "../locales/en/floor.json";
 import {
   clamp,
   inside,
-  ITEM_KINDS,
+  ROOM_KINDS,
   ITEM_SIZES,
   itemName,
   said,
@@ -23,6 +23,7 @@ const t = textsOf("admin", en);
 /** Furniture: added from a fixed list, then moved, resized (never reshaped) and turned. */
 export function Furniture({
   siteId,
+  room = "dining",
   items,
   selected,
   canWrite,
@@ -30,19 +31,21 @@ export function Furniture({
   pick,
 }: {
   siteId: string;
+  room?: "dining" | "kitchen";
   items: Item[];
   selected: Item | null;
   canWrite: boolean;
   change: Change;
   pick: (id: string | null) => void;
 }) {
-  const [kind, setKind] = useState<ItemKind>("bench");
+  const kinds = ROOM_KINDS[room];
+  const [kind, setKind] = useState<ItemKind>(kinds[0]!);
   const [problem, setProblem] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
   async function add() {
     setProblem(null);
     try {
-      await api("/kitchen/floor/items", { method: "POST", body: { siteId, kind } });
+      await api("/kitchen/floor/items", { method: "POST", body: { siteId, room, kind } });
       await change(async () => t("floor.itemAdded", { name: itemName(kind) }));
     } catch (err) {
       setProblem(said(err));
@@ -89,7 +92,7 @@ export function Furniture({
             label={t("floor.addFurniture")}
             value={kind}
             onChange={(v) => setKind(v as ItemKind)}
-            options={ITEM_KINDS.map((k) => ({ value: k, label: itemName(k) }))}
+            options={kinds.map((k) => ({ value: k, label: itemName(k) }))}
           />
           <Actions>
             <Button variant="secondary" onClick={() => void add()}>

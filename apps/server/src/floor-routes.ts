@@ -5,6 +5,9 @@ import {
   addWall,
   addZone,
   listPlan,
+  placeMark,
+  removeMark,
+  updateMark,
   removeItem,
   removeTable,
   removeWall,
@@ -15,6 +18,7 @@ import {
   updateWall,
   updateZone,
   type ItemInput,
+  type MarkInput,
   type TableInput,
   type WallInput,
 } from "@foodcost/floor";
@@ -29,7 +33,7 @@ export function floorRoutes(app: Hono<Env>, k: Kit) {
   app.get("/floor", async (c) => {
     if (!allowed(c, "floor", "read")) return refuse(c);
     const siteId = c.req.query("siteId") || null;
-    return c.json(await run(c, (s) => listPlan(s, siteId)));
+    return c.json(await run(c, (s) => listPlan(s, siteId, c.req.query("room") || null)));
   });
   app.post("/floor/zones", async (c) => {
     if (!allowed(c, "floor", "write")) return refuse(c);
@@ -108,6 +112,25 @@ export function floorRoutes(app: Hono<Env>, k: Kit) {
   app.delete("/floor/items/:id", async (c) => {
     if (!allowed(c, "floor", "write")) return refuse(c);
     if (!(await run(c, (s) => removeItem(s, changeContext(c), c.req.param("id"))))) return c.json({ error: "That piece is gone." }, 404);
+    return c.json({ ok: true });
+  });
+  // The kitchen plan (ADR 0037, amendment): a station or a stock location placed on it, and moved.
+  app.post("/floor/marks", async (c) => {
+    if (!allowed(c, "floor", "write")) return refuse(c);
+    const input = await body<MarkInput>(c);
+    const id = await run(c, (s) => placeMark(s, changeContext(c), input));
+    return c.json({ id }, 201);
+  });
+  app.patch("/floor/marks/:id", async (c) => {
+    if (!allowed(c, "floor", "write")) return refuse(c);
+    const input = await body<MarkInput>(c);
+    if (!(await run(c, (s) => updateMark(s, changeContext(c), c.req.param("id"), input))))
+      return c.json({ error: "That one is gone." }, 404);
+    return c.json({ ok: true });
+  });
+  app.delete("/floor/marks/:id", async (c) => {
+    if (!allowed(c, "floor", "write")) return refuse(c);
+    if (!(await run(c, (s) => removeMark(s, changeContext(c), c.req.param("id"))))) return c.json({ error: "That one is gone." }, 404);
     return c.json({ ok: true });
   });
 }

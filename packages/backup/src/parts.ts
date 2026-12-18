@@ -45,6 +45,8 @@ export const TABLE_PART: Record<BackupTable, Part | "base" | "split"> = {
   floor_tables: "base",
   floor_walls: "base",
   floor_items: "base",
+  // Stations are in the base, stock locations in the stock part: a mark travels with the stock part and is left out without it.
+  floor_marks: "stock",
   company_roles: "base",
   images: "split",
   events: "split",

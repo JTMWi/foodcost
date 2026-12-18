@@ -3,6 +3,9 @@ import { InputError, withCompany, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
 import {
   addItem,
+  placeMark,
+  removeMark,
+  updateMark,
   addTable,
   addWall,
   addZone,
@@ -269,6 +272,85 @@ for (const target of TARGETS) {
       expect(await b((s) => removeItem(s, BY, ids.bench!))).toBe(false);
       expect(await a((s) => removeItem(s, BY, ids.bench!))).toBe(true);
       expect(await a((s) => removeItem(s, BY, ids.bench!))).toBe(false);
+    });
+
+    it("keeps the kitchen plan apart from the dining room, and places stations and storage places on it", async () => {
+      // Furniture and walls belong to one room: the dining room's list does not show a fridge, and a bench is no kitchen furniture.
+      ids.fridge = await a((s) => addItem(s, BY, { siteId: "a-site", room: "kitchen", kind: "fridge" }));
+      await a((s) =>
+        addWall(s, BY, {
+          siteId: "a-site",
+          room: "kitchen",
+          points: [
+            [0, 500],
+            [900, 500],
+          ],
+        }),
+      );
+      expect((await refused(a((s) => addItem(s, BY, { siteId: "a-site", room: "kitchen", kind: "bench" })))).field).toBe("kind");
+      expect((await refused(a((s) => addItem(s, BY, { siteId: "a-site", kind: "fridge" })))).field).toBe("kind");
+      expect((await refused(a((s) => listPlan(s, "a-site", "attic")))).field).toBe("room");
+      expect((await a((s) => listPlan(s, "a-site"))).items).toEqual([]);
+      expect((await a((s) => listPlan(s, "a-site"))).walls).toEqual([]);
+      const kitchen = await a((s) => listPlan(s, "a-site", "kitchen"));
+      expect(kitchen.items.map((i) => i.kind)).toEqual(["fridge"]);
+      expect(kitchen.walls).toHaveLength(1);
+      expect(kitchen.tables).toEqual([]);
+
+      await a((s) =>
+        s.insertInto("stations", { id: "st-grill", site_id: "a-site", name: "Grill", sort_order: 1, archived_at: null }).execute(),
+      );
+      await a((s) =>
+        s.insertInto("stations", { id: "st-cold", site_id: "a-site", name: "Cold", sort_order: 2, archived_at: null }).execute(),
+      );
+      await a((s) =>
+        s
+          .insertInto("stock_locations", {
+            id: "loc-walk",
+            site_id: "a-site",
+            name: "Walk-in",
+            name_key: "walk-in",
+            position: 1,
+            archived_at: null,
+            created_at: 0,
+          })
+          .execute(),
+      );
+      expect((await a((s) => listPlan(s, "a-site", "kitchen"))).unplaced.map((u) => [u.kind, u.name])).toEqual([
+        ["station", "Grill"],
+        ["station", "Cold"],
+        ["storage", "Walk-in"],
+      ]);
+      ids.mGrill = await a((s) => placeMark(s, BY, { siteId: "a-site", stationId: "st-grill" }));
+      ids.mWalk = await a((s) => placeMark(s, BY, { siteId: "a-site", locationId: "loc-walk", x: 700, y: 100 }));
+      let k = await a((s) => listPlan(s, "a-site", "kitchen"));
+      expect(k.marks.map((m) => [m.kind, m.name, m.x, m.y, m.w, m.h])).toEqual([
+        ["station", "Grill", 40, 40, 160, 90],
+        ["storage", "Walk-in", 700, 100, 110, 80],
+      ]);
+      expect(k.unplaced.map((u) => u.name)).toEqual(["Cold"]);
+      // One mark per station, one thing per mark, only what is at the site, and only inside the room.
+      expect((await refused(a((s) => placeMark(s, BY, { siteId: "a-site", stationId: "st-grill" })))).field).toBe("stationId");
+      expect((await refused(a((s) => placeMark(s, BY, { siteId: "a-site", stationId: "st-cold", locationId: "loc-walk" })))).field).toBe(
+        "stationId",
+      );
+      expect((await refused(a((s) => placeMark(s, BY, { siteId: "a-site" })))).field).toBe("stationId");
+      expect((await refused(a((s) => placeMark(s, BY, { siteId: "a-site", stationId: "nope" })))).field).toBe("stationId");
+      expect((await refused(a((s) => placeMark(s, BY, { siteId: "a-site", stationId: "st-cold", x: 950 })))).field).toBe("x");
+      expect(await a((s) => updateMark(s, BY, ids.mGrill!, { x: 300, rotation: 90 }))).toBe(true);
+      expect((await refused(a((s) => updateMark(s, BY, ids.mGrill!, { rotation: 360 })))).field).toBe("rotation");
+      k = await a((s) => listPlan(s, "a-site", "kitchen"));
+      expect([k.marks[0]!.x, k.marks[0]!.rotation]).toEqual([300, 90]);
+      // Another business sees none of it and cannot change it.
+      expect((await b((s) => listPlan(s, undefined, "kitchen"))).marks).toEqual([]);
+      expect(await b((s) => updateMark(s, BY, ids.mGrill!, { x: 10 }))).toBe(false);
+      expect(await b((s) => removeMark(s, BY, ids.mGrill!))).toBe(false);
+      // An archived station drops off the plan; taking a mark off puts the station back in the list to place.
+      await a((s) => s.updateTable("stations").set({ archived_at: 1 }).where("id", "=", "st-grill").execute());
+      expect((await a((s) => listPlan(s, "a-site", "kitchen"))).marks.map((m) => m.name)).toEqual(["Walk-in"]);
+      expect(await a((s) => removeMark(s, BY, ids.mWalk!))).toBe(true);
+      expect(await a((s) => removeMark(s, BY, ids.mWalk!))).toBe(false);
+      expect((await a((s) => listPlan(s, "a-site", "kitchen"))).unplaced.map((u) => u.name)).toEqual(["Cold", "Walk-in"]);
     });
 
     it("keeps one business's floor from another", async () => {

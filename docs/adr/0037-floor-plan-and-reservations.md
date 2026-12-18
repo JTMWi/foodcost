@@ -41,3 +41,19 @@ strip on kitchen displays, and the pre-order link to parked orders.
   `packages/backup` (`tables.ts`, `parts.ts`, `restore.ts`) and the history.
 - Table service on the till will name a table of this plan through an optional field of the till contract, in a later
   minor version; until then the table of an order stays free text.
+
+## Amendment: the kitchen plan (John, 18 December)
+John wants a floor plan of the kitchen too: work stations, storage places for the Stock app, and the places of screens, created and
+moved on a plan. Built in three phases.
+- **One more plan per site, not a second model.** Walls and furniture say which room they are in (`room`: `dining`, as before, or
+  `kitchen`; migration 0075), `listPlan` takes the room, and the kitchen has its own furniture kinds (`ROOM_KINDS`: fridge, freezer,
+  shelving, sink, oven, hob, worktop, dishwasher, besides door, stairs and cupboard). Tables and zones exist in the dining room only.
+- **Marks, not new columns on stations or stock places.** `floor_marks` places one kitchen station (`station_id`) or one stock location
+  (`location_id`) on the kitchen plan, with a box and a rotation in thousandths of the room. The `stations` and `stock_locations`
+  tables are not touched, so the Stock app's model stays flat and a plan can be thrown away without losing anything. A mark whose
+  station or place is archived or gone shows nothing; the station or place itself is never deleted by taking it off the plan.
+  One mark per station and per place.
+- **Backup**: `floor_marks` travels with the stock part (it needs stock locations, which that part holds; stations are in the base) and
+  is left out of a file without it; a restore matches a mark by site, station and place.
+- **Screens** (phase 3) keep their spot in their own `config` (so the menu part's backup carries it), not in `floor_marks`.
+
