@@ -72,6 +72,7 @@ import { bank } from "./0068-bank.ts";
 import { vatReturns } from "./0069-vat-returns.ts";
 import { parkedOrders } from "./0070-parked-orders.ts";
 import { floorPlan } from "./0071-floor-plan.ts";
+import { floorShapes } from "./0072-floor-shapes.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -165,6 +166,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0069-vat-returns": vatReturns(kind),
     "0070-parked-orders": parkedOrders(kind),
     "0071-floor-plan": floorPlan(kind),
+    "0072-floor-shapes": floorShapes(kind),
   });
 }
 

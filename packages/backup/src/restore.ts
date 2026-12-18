@@ -42,6 +42,7 @@ export type UnitKind =
   | "station"
   | "floorZone"
   | "floorTable"
+  | "floorWall"
   | "vendor"
   | "group"
   | "ingredient"
@@ -61,6 +62,7 @@ export const KIND_LABELS: Record<UnitKind, string> = {
   station: "Kitchen stations",
   floorZone: "Floor zones",
   floorTable: "Tables",
+  floorWall: "Walls",
   vendor: "Vendors",
   group: "Ingredient groups",
   ingredient: "Ingredients",
@@ -109,6 +111,14 @@ const KINDS: KindSpec[] = [
     table: "floor_tables",
     children: [],
     natural: (r) => `${r.site_id}|${low(r.name)}`,
+    removable: false,
+    recreate: true,
+  },
+  {
+    kind: "floorWall",
+    table: "floor_walls",
+    children: [],
+    natural: (r) => `${r.site_id}|${r.points}`,
     removable: false,
     recreate: true,
   },
@@ -210,6 +220,7 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   stations: { site_id: "sites" },
   floor_zones: { site_id: "sites" },
   floor_tables: { site_id: "sites", zone_id: "floor_zones" },
+  floor_walls: { site_id: "sites" },
   ingredient_groups: { default_ingredient_id: "ingredients" },
   ingredients: { group_id: "ingredient_groups", vendor_id: "vendors" },
   barcodes: { ingredient_id: "ingredients" },
@@ -256,6 +267,7 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   stations: ["site_id"],
   floor_zones: ["site_id"],
   floor_tables: ["site_id"],
+  floor_walls: ["site_id"],
   barcodes: ["ingredient_id"],
   ingredient_packs: ["ingredient_id"],
   recipe_lines: ["recipe_id"],

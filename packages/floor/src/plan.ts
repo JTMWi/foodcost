@@ -29,10 +29,21 @@ export interface FloorTable {
   h: number;
   /** False keeps it from being joined to other tables for a large party. */
   combinable: boolean;
+  /** The corners when the table was reshaped (3 or more, thousandths of the room); null = the plain box or ellipse. */
+  points: Point[] | null;
+}
+export type Point = [number, number];
+/** A wall or a division: a line through two or more points, `thickness` in thousandths of the room. Not bookable. */
+export interface Wall {
+  id: string;
+  siteId: string;
+  points: Point[];
+  thickness: number;
 }
 export interface Plan {
   zones: Zone[];
   tables: FloorTable[];
+  walls: Wall[];
   /** Every seat on the plan. */
   seats: number;
 }
@@ -41,6 +52,39 @@ export const SEATS_MAX = 200;
 /** The room is 1000 wide and 1000 high. */
 export const ROOM = 1000;
 export const SIZE_MIN = 20;
+export const POINTS_MAX = 24;
+export const THICKNESS_MIN = 4;
+export const THICKNESS_MAX = 60;
+
+/** Points read from a list or from the stored text: whole numbers inside the room, `min` to `POINTS_MAX` of them; null when not. */
+function readPoints(raw: unknown, min: number): Point[] | null {
+  let list: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      list = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  if (!Array.isArray(list) || list.length < min || list.length > POINTS_MAX) return null;
+  const out: Point[] = [];
+  for (const p of list) {
+    if (!Array.isArray(p) || p.length !== 2) return null;
+    const [x, y] = p as unknown[];
+    if (typeof x !== "number" || typeof y !== "number" || !Number.isInteger(x) || !Number.isInteger(y)) return null;
+    if (x < 0 || x > ROOM || y < 0 || y > ROOM) return null;
+    out.push([x, y]);
+  }
+  return out;
+}
+/** The box around some points. */
+function boxOf(points: readonly Point[]): { x: number; y: number; w: number; h: number } {
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
 
 /** A name tidied up, or null when it is empty or longer than `max`. */
 const tidy = (raw: unknown, max: number): string | null => {
@@ -63,10 +107,13 @@ async function siteOf(scope: CompanyScope, siteId: unknown): Promise<string> {
 export async function listPlan(scope: CompanyScope, siteId?: string | null): Promise<Plan> {
   let zq = scope.selectFrom("floor_zones").selectAll().where("archived_at", "is", null);
   let tq = scope.selectFrom("floor_tables").selectAll().where("archived_at", "is", null);
+  let wq = scope.selectFrom("floor_walls").selectAll().where("archived_at", "is", null);
   if (siteId) {
     zq = zq.where("site_id", "=", siteId);
     tq = tq.where("site_id", "=", siteId);
+    wq = wq.where("site_id", "=", siteId);
   }
+  const walls = await wq.orderBy("sort_order").orderBy("id").execute();
   const zones = await zq.orderBy("sort_order").orderBy("name").execute();
   const tables = await tq.orderBy("sort_order").orderBy("name").execute();
   const count = new Map<string, number>();
@@ -86,7 +133,12 @@ export async function listPlan(scope: CompanyScope, siteId?: string | null): Pro
       w: Number(t.w),
       h: Number(t.h),
       combinable: t.combinable === 1,
+      points: t.points == null ? null : readPoints(t.points, 3),
     })),
+    walls: walls.flatMap((w) => {
+      const points = readPoints(w.points, 2);
+      return points ? [{ id: w.id, siteId: w.site_id, points, thickness: Number(w.thickness) }] : [];
+    }),
     seats: tables.reduce((n, t) => n + Number(t.seats), 0),
   };
 }
@@ -156,6 +208,8 @@ export interface TableInput {
   w?: unknown;
   h?: unknown;
   combinable?: unknown;
+  /** The corners, or null to go back to the plain box. */
+  points?: unknown;
 }
 
 interface Checked {
@@ -169,6 +223,7 @@ interface Checked {
   w?: number;
   h?: number;
   combinable?: number;
+  points?: string | null;
 }
 
 /** What was sent, checked; a field left out stays out. `site` is the table's site; `now` its present values for what depends on them. */
@@ -176,7 +231,7 @@ async function check(
   scope: CompanyScope,
   site: string,
   input: TableInput,
-  now: { seats: number; minParty: number | null; x: number; y: number; w: number; h: number; id?: string },
+  now: { seats: number; minParty: number | null; shape: Shape; x: number; y: number; w: number; h: number; id?: string },
 ): Promise<Checked> {
   const out: Checked = {};
   if (input.name !== undefined) {
@@ -224,6 +279,20 @@ async function check(
     const small = k === "w" || k === "h" ? SIZE_MIN : 0;
     out[k] = whole(input[k], small, ROOM, "Place the table inside the room.", k);
   }
+  if (input.points !== undefined) {
+    if (input.points === null) out.points = null;
+    else {
+      const points = readPoints(input.points, 3);
+      if (!points) throw new InputError("Give a table 3 to 24 corners inside the room.", "points");
+      const box = boxOf(points);
+      if (box.w < SIZE_MIN || box.h < SIZE_MIN) throw new InputError("Make the table a little larger.", "points");
+      if ((out.shape ?? now.shape) === "round")
+        throw new InputError("A round table has no corners. Make it square or rectangle first.", "points");
+      out.points = JSON.stringify(points);
+      Object.assign(out, box);
+    }
+  }
+  if (out.shape === "round") out.points = null;
   const x = out.x ?? now.x;
   const y = out.y ?? now.y;
   const w = out.w ?? now.w;
@@ -232,6 +301,8 @@ async function check(
   if (y + h > ROOM) throw new InputError("Place the table inside the room.", "y");
   return out;
 }
+
+const clampRoom = (n: number) => Math.max(0, Math.min(ROOM, n));
 
 /** The first free place on a grid of five tables a row, for a table added without one. */
 function freeSpot(taken: readonly FloorTable[]): { x: number; y: number } {
@@ -257,7 +328,12 @@ export async function addTable(scope: CompanyScope, ctx: ChangeContext, input: T
     w: input.w === undefined ? size.w : input.w,
     h: input.h === undefined ? size.h : input.h,
   };
-  const c = await check(scope, site, { ...input, ...placed, shape }, { seats: 0, minParty: null, x: 0, y: 0, w: size.w, h: size.h });
+  const c = await check(
+    scope,
+    site,
+    { ...input, ...placed, shape },
+    { seats: 0, minParty: null, shape: shape as Shape, x: 0, y: 0, w: size.w, h: size.h },
+  );
   const id = crypto.randomUUID();
   const order = plan.tables.length ? Math.max(...plan.tables.map((_, i) => i)) + 1 : 0;
   await createRow(
@@ -277,6 +353,7 @@ export async function addTable(scope: CompanyScope, ctx: ChangeContext, input: T
       w: c.w!,
       h: c.h!,
       combinable: c.combinable ?? 1,
+      points: c.points ?? null,
       sort_order: order,
       archived_at: null,
     },
@@ -292,12 +369,24 @@ export async function updateTable(scope: CompanyScope, ctx: ChangeContext, id: s
   const c = await check(scope, row.site_id, input, {
     seats: Number(row.seats),
     minParty: row.min_party == null ? null : Number(row.min_party),
+    shape: row.shape,
     x: Number(row.x),
     y: Number(row.y),
     w: Number(row.w),
     h: Number(row.h),
     id,
   });
+  // A table with corners that is moved or resized takes its corners along, in proportion to its box.
+  const old = row.points == null ? null : readPoints(row.points, 3);
+  if (old && c.points === undefined && (c.x !== undefined || c.y !== undefined || c.w !== undefined || c.h !== undefined)) {
+    const from = boxOf(old);
+    const to = { x: c.x ?? Number(row.x), y: c.y ?? Number(row.y), w: c.w ?? Number(row.w), h: c.h ?? Number(row.h) };
+    const at = (v: number, f: number, fs: number, t: number, ts: number) => (fs === 0 ? t : Math.round(t + ((v - f) / fs) * ts));
+    c.points = JSON.stringify(
+      old.map((p): Point => [clampRoom(at(p[0], from.x, from.w, to.x, to.w)), clampRoom(at(p[1], from.y, from.h, to.y, to.h))]),
+    );
+    Object.assign(c, boxOf(JSON.parse(c.points) as Point[]));
+  }
   await updateRow(scope, ctx, "floor_tables", id, c, `Table ${c.name ?? row.name}`);
   return true;
 }
@@ -312,5 +401,57 @@ export async function removeTable(scope: CompanyScope, ctx: ChangeContext, id: s
     .executeTakeFirst();
   if (!row) return false;
   await deleteRow(scope, ctx, "floor_tables", id, `Table ${row.name}`);
+  return true;
+}
+
+export interface WallInput {
+  siteId?: unknown;
+  points?: unknown;
+  thickness?: unknown;
+}
+
+export async function addWall(scope: CompanyScope, ctx: ChangeContext, input: WallInput): Promise<string> {
+  const site = await siteOf(scope, input.siteId);
+  const points = readPoints(input.points, 2);
+  if (!points) throw new InputError("Give a wall 2 to 24 points inside the room.", "points");
+  const thickness =
+    input.thickness === undefined ? 12 : whole(input.thickness, THICKNESS_MIN, THICKNESS_MAX, "Make the wall 4 to 60 thick.", "thickness");
+  const last = await scope
+    .selectFrom("floor_walls")
+    .select((eb) => eb.fn.max("sort_order").as("n"))
+    .where("site_id", "=", site)
+    .executeTakeFirst();
+  const id = crypto.randomUUID();
+  await createRow(
+    scope,
+    ctx,
+    "floor_walls",
+    { id, site_id: site, points: JSON.stringify(points), thickness, sort_order: Number(last?.n ?? 0) + 1, archived_at: null },
+    "Wall",
+  );
+  return id;
+}
+
+/** Changes what was sent and leaves the rest. False when there is no such wall. */
+export async function updateWall(scope: CompanyScope, ctx: ChangeContext, id: string, input: WallInput): Promise<boolean> {
+  const row = await scope.selectFrom("floor_walls").select("id").where("id", "=", id).where("archived_at", "is", null).executeTakeFirst();
+  if (!row) return false;
+  const out: { points?: string; thickness?: number } = {};
+  if (input.points !== undefined) {
+    const points = readPoints(input.points, 2);
+    if (!points) throw new InputError("Give a wall 2 to 24 points inside the room.", "points");
+    out.points = JSON.stringify(points);
+  }
+  if (input.thickness !== undefined)
+    out.thickness = whole(input.thickness, THICKNESS_MIN, THICKNESS_MAX, "Make the wall 4 to 60 thick.", "thickness");
+  await updateRow(scope, ctx, "floor_walls", id, out, "Wall");
+  return true;
+}
+
+/** Takes a wall off the plan. */
+export async function removeWall(scope: CompanyScope, ctx: ChangeContext, id: string): Promise<boolean> {
+  const row = await scope.selectFrom("floor_walls").select("id").where("id", "=", id).where("archived_at", "is", null).executeTakeFirst();
+  if (!row) return false;
+  await deleteRow(scope, ctx, "floor_walls", id, "Wall");
   return true;
 }

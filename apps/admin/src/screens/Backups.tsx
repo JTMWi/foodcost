@@ -70,6 +70,7 @@ type Kind =
   | "station"
   | "floorZone"
   | "floorTable"
+  | "floorWall"
   | "vendor"
   | "group"
   | "ingredient"
@@ -150,6 +151,7 @@ const ONE = (): Record<Kind, string> => ({
   station: t("backups.kitchenStation"),
   floorZone: t("backups.floorZone"),
   floorTable: t("backups.floorTable"),
+  floorWall: t("backups.floorWall"),
   vendor: "vendor",
   group: t("backups.ingredientGroup"),
   ingredient: "ingredient",

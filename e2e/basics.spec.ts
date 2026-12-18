@@ -825,6 +825,33 @@ test.describe("floor plan", () => {
 
     await owner.reload();
     await expect(owner.getByRole("button", { name: "12, 6 seats" })).toBeVisible();
+    // Reshape table 12 by its corners: drag corner 3 inward, add a corner, then draw a wall.
+    await owner.getByRole("button", { name: "12, 6 seats" }).click();
+    await owner.getByRole("button", { name: "Reshape by its corners" }).click();
+    await expect(owner.getByText("The corners show on the plan.")).toBeVisible();
+    const corner = owner.getByRole("button", { name: "Corner 3 of 12" });
+    const spot = (await corner.boundingBox())!;
+    const roomBox = (await owner.getByRole("group", { name: /^Floor plan of/ }).boundingBox())!;
+    await owner.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2);
+    await owner.mouse.down();
+    await owner.mouse.move(spot.x + spot.width / 2 - roomBox.width * 0.05, spot.y + spot.height / 2, { steps: 5 });
+    await owner.mouse.up();
+    await expect(owner.getByText("Reshaped.")).toBeVisible();
+    const shaped = async () =>
+      (await (await owner.request.get("/api/kitchen/floor")).json()) as {
+        tables: { name: string; points: [number, number][] | null }[];
+        walls: { points: [number, number][] }[];
+      };
+    const four = (await shaped()).tables.find((t) => t.name === "12")!.points!;
+    expect(four).toHaveLength(4);
+    expect(four[2]![0]).toBeLessThan(four[1]![0] - 20);
+    await owner.getByRole("button", { name: "Add a corner" }).click();
+    await expect(owner.getByText("A point is added.")).toBeVisible();
+    expect((await shaped()).tables.find((t) => t.name === "12")!.points).toHaveLength(5);
+    await owner.getByRole("button", { name: "Add a wall" }).click();
+    await expect(owner.getByText("A wall is added.")).toBeVisible();
+    expect((await shaped()).walls).toHaveLength(1);
+
     await owner.screenshot({
       path: process.env.FOODCOST_E2E_SHOTS ? `${process.env.FOODCOST_E2E_SHOTS}/floor-plan-phone.png` : "test-results/floor-plan-phone.png",
       fullPage: true,

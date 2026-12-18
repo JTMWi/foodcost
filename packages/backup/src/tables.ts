@@ -49,9 +49,11 @@ export const COLUMNS = {
     w: true,
     h: true,
     combinable: true,
+    points: true,
     sort_order: true,
     archived_at: true,
   }),
+  floor_walls: c<"floor_walls">({ id: true, site_id: true, points: true, thickness: true, sort_order: true, archived_at: true }),
   vendors: c<"vendors">({
     id: true,
     name: true,

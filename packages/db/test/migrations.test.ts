@@ -136,6 +136,7 @@ describe("pendingMigrations", () => {
         "0069-vat-returns",
         "0070-parked-orders",
         "0071-floor-plan",
+        "0072-floor-shapes",
       ],
       isNew: false,
       unknown: [],
@@ -448,6 +449,7 @@ for (const target of TARGETS) {
         "ledger_vat_returns",
         "floor_zones",
         "floor_tables",
+        "floor_walls",
         "company_roles",
         "device_pairings",
       ])

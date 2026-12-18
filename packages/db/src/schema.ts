@@ -141,6 +141,19 @@ export interface FloorTablesTable {
   w: Generated<number>;
   h: Generated<number>;
   combinable: Generated<number>;
+  /** JSON `[[x, y], ...]` in thousandths of the room when the table was reshaped by its corners; null = box or ellipse. */
+  points: string | null;
+  sort_order: Generated<number>;
+  archived_at: number | null;
+}
+
+/** A wall or division on a site's floor plan (ADR 0036): a line through `points` (JSON, two or more), `thickness` in thousandths. */
+export interface FloorWallsTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  points: string;
+  thickness: Generated<number>;
   sort_order: Generated<number>;
   archived_at: number | null;
 }
@@ -1575,6 +1588,7 @@ export interface Database {
   stations: StationsTable;
   floor_zones: FloorZonesTable;
   floor_tables: FloorTablesTable;
+  floor_walls: FloorWallsTable;
   events: EventsTable;
   staff: StaffTable;
   employment_contracts: EmploymentContractsTable;

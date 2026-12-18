@@ -396,6 +396,65 @@ body {
   cursor: grab;
   touch-action: none;
 }
+.bo-floor__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.bo-floor__wall {
+  fill: none;
+  stroke: var(--fc-ink);
+  stroke-linejoin: round;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.bo-floor__wall--selected {
+  stroke: var(--fc-header);
+}
+.bo-floor__shape {
+  fill: var(--fc-field);
+  stroke: var(--fc-ink);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+.bo-floor__shape--selected {
+  fill: var(--fc-header);
+}
+.bo-floor__table--shaped,
+.bo-floor__table--shaped[aria-pressed="true"] {
+  background: transparent;
+  border-color: transparent;
+}
+.bo-floor__table--shaped[aria-pressed="true"] {
+  color: var(--fc-on-header);
+  outline: none;
+}
+.bo-floor__anchor {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  border: 0;
+  cursor: grab;
+  z-index: 2;
+}
+.bo-floor__anchor::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: auto;
+  background: var(--fc-field);
+  border: 3px solid var(--fc-ink);
+  border-radius: 50%;
+}
+.bo-floor__anchor[aria-pressed="true"]::before {
+  background: var(--fc-header);
+}
 .bo-floor__table--round {
   border-radius: 50%;
 }
