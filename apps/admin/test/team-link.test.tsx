@@ -13,7 +13,15 @@ const team = {
   ],
 };
 const link = "http://192.168.1.5:3000/#join/inv1";
-const invitation = { id: "inv1", email: "ana@example.com", role: "cook", roles: ["cook"], expiresAt: Date.now() + 86_400_000, link };
+const invitation = {
+  id: "inv1",
+  email: "ana@example.com",
+  role: "cook",
+  roles: ["cook"],
+  expiresAt: Date.now() + 86_400_000,
+  link,
+  mail: { status: "off", reason: null, language: null, at: null },
+};
 
 afterEach(() => {
   cleanup();

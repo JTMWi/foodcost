@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: invitation emails
+
+- **Did the email go out?** The Team screen now says, for each invitation, whether its email was sent, failed (with the reason) or could not be tried because the server has no mail host. A failed email can be sent again with one tap; the link works either way.
+- **Dutch and French invitation emails:** when you invite someone you can pick the language of the email (English, Dutch or French); it starts as your own language.
+
 ## Next: managers set their own team, and plan for it
 
 - **Roles:** a new right, "Set who reports to whom in their own team" (owners, admins and managers have it; also a small role "Can arrange their team"). Someone who has it can name the managers of people in their own team, not of themselves or of others.
