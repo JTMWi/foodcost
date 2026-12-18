@@ -35,6 +35,20 @@ export interface TillSettings {
   currency: string;
   /** The number of the newest published menu version; null: none yet. */
   latestMenuVersion: number | null;
+  /**
+   * Optional (0.6.0). How the till shows that it is in Training mode: a "band" around the whole screen or a light red "background".
+   * A back office choice per site; absent from an older server: the till uses "band".
+   */
+  trainingDisplay?: "band" | "background";
+  /**
+   * Optional (0.6.0). How the till screen is arranged, chosen per site by a manager: one of a few presets and the order of the
+   * working tabs. Absent from an older server: the till uses `standard` and its own tab order.
+   */
+  layout?: TillLayout;
+}
+export interface TillLayout {
+  preset: "standard" | "ticket_left" | "large_products";
+  tabs: ("order" | "tables" | "tickets")[];
 }
 
 const text = (max: number): Schema => ({ type: "string", minLength: 1, maxLength: max });
@@ -74,5 +88,15 @@ export const tillSettingsSchema: Schema = {
     businessDayStartsMinute: { type: "integer", minimum: 0, maximum: 1439 },
     currency: { type: "string", pattern: "^[A-Z]{3}$" },
     latestMenuVersion: { type: ["integer", "null"], minimum: 1 },
+    trainingDisplay: { type: "string", enum: ["band", "background"] },
+    layout: {
+      type: "object",
+      additionalProperties: false,
+      required: ["preset", "tabs"],
+      properties: {
+        preset: { type: "string", enum: ["standard", "ticket_left", "large_products"] },
+        tabs: { type: "array", minItems: 1, maxItems: 3, items: { type: "string", enum: ["order", "tables", "tickets"] } },
+      },
+    },
   },
 };

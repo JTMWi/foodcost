@@ -75,6 +75,7 @@ export function TillScreen({ role, go }: { role: string; go: (path: string) => v
               {may(role, "device", "read") ? (
                 <Hubs sites={loaded!} canWrite={may(role, "device", "write")} seesNumbers={may(role, "hr", "read")} />
               ) : null}
+              {may(role, "device", "read") ? <Display sites={loaded!} canWrite={may(role, "device", "write")} /> : null}
               {menu ? <Departments onSaved={() => setChanged((n) => n + 1)} key={`d${changed}`} /> : null}
               {menu ? <Dishes onSaved={() => setChanged((n) => n + 1)} stamp={changed} /> : null}
               {menu ? <Publish sites={loaded!} stamp={changed} /> : null}
@@ -88,6 +89,127 @@ export function TillScreen({ role, go }: { role: string; go: (path: string) => v
         </Actions>
       </Body>
     </>
+  );
+}
+
+type TabName = "order" | "tables" | "tickets";
+interface DisplayChoice {
+  trainingDisplay: "band" | "background";
+  layout: { preset: "standard" | "ticket_left" | "large_products"; tabs: TabName[] };
+}
+
+const tabName = (tab: TabName) => (tab === "order" ? t("till.tab.order") : tab === "tables" ? t("till.tab.tables") : t("till.tab.tickets"));
+
+/** How one site's till screen looks: how Training is shown, a layout preset and the order of the working tabs. Managers only. */
+function Display({ sites, canWrite }: { sites: Site[]; canWrite: boolean }) {
+  const [siteId, setSiteId] = useState(sites[0]?.id ?? "");
+  const record = useRecord<{ display: DisplayChoice }>(
+    () => api<{ display: DisplayChoice }>(`/kitchen/tills/display?siteId=${encodeURIComponent(siteId)}`),
+    `till-display-${siteId}`,
+  );
+  if (sites.length === 0) return null;
+  return (
+    <section aria-labelledby="till-display">
+      <h2 className="fc-h2" id="till-display">
+        {t("till.displayTitle")}
+      </h2>
+      <p className="fc-line__sub">{t("till.displayHint")}</p>
+      {sites.length > 1 ? (
+        <SelectField
+          label={t("till.displaySite")}
+          value={siteId}
+          onChange={setSiteId}
+          options={sites.map((s) => ({ value: s.id, label: s.name }))}
+        />
+      ) : null}
+      <RecordGate record={record}>
+        {(loaded) => <DisplayForm key={siteId} siteId={siteId} start={loaded!.display} canWrite={canWrite} />}
+      </RecordGate>
+    </section>
+  );
+}
+function DisplayForm({ siteId, start, canWrite }: { siteId: string; start: DisplayChoice; canWrite: boolean }) {
+  const [training, setTraining] = useState(start.trainingDisplay);
+  const [preset, setPreset] = useState(start.layout.preset);
+  const [tabs, setTabs] = useState<TabName[]>(start.layout.tabs);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const move = (i: number, by: -1 | 1) => {
+    const next = [...tabs];
+    const to = i + by;
+    if (to < 0 || to >= next.length) return;
+    [next[i], next[to]] = [next[to]!, next[i]!];
+    setTabs(next);
+    setDone(false);
+  };
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    try {
+      await api("/kitchen/tills/display", { method: "PUT", body: { siteId, trainingDisplay: training, preset, tabs } });
+      setDone(true);
+    } catch (err) {
+      setError(said(err));
+    }
+  }
+  return (
+    <form onSubmit={(e) => void save(e)}>
+      <SelectField
+        label={t("till.trainingLook")}
+        hint={t("till.trainingLookHint")}
+        value={training}
+        onChange={(v) => setTraining(v as DisplayChoice["trainingDisplay"])}
+        options={[
+          { value: "band", label: t("till.trainingBand") },
+          { value: "background", label: t("till.trainingBackground") },
+        ]}
+        disabled={!canWrite}
+      />
+      <SelectField
+        label={t("till.layout")}
+        value={preset}
+        onChange={(v) => setPreset(v as DisplayChoice["layout"]["preset"])}
+        options={[
+          { value: "standard", label: t("till.layoutStandard") },
+          { value: "ticket_left", label: t("till.layoutTicketLeft") },
+          { value: "large_products", label: t("till.layoutLarge") },
+        ]}
+        disabled={!canWrite}
+      />
+      <h3>{t("till.tabOrder")}</h3>
+      {tabs.map((tab, i) => (
+        <div key={tab} className="bo-screen">
+          <Line label={tabName(tab)} value="" />
+          {canWrite ? (
+            <Actions>
+              <Button
+                variant="secondary"
+                onClick={() => move(i, -1)}
+                disabled={i === 0}
+                label={t("till.moveUpNamed", { name: tabName(tab) })}
+              >
+                {t("till.moveUp")}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => move(i, 1)}
+                disabled={i === tabs.length - 1}
+                label={t("till.moveDownNamed", { name: tabName(tab) })}
+              >
+                {t("till.moveDown")}
+              </Button>
+            </Actions>
+          ) : null}
+        </div>
+      ))}
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {done ? <Notice tone="info">{t("till.displaySaved")}</Notice> : null}
+      {canWrite ? (
+        <Actions>
+          <Button type="submit">{t("till.displaySave")}</Button>
+        </Actions>
+      ) : null}
+    </form>
   );
 }
 

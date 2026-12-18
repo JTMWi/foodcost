@@ -6,7 +6,7 @@ import type { TillStaff } from "./staff.ts";
 
 /** One sample per message. Both sides test against these; the product codes are those of the official GKS test restaurant's style. */
 export const sampleMenuVersion: MenuVersion = {
-  contract: "0.5.0",
+  contract: "0.6.0",
   siteId: "site-1",
   number: 3,
   publishedAt: 1_765_780_000_000,
@@ -76,7 +76,7 @@ export const sampleMenuVersion: MenuVersion = {
 };
 
 export const sampleTillSettings: TillSettings = {
-  contract: "0.5.0",
+  contract: "0.6.0",
   companyId: "company-1",
   companyName: "Bistro BV",
   vatNumber: "BE0123456749",
@@ -90,6 +90,8 @@ export const sampleTillSettings: TillSettings = {
   businessDayStartsMinute: 300,
   currency: "EUR",
   latestMenuVersion: 3,
+  trainingDisplay: "band",
+  layout: { preset: "standard", tabs: ["order", "tables", "tickets"] },
 };
 
 export const sampleOrderSent: OrderSent = {
@@ -182,8 +184,8 @@ export const sampleEventBatch: EventBatch = {
 /** The second person's number is not sent: not filled in, or this till may not receive it. The first is a made-up number that passes the check. */
 export const sampleTillStaff: TillStaff = {
   staff: [
-    { staffId: "staff-1", name: "An", nationalNumber: "85073003328" },
-    { staffId: "staff-2", name: "Bram", nationalNumber: null },
+    { staffId: "staff-1", name: "An", nationalNumber: "85073003328", manager: true },
+    { staffId: "staff-2", name: "Bram", nationalNumber: null, manager: false },
   ],
 };
 

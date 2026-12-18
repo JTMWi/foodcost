@@ -112,3 +112,10 @@ order that still waits carries `parkedUntil` (optional). A `readyAt` that has al
 not refused. All three additions are optional, so a till built on 0.4.0 keeps working. The fiscal side is unchanged: a parked
 round is not a registration, the sale is closed and signed at payment as before. The till repository takes the contract at the
 new commit and adds "For later" to sending a round and "Send now" to a parked one; nothing is copied between the repositories.
+
+Amendment (18 Dec, contract 0.6.0): the look of the till screen is a back office choice per site, made by a manager. `TillSettings` gains
+optional `trainingDisplay` (`band` or `background`: how Training mode shows, a red band around the screen or a light red background)
+and `layout` (a preset and the order of the working tabs). `TillStaff` members gain optional `manager`, true when the person's login
+may change devices (`device write`), so the till can keep its Training switch, Kas and Reports behind a manager's own PIN. All three are
+optional, so a till built on 0.5.0 keeps working. Dragging and resizing the blocks of the till screen is a later step. The fiscal side
+is unchanged: none of this changes what is registered.

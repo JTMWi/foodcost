@@ -15,6 +15,12 @@ export interface TillStaffMember {
   name: string;
   /** 11 digits; null: not filled in, or this till may not receive national numbers. */
   nationalNumber: string | null;
+  /**
+   * Optional (0.6.0). True for someone Foodcost trusts with the till's manager places: the Training switch, Kas, Reports and the
+   * Z report. Foodcost decides it from what their login may do (the device switch), never from a role name. Absent from an older
+   * server: the till then treats nobody as a manager.
+   */
+  manager?: boolean;
 }
 
 export const tillStaffSchema: Schema = {
@@ -35,6 +41,7 @@ export const tillStaffSchema: Schema = {
           staffId: { type: "string", minLength: 1, maxLength: 64 },
           name: { type: "string", minLength: 1, maxLength: 200 },
           nationalNumber: { type: ["string", "null"], pattern: "^\\d{11}$" },
+          manager: { type: "boolean" },
         },
       },
     },
