@@ -37,5 +37,7 @@
   "timesheets.saveRemark": "Save remark",
   "timesheets.remarkSaved": "Saved.",
   "timesheets.myFigures": "Your attendance in the last 30 days",
-  "timesheets.figures": "{{shifts}} shifts, away {{away}}, early in {{earlyIn}}, late in {{lateIn}}, early out {{earlyOut}}, late out {{lateOut}}"
+  "timesheets.figures": "{{shifts}} shifts, away {{away}}, early in {{earlyIn}}, late in {{lateIn}}, early out {{earlyOut}}, late out {{lateOut}}",
+  "timesheets.onlyTeam": "Only my team",
+  "timesheets.everyone": "Show everyone"
 }

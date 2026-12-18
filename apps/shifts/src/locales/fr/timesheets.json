@@ -37,5 +37,7 @@
   "timesheets.saveRemark": "Enregistrer la remarque",
   "timesheets.remarkSaved": "Enregistré.",
   "timesheets.myFigures": "Ta présence ces 30 derniers jours",
-  "timesheets.figures": "{{shifts}} services, absent {{away}}, arrivée tôt {{earlyIn}}, arrivée tard {{lateIn}}, départ tôt {{earlyOut}}, départ tard {{lateOut}}"
+  "timesheets.figures": "{{shifts}} services, absent {{away}}, arrivée tôt {{earlyIn}}, arrivée tard {{lateIn}}, départ tôt {{earlyOut}}, départ tard {{lateOut}}",
+  "timesheets.onlyTeam": "Seulement mon équipe",
+  "timesheets.everyone": "Afficher tout le monde"
 }

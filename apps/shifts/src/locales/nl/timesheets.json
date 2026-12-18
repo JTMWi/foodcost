@@ -37,5 +37,7 @@
   "timesheets.saveRemark": "Opmerking bewaren",
   "timesheets.remarkSaved": "Bewaard.",
   "timesheets.myFigures": "Je aanwezigheid in de laatste 30 dagen",
-  "timesheets.figures": "{{shifts}} shifts, weg {{away}}, vroeg erin {{earlyIn}}, laat erin {{lateIn}}, vroeg eruit {{earlyOut}}, laat eruit {{lateOut}}"
+  "timesheets.figures": "{{shifts}} shifts, weg {{away}}, vroeg erin {{earlyIn}}, laat erin {{lateIn}}, vroeg eruit {{earlyOut}}, laat eruit {{lateOut}}",
+  "timesheets.onlyTeam": "Alleen mijn team",
+  "timesheets.everyone": "Toon iedereen"
 }
