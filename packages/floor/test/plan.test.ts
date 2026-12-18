@@ -2,16 +2,20 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { InputError, withCompany, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
 import {
+  addItem,
   addTable,
   addWall,
   addZone,
   listPlan,
+  removeItem,
   removeTable,
   removeWall,
   removeZone,
-  renameZone,
+  setZoneTables,
+  updateItem,
   updateTable,
   updateWall,
+  updateZone,
 } from "../src/index.ts";
 import { BY, world } from "./setup.ts";
 
@@ -80,7 +84,7 @@ for (const target of TARGETS) {
     });
 
     it("renames a zone, and takes one away while its tables stay", async () => {
-      expect(await a((s) => renameZone(s, BY, ids.room!, { name: "Dining room" }))).toBe(true);
+      expect(await a((s) => updateZone(s, BY, ids.room!, { name: "Dining room" }))).toBe(true);
       expect(await a((s) => removeZone(s, BY, ids.room!))).toBe(true);
       const plan = await a((s) => listPlan(s, "a-site"));
       expect(plan.zones.map((z) => z.name)).toEqual(["Terrace"]);
@@ -212,6 +216,59 @@ for (const target of TARGETS) {
       expect(await a((s) => removeWall(s, BY, ids.wall!))).toBe(true);
       expect(await a((s) => removeWall(s, BY, ids.wall!))).toBe(false);
       expect((await a((s) => listPlan(s, "a-site"))).walls).toEqual([]);
+    });
+
+    it("gives a zone an outline, and puts exactly the picked tables in it", async () => {
+      const outline = [
+        [0, 0],
+        [500, 0],
+        [500, 500],
+        [0, 500],
+      ];
+      expect(await a((s) => updateZone(s, BY, ids.terrace!, { area: outline }))).toBe(true);
+      expect((await a((s) => listPlan(s, "a-site"))).zones[0]!.area).toEqual(outline);
+      // The name stays when only the outline is sent.
+      expect((await a((s) => listPlan(s, "a-site"))).zones[0]!.name).toBe("Terrace");
+      expect(
+        (
+          await refused(
+            a((s) =>
+              updateZone(s, BY, ids.terrace!, {
+                area: [
+                  [0, 0],
+                  [5, 5],
+                ],
+              }),
+            ),
+          )
+        ).field,
+      ).toBe("area");
+      ids.t4 = await a((s) => addTable(s, BY, { siteId: "a-site", name: "T4", seats: 2 }));
+      expect(await a((s) => setZoneTables(s, BY, ids.terrace!, { tableIds: [ids.t1!, ids.t4!] }))).toBe(true);
+      let plan = await a((s) => listPlan(s, "a-site"));
+      const zoneOf = (n: string) => plan.tables.find((t) => t.name === n)!.zoneId;
+      expect([zoneOf("T1"), zoneOf("T2"), zoneOf("T4")]).toEqual([ids.terrace, null, ids.terrace]);
+      expect((await refused(a((s) => setZoneTables(s, BY, ids.terrace!, { tableIds: ["nope"] })))).field).toBe("tableIds");
+      expect(await b((s) => setZoneTables(s, BY, ids.terrace!, { tableIds: [] }))).toBe(false);
+      expect(await a((s) => updateZone(s, BY, ids.terrace!, { area: null }))).toBe(true);
+      plan = await a((s) => listPlan(s, "a-site"));
+      expect(plan.zones[0]!.area).toBeNull();
+    });
+
+    it("places furniture from a fixed list, turns and resizes it, and refuses the rest", async () => {
+      ids.bench = await a((s) => addItem(s, BY, { siteId: "a-site", kind: "bench" }));
+      let items = (await a((s) => listPlan(s, "a-site"))).items;
+      expect(items.map((i) => [i.kind, i.w, i.h, i.rotation])).toEqual([["bench", 160, 50, 0]]);
+      expect(await a((s) => updateItem(s, BY, ids.bench!, { rotation: 90, w: 320, h: 100, x: 100, y: 100 }))).toBe(true);
+      items = (await a((s) => listPlan(s, "a-site"))).items;
+      expect([items[0]!.rotation, items[0]!.w, items[0]!.h, items[0]!.x]).toEqual([90, 320, 100, 100]);
+      expect((await refused(a((s) => addItem(s, BY, { siteId: "a-site", kind: "piano" })))).field).toBe("kind");
+      expect((await refused(a((s) => updateItem(s, BY, ids.bench!, { rotation: 400 })))).field).toBe("rotation");
+      expect((await refused(a((s) => updateItem(s, BY, ids.bench!, { x: 900 })))).field).toBe("x");
+      expect((await b((s) => listPlan(s))).items).toEqual([]);
+      expect(await b((s) => removeItem(s, BY, ids.bench!))).toBe(false);
+      expect(await a((s) => removeItem(s, BY, ids.bench!))).toBe(true);
+      expect(await a((s) => removeItem(s, BY, ids.bench!))).toBe(false);
     });
 
     it("keeps one business's floor from another", async () => {

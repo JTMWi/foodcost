@@ -13,6 +13,32 @@ export interface Zone {
   name: string;
   /** How many tables it holds. */
   tables: number;
+  /** Its outline on the plan (3 or more corners, thousandths of the room); null = none. */
+  area: Point[] | null;
+}
+/** What a piece of furniture can be, and the size in thousandths of the room that it has at 100 %. */
+export const ITEM_KINDS = {
+  bench: { w: 160, h: 50 },
+  bar: { w: 300, h: 70 },
+  counter: { w: 240, h: 70 },
+  sofa: { w: 160, h: 80 },
+  plant: { w: 60, h: 60 },
+  door: { w: 90, h: 20 },
+  stairs: { w: 120, h: 160 },
+  cupboard: { w: 100, h: 50 },
+} as const;
+export type ItemKind = keyof typeof ITEM_KINDS;
+/** A piece of furniture: placed, resized and turned, never reshaped, never bookable. */
+export interface Item {
+  id: string;
+  siteId: string;
+  kind: ItemKind;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Degrees, 0 to 359. */
+  rotation: number;
 }
 export interface FloorTable {
   id: string;
@@ -44,6 +70,7 @@ export interface Plan {
   zones: Zone[];
   tables: FloorTable[];
   walls: Wall[];
+  items: Item[];
   /** Every seat on the plan. */
   seats: number;
 }
@@ -114,12 +141,21 @@ export async function listPlan(scope: CompanyScope, siteId?: string | null): Pro
     wq = wq.where("site_id", "=", siteId);
   }
   const walls = await wq.orderBy("sort_order").orderBy("id").execute();
+  let iq = scope.selectFrom("floor_items").selectAll().where("archived_at", "is", null);
+  if (siteId) iq = iq.where("site_id", "=", siteId);
+  const items = await iq.orderBy("sort_order").orderBy("id").execute();
   const zones = await zq.orderBy("sort_order").orderBy("name").execute();
   const tables = await tq.orderBy("sort_order").orderBy("name").execute();
   const count = new Map<string, number>();
   for (const t of tables) if (t.zone_id) count.set(t.zone_id, (count.get(t.zone_id) ?? 0) + 1);
   return {
-    zones: zones.map((z) => ({ id: z.id, siteId: z.site_id, name: z.name, tables: count.get(z.id) ?? 0 })),
+    zones: zones.map((z) => ({
+      id: z.id,
+      siteId: z.site_id,
+      name: z.name,
+      tables: count.get(z.id) ?? 0,
+      area: z.area == null ? null : readPoints(z.area, 3),
+    })),
     tables: tables.map((t) => ({
       id: t.id,
       siteId: t.site_id,
@@ -135,6 +171,22 @@ export async function listPlan(scope: CompanyScope, siteId?: string | null): Pro
       combinable: t.combinable === 1,
       points: t.points == null ? null : readPoints(t.points, 3),
     })),
+    items: items.flatMap((i) =>
+      i.kind in ITEM_KINDS
+        ? [
+            {
+              id: i.id,
+              siteId: i.site_id,
+              kind: i.kind as ItemKind,
+              x: Number(i.x),
+              y: Number(i.y),
+              w: Number(i.w),
+              h: Number(i.h),
+              rotation: Number(i.rotation),
+            },
+          ]
+        : [],
+    ),
     walls: walls.flatMap((w) => {
       const points = readPoints(w.points, 2);
       return points ? [{ id: w.id, siteId: w.site_id, points, thickness: Number(w.thickness) }] : [];
@@ -159,25 +211,70 @@ export async function addZone(scope: CompanyScope, ctx: ChangeContext, input: { 
     scope,
     ctx,
     "floor_zones",
-    { id, site_id: siteId, name, sort_order: Number(last?.n ?? 0) + 1, archived_at: null },
+    { id, site_id: siteId, name, area: null, sort_order: Number(last?.n ?? 0) + 1, archived_at: null },
     `Zone ${name}`,
   );
   return id;
 }
 
-export async function renameZone(scope: CompanyScope, ctx: ChangeContext, id: string, input: { name: unknown }): Promise<boolean> {
+/** Renames a zone, gives it an outline or takes the outline away; what is left out stays. False when there is no such zone. */
+export async function updateZone(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  id: string,
+  input: { name?: unknown; area?: unknown },
+): Promise<boolean> {
   const row = await scope
+    .selectFrom("floor_zones")
+    .select(["id", "site_id", "name"])
+    .where("id", "=", id)
+    .where("archived_at", "is", null)
+    .executeTakeFirst();
+  if (!row) return false;
+  const out: { name?: string; area?: string | null } = {};
+  if (input.name !== undefined) {
+    const name = tidy(input.name, 40);
+    if (!name) throw new InputError("Give the zone a name of 1 to 40 characters.", "name");
+    const same = (await listPlan(scope, row.site_id)).zones.find((z) => z.name.toLowerCase() === name.toLowerCase() && z.id !== id);
+    if (same) throw new InputError("This site already has a zone with that name.", "name");
+    out.name = name;
+  }
+  if (input.area !== undefined) {
+    if (input.area === null) out.area = null;
+    else {
+      const area = readPoints(input.area, 3);
+      if (!area) throw new InputError("Give a zone an outline of 3 to 24 corners inside the room.", "area");
+      out.area = JSON.stringify(area);
+    }
+  }
+  await updateRow(scope, ctx, "floor_zones", id, out, `Zone ${out.name ?? row.name}`);
+  return true;
+}
+
+/** Puts exactly these tables in the zone: the ticked ones join, the others of the zone leave. False when there is no such zone. */
+export async function setZoneTables(scope: CompanyScope, ctx: ChangeContext, id: string, input: { tableIds?: unknown }): Promise<boolean> {
+  const zone = await scope
     .selectFrom("floor_zones")
     .select(["id", "site_id"])
     .where("id", "=", id)
     .where("archived_at", "is", null)
     .executeTakeFirst();
-  if (!row) return false;
-  const name = tidy(input.name, 40);
-  if (!name) throw new InputError("Give the zone a name of 1 to 40 characters.", "name");
-  const same = (await listPlan(scope, row.site_id)).zones.find((z) => z.name.toLowerCase() === name.toLowerCase() && z.id !== id);
-  if (same) throw new InputError("This site already has a zone with that name.", "name");
-  await updateRow(scope, ctx, "floor_zones", id, { name }, `Zone ${name}`);
+  if (!zone) return false;
+  const ids = input.tableIds;
+  if (!Array.isArray(ids) || ids.some((x) => typeof x !== "string")) throw new InputError("Choose tables of this site.", "tableIds");
+  const want = new Set(ids as string[]);
+  const tables = await scope
+    .selectFrom("floor_tables")
+    .select(["id", "name", "zone_id"])
+    .where("site_id", "=", zone.site_id)
+    .where("archived_at", "is", null)
+    .execute();
+  const known = new Set(tables.map((t) => t.id));
+  for (const w of want) if (!known.has(w)) throw new InputError("Choose tables of this site.", "tableIds");
+  for (const t of tables) {
+    const next = want.has(t.id) ? id : t.zone_id === id ? null : t.zone_id;
+    if (next !== t.zone_id) await updateRow(scope, ctx, "floor_tables", t.id, { zone_id: next }, `Table ${t.name}`);
+  }
   return true;
 }
 
@@ -453,5 +550,79 @@ export async function removeWall(scope: CompanyScope, ctx: ChangeContext, id: st
   const row = await scope.selectFrom("floor_walls").select("id").where("id", "=", id).where("archived_at", "is", null).executeTakeFirst();
   if (!row) return false;
   await deleteRow(scope, ctx, "floor_walls", id, "Wall");
+  return true;
+}
+
+export interface ItemInput {
+  siteId?: unknown;
+  kind?: unknown;
+  x?: unknown;
+  y?: unknown;
+  w?: unknown;
+  h?: unknown;
+  rotation?: unknown;
+}
+
+/** What was sent about a piece of furniture, checked; `now` is what it has now (or its starting size). */
+function checkItem(input: ItemInput, now: { x: number; y: number; w: number; h: number }) {
+  const out: { x?: number; y?: number; w?: number; h?: number; rotation?: number } = {};
+  for (const k of ["x", "y"] as const)
+    if (input[k] !== undefined) out[k] = whole(input[k], 0, ROOM, "Place the furniture inside the room.", k);
+  for (const k of ["w", "h"] as const)
+    if (input[k] !== undefined) out[k] = whole(input[k], SIZE_MIN, ROOM, "Place the furniture inside the room.", k);
+  if (input.rotation !== undefined) out.rotation = whole(input.rotation, 0, 359, "Turn the furniture by 0 to 359 degrees.", "rotation");
+  if ((out.x ?? now.x) + (out.w ?? now.w) > ROOM) throw new InputError("Place the furniture inside the room.", "x");
+  if ((out.y ?? now.y) + (out.h ?? now.h) > ROOM) throw new InputError("Place the furniture inside the room.", "y");
+  return out;
+}
+
+export async function addItem(scope: CompanyScope, ctx: ChangeContext, input: ItemInput): Promise<string> {
+  const site = await siteOf(scope, input.siteId);
+  if (typeof input.kind !== "string" || !(input.kind in ITEM_KINDS)) throw new InputError("Choose what to add.", "kind");
+  const size = ITEM_KINDS[input.kind as ItemKind];
+  const count = (await listPlan(scope, site)).items.length;
+  const at = { x: 40 + (count % 8) * 110, y: 900 - Math.floor(count / 8) * 100 };
+  const c = checkItem({ x: at.x, y: at.y, w: size.w, h: size.h, ...input, siteId: undefined, kind: undefined }, { x: 0, y: 0, ...size });
+  const id = crypto.randomUUID();
+  await createRow(
+    scope,
+    ctx,
+    "floor_items",
+    {
+      id,
+      site_id: site,
+      kind: input.kind,
+      x: c.x ?? at.x,
+      y: c.y ?? at.y,
+      w: c.w ?? size.w,
+      h: c.h ?? size.h,
+      rotation: c.rotation ?? 0,
+      sort_order: count + 1,
+      archived_at: null,
+    },
+    `Furniture ${input.kind}`,
+  );
+  return id;
+}
+
+/** Changes what was sent and leaves the rest. False when there is no such piece. */
+export async function updateItem(scope: CompanyScope, ctx: ChangeContext, id: string, input: ItemInput): Promise<boolean> {
+  const row = await scope.selectFrom("floor_items").selectAll().where("id", "=", id).where("archived_at", "is", null).executeTakeFirst();
+  if (!row) return false;
+  const c = checkItem(input, { x: Number(row.x), y: Number(row.y), w: Number(row.w), h: Number(row.h) });
+  await updateRow(scope, ctx, "floor_items", id, c, `Furniture ${row.kind}`);
+  return true;
+}
+
+/** Takes a piece of furniture off the plan. */
+export async function removeItem(scope: CompanyScope, ctx: ChangeContext, id: string): Promise<boolean> {
+  const row = await scope
+    .selectFrom("floor_items")
+    .select(["id", "kind"])
+    .where("id", "=", id)
+    .where("archived_at", "is", null)
+    .executeTakeFirst();
+  if (!row) return false;
+  await deleteRow(scope, ctx, "floor_items", id, `Furniture ${row.kind}`);
   return true;
 }

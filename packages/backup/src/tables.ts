@@ -35,7 +35,7 @@ export const COLUMNS = {
     staff_see_colleagues: true,
   }),
   stations: c<"stations">({ id: true, site_id: true, name: true, sort_order: true, archived_at: true }),
-  floor_zones: c<"floor_zones">({ id: true, site_id: true, name: true, sort_order: true, archived_at: true }),
+  floor_zones: c<"floor_zones">({ id: true, site_id: true, name: true, area: true, sort_order: true, archived_at: true }),
   floor_tables: c<"floor_tables">({
     id: true,
     site_id: true,
@@ -54,6 +54,18 @@ export const COLUMNS = {
     archived_at: true,
   }),
   floor_walls: c<"floor_walls">({ id: true, site_id: true, points: true, thickness: true, sort_order: true, archived_at: true }),
+  floor_items: c<"floor_items">({
+    id: true,
+    site_id: true,
+    kind: true,
+    x: true,
+    y: true,
+    w: true,
+    h: true,
+    rotation: true,
+    sort_order: true,
+    archived_at: true,
+  }),
   vendors: c<"vendors">({
     id: true,
     name: true,

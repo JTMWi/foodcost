@@ -5,59 +5,29 @@ import en from "../locales/en/floor.json";
 
 const t = textsOf("admin", en);
 
+import {
+  asPoints,
+  clamp,
+  cornersOf,
+  itemName,
+  said,
+  withExtra,
+  type Change,
+  type FloorTable,
+  type Item,
+  type Plan,
+  type Point,
+  type Shape,
+  type Wall,
+  type Zone,
+} from "./floor-shared.ts";
+import { Furniture, ZoneEditor } from "./floor-parts.tsx";
+
 interface Site {
   id: string;
   name: string;
 }
-type Shape = "round" | "square" | "rect";
-interface Zone {
-  id: string;
-  name: string;
-  tables: number;
-}
-interface FloorTable {
-  id: string;
-  zoneId: string | null;
-  name: string;
-  seats: number;
-  minParty: number | null;
-  shape: Shape;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  combinable: boolean;
-  points: Point[] | null;
-}
-type Point = [number, number];
-interface Wall {
-  id: string;
-  points: Point[];
-  thickness: number;
-}
-interface Plan {
-  zones: Zone[];
-  tables: FloorTable[];
-  walls: Wall[];
-  seats: number;
-}
-const said = (e: unknown) => (e instanceof Error && e.message ? e.message : t("floor.failed"));
 
-const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
-const asPoints = (pts: readonly Point[]) => pts.map((p) => `${p[0]},${p[1]}`).join(" ");
-/** The four corners of a table's box, to start reshaping it. */
-const cornersOf = (t: Pick<FloorTable, "x" | "y" | "w" | "h">): Point[] => [
-  [t.x, t.y],
-  [t.x + t.w, t.y],
-  [t.x + t.w, t.y + t.h],
-  [t.x, t.y + t.h],
-];
-/** A new point halfway between point `i` and the next one (the first, after the last). */
-function withExtra(pts: readonly Point[], i: number): Point[] {
-  const a = pts[i]!;
-  const b = pts[(i + 1) % pts.length]!;
-  return [...pts.slice(0, i + 1), [Math.round((a[0] + b[0]) / 2), Math.round((a[1] + b[1]) / 2)], ...pts.slice(i + 1)];
-}
 /** What is being reshaped: a table's corners or a wall's points. */
 interface Shaping {
   kind: "tables" | "walls";
@@ -377,8 +347,6 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
     </RecordGate>
   );
 }
-
-type Change = (send: () => Promise<string | null>) => Promise<void>;
 
 interface CornerTools {
   /** The corner picked on the plan, if any. */

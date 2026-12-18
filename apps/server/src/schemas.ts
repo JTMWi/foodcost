@@ -183,7 +183,10 @@ export const BODY = {
   "PUT /stations/dish": obj({ siteId: any, menuItemId: any, stationId: any, course: any, plateMinutes: any, addons: any }),
   "PUT /stations/notice": obj({ minutes: any }),
   "POST /floor/zones": obj({ siteId: any, name: any }),
-  "PATCH /floor/zones/:id": obj({ name: any }),
+  "PATCH /floor/zones/:id": obj({ name: any, area: any }),
+  "PUT /floor/zones/:id/tables": obj({ tableIds: any }),
+  "POST /floor/items": obj({ siteId: any, kind: any, x: any, y: any, w: any, h: any, rotation: any }),
+  "PATCH /floor/items/:id": obj({ x: any, y: any, w: any, h: any, rotation: any }),
   "POST /floor/tables": obj({
     siteId: any,
     zoneId: any,

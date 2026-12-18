@@ -137,6 +137,7 @@ describe("pendingMigrations", () => {
         "0070-parked-orders",
         "0071-floor-plan",
         "0072-floor-shapes",
+        "0073-floor-furniture",
       ],
       isNew: false,
       unknown: [],
@@ -450,6 +451,7 @@ for (const target of TARGETS) {
         "floor_zones",
         "floor_tables",
         "floor_walls",
+        "floor_items",
         "company_roles",
         "device_pairings",
       ])
