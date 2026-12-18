@@ -222,6 +222,7 @@ export const BODY = {
   "PATCH /sites/:id": site,
   "POST /people": person,
   "PUT /people/:id": person,
+  "PUT /people/:id/managers": obj({ main: any, extra: any }),
   "POST /people/:id/contracts": contract,
   "PUT /people/:id/contracts/:contractId": contract,
   "POST /positions": obj({ name: str }),

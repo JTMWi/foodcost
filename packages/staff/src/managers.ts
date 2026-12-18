@@ -246,3 +246,27 @@ export async function passReportsUp(scope: CompanyScope, ctx: ChangeContext, arc
   }
   return moved;
 }
+
+export interface TeamView {
+  /** Who this person reports to: the main manager first, with what each decides. */
+  managers: { id: string; name: string; main: boolean; authorities: Authority[] }[];
+  /** Everyone under them, at any depth, by name. */
+  team: { id: string; name: string }[];
+}
+
+/** A person's own managers and team, by name, for their My shifts page (people who left are left out). */
+export async function myTeam(scope: CompanyScope, staffId: string): Promise<TeamView> {
+  const people = new Map(
+    (await scope.selectFrom("staff").select(["id", "display_name", "archived_at"]).execute())
+      .filter((p) => p.archived_at == null)
+      .map((p) => [p.id, p.display_name]),
+  );
+  const managers = (await managersOf(scope, staffId))
+    .filter((m) => people.has(m.managerId))
+    .map((m) => ({ id: m.managerId, name: people.get(m.managerId)!, main: m.main, authorities: m.authorities }));
+  const team = [...(await teamOf(scope, staffId))]
+    .filter((id) => people.has(id))
+    .map((id) => ({ id, name: people.get(id)! }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return { managers, team };
+}

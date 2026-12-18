@@ -35,6 +35,7 @@ import { PersonPinSection } from "./Pin.tsx";
 import en from "../locales/en/people.json";
 
 // What is to be declared for a person is fetched with the profile, not with the list.
+const PersonManagers = lazy(() => import("./Managers.tsx").then((m) => ({ default: m.PersonManagers })));
 const DimonaLines = lazy(() => import("./Dimona.tsx").then((m) => ({ default: m.DimonaLines })));
 
 const t = textsOf("shifts", en);
@@ -85,7 +86,14 @@ export function PeopleList({ company, go }: { company: Company; go: (path: strin
       <ScreenHeader
         kicker={company.name}
         title={t("people.people")}
-        tools={edits ? <Button onClick={() => go("people/new")}>{t("people.addAPerson")}</Button> : undefined}
+        tools={
+          <>
+            {edits ? <Button onClick={() => go("people/new")}>{t("people.addAPerson")}</Button> : null}
+            <Button variant="secondary" onClick={() => go("people/chart")}>
+              {t("people.whoReportsToWhom")}
+            </Button>
+          </>
+        }
       />
       <Body>
         {error ? (
@@ -282,6 +290,11 @@ export function PersonForm({
                 </Button>
               </Actions>
             </form>
+            {person ? (
+              <Suspense fallback={null}>
+                <PersonManagers personId={person.id} />
+              </Suspense>
+            ) : null}
             {person?.contracts ? (
               <>
                 <h2 className="fc-h2">{t("people.contracts")}</h2>

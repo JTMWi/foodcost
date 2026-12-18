@@ -28,6 +28,7 @@ export {
   AUTHORITIES,
   managersFor,
   managersOf,
+  myTeam,
   MAX_EXTRA_MANAGERS,
   passReportsUp,
   setManagers,
@@ -35,6 +36,7 @@ export {
   type Authority,
   type ManagerInput,
   type ManagerLink,
+  type TeamView,
 } from "./managers.ts";
 export {
   addContract,

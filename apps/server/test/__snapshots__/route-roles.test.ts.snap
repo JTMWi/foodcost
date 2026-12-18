@@ -154,6 +154,7 @@ GET /my/pin: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/roster: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/swaps: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/tasks: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /my/team: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/timesheet: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /nutrition/detail: owner admin manager
 GET /nutrition/search: owner admin manager
@@ -172,6 +173,7 @@ GET /people/:id/documents: owner admin
 GET /people/:id/documents/:documentId/file: owner admin
 GET /people/:id/national-number: owner admin
 GET /people/:id/private-details: owner admin
+GET /people/managers: owner admin manager chef viewer
 GET /person-settings: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /positions: owner admin manager chef viewer
 GET /price-alerts: owner admin manager viewer
@@ -453,6 +455,7 @@ PUT /people/:id/bank-account: owner admin
 PUT /people/:id/contracts/:contractId: owner admin
 PUT /people/:id/documents/:documentId: owner admin
 PUT /people/:id/documents/:documentId/file: owner admin manager front_of_house cook kitchen_help chef viewer
+PUT /people/:id/managers: owner admin
 PUT /people/:id/national-number: owner admin
 PUT /people/:id/student-year: owner admin
 PUT /person-settings: owner admin manager front_of_house cook kitchen_help chef viewer

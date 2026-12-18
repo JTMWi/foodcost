@@ -1,4 +1,5 @@
 {
+  "roster.myTeam": "My team",
   "roster.dayOff": "Off: {{names}}",
   "roster.askedOff": "Asked to be off: {{names}}",
   "roster.cantWork": "Can't work: {{names}}",

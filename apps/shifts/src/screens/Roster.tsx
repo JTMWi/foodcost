@@ -10,6 +10,7 @@ import {
   type Person,
   type Position,
   type Site,
+  type TeamView,
 } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { addDays, dateName, dayName, hoursOf, monthName, today } from "../days.ts";
@@ -112,6 +113,14 @@ export function Roster({
   const [hours, setHours] = useState<WeekHours[]>([]);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [filters, setFilters] = useState<Filters>(loadFilters);
+  /** The people under the signed-in person, for the "My team" filter. */
+  const [team, setTeam] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    api<TeamView>("/kitchen/my/team").then(
+      (v) => setTeam(v.team),
+      () => setTeam([]),
+    );
+  }, []);
   const [error, setError] = useState<string | null>(null);
   // The shifts a check stops from being published, as the checks line found them: marked where they are on the roster.
   const [blockedShifts, setBlockedShifts] = useState<string[]>([]);
@@ -281,7 +290,7 @@ export function Roster({
   const positionOf = new Map(base.positions.map((p) => [p.id, p.name]));
   const colourOf = new Map(base.positions.map((p) => [p.id, p.color]));
   const who = (id: string | null) => (id === null ? t("roster.openShift") : (nameOf.get(id) ?? t("roster.someoneWhoLeft")));
-  const shown = applyFilters(shifts ?? [], filters, base.people);
+  const shown = applyFilters(shifts ?? [], filters, base.people, new Set(team.map((p) => p.id)));
   // A month is shown in whole weeks; what is published is the month itself.
   const pending = pendingOf((shifts ?? []).filter((s) => s.day >= from && s.day <= to));
   const days = byDay ? Array.from({ length: view === "day" ? 1 : 7 }, (_, i) => addDays(from, i)) : [];
@@ -461,6 +470,7 @@ export function Roster({
                   options={[
                     { value: "", label: t("roster.everyone") },
                     { value: "open", label: t("roster.openShifts") },
+                    ...(team.length > 0 ? [{ value: "team", label: t("roster.myTeam") }] : []),
                     ...base.people.map((p) => ({ value: p.id, label: p.name })),
                   ]}
                 />
