@@ -8,7 +8,7 @@ import { type Env, type Kit } from "./route-kit.ts";
  * whatever the screens show. What every app shares (account, team, sites, backups, history, options) is always open.
  */
 const SHARED =
-  /^\/(apps|options|team|roles|confirm-password|security-log|api-tokens|history|backups|sites|server-settings|backoffice|home-layout|language|push)(\/|$)/;
+  /^\/(apps|options|team|roles|confirm-password|security-log|api-tokens|history|backups|sites|server-settings|backoffice|home-layout|language|texts|push)(\/|$)/;
 const SHIFTS =
   /^\/(people|positions|roster|shifts|shift-requests|availability|time-off|my|dimona|clock|mail|swaps|announcements|absences|timesheets|attendance|hours-export)(\/|$)/;
 /** The tasks add-on (ADR 0022): needs shift planning too, which a path of its own already asks for. */
@@ -17,7 +17,7 @@ const TASKS = /^\/(tasks|my\/tasks)(\/|$)/;
 const STOCK = /^\/(stock|stocktakes)(\/|$)/;
 /** Our own till's side of the back office: enrolled hubs, the till fields of dishes, published menu versions. */
 const TILL = /^\/(tills|menu-versions)(\/|$)/;
-/** The floor plan and reservations (ADR 0036). Stands on nothing, so it is closed or open whatever else is on. */
+/** The floor plan and reservations (ADR 0037). Stands on nothing, so it is closed or open whatever else is on. */
 const FLOOR = /^\/floor(\/|$)/;
 /** Accounting (ADR 0035): the books. Stands on nothing, so it is closed or open whatever else is on. */
 const ACCOUNTING = /^\/books(\/|$)/;

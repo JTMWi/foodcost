@@ -16,7 +16,7 @@ import {
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
- * The floor plan (ADR 0036): the zones and tables of a site, with their seats and their place on the plan. Whoever may read the plan
+ * The floor plan (ADR 0037): the zones and tables of a site, with their seats and their place on the plan. Whoever may read the plan
  * sees it (front of house, cooks); drawing and changing it needs `floor write`. No prices, no people.
  */
 export function floorRoutes(app: Hono<Env>, k: Kit) {

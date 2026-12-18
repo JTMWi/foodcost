@@ -4,7 +4,7 @@ import type { DbKind } from "../connect.ts";
 import { enableCompanyIsolation } from "./isolation.ts";
 
 /**
- * Floor plan shapes (ADR 0036, phase 1b): a table can be reshaped by its corners (`points`, a JSON list of `[x, y]` in thousandths of
+ * Floor plan shapes (ADR 0037, phase 1b): a table can be reshaped by its corners (`points`, a JSON list of `[x, y]` in thousandths of
  * the room; empty = the plain box or ellipse of `x`, `y`, `w`, `h`, which then hold the box around the corners), and a site's plan can
  * hold walls and divisions (`floor_walls`: a line through two or more points with a thickness, never bookable).
  */

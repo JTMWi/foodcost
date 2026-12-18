@@ -1,7 +1,7 @@
 import { createRow, deleteRow, InputError, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
 
 /**
- * The floor plan (ADR 0036): per site, zones (a terrace, a bar, the main room) and tables with their seats. One table model for
+ * The floor plan (ADR 0037): per site, zones (a terrace, a bar, the main room) and tables with their seats. One table model for
  * reservations now and for table service later. A table's place is a fraction of the room in thousandths (0 to 1000), never pixels.
  */
 export const SHAPES = ["round", "square", "rect"] as const;

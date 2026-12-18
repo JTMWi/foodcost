@@ -119,6 +119,8 @@ const OWN: Record<string, () => Promise<{ default: Catalogue }>> = {
  * text a language doesn't have yet is shown in English.
  */
 export async function startLanguage(part: string, files: TextFiles): Promise<void> {
+  // What this business changed in the back office (ADR 0036) is asked for beside the catalogues, so the first screen already has it.
+  const changed = fetchTextChanges();
   const mine = (lang: string) => Object.keys(files).filter((path) => languageOf(path) === lang);
   const others = [...new Set(Object.keys(files).map(languageOf))].filter((l): l is string => !!l && l !== FALLBACK);
   available = [FALLBACK, ...others];
@@ -138,11 +140,30 @@ export async function startLanguage(part: string, files: TextFiles): Promise<voi
       // No signal or a missing file: English is already there.
     }
   }
+  const overrides = await changed;
+  for (const [ns, languages] of Object.entries(overrides)) {
+    const mine = languages[texts.language];
+    if (mine && (ns === part || ns === "ui" || ns === "ui-arrange")) addTexts(ns, texts.language, mine);
+  }
   if (typeof document !== "undefined") document.documentElement.lang = texts.language;
+}
+
+/** The texts a business changed, part by part and language by language; nothing when signed out, offline or the server is slow. */
+async function fetchTextChanges(): Promise<Record<string, Record<string, Catalogue>>> {
+  if (typeof fetch !== "function") return {};
+  try {
+    const res = await fetch(CHANGED_AT, { credentials: "same-origin", signal: AbortSignal.timeout(3000) });
+    if (!res.ok) return {};
+    return ((await res.json()) as { overrides?: Record<string, Record<string, Catalogue>> }).overrides ?? {};
+  } catch {
+    return {};
+  }
 }
 
 /** Where a person's choice is kept so it follows them to every device (a shared route of the server, `GET`/`PUT /language`). */
 const SAVED_AT = "/api/kitchen/language";
+/** Where a business's changed texts are read (a shared route of the server, `GET /texts`). */
+const CHANGED_AT = "/api/kitchen/texts";
 
 /**
  * Remembers the choice on this device, tells the server (so every other device of this person follows) and opens the app again

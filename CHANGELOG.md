@@ -7,6 +7,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - **Reshape tables and draw walls (back office, Floor plan):** a square or rectangular table can be reshaped by its corners: "Reshape by its corners" shows a handle on each corner to drag (or select and use the arrow keys), "Add a corner" puts a new one halfway after the selected one, and "Back to a plain shape" undoes it. A round table is resized by width and height, so it can become an oval (the three size names are gone). Moving or resizing a reshaped table takes its corners along. Walls and divisions are lines through two or more points with a thickness; they only show on the plan and are never bookable. New migration 0072 (`floor_tables.points`, table `floor_walls`); walls and corners are in every backup file.
 
+## Next: edit the words in the app
+
+- **Back office, Texts:** every text of every app in one list, in English beside Dutch or French, with filters for missing and changed texts and a search. A change shows in the apps for everyone in the business the next time they open. "Download as JSON" or CSV exports the changes, and `scripts/apply-texts.mjs` writes them into the locale files.
+
 ## Next: floor plan
 
 - **Floor plan (back office, Floor plan):** zones (a terrace, a bar, the main room) and tables with their seats, per site, drawn on a plan. Drag a table to move it, or select it and use the arrow keys (10 at a time, 50 with Shift); a form changes the name, seats, smallest party, zone, shape, size and whether the table may be joined to others. It is the foundation under reservations, which come next, and under table service on the till later. A new switch under Apps ("Floor plan and reservations", on until you switch it off) hides it and closes its routes; what was written stays. New rights `floor read` (front of house, kitchen staff, viewers, managers, owners, admins) and `floor write` (owners, admins, managers), and a small preset "edit_floor_plan". Zones and tables are in every backup file and come back by site and name.

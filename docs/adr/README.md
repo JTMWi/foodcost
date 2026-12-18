@@ -31,7 +31,7 @@ Number them in order and never rewrite an accepted one; supersede it with a new 
 | [0031](0031-production-plans.md) | Production plans feed the suggested orders | Accepted |
 | [0033](0033-web-push.md) | Web push: notifications on a person's own phone, like mail, with the server's own key pair | Accepted |
 | [0034](0034-optional-parts.md) | Optional parts: a business uses only what it needs; switches per business, one program and one database | Accepted |
-| [0036](0036-floor-plan-and-reservations.md) | The floor plan and reservations: tables with seats, one optional part | Accepted |
+| [0037](0037-floor-plan-and-reservations.md) | The floor plan and reservations: tables with seats, one optional part | Accepted |
 | [0035](0035-accounting.md) | Accounting: the books; double entry, locked posted entries, gapless numbers, optional part | Accepted |
 | [0032](0032-home.md) | Home: the first screen, tiles by permission, own hours from the clock | Accepted |
 | [0029](0029-back-office-screens-and-kiosk.md) | Back office, paired screens, the PIN kiosk and place rules | Accepted |

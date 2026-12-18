@@ -365,7 +365,7 @@ body {
   }
 }
 
-/* The floor plan (ADR 0036): the room is a square; each table stands where its fractions say, drawn by the screen as left, top, width and height in percent. */
+/* The floor plan (ADR 0037): the room is a square; each table stands where its fractions say, drawn by the screen as left, top, width and height in percent. */
 .bo-floor {
   position: relative;
   width: 100%;
@@ -476,4 +476,36 @@ body {
 .bo-floor__seats {
   font-size: 12px;
   line-height: 1.2;
+}
+
+/* Texts: every text of every app in one list (ADR 0036). */
+.bo-texts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+}
+.bo-texts__row {
+  border: 1px solid var(--line, #ddd);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  display: grid;
+  gap: 0.35rem;
+}
+.bo-texts__key {
+  font-size: 0.8rem;
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+}
+.bo-texts__en {
+  margin: 0;
+}
+.bo-texts__en span {
+  opacity: 0.7;
+}
+.bo-texts__edit {
+  width: 100%;
+  font: inherit;
+  resize: vertical;
 }

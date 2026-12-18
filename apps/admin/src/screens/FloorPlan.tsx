@@ -65,7 +65,7 @@ interface Shaping {
 }
 
 /**
- * The floor plan of a site (ADR 0036): zones and tables with their seats, and where each table stands. A table is moved by dragging it,
+ * The floor plan of a site (ADR 0037): zones and tables with their seats, and where each table stands. A table is moved by dragging it,
  * or by selecting it and using the arrow keys; the form under the plan changes the rest. Whoever may change the floor writes; others read.
  */
 export function FloorPlanScreen({ role, go }: { role: string; go: (path: string) => void }) {

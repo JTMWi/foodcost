@@ -236,6 +236,7 @@ GET /tasks/media/:id: owner admin manager front_of_house cook kitchen_help chef 
 GET /tasks/recipes: owner admin manager
 GET /tasks/recipes/:id/plan: owner admin manager
 GET /team: owner admin
+GET /texts: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /tills: owner admin manager viewer
 GET /tills/products: owner admin manager
 GET /time-off: owner admin manager chef viewer
@@ -474,6 +475,7 @@ PUT /tasks/assignments/:id/steps/:stepId: owner admin manager front_of_house coo
 PUT /tasks/departments: owner admin manager
 PUT /tasks/library/:id: owner admin manager
 PUT /tasks/library/:id/media: owner admin manager
+PUT /texts: owner admin
 PUT /tills/:id/national-numbers: owner admin
 PUT /tills/departments: owner admin manager
 PUT /tills/products/:id: owner admin manager"

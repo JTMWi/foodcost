@@ -24,7 +24,7 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
  * its own permission, so entering shows a manager only what they may use.
  * `books` (ADR 0035): `read` sees the accounts, journals and entries, `write` makes and posts entries, `close` closes a financial year.
  * Owners and admins have all three; a business gives them to a bookkeeper or an outside accountant through a role of its own.
- * `floor` (ADR 0036): `read` sees the floor plan and, later, the bookings; `write` draws the plan and takes bookings. Owners, admins and
+ * `floor` (ADR 0037): `read` sees the floor plan and, later, the bookings; `write` draws the plan and takes bookings. Owners, admins and
  * managers have both; front of house and kitchen staff read.
  * `roles` (read, write) is who sees and edits the roles themselves: owners write, admins read.
  * Shift planning (ADR 0017) adds three: `roster` (read everyone's shifts, plan them, publish, and override a

@@ -75,5 +75,7 @@
   "app.stations": "Kitchen stations",
   "app.stationsHint": "The stations of your kitchen, such as pasta or desserts, and which one makes each dish, so an order goes to the right kitchen display.",
   "app.menus": "Menus on screens",
-  "app.menusHint": "Lay out your menu for a TV: a style, colours, a font and your logo, with times for lunch and dinner."
+  "app.menusHint": "Lay out your menu for a TV: a style, colours, a font and your logo, with times for lunch and dinner.",
+  "app.texts": "Texts",
+  "app.textsHint": "Every word the apps show, in each language. Change one and it shows at once."
 }
