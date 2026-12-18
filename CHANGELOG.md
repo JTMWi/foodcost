@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: asks go to the manager first
+
+- **Managers:** when someone asks for days off, an open shift or a swap, the phone notice goes to their manager first (the main manager, or an extra manager who has that authority). If none of their managers may answer, everyone who may answer is told, as before. Anyone with reach can still answer.
+
 ## Next: draw a room from photos
 
 - **Draft from photos:** on the kitchen plan and on the front-of-house plan, "Draw from photos" takes 3 to 12 photos of the room and draws its walls, doors and windows as a draft, in any shape (L-shapes, angled walls). Measure one wall and type its length to set the size, then keep the draft or throw it away; nothing is on the plan before you keep it, and Undo takes it back. The photos are sent to Anthropic with your business's own key from the invoice reader settings, and are not kept.
