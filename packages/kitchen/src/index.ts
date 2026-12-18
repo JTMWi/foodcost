@@ -1,3 +1,4 @@
+export { countOverrides, getTextOverrides, setTextOverride, type TextOverrides } from "./text-overrides.ts";
 export { cleanName, ConflictError, InputError, nameKey } from "./errors.ts";
 export {
   conditionsOf,
