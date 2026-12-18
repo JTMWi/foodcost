@@ -62,3 +62,22 @@ moved on a plan. Built in three phases.
   config as it is, so the spot comes back with the screen. The kitchen plan shows the paired screens of the site as squares to drag.
 - **Phase 2**: a read-only map (`@foodcost/ui/kitchen-map`) lights an item's storage places, from the inventory app's item page and the
   phone app's Stock screen; it is fetched on first use.
+
+## Amendment: a draft of the room from photos (John, 18 December)
+John wants a rough plan drawn from photos of a room, for the kitchen and for the front of house. Plan doc: "Kitchen floor plan from photos" (option A).
+- **A draft, never a record.** `POST /floor/draft` takes 3 to 12 photos (each made small in the browser, at most 1.5 MB, JPEG, PNG or WebP by their first bytes) and
+  asks Anthropic, with the business's own key from the invoice reader settings (`photoReaderConfig`; an Anthropic key only, never OpenAI), for the corners of the
+  room in metres and its doors and windows. The photos are not kept, the request is written to the security log (`floor.photo_draft`, a count only) and the call
+  is made outside any company transaction. The answer is checked by `readingFrom` (`packages/floor/src/draft.ts`: 3 to 23 corners, a room of at least a square
+  metre, nothing over 200 m, an opening dropped when it is not on a wall; walls that cross are kept and said) and drawn by `fitDraft`.
+- **Any shape.** The outline is a polygon: L-shapes, alcoves, angled walls and curves as short straight walls. It is fitted into the plan's square, in proportion and
+  centred, and a door or window turns to lie along its wall (a box kept inside the room before it is turned, so a wide opening near the edge is made narrower, not moved).
+- **One measurement sets the size.** The reader's metres are a guess; one wall the person measured (`anchor`: wall and metres) scales the whole draft
+  (`POST /floor/draft/fit`, no photos, no key). The plan itself has no units, so the size only shows in the review and in the lengths it lists.
+- **Keep writes, nothing before.** `POST /floor/draft/keep` writes the wall and the openings in one save (one Undo), recomputed on the server from the reading and the
+  anchor, never from what the screen drew. A plan that already has walls, doors or windows is changed only with `replace: true` (those are taken off; furniture, marks,
+  tables and zones stay).
+- **Windows** are a new furniture kind in both rooms. A door or window put down within 40 of a wall settles on it (`settleOnWall`, `snap.ts`).
+- **Reshaping:** the kitchen plan has the wall list and the draggable corner points of the front-of-house plan (`Walls` in `floor-parts.tsx`, `useAnchors`).
+- **Not built, on purpose:** tables, furniture and equipment from photos (John: skip for now, keep as a later option), reading a LiDAR scan, keeping the photos.
+

@@ -241,7 +241,7 @@ export function kitchenRoutes(
 
   menuRoutes(app, kit);
   stationRoutes(app, kit);
-  floorRoutes(app, kit);
+  floorRoutes(app, kit, opts.sealer ?? null);
   menuVersionRoutes(app, kit);
   tillRoutes(app, kit);
 

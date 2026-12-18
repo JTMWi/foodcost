@@ -3,7 +3,10 @@ import { Actions, Body, Button, Notice, RecordGate, ScreenHeader, SelectField, T
 import { api, may } from "../api.ts";
 import en from "../locales/en/kitchenPlan.json";
 import { asPoints, clamp, itemName, said, type Change, type Item, type Point, type Wall } from "./floor-shared.ts";
-import { Furniture } from "./floor-parts.tsx";
+import { Furniture, Walls } from "./floor-parts.tsx";
+import { PhotoDraft } from "./PhotoDraft.tsx";
+import { settleOnWall } from "./snap.ts";
+import { useAnchors } from "./wall-anchors.tsx";
 
 const t = textsOf("admin", en);
 
@@ -112,8 +115,11 @@ function SiteKitchen({ site, canWrite }: { site: Site; canWrite: boolean }) {
   const [markId, setMarkId] = useState<string | null>(null);
   const [itemId, setItemId] = useState<string | null>(null);
   const [screenId, setScreenId] = useState<string | null>(null);
+  const [wallId, setWallId] = useState<string | null>(null);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
   const room = useRef<HTMLDivElement>(null);
+  /** The walls as last read, for a door or window to settle on. */
+  const walls = useRef<Wall[]>([]);
   const grab = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
 
   const change: Change = async (send) => {
@@ -127,6 +133,12 @@ function SiteKitchen({ site, canWrite }: { site: Site; canWrite: boolean }) {
       setFailed(said(e));
     }
   };
+  const reshape = (id: string, points: Point[], said: string) =>
+    change(async () => {
+      await api(`/kitchen/floor/walls/${id}`, { method: "PATCH", body: { points } });
+      return said;
+    });
+  const anchors = useAnchors({ room, canWrite, reshape });
   const moveMark = (m: Box, x: number, y: number) =>
     change(async () => {
       await api(`/kitchen/floor/marks/${m.id}`, { method: "PATCH", body: { x, y } });
@@ -134,8 +146,11 @@ function SiteKitchen({ site, canWrite }: { site: Site; canWrite: boolean }) {
     });
   const moveItem = (i: Box, x: number, y: number) =>
     change(async () => {
-      await api(`/kitchen/floor/items/${i.id}`, { method: "PATCH", body: { x, y } });
-      return t("kitchenPlan.itemMoved", { name: itemName((i as Item).kind) });
+      const item = i as Item;
+      // A door or window put down near a wall settles on it and lies along it.
+      const body = item.kind === "door" || item.kind === "window" ? settleOnWall(item, x, y, walls.current) : { x, y };
+      await api(`/kitchen/floor/items/${i.id}`, { method: "PATCH", body });
+      return t("kitchenPlan.itemMoved", { name: itemName(item.kind) });
     });
   const moveScreen = (b: Box, x: number, y: number) =>
     change(async () => {
@@ -143,10 +158,12 @@ function SiteKitchen({ site, canWrite }: { site: Site; canWrite: boolean }) {
       return t("kitchenPlan.screenMoved", { name: screenList.find((x) => x.id === b.id)?.name ?? "" });
     });
   const screenList = screens.status === "ready" ? (screens.value ?? []) : [];
-  const pick = (sel: { mark?: string; item?: string; screen?: string }) => {
+  const pick = (sel: { mark?: string; item?: string; wall?: string; screen?: string }) => {
     setMarkId(sel.mark ?? null);
     setItemId(sel.item ?? null);
+    setWallId(sel.wall ?? null);
     setScreenId(sel.screen ?? null);
+    anchors.setAnchor(null);
   };
 
   function down(e: PointerEvent<HTMLButtonElement>, b: Box, select: () => void) {
@@ -206,6 +223,8 @@ function SiteKitchen({ site, canWrite }: { site: Site; canWrite: boolean }) {
     <RecordGate record={record}>
       {(loaded) => {
         const plan = loaded!;
+        walls.current = plan.walls;
+        const wall = plan.walls.find((w) => w.id === wallId) ?? null;
         const mark = plan.marks.find((m) => m.id === markId) ?? null;
         const item = plan.items.find((i) => i.id === itemId) ?? null;
         const onPlan = screenList.filter((x) => x.config.spot);
@@ -224,7 +243,13 @@ function SiteKitchen({ site, canWrite }: { site: Site; canWrite: boolean }) {
             <div ref={room} className="bo-floor" role="group" aria-label={t("kitchenPlan.plan", { site: site.name })}>
               <svg className="bo-floor__svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
                 {plan.walls.map((w) => (
-                  <polyline key={w.id} className="bo-floor__wall" points={asPoints(w.points as Point[])} strokeWidth={w.thickness} />
+                  <polyline
+                    key={w.id}
+                    className={`bo-floor__wall${wallId === w.id ? " bo-floor__wall--selected" : ""}`}
+                    points={asPoints(anchors.live(w.id, w.points as Point[]))}
+                    strokeWidth={w.thickness}
+                    onClick={() => pick({ wall: w.id })}
+                  />
                 ))}
               </svg>
               {plan.items.map((x) => {
@@ -291,6 +316,7 @@ function SiteKitchen({ site, canWrite }: { site: Site; canWrite: boolean }) {
                   </button>
                 );
               })}
+              {anchors.handles(wall)}
             </div>
             <p className="fc-line__sub">
               {t("kitchenPlan.summary", {
@@ -318,6 +344,26 @@ function SiteKitchen({ site, canWrite }: { site: Site; canWrite: boolean }) {
             {mark && canWrite ? <MarkForm key={`${mark.id}-${reload}`} mark={mark} change={change} close={() => pick({})} /> : null}
             <Unplaced siteId={site.id} list={plan.unplaced} canWrite={canWrite} change={change} />
             <ScreensToPlace list={offPlan} canWrite={canWrite} change={change} />
+            <Walls
+              siteId={site.id}
+              room="kitchen"
+              walls={plan.walls}
+              canWrite={canWrite}
+              selected={wall}
+              anchor={anchors.anchor}
+              change={change}
+              pick={(id) => pick(id ? { wall: id } : {})}
+              pickAnchor={anchors.setAnchor}
+              reshape={(pts, said) => (wall && pts ? reshape(wall.id, pts, said) : Promise.resolve())}
+            />
+            {canWrite ? (
+              <PhotoDraft
+                siteId={site.id}
+                room="kitchen"
+                hasDrawing={plan.walls.length > 0 || plan.items.some((i) => i.kind === "door" || i.kind === "window")}
+                onKept={(m) => void change(async () => m)}
+              />
+            ) : null}
             <Furniture
               siteId={site.id}
               room="kitchen"

@@ -98,26 +98,32 @@ export function linesFromAi(text: string): AiRead {
   };
 }
 
-const anthropicClient = (cfg: AiConfig, timeout: number) =>
+export const anthropicClient = (cfg: AiConfig, timeout: number) =>
   new Anthropic({ apiKey: cfg.key, ...(base() ? { baseURL: base() } : {}), maxRetries: 1, timeout });
 
 /**
  * The one request the reader makes, so the key test asks for exactly what a
  * reading will ask for (model, fallbacks, answer as JSON) and only the file differs.
  */
-function askAnthropic(cfg: AiConfig, content: Anthropic.Beta.BetaContentBlockParam[], maxTokens: number, timeout: number) {
+export function askAnthropic(
+  cfg: AiConfig,
+  content: Anthropic.Beta.BetaContentBlockParam[],
+  maxTokens: number,
+  timeout: number,
+  schema: Record<string, unknown> = SCHEMA,
+) {
   return anthropicClient(cfg, timeout).beta.messages.create({
     model: cfg.model || AI_PROVIDERS.anthropic.model,
     max_tokens: maxTokens,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
-    output_config: { format: { type: "json_schema", schema: SCHEMA } },
+    output_config: { format: { type: "json_schema", schema } },
     messages: [{ role: "user", content }],
   });
 }
 
 /** What went wrong, in words for the person; never the key. */
-function anthropicError(e: unknown, cfg: AiConfig): Error {
+export function anthropicError(e: unknown, cfg: AiConfig): Error {
   const model = cfg.model || AI_PROVIDERS.anthropic.model;
   if (e instanceof Anthropic.AuthenticationError)
     return new Error("Anthropic refused the API key. Check that it was copied whole and has not been deleted or switched off.", {

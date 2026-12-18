@@ -24,6 +24,7 @@ export const ITEM_KINDS = {
   sofa: { w: 160, h: 80 },
   plant: { w: 60, h: 60 },
   door: { w: 90, h: 20 },
+  window: { w: 100, h: 20 },
   stairs: { w: 120, h: 160 },
   cupboard: { w: 100, h: 50 },
   // The kitchen (see ROOM_KINDS): what stands in it besides stations and stock locations, which are marks.
@@ -42,8 +43,8 @@ export const ROOMS = ["dining", "kitchen"] as const;
 export type Room = (typeof ROOMS)[number];
 /** Which furniture belongs in which room. */
 export const ROOM_KINDS: Record<Room, readonly ItemKind[]> = {
-  dining: ["bench", "bar", "counter", "sofa", "plant", "door", "stairs", "cupboard"],
-  kitchen: ["fridge", "freezer", "shelving", "sink", "oven", "hob", "worktop", "dishwasher", "door", "stairs", "cupboard"],
+  dining: ["bench", "bar", "counter", "sofa", "plant", "door", "window", "stairs", "cupboard"],
+  kitchen: ["fridge", "freezer", "shelving", "sink", "oven", "hob", "worktop", "dishwasher", "door", "window", "stairs", "cupboard"],
 };
 function roomOf(raw: unknown): Room {
   if (raw === undefined || raw === null || raw === "") return "dining";
@@ -169,7 +170,7 @@ const whole = (raw: unknown, min: number, max: number, message: string, field: s
   return raw;
 };
 
-async function siteOf(scope: CompanyScope, siteId: unknown): Promise<string> {
+export async function siteOf(scope: CompanyScope, siteId: unknown): Promise<string> {
   const site =
     typeof siteId === "string" ? await scope.selectFrom("sites").select("id").where("id", "=", siteId).executeTakeFirst() : undefined;
   if (!site) throw new InputError("Choose the site.", "siteId");

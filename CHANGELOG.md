@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: draw a room from photos
+
+- **Draft from photos:** on the kitchen plan and on the front-of-house plan, "Draw from photos" takes 3 to 12 photos of the room and draws its walls, doors and windows as a draft, in any shape (L-shapes, angled walls). Measure one wall and type its length to set the size, then keep the draft or throw it away; nothing is on the plan before you keep it, and Undo takes it back. The photos are sent to Anthropic with your business's own key from the invoice reader settings, and are not kept.
+- **Kitchen plan:** walls can be added, pulled by their corner points, and removed; windows are a new kind of furniture; a door or window put down near a wall settles on it and lies along it.
+
 ## Next: managers of people, seen in Shifty
 
 - **Managers:** on a person's page (owners and admins) you choose their main manager and any other managers, each with what they decide: shifts, time off, swaps and shift asks, or timesheets. People shows a "Who reports to whom" chart, My shifts shows your own managers and team, and the roster can be filtered to "My team". Nothing yet changes who is asked or who may answer; that comes next.

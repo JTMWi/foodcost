@@ -98,4 +98,72 @@ describe("the kitchen plan screen", () => {
     await waitFor(() => expect(server.sent("/kitchen/screens/sc2/spot")).toHaveLength(1));
     expect(server.sent("/kitchen/screens/sc2/spot")[0]!.body).toEqual({ x: 475, y: 475 });
   });
+
+  it("reshapes the room by its corner points, and a door put down near a wall settles on it", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const walled = {
+      ...plan,
+      walls: [
+        {
+          id: "w1",
+          thickness: 12,
+          points: [
+            [200, 200],
+            [800, 200],
+            [800, 800],
+          ],
+        },
+      ],
+      items: [{ id: "d1", kind: "door", x: 450, y: 215, w: 100, h: 20, rotation: 0 }],
+    };
+    const server = fakeServer({
+      "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
+      "GET /kitchen/floor": { body: walled },
+      "PATCH /kitchen/floor/walls/w1": { body: { ok: true } },
+      "PATCH /kitchen/floor/items/d1": { body: { ok: true } },
+    });
+    render(<KitchenPlanScreen role="owner" go={() => {}} />);
+    // No corner points until a wall is picked.
+    expect(screen.queryByRole("button", { name: "Point 1 of the wall" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Wall 1" }));
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Point 3 of the wall" }), { key: "ArrowLeft", shiftKey: true });
+    await waitFor(() => expect(server.sent("/kitchen/floor/walls/w1")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/walls/w1")[0]!.body).toEqual({
+      points: [
+        [200, 200],
+        [800, 200],
+        [750, 800],
+      ],
+    });
+    // The door's middle is at (500, 225), 25 off the top wall: one step down puts it 35 off, still within reach, so it settles at y 200.
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Door" }), { key: "ArrowDown" });
+    await waitFor(() => expect(server.sent("/kitchen/floor/items/d1")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/items/d1")[0]!.body).toEqual({ x: 450, y: 190, rotation: 0 });
+  });
+
+  it("shows no corner points to someone who may only read", async () => {
+    rememberAccess("viewer", ["floor.read"]);
+    fakeServer({
+      "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
+      "GET /kitchen/floor": {
+        body: {
+          ...plan,
+          walls: [
+            {
+              id: "w1",
+              thickness: 12,
+              points: [
+                [200, 200],
+                [800, 200],
+              ],
+            },
+          ],
+        },
+      },
+    });
+    render(<KitchenPlanScreen role="viewer" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Wall 1" }));
+    expect(screen.queryByRole("button", { name: "Point 1 of the wall" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Draw from photos" })).toBeNull();
+  });
 });

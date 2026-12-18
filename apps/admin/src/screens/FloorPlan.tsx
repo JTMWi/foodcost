@@ -21,7 +21,9 @@ import {
   type Wall,
   type Zone,
 } from "./floor-shared.ts";
-import { Furniture, ZoneEditor } from "./floor-parts.tsx";
+import { Furniture, Walls, ZoneEditor } from "./floor-parts.tsx";
+import { PhotoDraft } from "./PhotoDraft.tsx";
+import { settleOnWall } from "./snap.ts";
 
 interface Site {
   id: string;
@@ -98,6 +100,8 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
   const [pull, setPull] = useState<{ id: string; index: number; x: number; y: number } | null>(null);
   const pulled = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
   const room = useRef<HTMLDivElement>(null);
+  /** The walls as last read, for a door or window to settle on. */
+  const wallsNow = useRef<Wall[]>([]);
   /** Where a drag began: the pointer and the table's place then, so a click that moves nothing only selects. */
   const grab = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
 
@@ -120,8 +124,11 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
     });
   const moveItem = (item: Box, x: number, y: number) =>
     change(async () => {
-      await api(`/kitchen/floor/items/${item.id}`, { method: "PATCH", body: { x, y } });
-      return t("floor.itemMoved", { name: itemName((item as Item).kind) });
+      const kind = (item as Item).kind;
+      // A door or window put down near a wall settles on it and lies along it.
+      const body = kind === "door" || kind === "window" ? settleOnWall(item as Item, x, y, wallsNow.current) : { x, y };
+      await api(`/kitchen/floor/items/${item.id}`, { method: "PATCH", body });
+      return t("floor.itemMoved", { name: itemName(kind) });
     });
 
   /** Selects one thing on the plan (a table, a wall, a piece of furniture or a zone) and nothing else. */
@@ -238,6 +245,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
     <RecordGate record={record}>
       {(loaded) => {
         const plan = loaded!;
+        wallsNow.current = plan.walls;
         const zoneName = (id: string | null) => plan.zones.find((z) => z.id === id)?.name ?? "";
         const table = plan.tables.find((x) => x.id === selected) ?? null;
         const wall = plan.walls.find((x) => x.id === wallId) ?? null;
@@ -407,6 +415,15 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
               pickAnchor={setAnchor}
               reshape={(pts, said) => (wall ? reshape({ kind: "walls", id: wall.id }, pts, said) : Promise.resolve())}
             />
+
+            {canWrite ? (
+              <PhotoDraft
+                siteId={site.id}
+                room="dining"
+                hasDrawing={plan.walls.length > 0 || plan.items.some((i) => i.kind === "door" || i.kind === "window")}
+                onKept={(m) => void change(async () => m)}
+              />
+            ) : null}
             <Zones
               siteId={site.id}
               zones={plan.zones}
@@ -634,159 +651,6 @@ function TableForm({
         </Actions>
       )}
     </form>
-  );
-}
-
-function Walls({
-  siteId,
-  walls,
-  canWrite,
-  selected,
-  anchor,
-  change,
-  pick,
-  pickAnchor,
-  reshape,
-}: {
-  siteId: string;
-  walls: Wall[];
-  canWrite: boolean;
-  selected: Wall | null;
-  anchor: number | null;
-  change: Change;
-  pick: (id: string | null) => void;
-  pickAnchor: (index: number | null) => void;
-  reshape: (points: Point[] | null, said: string) => Promise<void>;
-}) {
-  const [thickness, setThickness] = useState("");
-  const [removing, setRemoving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  async function add() {
-    setProblem(null);
-    // Each new wall starts across the room, a little lower than the one before.
-    const y = clamp(300 + walls.length * 60, 0, 1000);
-    try {
-      await api("/kitchen/floor/walls", {
-        method: "POST",
-        body: {
-          siteId,
-          points: [
-            [200, y],
-            [800, y],
-          ],
-        },
-      });
-      await change(async () => t("floor.wallAdded"));
-    } catch (err) {
-      setProblem(said(err));
-    }
-  }
-  async function saveThickness(e: FormEvent) {
-    e.preventDefault();
-    setProblem(null);
-    try {
-      await api(`/kitchen/floor/walls/${selected!.id}`, { method: "PATCH", body: { thickness: Number(thickness) } });
-      await change(async () => t("floor.wallSaved"));
-    } catch (err) {
-      setProblem(said(err));
-    }
-  }
-  return (
-    <section>
-      <h2>{t("floor.walls")}</h2>
-      {walls.length === 0 ? <p className="fc-line__sub">{t("floor.wallsNone")}</p> : null}
-      {problem ? (
-        <Notice tone="error" toast>
-          {problem}
-        </Notice>
-      ) : null}
-      <div className="fc-chips">
-        {walls.map((w, i) => (
-          <button
-            key={w.id}
-            type="button"
-            className="fc-chip"
-            aria-pressed={selected?.id === w.id}
-            onClick={() => {
-              pick(w.id);
-              setThickness(String(w.thickness));
-              setRemoving(false);
-            }}
-          >
-            {t("floor.wallName", { n: i + 1 })}
-          </button>
-        ))}
-      </div>
-      {canWrite && selected ? (
-        <form className="bo-screen" onSubmit={(e) => void saveThickness(e)}>
-          <h3>{t("floor.wallSelected", { n: walls.findIndex((w) => w.id === selected.id) + 1 })}</h3>
-          <p className="fc-line__sub">{t("floor.wallHint")}</p>
-          <TextField
-            label={t("floor.wallThickness")}
-            type="number"
-            inputMode="numeric"
-            value={thickness}
-            onChange={setThickness}
-            hint={t("floor.wallThicknessHint")}
-          />
-          <Actions>
-            <Button type="submit">{t("floor.saveWall")}</Button>
-            <Button
-              variant="secondary"
-              onClick={() => void reshape(withExtra(selected.points, anchor ?? selected.points.length - 2), t("floor.cornerAdded"))}
-            >
-              {t("floor.addWallPoint")}
-            </Button>
-            {selected.points.length > 2 ? (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  const drop = anchor ?? selected.points.length - 1;
-                  pickAnchor(null);
-                  void reshape(
-                    selected.points.filter((_, i) => i !== drop),
-                    t("floor.cornerRemoved"),
-                  );
-                }}
-              >
-                {t("floor.removeWallPoint")}
-              </Button>
-            ) : null}
-          </Actions>
-          {removing ? (
-            <Actions>
-              <Button
-                onClick={() =>
-                  void change(async () => {
-                    await api(`/kitchen/floor/walls/${selected.id}`, { method: "DELETE" });
-                    pick(null);
-                    return t("floor.wallRemoved");
-                  })
-                }
-              >
-                {t("floor.removeWallSure")}
-              </Button>
-              <Button variant="secondary" onClick={() => setRemoving(false)}>
-                {t("floor.cancel")}
-              </Button>
-            </Actions>
-          ) : (
-            <Actions>
-              <Button variant="secondary" onClick={() => setRemoving(true)}>
-                {t("floor.removeWall")}
-              </Button>
-            </Actions>
-          )}
-        </form>
-      ) : null}
-      {canWrite ? (
-        <Actions>
-          <Button variant="secondary" onClick={() => void add()}>
-            {t("floor.addWall")}
-          </Button>
-        </Actions>
-      ) : null}
-    </section>
   );
 }
 

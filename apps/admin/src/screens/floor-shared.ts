@@ -37,6 +37,7 @@ export type ItemKind =
   | "sofa"
   | "plant"
   | "door"
+  | "window"
   | "stairs"
   | "cupboard"
   | "fridge"
@@ -55,6 +56,7 @@ export const ITEM_SIZES: Record<ItemKind, { w: number; h: number }> = {
   sofa: { w: 160, h: 80 },
   plant: { w: 60, h: 60 },
   door: { w: 90, h: 20 },
+  window: { w: 100, h: 20 },
   stairs: { w: 120, h: 160 },
   cupboard: { w: 100, h: 50 },
   fridge: { w: 80, h: 80 },
@@ -68,8 +70,8 @@ export const ITEM_SIZES: Record<ItemKind, { w: number; h: number }> = {
 };
 /** Which furniture can be added in which room (the server holds the same lists). */
 export const ROOM_KINDS: Record<"dining" | "kitchen", ItemKind[]> = {
-  dining: ["bench", "bar", "counter", "sofa", "plant", "door", "stairs", "cupboard"],
-  kitchen: ["fridge", "freezer", "shelving", "sink", "oven", "hob", "worktop", "dishwasher", "door", "stairs", "cupboard"],
+  dining: ["bench", "bar", "counter", "sofa", "plant", "door", "window", "stairs", "cupboard"],
+  kitchen: ["fridge", "freezer", "shelving", "sink", "oven", "hob", "worktop", "dishwasher", "door", "window", "stairs", "cupboard"],
 };
 export const ITEM_KINDS = ROOM_KINDS.dining;
 export interface Item {
@@ -106,6 +108,8 @@ export function itemName(kind: ItemKind): string {
       return t("floor.item_plant");
     case "door":
       return t("floor.item_door");
+    case "window":
+      return t("floor.item_window");
     case "stairs":
       return t("floor.item_stairs");
     case "cupboard":
