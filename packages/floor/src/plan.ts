@@ -26,8 +26,30 @@ export const ITEM_KINDS = {
   door: { w: 90, h: 20 },
   stairs: { w: 120, h: 160 },
   cupboard: { w: 100, h: 50 },
+  // The kitchen (see ROOM_KINDS): what stands in it besides stations and stock locations, which are marks.
+  fridge: { w: 80, h: 80 },
+  freezer: { w: 80, h: 80 },
+  shelving: { w: 140, h: 50 },
+  sink: { w: 100, h: 70 },
+  oven: { w: 90, h: 80 },
+  hob: { w: 100, h: 80 },
+  worktop: { w: 220, h: 70 },
+  dishwasher: { w: 80, h: 70 },
 } as const;
 export type ItemKind = keyof typeof ITEM_KINDS;
+/** The two plans of a site: the dining room (the tables and what stands around them) and the kitchen. */
+export const ROOMS = ["dining", "kitchen"] as const;
+export type Room = (typeof ROOMS)[number];
+/** Which furniture belongs in which room. */
+export const ROOM_KINDS: Record<Room, readonly ItemKind[]> = {
+  dining: ["bench", "bar", "counter", "sofa", "plant", "door", "stairs", "cupboard"],
+  kitchen: ["fridge", "freezer", "shelving", "sink", "oven", "hob", "worktop", "dishwasher", "door", "stairs", "cupboard"],
+};
+function roomOf(raw: unknown): Room {
+  if (raw === undefined || raw === null || raw === "") return "dining";
+  if (typeof raw === "string" && (ROOMS as readonly string[]).includes(raw)) return raw as Room;
+  throw new InputError("Choose the dining room or the kitchen.", "room");
+}
 /** A piece of furniture: placed, resized and turned, never reshaped, never bookable. */
 export interface Item {
   id: string;
@@ -66,6 +88,27 @@ export interface Wall {
   points: Point[];
   thickness: number;
 }
+/** A kitchen station or a stock location placed on the kitchen plan. */
+export interface Mark {
+  id: string;
+  siteId: string;
+  /** What it stands for: exactly one of the two ids is set. */
+  kind: "station" | "storage";
+  stationId: string | null;
+  locationId: string | null;
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rotation: number;
+}
+/** A station or stock location of the site that is not on the kitchen plan yet. */
+export interface Unplaced {
+  kind: "station" | "storage";
+  id: string;
+  name: string;
+}
 export interface Plan {
   zones: Zone[];
   tables: FloorTable[];
@@ -73,6 +116,9 @@ export interface Plan {
   items: Item[];
   /** Every seat on the plan. */
   seats: number;
+  /** The kitchen plan only: stations and stock locations placed on it, and the ones still to place. */
+  marks: Mark[];
+  unplaced: Unplaced[];
 }
 
 export const SEATS_MAX = 200;
@@ -131,21 +177,23 @@ async function siteOf(scope: CompanyScope, siteId: unknown): Promise<string> {
 }
 
 /** The zones and tables of one site (or of every site), in their order. */
-export async function listPlan(scope: CompanyScope, siteId?: string | null): Promise<Plan> {
+export async function listPlan(scope: CompanyScope, siteId?: string | null, roomRaw?: unknown): Promise<Plan> {
+  const room = roomOf(roomRaw);
   let zq = scope.selectFrom("floor_zones").selectAll().where("archived_at", "is", null);
   let tq = scope.selectFrom("floor_tables").selectAll().where("archived_at", "is", null);
-  let wq = scope.selectFrom("floor_walls").selectAll().where("archived_at", "is", null);
+  let wq = scope.selectFrom("floor_walls").selectAll().where("archived_at", "is", null).where("room", "=", room);
   if (siteId) {
     zq = zq.where("site_id", "=", siteId);
     tq = tq.where("site_id", "=", siteId);
     wq = wq.where("site_id", "=", siteId);
   }
   const walls = await wq.orderBy("sort_order").orderBy("id").execute();
-  let iq = scope.selectFrom("floor_items").selectAll().where("archived_at", "is", null);
+  let iq = scope.selectFrom("floor_items").selectAll().where("archived_at", "is", null).where("room", "=", room);
   if (siteId) iq = iq.where("site_id", "=", siteId);
   const items = await iq.orderBy("sort_order").orderBy("id").execute();
-  const zones = await zq.orderBy("sort_order").orderBy("name").execute();
-  const tables = await tq.orderBy("sort_order").orderBy("name").execute();
+  const zones = room === "dining" ? await zq.orderBy("sort_order").orderBy("name").execute() : [];
+  const tables = room === "dining" ? await tq.orderBy("sort_order").orderBy("name").execute() : [];
+  const { marks, unplaced } = room === "kitchen" ? await listMarks(scope, siteId ?? null) : { marks: [], unplaced: [] };
   const count = new Map<string, number>();
   for (const t of tables) if (t.zone_id) count.set(t.zone_id, (count.get(t.zone_id) ?? 0) + 1);
   return {
@@ -192,6 +240,8 @@ export async function listPlan(scope: CompanyScope, siteId?: string | null): Pro
       return points ? [{ id: w.id, siteId: w.site_id, points, thickness: Number(w.thickness) }] : [];
     }),
     seats: tables.reduce((n, t) => n + Number(t.seats), 0),
+    marks,
+    unplaced,
   };
 }
 
@@ -503,6 +553,7 @@ export async function removeTable(scope: CompanyScope, ctx: ChangeContext, id: s
 
 export interface WallInput {
   siteId?: unknown;
+  room?: unknown;
   points?: unknown;
   thickness?: unknown;
 }
@@ -523,7 +574,15 @@ export async function addWall(scope: CompanyScope, ctx: ChangeContext, input: Wa
     scope,
     ctx,
     "floor_walls",
-    { id, site_id: site, points: JSON.stringify(points), thickness, sort_order: Number(last?.n ?? 0) + 1, archived_at: null },
+    {
+      id,
+      site_id: site,
+      room: roomOf(input.room),
+      points: JSON.stringify(points),
+      thickness,
+      sort_order: Number(last?.n ?? 0) + 1,
+      archived_at: null,
+    },
     "Wall",
   );
   return id;
@@ -555,6 +614,7 @@ export async function removeWall(scope: CompanyScope, ctx: ChangeContext, id: st
 
 export interface ItemInput {
   siteId?: unknown;
+  room?: unknown;
   kind?: unknown;
   x?: unknown;
   y?: unknown;
@@ -578,11 +638,16 @@ function checkItem(input: ItemInput, now: { x: number; y: number; w: number; h: 
 
 export async function addItem(scope: CompanyScope, ctx: ChangeContext, input: ItemInput): Promise<string> {
   const site = await siteOf(scope, input.siteId);
-  if (typeof input.kind !== "string" || !(input.kind in ITEM_KINDS)) throw new InputError("Choose what to add.", "kind");
+  const room = roomOf(input.room);
+  if (typeof input.kind !== "string" || !ROOM_KINDS[room].includes(input.kind as ItemKind))
+    throw new InputError("Choose what to add.", "kind");
   const size = ITEM_KINDS[input.kind as ItemKind];
-  const count = (await listPlan(scope, site)).items.length;
+  const count = (await listPlan(scope, site, room)).items.length;
   const at = { x: 40 + (count % 8) * 110, y: 900 - Math.floor(count / 8) * 100 };
-  const c = checkItem({ x: at.x, y: at.y, w: size.w, h: size.h, ...input, siteId: undefined, kind: undefined }, { x: 0, y: 0, ...size });
+  const c = checkItem(
+    { x: at.x, y: at.y, w: size.w, h: size.h, ...input, siteId: undefined, kind: undefined, room: undefined },
+    { x: 0, y: 0, ...size },
+  );
   const id = crypto.randomUUID();
   await createRow(
     scope,
@@ -591,6 +656,7 @@ export async function addItem(scope: CompanyScope, ctx: ChangeContext, input: It
     {
       id,
       site_id: site,
+      room,
       kind: input.kind,
       x: c.x ?? at.x,
       y: c.y ?? at.y,
@@ -624,5 +690,152 @@ export async function removeItem(scope: CompanyScope, ctx: ChangeContext, id: st
     .executeTakeFirst();
   if (!row) return false;
   await deleteRow(scope, ctx, "floor_items", id, `Furniture ${row.kind}`);
+  return true;
+}
+
+/** The default size of a mark, in thousandths of the room. */
+const MARK_SIZE = { station: { w: 160, h: 90 }, storage: { w: 110, h: 80 } } as const;
+
+/** What a mark stands for, from the station or stock location it names. */
+async function listMarks(scope: CompanyScope, siteId: string | null): Promise<{ marks: Mark[]; unplaced: Unplaced[] }> {
+  let mq = scope.selectFrom("floor_marks").selectAll().where("archived_at", "is", null);
+  let sq = scope.selectFrom("stations").select(["id", "site_id", "name"]).where("archived_at", "is", null);
+  let lq = scope.selectFrom("stock_locations").select(["id", "site_id", "name"]).where("archived_at", "is", null);
+  if (siteId) {
+    mq = mq.where("site_id", "=", siteId);
+    sq = sq.where("site_id", "=", siteId);
+    lq = lq.where("site_id", "=", siteId);
+  }
+  const rows = await mq.orderBy("id").execute();
+  const stations = await sq.orderBy("sort_order").orderBy("name").execute();
+  const locations = await lq.orderBy("position").orderBy("name").execute();
+  const stationName = new Map(stations.map((r) => [r.id, r.name]));
+  const locationName = new Map(locations.map((r) => [r.id, r.name]));
+  const marks: Mark[] = rows.flatMap((m) => {
+    const name = m.station_id ? stationName.get(m.station_id) : m.location_id ? locationName.get(m.location_id) : undefined;
+    // A mark whose station or place is gone or archived has nothing to show.
+    if (name === undefined) return [];
+    return [
+      {
+        id: m.id,
+        siteId: m.site_id,
+        kind: m.station_id ? ("station" as const) : ("storage" as const),
+        stationId: m.station_id,
+        locationId: m.location_id,
+        name,
+        x: Number(m.x),
+        y: Number(m.y),
+        w: Number(m.w),
+        h: Number(m.h),
+        rotation: Number(m.rotation),
+      },
+    ];
+  });
+  const placedStations = new Set(marks.map((m) => m.stationId));
+  const placedLocations = new Set(marks.map((m) => m.locationId));
+  const unplaced: Unplaced[] = [
+    ...stations.filter((r) => !placedStations.has(r.id)).map((r) => ({ kind: "station" as const, id: r.id, name: r.name })),
+    ...locations.filter((r) => !placedLocations.has(r.id)).map((r) => ({ kind: "storage" as const, id: r.id, name: r.name })),
+  ];
+  return { marks, unplaced };
+}
+
+export interface MarkInput {
+  siteId?: unknown;
+  stationId?: unknown;
+  locationId?: unknown;
+  x?: unknown;
+  y?: unknown;
+  w?: unknown;
+  h?: unknown;
+  rotation?: unknown;
+}
+
+function checkMark(input: MarkInput, now: { x: number; y: number; w: number; h: number }) {
+  const out: { x?: number; y?: number; w?: number; h?: number; rotation?: number } = {};
+  for (const k of ["x", "y"] as const) if (input[k] !== undefined) out[k] = whole(input[k], 0, ROOM, "Place it inside the room.", k);
+  for (const k of ["w", "h"] as const) if (input[k] !== undefined) out[k] = whole(input[k], SIZE_MIN, ROOM, "Place it inside the room.", k);
+  if (input.rotation !== undefined) out.rotation = whole(input.rotation, 0, 359, "Turn it by 0 to 359 degrees.", "rotation");
+  if ((out.x ?? now.x) + (out.w ?? now.w) > ROOM) throw new InputError("Place it inside the room.", "x");
+  if ((out.y ?? now.y) + (out.h ?? now.h) > ROOM) throw new InputError("Place it inside the room.", "y");
+  return out;
+}
+
+/** Puts a station or a stock location of the site on the kitchen plan, on the first free spot unless a place is given. */
+export async function placeMark(scope: CompanyScope, ctx: ChangeContext, input: MarkInput): Promise<string> {
+  const site = await siteOf(scope, input.siteId);
+  const hasStation = typeof input.stationId === "string" && input.stationId !== "";
+  const hasLocation = typeof input.locationId === "string" && input.locationId !== "";
+  if (hasStation === hasLocation) throw new InputError("Choose one station or one storage place.", "stationId");
+  let name: string;
+  if (hasStation) {
+    const row = await scope
+      .selectFrom("stations")
+      .select("name")
+      .where("id", "=", input.stationId as string)
+      .where("site_id", "=", site)
+      .where("archived_at", "is", null)
+      .executeTakeFirst();
+    if (!row) throw new InputError("That station is not at this site.", "stationId");
+    name = row.name;
+  } else {
+    const row = await scope
+      .selectFrom("stock_locations")
+      .select("name")
+      .where("id", "=", input.locationId as string)
+      .where("site_id", "=", site)
+      .where("archived_at", "is", null)
+      .executeTakeFirst();
+    if (!row) throw new InputError("That storage place is not at this site.", "locationId");
+    name = row.name;
+  }
+  const taken = await scope
+    .selectFrom("floor_marks")
+    .select("id")
+    .where("site_id", "=", site)
+    .where(hasStation ? "station_id" : "location_id", "=", (hasStation ? input.stationId : input.locationId) as string)
+    .where("archived_at", "is", null)
+    .executeTakeFirst();
+  if (taken) throw new InputError("That one is already on the plan.", hasStation ? "stationId" : "locationId");
+  const size = MARK_SIZE[hasStation ? "station" : "storage"];
+  const count = (await scope.selectFrom("floor_marks").select("id").where("site_id", "=", site).execute()).length;
+  const at = { x: 40 + (count % 5) * 180, y: 40 + Math.floor(count / 5) * 120 };
+  const c = checkMark({ x: at.x, y: at.y, w: size.w, h: size.h, ...input }, { x: 0, y: 0, ...size });
+  const id = crypto.randomUUID();
+  await createRow(
+    scope,
+    ctx,
+    "floor_marks",
+    {
+      id,
+      site_id: site,
+      station_id: hasStation ? (input.stationId as string) : null,
+      location_id: hasLocation ? (input.locationId as string) : null,
+      x: c.x ?? at.x,
+      y: c.y ?? at.y,
+      w: c.w ?? size.w,
+      h: c.h ?? size.h,
+      rotation: c.rotation ?? 0,
+      archived_at: null,
+    },
+    `On the kitchen plan: ${name}`,
+  );
+  return id;
+}
+
+/** Moves, resizes or turns a mark. False when there is no such mark. */
+export async function updateMark(scope: CompanyScope, ctx: ChangeContext, id: string, input: MarkInput): Promise<boolean> {
+  const row = await scope.selectFrom("floor_marks").selectAll().where("id", "=", id).where("archived_at", "is", null).executeTakeFirst();
+  if (!row) return false;
+  const c = checkMark(input, { x: Number(row.x), y: Number(row.y), w: Number(row.w), h: Number(row.h) });
+  await updateRow(scope, ctx, "floor_marks", id, c, "Kitchen plan");
+  return true;
+}
+
+/** Takes a station or a stock location off the plan (the station or place itself stays). */
+export async function removeMark(scope: CompanyScope, ctx: ChangeContext, id: string): Promise<boolean> {
+  const row = await scope.selectFrom("floor_marks").select("id").where("id", "=", id).where("archived_at", "is", null).executeTakeFirst();
+  if (!row) return false;
+  await deleteRow(scope, ctx, "floor_marks", id, "Kitchen plan");
   return true;
 }

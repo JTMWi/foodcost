@@ -35,6 +35,7 @@ const ServerSettingsScreen = later(() => import("./screens/ServerSettings.tsx").
 const ScreensScreen = later(() => import("./screens/Screens.tsx").then((m) => m.ScreensScreen));
 const BooksScreen = later(() => import("./screens/Books.tsx").then((m) => m.BooksScreen));
 const FloorPlanScreen = later(() => import("./screens/FloorPlan.tsx").then((m) => m.FloorPlanScreen));
+const KitchenPlanScreen = later(() => import("./screens/KitchenPlan.tsx").then((m) => m.KitchenPlanScreen));
 const StationsScreen = later(() => import("./screens/Stations.tsx").then((m) => m.StationsScreen));
 const TillScreen = later(() => import("./screens/Till.tsx").then((m) => m.TillScreen));
 const NotificationsScreen = later(() => import("./screens/Notifications.tsx").then((m) => m.NotificationsScreen));
@@ -79,6 +80,7 @@ const words = () => ({
     menus: [t("app.menus"), t("app.menusHint")],
     books: [t("app.books"), t("app.booksHint")],
     floorPlan: [t("app.floorPlan"), t("app.floorPlanHint")],
+    kitchenPlan: [t("app.kitchenPlan"), t("app.kitchenPlanHint")],
     stations: [t("app.stations"), t("app.stationsHint")],
     till: [t("app.till"), t("app.tillHint")],
     business: [t("app.business"), t("app.businessHint")],
@@ -215,6 +217,7 @@ export function App() {
     else if (section === "clockRules") screen = <ClockRulesScreen />;
     else if (section === "menus") screen = <MenusScreen role={company.role} go={go} />;
     else if (section === "floorPlan") screen = <FloorPlanScreen role={company.role} go={go} />;
+    else if (section === "kitchenPlan") screen = <KitchenPlanScreen role={company.role} go={go} />;
     else if (section === "stations") screen = <StationsScreen role={company.role} go={go} />;
     else if (section === "books") screen = <BooksScreen role={company.role} go={go} tillOn={apps.kitchen && apps.till !== false} />;
     else if (section === "till") screen = <TillScreen role={company.role} go={go} />;

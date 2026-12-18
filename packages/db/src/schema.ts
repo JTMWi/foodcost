@@ -160,7 +160,24 @@ export interface FloorItemsTable {
   w: Generated<number>;
   h: Generated<number>;
   rotation: Generated<number>;
+  /** "dining" (the default) or "kitchen": which plan of the site it is on. */
+  room: Generated<string>;
   sort_order: Generated<number>;
+  archived_at: number | null;
+}
+
+/** A station or a stock location placed on a site's kitchen plan (ADR 0037, kitchen plan): exactly one of the two links is set. */
+export interface FloorMarksTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  station_id: string | null;
+  location_id: string | null;
+  x: Generated<number>;
+  y: Generated<number>;
+  w: Generated<number>;
+  h: Generated<number>;
+  rotation: Generated<number>;
   archived_at: number | null;
 }
 
@@ -171,6 +188,8 @@ export interface FloorWallsTable {
   site_id: string;
   points: string;
   thickness: Generated<number>;
+  /** "dining" (the default) or "kitchen". */
+  room: Generated<string>;
   sort_order: Generated<number>;
   archived_at: number | null;
 }
@@ -1607,6 +1626,7 @@ export interface Database {
   floor_tables: FloorTablesTable;
   floor_walls: FloorWallsTable;
   floor_items: FloorItemsTable;
+  floor_marks: FloorMarksTable;
   events: EventsTable;
   staff: StaffTable;
   employment_contracts: EmploymentContractsTable;

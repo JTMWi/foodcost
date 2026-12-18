@@ -211,7 +211,7 @@ describe("the floor plan screen", () => {
     fireEvent.change(await screen.findByLabelText("Add furniture"), { target: { value: "plant" } });
     fireEvent.click(screen.getByRole("button", { name: "Add it to the plan" }));
     await waitFor(() => expect(server.sent("/kitchen/floor/items")).toHaveLength(1));
-    expect(server.sent("/kitchen/floor/items")[0]!.body).toEqual({ siteId: "s1", kind: "plant" });
+    expect(server.sent("/kitchen/floor/items")[0]!.body).toEqual({ siteId: "s1", room: "dining", kind: "plant" });
     fireEvent.click(await screen.findByRole("button", { name: "Bench 1" }));
     fireEvent.change(await screen.findByLabelText(/^Size/), { target: { value: "200" } });
     fireEvent.change(screen.getByLabelText(/^Turn/), { target: { value: "90" } });

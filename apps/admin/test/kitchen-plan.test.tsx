@@ -1,0 +1,78 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { rememberAccess } from "@foodcost/ui";
+import { KitchenPlanScreen } from "../src/screens/KitchenPlan.tsx";
+import { fakeServer } from "./server.ts";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const plan = {
+  walls: [],
+  items: [{ id: "i1", kind: "fridge", x: 600, y: 100, w: 80, h: 80, rotation: 0 }],
+  marks: [
+    { id: "m1", kind: "station", stationId: "st1", locationId: null, name: "Grill", x: 100, y: 100, w: 160, h: 90, rotation: 0 },
+    { id: "m2", kind: "storage", stationId: null, locationId: "l1", name: "Walk-in", x: 400, y: 100, w: 110, h: 80, rotation: 90 },
+  ],
+  unplaced: [
+    { kind: "station", id: "st2", name: "Cold" },
+    { kind: "storage", id: "l2", name: "Dry store" },
+  ],
+};
+const base = { "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] }, "GET /kitchen/floor": { body: plan } };
+
+describe("the kitchen plan screen", () => {
+  it("draws stations, storage places and furniture, and counts them", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const server = fakeServer(base);
+    render(<KitchenPlanScreen role="owner" go={() => {}} />);
+    expect(await screen.findByRole("button", { name: "Station Grill" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Storage place Walk-in" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Fridge" })).toBeTruthy();
+    expect(screen.getByText("1 stations and 1 storage places on the plan")).toBeTruthy();
+    // It asks for the kitchen's plan, not the dining room's.
+    expect(server.calls.find((c) => c.path.startsWith("/kitchen/floor?"))?.path).toContain("room=kitchen");
+  });
+
+  it("puts a station that is not on the plan onto it, and moves a mark with the arrow keys", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const server = fakeServer({
+      ...base,
+      "POST /kitchen/floor/marks": { status: 201, body: { id: "m3" } },
+      "PATCH /kitchen/floor/marks/m1": { body: { ok: true } },
+    });
+    render(<KitchenPlanScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Station Cold" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/marks")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/marks")[0]!.body).toEqual({ siteId: "s1", stationId: "st2" });
+    fireEvent.click(await screen.findByRole("button", { name: "Storage place Dry store" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/marks")).toHaveLength(2));
+    expect(server.sent("/kitchen/floor/marks")[1]!.body).toEqual({ siteId: "s1", locationId: "l2" });
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Station Grill" }), { key: "ArrowRight" });
+    await waitFor(() => expect(server.sent("/kitchen/floor/marks/m1")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/marks/m1")[0]!.body).toEqual({ x: 110, y: 100 });
+  });
+
+  it("takes a mark off the plan after a second tap", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const server = fakeServer({ ...base, "DELETE /kitchen/floor/marks/m2": { body: { ok: true } } });
+    render(<KitchenPlanScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Storage place Walk-in" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Take it off the plan" }));
+    expect(server.sent("/kitchen/floor/marks/m2")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Yes, take Walk-in off the plan" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/marks/m2")).toHaveLength(1));
+  });
+
+  it("lets someone who may only read look at the plan and change nothing", async () => {
+    rememberAccess("viewer", ["floor.read"]);
+    const server = fakeServer(base);
+    render(<KitchenPlanScreen role="viewer" go={() => {}} />);
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Station Grill" }), { key: "ArrowRight" });
+    expect(screen.getByText("You can see the kitchen plan but not change it.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Station Cold" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(server.sent("/kitchen/floor/marks/m1")).toHaveLength(0);
+  });
+});
