@@ -690,6 +690,7 @@ export const SETTING_PART: Record<string, Part | "base"> = {
   "tasks.departments": "tasks",
   "menus.logo": "menu",
   "books.seller": "books",
+  "texts.overrides": "base",
 };
 /** The settings that go into a backup: an allow list. */
 export const BACKED_UP_SETTINGS = Object.keys(SETTING_PART);

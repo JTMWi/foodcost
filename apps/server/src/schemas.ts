@@ -473,6 +473,7 @@ export const BODY = {
   "PUT /person-settings": obj({ showNutrition: flag }),
   "PUT /open-on": obj({ openOn: str }),
   "PUT /language": obj({ language: str }),
+  "PUT /texts": obj({ part: str, language: str, key: str, text: any }),
   "PUT /home-layout": obj({ order: strings, hidden: strings }),
   "PUT /options": obj({
     historyKeepMonths: num,

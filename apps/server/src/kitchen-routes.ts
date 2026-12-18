@@ -30,6 +30,7 @@ import { tillRoutes } from "./till-routes.ts";
 import { sayOf } from "./say.ts";
 import { homeLayoutRoutes } from "./home-layout-routes.ts";
 import { languageRoutes } from "./language-routes.ts";
+import { textRoutes } from "./text-routes.ts";
 import { homeRoutes } from "./home-routes.ts";
 import { kitchenOrderRoutes } from "./kitchen-order-routes.ts";
 import { orderHistoryRoutes } from "./order-history-routes.ts";
@@ -249,6 +250,7 @@ export function kitchenRoutes(
   homeRoutes(app, kit, opts.startApp ?? "kitchen");
   homeLayoutRoutes(app, kit);
   languageRoutes(app, kit);
+  textRoutes(app, kit);
 
   orderRoutes(app, kit);
   productionRoutes(app, kit, opts.startApp ?? "kitchen");
