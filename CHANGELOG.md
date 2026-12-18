@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: edit the words in the app
+
+- **Back office, Texts:** every text of every app in one list, in English beside Dutch or French, with filters for missing and changed texts and a search. A change shows in the apps for everyone in the business the next time they open. "Download as JSON" or CSV exports the changes, and `scripts/apply-texts.mjs` writes them into the locale files.
+
 ## Next: Dutch review, and words for quantity, stock and site
 
 - **Quantity and amount (all languages):** a text about a quantity says "quantity" ("hoeveelheid", "quantité"); "amount" is only for money. 20 screen texts and 7 server sentences changed, and the CSV of the stock waste and stock numbers reports has a "Quantity" column where it said "Amount".
