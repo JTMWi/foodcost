@@ -2,7 +2,7 @@
   "photoDraft.open": "Dessiner à partir de photos",
   "photoDraft.close": "Fermer",
   "photoDraft.title": "Dessiner la pièce à partir de photos",
-  "photoDraft.intro": "Prenez 3 à 12 photos de la pièce : une depuis chaque coin, vers le milieu, et une de chaque porte. Les murs, les portes et les fenêtres sont dessinés comme un brouillon que vous corrigez avant de le garder.",
+  "photoDraft.intro": "Prenez 3 à 12 photos de la pièce : une depuis chaque coin, vers le milieu, et une de chaque porte. Les murs, les portes et les fenêtres, ainsi que les meubles, appareils et tables visibles, sont dessinés comme un brouillon que vous corrigez avant de le garder.",
   "photoDraft.privacy": "Les photos sont envoyées à Anthropic pour être lues, avec la clé propre à votre entreprise, et ne sont pas conservées ici. Évitez de photographier des personnes.",
   "photoDraft.files": "Photos de la pièce",
   "photoDraft.filesHint": "JPEG, PNG ou WebP. Elles sont réduites sur cet appareil avant d'être envoyées.",
@@ -32,5 +32,8 @@
   "photoDraft.keep": "Garder ce brouillon",
   "photoDraft.keeping": "Enregistrement...",
   "photoDraft.discard": "Le jeter",
-  "photoDraft.kept": "Le brouillon est sur le plan : {{walls}} murs, {{doors}} portes et {{windows}} fenêtres. Annulez-le depuis Modifications si vous changez d'avis."
+  "photoDraft.kept": "Le brouillon est sur le plan : {{walls}} murs, {{doors}} portes et {{windows}} fenêtres. Annulez-le depuis Modifications si vous changez d'avis.",
+  "photoDraft.things": "Le lecteur a aussi vu {{pieces}} meubles ou appareils et {{tables}} tables. Ils sont dessinés ici comme des cases ; vous les déplacez et les nommez sur le plan.",
+  "photoDraft.addThings": "Ajouter aussi les meubles, appareils et tables au plan. Ce qui est déjà sur le plan reste où il est.",
+  "photoDraft.keptMore": "Le brouillon est sur le plan : {{walls}} murs, {{doors}} portes, {{windows}} fenêtres, {{pieces}} meubles ou appareils et {{tables}} tables. Annulez-le depuis Modifications si vous changez d'avis."
 }

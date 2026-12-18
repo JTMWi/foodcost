@@ -602,3 +602,12 @@ body {
 .bo-draft__window {
   stroke-dasharray: 8 4;
 }
+.bo-draft__piece,
+.bo-draft__table {
+  fill: var(--fc-paper);
+  stroke: var(--fc-ink);
+  stroke-width: 3;
+}
+.bo-draft__table {
+  stroke-dasharray: 2 4;
+}

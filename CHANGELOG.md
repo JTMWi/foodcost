@@ -8,11 +8,15 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - **Roles:** a new right, "Set who reports to whom in their own team" (owners, admins and managers have it; also a small role "Can arrange their team"). Someone who has it can name the managers of people in their own team, not of themselves or of others.
 - **Plans at:** a role can plan for "My team", the people who report to its holder (through every level, by the manager links that carry planning), whatever their positions.
 
+## Next: furniture, equipment and tables from photos
+
+- **Draft from photos:** the draft also lists the furniture and equipment it sees (on the kitchen plan: fridges, ovens, worktops and so on) and the tables with their seats (on the front-of-house plan). A tick box, on to start, adds them to the plan; nothing already there is moved, renamed or removed. New tables are named T1, T2 and so on, for you to rename.
+
 ## Next: asks go to the manager first
 
 - **Managers:** when someone asks for days off, an open shift or a swap, the phone notice goes to their manager first (the main manager, or an extra manager who has that authority). If none of their managers may answer, everyone who may answer is told, as before. Anyone with reach can still answer.
 
-## Next: draw a room from photos
+## Earlier: draw a room from photos
 
 - **Draft from photos:** on the kitchen plan and on the front-of-house plan, "Draw from photos" takes 3 to 12 photos of the room and draws its walls, doors and windows as a draft, in any shape (L-shapes, angled walls). Measure one wall and type its length to set the size, then keep the draft or throw it away; nothing is on the plan before you keep it, and Undo takes it back. The photos are sent to Anthropic with your business's own key from the invoice reader settings, and are not kept.
 - **Kitchen plan:** walls can be added, pulled by their corner points, and removed; windows are a new kind of furniture; a door or window put down near a wall settles on it and lies along it.

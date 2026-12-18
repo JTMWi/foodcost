@@ -105,6 +105,31 @@ describe("a draft of a room from photos", () => {
     expect([plan.walls.length, plan.items.length]).toEqual([0, 0]);
   });
 
+  it("asks for furniture and tables by the room, and keeps them only when told to", async () => {
+    const things = {
+      ...READING,
+      pieces: [
+        { kind: "fridge", x: 1, y: 1, width: 0.8, depth: 0.8, rotation: 0 },
+        { kind: "sofa", x: 3, y: 3, width: 1.6, depth: 0.8, rotation: 0 },
+      ],
+      tables: [{ shape: "round", x: 4, y: 2, width: 1.2, depth: 1.2, seats: 4 }],
+    };
+    answer = JSON.stringify(things);
+    const k = await send("/floor/draft", i.owner, { siteId, room: "kitchen", photos });
+    const kitchen = await json<{ reading: { pieces: { kind: string }[]; tables: unknown[] } }>(k);
+    expect(kitchen.reading.pieces.map((p) => p.kind)).toEqual(["fridge"]);
+    expect(kitchen.reading.tables).toEqual([]);
+    expect(asked.at(-1)!.text).toContain("fridge");
+    expect(asked.at(-1)!.text).not.toContain("every dining table");
+    const d = await json<{ reading: { pieces: { kind: string }[]; tables: unknown[] } }>(
+      await send("/floor/draft", i.owner, { siteId, room: "dining", photos }),
+    );
+    expect(d.reading.pieces.map((p) => p.kind)).toEqual(["sofa"]);
+    expect(d.reading.tables).toHaveLength(1);
+    expect(asked.at(-1)!.text).toContain("every dining table");
+    asked.length = 1; // later tests count the one first ask
+  });
+
   it("refuses too few or too many photos, and what is not a picture", async () => {
     const bad = [
       { photos: [JPEG, JPEG] },
@@ -145,7 +170,7 @@ describe("a draft of a room from photos", () => {
   it("keeps the draft in one save that one Undo takes back, and asks before replacing", async () => {
     const kept = await send("/floor/draft/keep", i.owner, { siteId, room: "kitchen", reading: READING, anchor: { wall: 0, metres: 4.5 } });
     expect(kept.status, await kept.clone().text()).toBe(201);
-    expect(await json(kept)).toEqual({ walls: 1, doors: 1, windows: 0 });
+    expect(await json(kept)).toEqual({ walls: 1, doors: 1, windows: 0, pieces: 0, tables: 0 });
     const plan = await json<{ walls: { points: number[][] }[]; items: { kind: string }[] }>(
       await i.call(`/floor?siteId=${siteId}&room=kitchen`, i.owner),
     );
