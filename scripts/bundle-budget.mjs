@@ -17,6 +17,7 @@ const BUDGETS = [
   // 141 kB on 2026-12-16: it stood at 139.8 and the tabs that follow the optional parts (ADR 0034: the Orders tab without stock, the
   // helpers that ask the switches, about 0.2 kB) tipped it over, together with the serving instructions of the same day.
   // 142 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
+  // 2026-12-18: shifts 106 and screen 95 (each 0.2 kB over): the kitchen map words in packages/ui/src/locales/en.json are in every app.
   // 144 kB on 2026-12-18: the "Show the kitchen plan" button and its lazy import on the Stock screen (about 0.3 kB) tipped it over.
   // 143 kB on 2026-12-17: it stood at 142.0 and the translated names of allergens, waste reasons and departments (about 0.6 kB with their words) tipped it over.
   { app: "apps/web", kB: 144 },
@@ -28,7 +29,7 @@ const BUDGETS = [
   // 103 kB on 2026-12-14: it was at 101.96 and the switch that hides the Dimona list (about 40 bytes on Home and the roster) tipped it over.
   // 104 kB on 2026-12-16: it stood at 103.0 and the language code every app shares (the saved choice, dates in the app's language) tipped it over.
   // 105 kB on 2026-12-17: it stood at 103.8 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
-  { app: "apps/shifts", kB: 105 },
+  { app: "apps/shifts", kB: 106 },
   // The back office (ADR 0029), 2026-12-13: the hub and the first-script screens; the rest is fetched on first use.
   // 96 kB on 2026-12-14: it stood at 95.0 and one more link in the hub (supplier price changes, two short texts) tipped it over.
   // 97 kB on 2026-12-16: it stood at 96.1 and the same shared language code tipped it over.
@@ -38,7 +39,7 @@ const BUDGETS = [
   // The screens app (ADR 0029): a TV loads this and nothing else; React and the shared words are most of it.
   // 93 kB on 2026-12-14: it was at 92.0 and three shared words (Dine in, Takeaway, Delivery) for the price columns tipped it over; the menu views themselves are fetched on first use.
   // 94 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file (the texts themselves are fetched on first use).
-  { app: "apps/screen", kB: 94 },
+  { app: "apps/screen", kB: 95 },
 ];
 
 let failed = false;
