@@ -1,5 +1,14 @@
 import type { Hono } from "hono";
-import { claimPairing, listScreens, pairOnto, revokeDevice, setPrepOrders, updateScreen, type ScreenMode } from "@foodcost/auth";
+import {
+  claimPairing,
+  listScreens,
+  pairOnto,
+  revokeDevice,
+  setPrepOrders,
+  setScreenSpot,
+  updateScreen,
+  type ScreenMode,
+} from "@foodcost/auth";
 import { InputError, withCompany } from "@foodcost/db";
 import { type Env, type Kit } from "./route-kit.ts";
 import { endOfDay, helpedStation } from "./screen-prep-routes.ts";
@@ -42,6 +51,15 @@ export function screensRoutes(app: Hono<Env>, k: Kit) {
     if (!allowed(c, "device", "write")) return refuse(c);
     const input = await body<{ name?: unknown; mode?: unknown; config?: unknown }>(c);
     const done = await updateScreen(db, c.get("member").companyId, c.req.param("id"), input);
+    if (!done) return c.json({ error: "That screen isn't paired any more." }, 404);
+    await log(c, "screen.changed", { id: c.req.param("id") });
+    return c.json({ ok: true });
+  });
+  // Where a screen hangs on the kitchen plan (ADR 0037, kitchen plan): `x` and `y` in thousandths of the room, or both null to take it off.
+  app.put("/screens/:id/spot", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const input = await body<{ x?: unknown; y?: unknown }>(c);
+    const done = await setScreenSpot(db, c.get("member").companyId, c.req.param("id"), input.x == null && input.y == null ? null : input);
     if (!done) return c.json({ error: "That screen isn't paired any more." }, 404);
     await log(c, "screen.changed", { id: c.req.param("id") });
     return c.json({ ok: true });

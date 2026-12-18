@@ -30,5 +30,13 @@
   "kitchenPlan.takeOff": "Take it off the plan",
   "kitchenPlan.takeOffSure": "Yes, take {{name}} off the plan",
   "kitchenPlan.taken": "{{name}} is off the plan. The station or place itself is still there.",
-  "kitchenPlan.cancel": "Cancel"
+  "kitchenPlan.cancel": "Cancel",
+  "kitchenPlan.screenLabel": "Screen {{name}}",
+  "kitchenPlan.screenMoved": "{{name}} is moved.",
+  "kitchenPlan.screensToPlace": "Screens not on the plan yet",
+  "kitchenPlan.screensHint": "Choose a screen to put it on the plan, then drag it to the wall it hangs on. This only shows people where it is; the screen itself is not changed.",
+  "kitchenPlan.placeScreen": "Screen {{name}}",
+  "kitchenPlan.screenPlaced": "{{name}} is on the plan. Drag it to where it hangs.",
+  "kitchenPlan.screenTakeOff": "Take {{name}} off the plan",
+  "kitchenPlan.screenTaken": "{{name}} is off the plan. The screen itself is still paired."
 }

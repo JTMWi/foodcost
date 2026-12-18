@@ -26,6 +26,16 @@ interface Unplaced {
   id: string;
   name: string;
 }
+/** A paired screen of the site; where it hangs is `config.spot` (thousandths of the room), written only by the spot route. */
+interface ScreenSpot {
+  id: string;
+  name: string;
+  siteId: string;
+  paired: boolean;
+  config: { spot?: { x: number; y: number } | null };
+}
+/** A screen on the plan is a small square of this size (thousandths of the room). */
+const SCREEN_SIZE = 50;
 interface KitchenPlanData {
   walls: Wall[];
   items: Item[];
@@ -89,10 +99,19 @@ function SiteKitchen({ site, canWrite }: { site: Site; canWrite: boolean }) {
     () => api<KitchenPlanData>(`/kitchen/floor?siteId=${encodeURIComponent(site.id)}&room=kitchen`),
     `kitchen-plan-${site.id}-${reload}`,
   );
+  const screens = useRecord<ScreenSpot[]>(
+    () =>
+      api<{ screens: ScreenSpot[] }>("/kitchen/screens").then(
+        (r) => r.screens.filter((x) => x.siteId === site.id && x.paired),
+        () => [] as ScreenSpot[],
+      ),
+    `kitchen-plan-screens-${site.id}-${reload}`,
+  );
   const [message, setMessage] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [markId, setMarkId] = useState<string | null>(null);
   const [itemId, setItemId] = useState<string | null>(null);
+  const [screenId, setScreenId] = useState<string | null>(null);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
   const room = useRef<HTMLDivElement>(null);
   const grab = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
@@ -118,9 +137,16 @@ function SiteKitchen({ site, canWrite }: { site: Site; canWrite: boolean }) {
       await api(`/kitchen/floor/items/${i.id}`, { method: "PATCH", body: { x, y } });
       return t("kitchenPlan.itemMoved", { name: itemName((i as Item).kind) });
     });
-  const pick = (sel: { mark?: string; item?: string }) => {
+  const moveScreen = (b: Box, x: number, y: number) =>
+    change(async () => {
+      await api(`/kitchen/screens/${b.id}/spot`, { method: "PUT", body: { x, y } });
+      return t("kitchenPlan.screenMoved", { name: screenList.find((x) => x.id === b.id)?.name ?? "" });
+    });
+  const screenList = screens.status === "ready" ? (screens.value ?? []) : [];
+  const pick = (sel: { mark?: string; item?: string; screen?: string }) => {
     setMarkId(sel.mark ?? null);
     setItemId(sel.item ?? null);
+    setScreenId(sel.screen ?? null);
   };
 
   function down(e: PointerEvent<HTMLButtonElement>, b: Box, select: () => void) {
@@ -182,6 +208,9 @@ function SiteKitchen({ site, canWrite }: { site: Site; canWrite: boolean }) {
         const plan = loaded!;
         const mark = plan.marks.find((m) => m.id === markId) ?? null;
         const item = plan.items.find((i) => i.id === itemId) ?? null;
+        const onPlan = screenList.filter((x) => x.config.spot);
+        const offPlan = screenList.filter((x) => !x.config.spot);
+        const screen = onPlan.find((x) => x.id === screenId) ?? null;
         return (
           <>
             {message ? <Notice tone="info">{message}</Notice> : null}
@@ -244,6 +273,24 @@ function SiteKitchen({ site, canWrite }: { site: Site; canWrite: boolean }) {
                   </button>
                 );
               })}
+              {onPlan.map((sc) => {
+                const spot = sc.config.spot!;
+                const box: Box = { id: sc.id, x: spot.x, y: spot.y, w: SCREEN_SIZE, h: SCREEN_SIZE };
+                const at = drag?.id === sc.id ? drag : box;
+                return (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    className="bo-floor__mark bo-floor__mark--screen"
+                    aria-pressed={screenId === sc.id}
+                    aria-label={t("kitchenPlan.screenLabel", { name: sc.name })}
+                    style={{ left: `${at.x / 10}%`, top: `${at.y / 10}%`, width: `${SCREEN_SIZE / 10}%`, height: `${SCREEN_SIZE / 10}%` }}
+                    {...pointerProps(box, () => pick({ screen: sc.id }), moveScreen)}
+                  >
+                    <span className="bo-floor__name">{sc.name}</span>
+                  </button>
+                );
+              })}
             </div>
             <p className="fc-line__sub">
               {t("kitchenPlan.summary", {
@@ -252,8 +299,25 @@ function SiteKitchen({ site, canWrite }: { site: Site; canWrite: boolean }) {
               })}
             </p>
 
+            {screen && canWrite ? (
+              <Actions>
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    void change(async () => {
+                      await api(`/kitchen/screens/${screen.id}/spot`, { method: "PUT", body: { x: null, y: null } });
+                      pick({});
+                      return t("kitchenPlan.screenTaken", { name: screen.name });
+                    })
+                  }
+                >
+                  {t("kitchenPlan.screenTakeOff", { name: screen.name })}
+                </Button>
+              </Actions>
+            ) : null}
             {mark && canWrite ? <MarkForm key={`${mark.id}-${reload}`} mark={mark} change={change} close={() => pick({})} /> : null}
             <Unplaced siteId={site.id} list={plan.unplaced} canWrite={canWrite} change={change} />
+            <ScreensToPlace list={offPlan} canWrite={canWrite} change={change} />
             <Furniture
               siteId={site.id}
               room="kitchen"
@@ -292,6 +356,29 @@ function Unplaced({ siteId, list, canWrite, change }: { siteId: string; list: Un
         {list.map((u) => (
           <button key={`${u.kind}-${u.id}`} type="button" className="fc-chip" disabled={!canWrite} onClick={() => void place(u)}>
             {u.kind === "station" ? t("kitchenPlan.placeStation", { name: u.name }) : t("kitchenPlan.placeStorage", { name: u.name })}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Paired screens of the site that are not on the plan yet, one button each. */
+function ScreensToPlace({ list, canWrite, change }: { list: ScreenSpot[]; canWrite: boolean; change: Change }) {
+  if (list.length === 0) return null;
+  const place = (sc: ScreenSpot) =>
+    change(async () => {
+      await api(`/kitchen/screens/${sc.id}/spot`, { method: "PUT", body: { x: 475, y: 475 } });
+      return t("kitchenPlan.screenPlaced", { name: sc.name });
+    });
+  return (
+    <section>
+      <h2>{t("kitchenPlan.screensToPlace")}</h2>
+      <p className="fc-line__sub">{t("kitchenPlan.screensHint")}</p>
+      <div className="fc-chips">
+        {list.map((sc) => (
+          <button key={sc.id} type="button" className="fc-chip" disabled={!canWrite} onClick={() => void place(sc)}>
+            {t("kitchenPlan.placeScreen", { name: sc.name })}
           </button>
         ))}
       </div>

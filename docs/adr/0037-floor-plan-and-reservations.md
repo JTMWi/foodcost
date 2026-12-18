@@ -57,3 +57,8 @@ moved on a plan. Built in three phases.
   is left out of a file without it; a restore matches a mark by site, station and place.
 - **Screens** (phase 3) keep their spot in their own `config` (so the menu part's backup carries it), not in `floor_marks`.
 
+  Built: `config.spot` `{ x, y }` in thousandths of the room, written only by `setScreenSpot` (`PUT /screens/:id/spot`, `device write`).
+  The Screens form never sends it and `updateScreen` keeps it, so saving a screen's settings does not move it. A restore writes the
+  config as it is, so the spot comes back with the screen. The kitchen plan shows the paired screens of the site as squares to drag.
+- **Phase 2**: a read-only map (`@foodcost/ui/kitchen-map`) lights an item's storage places, from the inventory app's item page and the
+  phone app's Stock screen; it is fetched on first use.
