@@ -42,4 +42,38 @@ describe("an item's history page", () => {
     fireEvent.click(buttons[1]!);
     expect(back).toHaveBeenCalledTimes(2);
   });
+
+  it("shows the kitchen plan with the places it is kept lit", async () => {
+    const server = fakeServer({
+      "GET /kitchen/stock": { body: stock },
+      "GET /kitchen/stock/items/flour/history": { body: [] },
+      "GET /kitchen/floor": {
+        body: {
+          walls: [],
+          items: [],
+          unplaced: [],
+          marks: [
+            {
+              id: "m1",
+              kind: "storage",
+              stationId: null,
+              locationId: "dry",
+              name: "Dry store",
+              x: 100,
+              y: 100,
+              w: 120,
+              h: 80,
+              rotation: 0,
+            },
+          ],
+        },
+      },
+    });
+    render(<ItemDetail id="flour" company={company as never} go={() => {}} back={() => {}} />);
+    await screen.findByText("What happened");
+    fireEvent.click(screen.getByRole("button", { name: "Where is it kept?" }));
+    const mark = await screen.findByRole("img", { name: /Dry store/ });
+    expect(mark.className).toContain("fc-kmap__mark--lit");
+    expect(server.calls.some((c) => c.path === "/kitchen/floor?siteId=s1&room=kitchen")).toBe(true);
+  });
 });

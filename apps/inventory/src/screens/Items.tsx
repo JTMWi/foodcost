@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Actions,
   Body,
@@ -23,6 +23,7 @@ import { SitePicker } from "../SitePicker.tsx";
 import en from "../locales/en/items.json";
 
 const t = textsOf("inventory", en);
+const ItemMap = lazy(() => import("./ItemMap.tsx"));
 
 export function Items({ company, go }: { company: Company; go: (path: string) => void }) {
   const site = useSite(company);
@@ -113,6 +114,7 @@ export function ItemDetail({ id, company, go, back }: { id: string; company: Com
   const [stock, setStock] = useState<StockView | null>(() => cachedStock(company.id, site.siteId));
   const [history, setHistory] = useState<Entry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mapOpen, setMapOpen] = useState(false);
   useEffect(() => {
     api<StockView>(`/kitchen/stock${site.query}`).then(
       (v) => {
@@ -158,6 +160,16 @@ export function ItemDetail({ id, company, go, back }: { id: string; company: Com
             <Line key={l.id} label={l.name} value={amount(it.levels[l.id]!)} />
           ))}
         <Line total label={t("items.inAll")} value={amount(it.total)} {...(it.low ? { status: "bad" as const } : {})} />
+        <Actions>
+          <Button variant="secondary" onClick={() => setMapOpen((on) => !on)}>
+            {mapOpen ? t("items.hideThePlan") : t("items.whereIsIt")}
+          </Button>
+        </Actions>
+        {mapOpen ? (
+          <Suspense fallback={null}>
+            <ItemMap siteId={stock.site.id} places={stock.locations.filter((l) => l.id in it.levels)} />
+          </Suspense>
+        ) : null}
         {it.servings != null ? <Line label={t("items.wholeServings")} sub={t("items.wholeServingsHint")} value={qty(it.servings)} /> : null}
         {countsStock(company.role) ? (
           <Actions>

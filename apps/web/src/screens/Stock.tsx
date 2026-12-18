@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Actions,
   Body,
@@ -26,6 +26,8 @@ import { parseNumber, qty, unitOptions } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
 import en from "../locales/en/stock.json";
+
+const StockMap = lazy(() => import("./StockMap.tsx"));
 
 const t = textsOf("web", en);
 
@@ -87,6 +89,7 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
   const [filter, setFilter] = useState<"all" | "low">("all");
   const [group, setGroup] = useStockGroup("stock");
   const [inventory, setInventory] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   useEffect(() => {
     api<{ inventory: boolean }>("/kitchen/apps").then(
       (a) => setInventory(a.inventory),
@@ -191,6 +194,14 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
                 onChange={pick}
                 options={view.locations.map((l) => ({ value: l.id, label: l.name }))}
               />
+            ) : null}
+            <Button variant="secondary" onClick={() => setMapOpen((on) => !on)}>
+              {mapOpen ? t("stock.hideThePlan") : t("stock.whereIsIt")}
+            </Button>
+            {mapOpen ? (
+              <Suspense fallback={null}>
+                <StockMap siteId={view.site.id} places={shownLocations} />
+              </Suspense>
             ) : null}
             <StockGroupChips
               words={{
