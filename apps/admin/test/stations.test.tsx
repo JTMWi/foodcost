@@ -80,6 +80,22 @@ describe("the Kitchen stations screen", () => {
     await waitFor(() => expect(server.sent("/kitchen/stations/st2").map((c) => c.method)).toEqual(["DELETE"]));
   });
 
+  it("adds the usual stations in one tap", async () => {
+    rememberAccess("owner", ["device.read", "device.write"]);
+    const server = fakeServer({
+      "GET /kitchen/sites": { body: [sites[0]] },
+      "GET /kitchen/stations": { body: { ...main, stations: [] } },
+      "POST /kitchen/stations/defaults": { status: 201, body: { added: 5 } },
+    });
+    render(<StationsScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add the usual stations" }));
+    expect(await screen.findByText("5 stations are added. Give them their dishes below.")).toBeTruthy();
+    expect(server.sent("/kitchen/stations/defaults")[0]?.body).toEqual({
+      siteId: "s1",
+      names: ["Hot kitchen", "Grill", "Cold kitchen", "Pastry", "Bar"],
+    });
+  });
+
   it("gives one dish a station, takes it away, and gives a whole category one", async () => {
     rememberAccess("owner", ["device.read", "device.write"]);
     const server = fakeServer({

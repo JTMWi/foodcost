@@ -91,5 +91,15 @@
   "stations.noticeSave": "De minuten bewaren",
   "stations.noticeSaved_one": "De anderen krijgen nu na {{count}} minuut een bericht.",
   "stations.noticeSaved_other": "De anderen krijgen nu na {{count}} minuten een bericht.",
-  "stations.noticeWrong": "Geef een geheel aantal minuten van 1 tot 30."
+  "stations.noticeWrong": "Geef een geheel aantal minuten van 1 tot 30.",
+  "stations.usual1": "Warme keuken",
+  "stations.usual2": "Grill",
+  "stations.usual3": "Koude keuken",
+  "stations.usual4": "Patisserie",
+  "stations.usual5": "Bar",
+  "stations.usualHint": "Weet je niet waar je moet beginnen? De gebruikelijke stations zijn {{names}}. Je kunt ze achteraf hernoemen of verwijderen en hierboven je eigen stations toevoegen. Voor een passcherm dat alles toont kies je er onder Schermen geen station voor.",
+  "stations.usualAdd": "De gebruikelijke stations toevoegen",
+  "stations.usualAdded_one": "{{count}} station is toegevoegd. Geef het hieronder zijn gerechten.",
+  "stations.usualAdded_other": "{{count}} stations zijn toegevoegd. Geef ze hieronder hun gerechten.",
+  "stations.usualNothing": "Deze site heeft al alle gebruikelijke stations."
 }

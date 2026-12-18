@@ -91,5 +91,15 @@
   "stations.noticeSave": "Enregistrer les minutes",
   "stations.noticeSaved_one": "Les autres reçoivent maintenant un message après {{count}} minute.",
   "stations.noticeSaved_other": "Les autres reçoivent maintenant un message après {{count}} minutes.",
-  "stations.noticeWrong": "Donne un nombre entier de minutes de 1 à 30."
+  "stations.noticeWrong": "Donne un nombre entier de minutes de 1 à 30.",
+  "stations.usual1": "Cuisine chaude",
+  "stations.usual2": "Grill",
+  "stations.usual3": "Cuisine froide",
+  "stations.usual4": "Pâtisserie",
+  "stations.usual5": "Bar",
+  "stations.usualHint": "Tu ne sais pas par où commencer ? Les postes habituels sont {{names}}. Tu peux ensuite les renommer ou les supprimer, et ajouter les tiens ci-dessus. Pour un écran de passe qui montre tout, ne choisis aucun poste pour lui sous Écrans.",
+  "stations.usualAdd": "Ajouter les postes habituels",
+  "stations.usualAdded_one": "{{count}} poste est ajouté. Donne-lui ses plats ci-dessous.",
+  "stations.usualAdded_other": "{{count}} postes sont ajoutés. Donne-leur leurs plats ci-dessous.",
+  "stations.usualNothing": "Ce site a déjà tous les postes habituels."
 }

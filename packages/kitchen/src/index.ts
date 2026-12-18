@@ -55,6 +55,7 @@ export {
 } from "./menu-versions.ts";
 export { menuForDisplay, type DisplayCategory, type DisplayItem, type DisplayMenu } from "./display.ts";
 export {
+  addDefaultStations,
   addStation,
   dishStations,
   listStations,

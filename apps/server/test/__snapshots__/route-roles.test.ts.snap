@@ -373,6 +373,7 @@ POST /shifts/:id/override: owner admin
 POST /shifts/:id/restore: owner admin manager chef
 POST /sites: owner admin
 POST /stations: owner admin manager
+POST /stations/defaults: owner admin manager
 POST /stock/counts: owner admin manager cook kitchen_help chef
 POST /stock/items: owner admin manager
 POST /stock/locations: owner admin manager

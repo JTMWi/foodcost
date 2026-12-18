@@ -73,6 +73,22 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => both.db.close());
 
+describe("the usual stations", () => {
+  it("are added once per name, checked like any station, and only by someone who sets up screens", async () => {
+    const names = ["Pasta", "grill", "Bar"];
+    const first = await both.call("/stations/defaults", both.owner, "POST", { siteId: ids.site, names });
+    expect(first.status).toBe(201);
+    // Pasta is already here (capitals do not matter).
+    expect(await json(first)).toEqual({ added: 2 });
+    expect(await json(await both.call("/stations/defaults", both.owner, "POST", { siteId: ids.site, names }))).toEqual({ added: 0 });
+    const list = await json(await both.call(`/stations?siteId=${ids.site}`, both.owner));
+    expect(list.stations.map((s: { name: string }) => s.name)).toEqual(expect.arrayContaining(["Pasta", "grill", "Bar"]));
+    expect((await both.call("/stations/defaults", both.owner, "POST", { siteId: ids.site, names: [] })).status).toBe(400);
+    expect((await both.call("/stations/defaults", both.owner, "POST", { siteId: ids.site, names: [""] })).status).toBe(400);
+    expect((await both.call("/stations/defaults", both.cook, "POST", { siteId: ids.site, names })).status).toBe(403);
+  });
+});
+
 describe("courses and minutes to plate", () => {
   it("start with a ready-made list, and a dish gets a course and its minutes one at a time or per category", async () => {
     const start = await json(await both.call(`/stations?siteId=${ids.site}`, both.owner));
