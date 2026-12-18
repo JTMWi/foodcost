@@ -33,6 +33,7 @@ Number them in order and never rewrite an accepted one; supersede it with a new 
 | [0034](0034-optional-parts.md) | Optional parts: a business uses only what it needs; switches per business, one program and one database | Accepted |
 | [0037](0037-floor-plan-and-reservations.md) | The floor plan and reservations: tables with seats, one optional part | Accepted |
 | [0035](0035-accounting.md) | Accounting: the books; double entry, locked posted entries, gapless numbers, optional part | Accepted |
+| [0036](0036-managers-of-people.md) | Managers of people: one main manager, extra managers with chosen authorities | Accepted |
 | [0032](0032-home.md) | Home: the first screen, tiles by permission, own hours from the clock | Accepted |
 | [0029](0029-back-office-screens-and-kiosk.md) | Back office, paired screens, the PIN kiosk and place rules | Accepted |
 | [0028](0028-allergen-display.md) | Allergen display: who checked, three states, and a database never says "none" | Accepted |

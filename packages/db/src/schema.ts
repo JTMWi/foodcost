@@ -278,6 +278,17 @@ export interface StaffPositionsTable {
   position_id: string;
 }
 
+/** A manager of a person (ADR 0036): `main` is the person's main manager (every authority), the others hold the authorities listed (JSON list of names). */
+export interface StaffManagersTable {
+  id: string;
+  company_id: string;
+  staff_id: string;
+  manager_id: string;
+  main: number;
+  authorities: string;
+  created_at: number;
+}
+
 /** What a repeating shift repeats by (ADR 0019). Its shifts are rows of their own. */
 export interface ShiftSeriesTable {
   id: string;
@@ -1612,6 +1623,7 @@ export interface Database {
   employment_contracts: EmploymentContractsTable;
   positions: PositionsTable;
   staff_positions: StaffPositionsTable;
+  staff_managers: StaffManagersTable;
   shift_series: ShiftSeriesTable;
   shifts: ShiftsTable;
   staffing_needs: StaffingNeedsTable;

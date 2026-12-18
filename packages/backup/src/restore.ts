@@ -214,6 +214,7 @@ const KINDS: KindSpec[] = [
     children: [
       { table: "employment_contracts", fk: "staff_id", label: "contracts" },
       { table: "staff_positions", fk: "staff_id", label: "positions" },
+      { table: "staff_managers", fk: "staff_id", label: "managers" },
     ],
     removable: false,
     recreate: false,
@@ -255,6 +256,7 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   purchase_order_lines: { order_id: "purchase_orders", ingredient_id: "ingredients" },
   employment_contracts: { staff_id: "staff", site_id: "sites" },
   staff_positions: { staff_id: "staff", position_id: "positions" },
+  staff_managers: { staff_id: "staff", manager_id: "staff" },
   dimona_declarations: { contract_id: "employment_contracts" },
   shifts: { site_id: "sites", position_id: "positions", staff_id: "staff", series_id: "shift_series" },
   staffing_needs: { site_id: "sites", position_id: "positions" },
@@ -300,6 +302,7 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   purchase_order_lines: ["order_id", "ingredient_id"],
   employment_contracts: ["staff_id"],
   staff_positions: ["staff_id", "position_id"],
+  staff_managers: ["staff_id", "manager_id"],
   dimona_declarations: ["contract_id"],
   shifts: ["site_id"],
   staffing_needs: ["site_id", "position_id"],
