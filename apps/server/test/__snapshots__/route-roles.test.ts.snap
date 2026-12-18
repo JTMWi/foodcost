@@ -310,6 +310,9 @@ POST /clock/rules/:siteId/new-tag: owner admin manager
 POST /confirm-password: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /dimona/filed: owner admin manager
 POST /dimona/unfiled: owner admin manager
+POST /floor/draft: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /floor/draft/fit: owner admin manager
+POST /floor/draft/keep: owner admin manager
 POST /floor/items: owner admin manager
 POST /floor/marks: owner admin manager
 POST /floor/tables: owner admin manager

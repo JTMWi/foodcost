@@ -465,8 +465,12 @@ body {
 .bo-floor__item--plant {
   border-radius: 50%;
 }
-.bo-floor__item--door {
+.bo-floor__item--door,
+.bo-floor__item--window {
   background-image: none;
+}
+.bo-floor__item--window {
+  border-style: double;
 }
 .bo-floor__item[aria-pressed="true"] {
   outline: 3px solid var(--fc-ink);
@@ -567,4 +571,29 @@ body {
   width: 100%;
   font: inherit;
   resize: vertical;
+}
+
+/* A room drawn from photos, shown as a draft before it is kept. */
+.bo-draft__svg {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  aspect-ratio: 1;
+  margin: 8px 0;
+  background: var(--fc-paper);
+  border: var(--fc-border) dashed var(--fc-ink);
+}
+.bo-draft__wall {
+  fill: none;
+  stroke: var(--fc-ink);
+  stroke-linejoin: round;
+}
+.bo-draft__door,
+.bo-draft__window {
+  fill: var(--fc-paper);
+  stroke: var(--fc-ink);
+  stroke-width: 4;
+}
+.bo-draft__window {
+  stroke-dasharray: 8 4;
 }

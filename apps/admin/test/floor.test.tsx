@@ -173,6 +173,7 @@ describe("the floor plan screen", () => {
     await waitFor(() => expect(server.sent("/kitchen/floor/walls")).toHaveLength(1));
     expect(server.sent("/kitchen/floor/walls")[0]!.body).toEqual({
       siteId: "s1",
+      room: "dining",
       points: [
         [200, 360],
         [800, 360],
