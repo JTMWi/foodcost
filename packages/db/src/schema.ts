@@ -113,7 +113,7 @@ export interface StationsTable {
   archived_at: number | null;
 }
 
-/** A part of a site's floor: a terrace, a bar, the main room (ADR 0036). */
+/** A part of a site's floor: a terrace, a bar, the main room (ADR 0037). */
 export interface FloorZonesTable {
   id: string;
   company_id: string;
@@ -124,7 +124,7 @@ export interface FloorZonesTable {
 }
 
 /**
- * A table of the floor plan with its seats (ADR 0036). `x`, `y`, `w`, `h` are its place and size as thousandths of the room
+ * A table of the floor plan with its seats (ADR 0037). `x`, `y`, `w`, `h` are its place and size as thousandths of the room
  * (0 to 1000), never pixels. `min_party` is the smallest party worth giving it; `combinable` 0 keeps it from being joined to others.
  */
 export interface FloorTablesTable {
@@ -141,6 +141,19 @@ export interface FloorTablesTable {
   w: Generated<number>;
   h: Generated<number>;
   combinable: Generated<number>;
+  /** JSON `[[x, y], ...]` in thousandths of the room when the table was reshaped by its corners; null = box or ellipse. */
+  points: string | null;
+  sort_order: Generated<number>;
+  archived_at: number | null;
+}
+
+/** A wall or division on a site's floor plan (ADR 0037): a line through `points` (JSON, two or more), `thickness` in thousandths. */
+export interface FloorWallsTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  points: string;
+  thickness: Generated<number>;
   sort_order: Generated<number>;
   archived_at: number | null;
 }
@@ -1575,6 +1588,7 @@ export interface Database {
   stations: StationsTable;
   floor_zones: FloorZonesTable;
   floor_tables: FloorTablesTable;
+  floor_walls: FloorWallsTable;
   events: EventsTable;
   staff: StaffTable;
   employment_contracts: EmploymentContractsTable;

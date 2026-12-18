@@ -17,7 +17,7 @@ const TASKS = /^\/(tasks|my\/tasks)(\/|$)/;
 const STOCK = /^\/(stock|stocktakes)(\/|$)/;
 /** Our own till's side of the back office: enrolled hubs, the till fields of dishes, published menu versions. */
 const TILL = /^\/(tills|menu-versions)(\/|$)/;
-/** The floor plan and reservations (ADR 0036). Stands on nothing, so it is closed or open whatever else is on. */
+/** The floor plan and reservations (ADR 0037). Stands on nothing, so it is closed or open whatever else is on. */
 const FLOOR = /^\/floor(\/|$)/;
 /** Accounting (ADR 0035): the books. Stands on nothing, so it is closed or open whatever else is on. */
 const ACCOUNTING = /^\/books(\/|$)/;

@@ -1,9 +1,22 @@
 import type { Hono } from "hono";
-import { addTable, addZone, listPlan, removeTable, removeZone, renameZone, updateTable, type TableInput } from "@foodcost/floor";
+import {
+  addTable,
+  addWall,
+  addZone,
+  listPlan,
+  removeTable,
+  removeWall,
+  removeZone,
+  renameZone,
+  updateTable,
+  updateWall,
+  type TableInput,
+  type WallInput,
+} from "@foodcost/floor";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
- * The floor plan (ADR 0036): the zones and tables of a site, with their seats and their place on the plan. Whoever may read the plan
+ * The floor plan (ADR 0037): the zones and tables of a site, with their seats and their place on the plan. Whoever may read the plan
  * sees it (front of house, cooks); drawing and changing it needs `floor write`. No prices, no people.
  */
 export function floorRoutes(app: Hono<Env>, k: Kit) {
@@ -47,6 +60,24 @@ export function floorRoutes(app: Hono<Env>, k: Kit) {
   app.delete("/floor/tables/:id", async (c) => {
     if (!allowed(c, "floor", "write")) return refuse(c);
     if (!(await run(c, (s) => removeTable(s, changeContext(c), c.req.param("id"))))) return c.json({ error: "That table is gone." }, 404);
+    return c.json({ ok: true });
+  });
+  app.post("/floor/walls", async (c) => {
+    if (!allowed(c, "floor", "write")) return refuse(c);
+    const input = await body<WallInput>(c);
+    const id = await run(c, (s) => addWall(s, changeContext(c), input));
+    return c.json({ id }, 201);
+  });
+  app.patch("/floor/walls/:id", async (c) => {
+    if (!allowed(c, "floor", "write")) return refuse(c);
+    const input = await body<WallInput>(c);
+    if (!(await run(c, (s) => updateWall(s, changeContext(c), c.req.param("id"), input))))
+      return c.json({ error: "That wall is gone." }, 404);
+    return c.json({ ok: true });
+  });
+  app.delete("/floor/walls/:id", async (c) => {
+    if (!allowed(c, "floor", "write")) return refuse(c);
+    if (!(await run(c, (s) => removeWall(s, changeContext(c), c.req.param("id"))))) return c.json({ error: "That wall is gone." }, 404);
     return c.json({ ok: true });
   });
 }

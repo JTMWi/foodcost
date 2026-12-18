@@ -292,6 +292,7 @@ for (const target of TARGETS) {
           "company_settings",
           "events",
           "floor_tables",
+          "floor_walls",
           "floor_zones",
           "images",
           "ingredient_groups",

@@ -196,6 +196,7 @@ export const BODY = {
     w: any,
     h: any,
     combinable: any,
+    points: any,
   }),
   "PATCH /floor/tables/:id": obj({
     zoneId: any,
@@ -208,7 +209,10 @@ export const BODY = {
     w: any,
     h: any,
     combinable: any,
+    points: any,
   }),
+  "POST /floor/walls": obj({ siteId: any, points: any, thickness: any }),
+  "PATCH /floor/walls/:id": obj({ points: any, thickness: any }),
   "PUT /stations/category": obj({ siteId: any, category: any, stationId: any, course: any }),
   "POST /sites": site,
   "PATCH /sites/:id": site,

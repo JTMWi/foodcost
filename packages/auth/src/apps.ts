@@ -42,7 +42,7 @@ export interface CompanyApps {
    */
   accounting: boolean;
   /**
-   * The floor plan and reservations (ADR 0036): zones and tables with their seats per site, and the bookings staff take by phone.
+   * The floor plan and reservations (ADR 0037): zones and tables with their seats per site, and the bookings staff take by phone.
    * Stands on nothing, so it runs alone; links to the other parts appear when both are on. Off closes its routes; data stays.
    */
   floor: boolean;

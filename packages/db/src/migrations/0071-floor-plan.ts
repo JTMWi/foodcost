@@ -4,7 +4,7 @@ import type { DbKind } from "../connect.ts";
 import { enableCompanyIsolation } from "./isolation.ts";
 
 /**
- * The floor plan (ADR 0036, phase 1): zones (a terrace, a bar, the main room) and tables with their seats, per site. One table model
+ * The floor plan (ADR 0037, phase 1): zones (a terrace, a bar, the main room) and tables with their seats, per site. One table model
  * for reservations now and for table service later. The place of a table on the plan is a fraction of the room in thousandths
  * (`x`, `y`, `w`, `h`: 0 to 1000), never pixels, so the plan draws at any size. A zone or a table that something names is archived, not deleted.
  */

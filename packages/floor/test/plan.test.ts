@@ -1,7 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { InputError, withCompany, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
-import { addTable, addZone, listPlan, removeTable, removeZone, renameZone, updateTable } from "../src/index.ts";
+import {
+  addTable,
+  addWall,
+  addZone,
+  listPlan,
+  removeTable,
+  removeWall,
+  removeZone,
+  renameZone,
+  updateTable,
+  updateWall,
+} from "../src/index.ts";
 import { BY, world } from "./setup.ts";
 
 /* The floor plan, worked by hand: a terrace of two tables and a main room of one, in business a; business b must never see them. */
@@ -81,6 +92,126 @@ for (const target of TARGETS) {
       expect(await a((s) => removeTable(s, BY, ids.t3!))).toBe(true);
       expect((await a((s) => listPlan(s))).seats).toBe(7);
       expect(await a((s) => removeTable(s, BY, ids.t3!))).toBe(false);
+    });
+
+    it("reshapes a table by its corners and takes the corners along when it moves or is resized", async () => {
+      const corners = [
+        [210, 20],
+        [340, 20],
+        [300, 150],
+        [210, 150],
+      ];
+      expect(await a((s) => updateTable(s, BY, ids.t2!, { points: corners }))).toBe(true);
+      let t = (await a((s) => listPlan(s, "a-site"))).tables.find((x) => x.id === ids.t2)!;
+      expect(t.points).toEqual(corners);
+      expect([t.x, t.y, t.w, t.h]).toEqual([210, 20, 130, 130]);
+      // Moved 200 to the right: every corner moves 200.
+      await a((s) => updateTable(s, BY, ids.t2!, { x: 410 }));
+      t = (await a((s) => listPlan(s, "a-site"))).tables.find((x) => x.id === ids.t2)!;
+      expect(t.points).toEqual([
+        [410, 20],
+        [540, 20],
+        [500, 150],
+        [410, 150],
+      ]);
+      // Twice as wide: the corners keep their share of the width.
+      await a((s) => updateTable(s, BY, ids.t2!, { w: 260 }));
+      t = (await a((s) => listPlan(s, "a-site"))).tables.find((x) => x.id === ids.t2)!;
+      expect(t.points!.map((p) => p[0])).toEqual([410, 670, 590, 410]);
+      expect(t.w).toBe(260);
+    });
+
+    it("refuses corners that do not fit, and drops them when the table becomes round", async () => {
+      const bad = async (points: unknown) =>
+        expect((await refused(a((s) => updateTable(s, BY, ids.t2!, { points })))).field).toBe("points");
+      await bad([
+        [0, 0],
+        [100, 100],
+      ]);
+      await bad([
+        [0, 0],
+        [100, 0],
+        [100, 1200],
+      ]);
+      await bad([
+        [0, 0],
+        [100.5, 0],
+        [100, 100],
+      ]);
+      await bad("not a list");
+      await bad([
+        [0, 0],
+        [5, 0],
+        [5, 5],
+      ]);
+      expect(
+        (
+          await refused(
+            a((s) =>
+              updateTable(s, BY, ids.t1!, {
+                points: [
+                  [0, 0],
+                  [100, 0],
+                  [100, 100],
+                ],
+              }),
+            ),
+          )
+        ).field,
+      ).toBe("points");
+      await a((s) => updateTable(s, BY, ids.t2!, { shape: "round" }));
+      expect((await a((s) => listPlan(s, "a-site"))).tables.find((x) => x.id === ids.t2)!.points).toBeNull();
+      await a((s) => updateTable(s, BY, ids.t2!, { shape: "square", points: null }));
+    });
+
+    it("draws walls and divisions, and changes and removes them", async () => {
+      ids.wall = await a((s) =>
+        addWall(s, BY, {
+          siteId: "a-site",
+          points: [
+            [100, 500],
+            [500, 500],
+            [500, 900],
+          ],
+        }),
+      );
+      let walls = (await a((s) => listPlan(s, "a-site"))).walls;
+      expect(walls.map((w) => [w.points.length, w.thickness])).toEqual([[3, 12]]);
+      expect(
+        await a((s) =>
+          updateWall(s, BY, ids.wall!, {
+            thickness: 30,
+            points: [
+              [100, 500],
+              [500, 500],
+            ],
+          }),
+        ),
+      ).toBe(true);
+      walls = (await a((s) => listPlan(s, "a-site"))).walls;
+      expect(walls.map((w) => [w.points.length, w.thickness])).toEqual([[2, 30]]);
+      expect((await refused(a((s) => addWall(s, BY, { siteId: "a-site", points: [[1, 1]] })))).field).toBe("points");
+      expect(
+        (
+          await refused(
+            a((s) =>
+              addWall(s, BY, {
+                siteId: "a-site",
+                points: [
+                  [1, 1],
+                  [5, 5],
+                ],
+                thickness: 1,
+              }),
+            ),
+          )
+        ).field,
+      ).toBe("thickness");
+      expect((await b((s) => listPlan(s))).walls).toEqual([]);
+      expect(await b((s) => removeWall(s, BY, ids.wall!))).toBe(false);
+      expect(await a((s) => removeWall(s, BY, ids.wall!))).toBe(true);
+      expect(await a((s) => removeWall(s, BY, ids.wall!))).toBe(false);
+      expect((await a((s) => listPlan(s, "a-site"))).walls).toEqual([]);
     });
 
     it("keeps one business's floor from another", async () => {
