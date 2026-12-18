@@ -20,6 +20,41 @@ const READING = {
   notes: "The far corner is hidden behind a rack.",
 };
 
+/* Same 6 m by 4 m room (133.33 plan units a metre, corner 0,0 at 100,233.33) with a fridge and a round table, worked by hand. */
+const THINGS = {
+  ...READING,
+  pieces: [
+    { kind: "fridge", x: 1, y: 1, width: 0.8, depth: 0.8, rotation: 0 },
+    { kind: "oven", x: 2, y: 1, width: 0.9, depth: 0.8, rotation: 450 },
+    { kind: "door", x: 3, y: 3, width: 1, depth: 0.1, rotation: 0 },
+    { kind: "sofa", x: 3, y: 3, width: 1.6, depth: 0.8, rotation: 0 },
+  ],
+  tables: [
+    { shape: "round", x: 4, y: 2, width: 1.2, depth: 1.2, seats: 4 },
+    { shape: "rect", x: 2, y: 3, width: 1.6, depth: 0.8, seats: 0 },
+  ],
+};
+
+describe("furniture, equipment and tables in a reading", () => {
+  it("keeps only what belongs in the room, never a door or window as a piece, and no tables in a kitchen", () => {
+    const kitchen = readingFrom(THINGS, "kitchen");
+    expect(kitchen.pieces.map((p) => p.kind)).toEqual(["fridge", "oven"]);
+    expect(kitchen.pieces[1]!.rotation).toBe(90);
+    expect(kitchen.tables).toEqual([]);
+    const dining = readingFrom(THINGS, "dining");
+    expect(dining.pieces.map((p) => p.kind)).toEqual(["sofa"]);
+    expect(dining.tables.map((t) => t.seats)).toEqual([4, 1]);
+    expect(readingFrom(READING).pieces).toEqual([]);
+    expect(() => readingFrom(THINGS, "garden")).toThrow(InputError);
+  });
+
+  it("maps them like corners: the middle and the size by the same scale", () => {
+    const d = fitDraft(readingFrom(THINGS));
+    expect(d.pieces[0]).toEqual({ kind: "fridge", x: 180, y: 313, w: 107, h: 107, rotation: 0 });
+    expect(d.tables[0]).toEqual({ shape: "round", seats: 4, x: 553, y: 420, w: 160, h: 160 });
+  });
+});
+
 describe("a reading of photos", () => {
   it("is fitted to the plan in proportion and centred, openings on their walls", () => {
     // 800 plan units for the longer side: 133.33 per metre; the 4 m side leaves 133.33 above and below the 100 margin.
@@ -166,7 +201,7 @@ for (const target of TARGETS) {
 
     it("writes the walls, the door and the window to the kitchen only", async () => {
       const done = await a((s) => keepDraft(s, BY, { siteId: "a-site", room: "kitchen", reading: READING }));
-      expect(done).toEqual({ walls: 1, doors: 1, windows: 1 });
+      expect(done).toEqual({ walls: 1, doors: 1, windows: 1, pieces: 0, tables: 0 });
       const kitchen = await a((s) => listPlan(s, "a-site", "kitchen"));
       expect(kitchen.walls.map((w) => w.points.length)).toEqual([5]);
       expect(kitchen.items.map((i) => i.kind)).toEqual(["door", "window"]);
@@ -174,6 +209,23 @@ for (const target of TARGETS) {
       expect(dining.walls).toHaveLength(0);
       expect(dining.items).toHaveLength(0);
       expect((await b((s) => listPlan(s, null, "kitchen"))).walls).toHaveLength(0);
+    });
+
+    it("adds the furniture and tables only when asked, names tables after the ones that are there, and takes nothing away", async () => {
+      const { addTable } = await import("../src/index.ts");
+      await a((s) => addTable(s, BY, { siteId: "a-site", name: "T1", seats: 2 }));
+      const before = await a((s) => listPlan(s, "a-site", "dining"));
+      const none = await a((s) => keepDraft(s, BY, { siteId: "a-site", room: "dining", reading: THINGS }));
+      expect(none).toMatchObject({ pieces: 0, tables: 0 });
+      const done = await a((s) => keepDraft(s, BY, { siteId: "a-site", room: "dining", reading: THINGS, replace: true, things: true }));
+      expect(done).toMatchObject({ pieces: 1, tables: 2 });
+      const plan = await a((s) => listPlan(s, "a-site", "dining"));
+      expect(plan.tables.map((t) => t.name).sort()).toEqual(["T1", "T2", "T3"]);
+      expect(plan.items.filter((i) => i.kind === "sofa")).toHaveLength(1);
+      expect(before.tables.map((t) => t.name)).toEqual(["T1"]);
+      await expect(
+        a((s) => keepDraft(s, BY, { siteId: "a-site", room: "dining", reading: THINGS, replace: true, things: "yes" })),
+      ).rejects.toBeInstanceOf(InputError);
     });
 
     it("does not pile a second draft on the first unless asked to replace", async () => {

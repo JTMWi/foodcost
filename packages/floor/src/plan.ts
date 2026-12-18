@@ -46,7 +46,7 @@ export const ROOM_KINDS: Record<Room, readonly ItemKind[]> = {
   dining: ["bench", "bar", "counter", "sofa", "plant", "door", "window", "stairs", "cupboard"],
   kitchen: ["fridge", "freezer", "shelving", "sink", "oven", "hob", "worktop", "dishwasher", "door", "window", "stairs", "cupboard"],
 };
-function roomOf(raw: unknown): Room {
+export function roomOf(raw: unknown): Room {
   if (raw === undefined || raw === null || raw === "") return "dining";
   if (typeof raw === "string" && (ROOMS as readonly string[]).includes(raw)) return raw as Room;
   throw new InputError("Choose the dining room or the kitchen.", "room");

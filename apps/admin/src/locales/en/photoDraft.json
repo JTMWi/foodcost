@@ -2,7 +2,7 @@
   "photoDraft.open": "Draw from photos",
   "photoDraft.close": "Close",
   "photoDraft.title": "Draw the room from photos",
-  "photoDraft.intro": "Take 3 to 12 photos of the room: one from each corner facing the middle, and one of each door. The walls, doors and windows are drawn as a draft that you correct before you keep it.",
+  "photoDraft.intro": "Take 3 to 12 photos of the room: one from each corner facing the middle, and one of each door. The walls, doors and windows, and the furniture, equipment and tables that show, are drawn as a draft that you correct before you keep it.",
   "photoDraft.privacy": "The photos are sent to Anthropic to read, with your business's own key, and are not kept here. Keep people out of the pictures.",
   "photoDraft.files": "Photos of the room",
   "photoDraft.filesHint": "JPEG, PNG or WebP. They are made smaller on this device before they are sent.",
@@ -32,5 +32,8 @@
   "photoDraft.keep": "Keep this draft",
   "photoDraft.keeping": "Keeping...",
   "photoDraft.discard": "Throw it away",
-  "photoDraft.kept": "The draft is on the plan: {{walls}} walls, {{doors}} doors and {{windows}} windows. Undo it from Changes if you change your mind."
+  "photoDraft.kept": "The draft is on the plan: {{walls}} walls, {{doors}} doors and {{windows}} windows. Undo it from Changes if you change your mind.",
+  "photoDraft.things": "The reader also saw {{pieces}} pieces of furniture or equipment and {{tables}} tables. They are drawn here as boxes; you move and name them on the plan.",
+  "photoDraft.addThings": "Also add the furniture, equipment and tables to the plan. What is on the plan stays where it is.",
+  "photoDraft.keptMore": "The draft is on the plan: {{walls}} walls, {{doors}} doors, {{windows}} windows, {{pieces}} pieces of furniture or equipment and {{tables}} tables. Undo it from Changes if you change your mind."
 }

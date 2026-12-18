@@ -1,5 +1,23 @@
 import { InputError, type ChangeContext, type CompanyScope } from "@foodcost/db";
-import { addItem, addWall, listPlan, removeItem, removeWall, ROOM, SIZE_MIN, ITEM_KINDS, type Point } from "./plan.ts";
+import {
+  addItem,
+  addTable,
+  addWall,
+  listPlan,
+  removeItem,
+  removeWall,
+  roomOf,
+  ROOM,
+  ROOM_KINDS,
+  SEATS_MAX,
+  SIZE_MIN,
+  ITEM_KINDS,
+  SHAPES,
+  type ItemKind,
+  type Point,
+  type Room,
+  type Shape,
+} from "./plan.ts";
 
 /**
  * A draft plan read from photos of a room (plan doc "Kitchen floor plan from photos"): the outline of the room and where its doors and
@@ -21,10 +39,32 @@ export interface Opening {
   /** Metres across. */
   width: number;
 }
+/** What stands in the room besides doors and windows, as the reader saw it: the middle in the same metres as the outline. */
+export interface Piece {
+  kind: ItemKind;
+  x: number;
+  y: number;
+  /** Metres along the piece's own length and across it, before it is turned. */
+  width: number;
+  depth: number;
+  /** Degrees, 0 to 359, 0 = its length runs east to west. */
+  rotation: number;
+}
+/** A table of the dining room: east-west and north-south extents as seen from above (a table has no turn of its own). */
+export interface TablePiece {
+  shape: Shape;
+  x: number;
+  y: number;
+  width: number;
+  depth: number;
+  seats: number;
+}
 export interface Reading {
   /** The corners of the room as seen from above, in metres, in order round the room. */
   outline: Corner[];
   openings: Opening[];
+  pieces: Piece[];
+  tables: TablePiece[];
   confidence: "low" | "medium" | "high";
   /** What the reader was not sure about, in its own words (shown, never acted on). */
   notes: string;
@@ -33,6 +73,10 @@ export interface Reading {
 export interface Draft {
   walls: { points: Point[]; thickness: number }[];
   items: { kind: OpeningKind; x: number; y: number; w: number; h: number; rotation: number }[];
+  /** Furniture and equipment, ready for `addItem`. */
+  pieces: { kind: ItemKind; x: number; y: number; w: number; h: number; rotation: number }[];
+  /** Tables of the dining room, ready for `addTable` (the names are made when they are kept). */
+  tables: { shape: Shape; seats: number; x: number; y: number; w: number; h: number }[];
   /** Each wall's length in metres, after the scale, in the order of the outline. */
   lengths: number[];
   /** How many metres the whole plan square stands for. */
@@ -48,6 +92,7 @@ const WALL_MIN_M = 0.3;
 const SPAN_MAX_M = 200;
 const AREA_MIN_M2 = 1;
 const OPENINGS_MAX = 40;
+export const PIECES_MAX = 60;
 /** Space left round the room so that its outer walls are not on the edge of the plan. */
 const MARGIN = 100;
 const WALL_THICKNESS = 12;
@@ -80,7 +125,8 @@ function crosses(pts: readonly Corner[]): boolean {
 }
 
 /** The model's answer (JSON, perhaps with words round it) as a reading. Throws an `InputError` when no room can be made of it. */
-export function readingFrom(input: unknown): Reading {
+export function readingFrom(input: unknown, roomRaw?: unknown): Reading {
+  const room: Room | null = roomRaw === undefined ? null : roomOf(roomRaw);
   let j: unknown = input;
   if (typeof input === "string") {
     const m = /\{[\s\S]*\}/.exec(input);
@@ -133,10 +179,38 @@ export function readingFrom(input: unknown): Reading {
     const w = Math.min(width, 4, len);
     openings.push({ kind, wall, along: Math.min(Math.max(along, w / 2), len - w / 2), width: w });
   }
+  // Furniture and equipment: only what belongs in this room's plan (no room named = every kind), never a door or a window.
+  const pieces: Piece[] = [];
+  for (const raw3 of (Array.isArray(o.pieces) ? o.pieces : []).slice(0, PIECES_MAX)) {
+    const p = (raw3 && typeof raw3 === "object" ? raw3 : {}) as Record<string, unknown>;
+    const kind = (Object.keys(ITEM_KINDS) as ItemKind[]).find((k) => k === p.kind);
+    if (!kind || kind === "door" || kind === "window" || (room && !ROOM_KINDS[room].includes(kind))) continue;
+    const x = num(p.x);
+    const y = num(p.y);
+    const width = num(p.width);
+    const depth = num(p.depth);
+    if (x === null || y === null || width === null || depth === null || Math.abs(x) > SPAN_MAX_M || Math.abs(y) > SPAN_MAX_M) continue;
+    if (width < 0.1 || depth < 0.1 || width > 30 || depth > 30) continue;
+    const turn = num(p.rotation) ?? 0;
+    pieces.push({ kind, x, y, width, depth, rotation: ((Math.round(turn) % 360) + 360) % 360 });
+  }
+  const tables: TablePiece[] = [];
+  for (const raw4 of room === "kitchen" ? [] : (Array.isArray(o.tables) ? o.tables : []).slice(0, PIECES_MAX)) {
+    const p = (raw4 && typeof raw4 === "object" ? raw4 : {}) as Record<string, unknown>;
+    const x = num(p.x);
+    const y = num(p.y);
+    const width = num(p.width);
+    const depth = num(p.depth);
+    const seats = num(p.seats);
+    if (x === null || y === null || width === null || depth === null || Math.abs(x) > SPAN_MAX_M || Math.abs(y) > SPAN_MAX_M) continue;
+    if (width < 0.3 || depth < 0.3 || width > 10 || depth > 10) continue;
+    const shape = SHAPES.find((sh) => sh === p.shape) ?? "rect";
+    tables.push({ shape, x, y, width, depth, seats: Math.min(Math.max(Math.round(seats ?? 2), 1), SEATS_MAX) });
+  }
   let notes = tidyNote(o.notes);
   if (crosses(outline)) notes = `${notes} Some walls cross each other, so a corner is probably out of place. Check the shape.`.trim();
   const confidence = o.confidence === "high" || o.confidence === "medium" ? o.confidence : "low";
-  return { outline, openings, confidence, notes };
+  return { outline, openings, pieces, tables, confidence, notes };
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -208,9 +282,26 @@ export function fitDraft(reading: Reading, anchorRaw?: unknown): Draft {
       rotation,
     });
   }
+  // Furniture, equipment and tables: the middle is mapped like a corner, the size by the same scale, and the box is kept inside the room.
+  const place = (c: { x: number; y: number }, width: number, depth: number) => {
+    const w = Math.max(SIZE_MIN, Math.min(ROOM, Math.round(width * k * s)));
+    const h = Math.max(SIZE_MIN, Math.min(ROOM, Math.round(depth * k * s)));
+    const cx = offX + (c.x * k - minX) * s;
+    const cy = offY + (c.y * k - minY) * s;
+    return {
+      x: Math.min(Math.max(Math.round(cx - w / 2), 0), ROOM - w),
+      y: Math.min(Math.max(Math.round(cy - h / 2), 0), ROOM - h),
+      w,
+      h,
+    };
+  };
+  const pieces = reading.pieces.map((p) => ({ kind: p.kind, ...place(p, p.width, p.depth), rotation: p.rotation % 360 }));
+  const tables = reading.tables.map((t) => ({ shape: t.shape, seats: t.seats, ...place(t, t.width, t.depth) }));
   return {
     walls: [{ points: ring, thickness: WALL_THICKNESS }],
     items,
+    pieces,
+    tables,
     lengths: reading.outline.map((_, i) => round1(length(i) * k)),
     metresAcross: round1(ROOM / s),
     scaled: anchor !== null,
@@ -223,14 +314,16 @@ export interface KeepInput {
   reading?: unknown;
   anchor?: unknown;
   replace?: unknown;
+  /** True = also add the furniture, equipment and tables of the draft (never taking away what is on the plan). */
+  things?: unknown;
 }
 /** Writes a draft to the plan: its walls, doors and windows, in one save so that one Undo takes it all back. */
 export async function keepDraft(
   scope: CompanyScope,
   ctx: ChangeContext,
   input: KeepInput,
-): Promise<{ walls: number; doors: number; windows: number }> {
-  const reading = readingFrom(input.reading);
+): Promise<{ walls: number; doors: number; windows: number; pieces: number; tables: number }> {
+  const reading = readingFrom(input.reading, input.room);
   const draft = fitDraft(reading, input.anchor);
   if (typeof input.siteId !== "string" || !input.siteId) throw new InputError("Choose the site.", "siteId");
   const now = await listPlan(scope, input.siteId, input.room);
@@ -245,7 +338,30 @@ export async function keepDraft(
   for (const w of draft.walls)
     await addWall(scope, ctx, { siteId: input.siteId, room: input.room, points: w.points, thickness: w.thickness });
   for (const i of draft.items) await addItem(scope, ctx, { siteId: input.siteId, room: input.room, ...i });
+  if (input.things !== undefined && typeof input.things !== "boolean")
+    throw new InputError("Say whether to add the furniture and tables.", "things");
+  let pieces = 0;
+  let tables = 0;
+  if (input.things === true) {
+    for (const i of draft.pieces) {
+      await addItem(scope, ctx, { siteId: input.siteId, room: input.room, ...i });
+      pieces++;
+    }
+    // Tables are named T1, T2... skipping names the site already uses; none that is there is moved, renamed or removed.
+    const used = new Set((await listPlan(scope, input.siteId)).tables.map((t) => t.name.toLowerCase()));
+    let n = 0;
+    for (const t of draft.tables) {
+      let name: string;
+      do name = `T${++n}`;
+      while (used.has(name.toLowerCase()));
+      used.add(name.toLowerCase());
+      await addTable(scope, ctx, { siteId: input.siteId, name, ...t });
+      tables++;
+    }
+  }
   return {
+    pieces,
+    tables,
     walls: draft.walls.length,
     doors: draft.items.filter((i) => i.kind === "door").length,
     windows: draft.items.filter((i) => i.kind === "window").length,

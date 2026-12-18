@@ -188,7 +188,7 @@ export const BODY = {
   "POST /floor/zones": obj({ siteId: any, name: any }),
   "POST /floor/draft": obj({ siteId: any, room: any, photos: any }),
   "POST /floor/draft/fit": obj({ reading: any, anchor: any }),
-  "POST /floor/draft/keep": obj({ siteId: any, room: any, reading: any, anchor: any, replace: any }),
+  "POST /floor/draft/keep": obj({ siteId: any, room: any, reading: any, anchor: any, replace: any, things: any }),
   "PATCH /floor/zones/:id": obj({ name: any, area: any }),
   "PUT /floor/zones/:id/tables": obj({ tableIds: any }),
   "POST /floor/marks": obj({ siteId: any, stationId: any, locationId: any, x: any, y: any, w: any, h: any, rotation: any }),

@@ -63,6 +63,10 @@ moved on a plan. Built in three phases.
 - **Phase 2**: a read-only map (`@foodcost/ui/kitchen-map`) lights an item's storage places, from the inventory app's item page and the
   phone app's Stock screen; it is fetched on first use.
 
+- **Walk order** (the optional last part, John 18 December): `walkOrder` (`@foodcost/ui/walk-order`) reads the storage places of the kitchen plan
+  in four bands from the top, each walked the other way from the one before. The inventory stocktake offers "Count in walk order" while
+  two of the site's places are on the plan; the choice is not saved and the set-up order stays the default. Places not on the plan come last.
+
 ## Amendment: a draft of the room from photos (John, 18 December)
 John wants a rough plan drawn from photos of a room, for the kitchen and for the front of house. Plan doc: "Kitchen floor plan from photos" (option A).
 - **A draft, never a record.** `POST /floor/draft` takes 3 to 12 photos (each made small in the browser, at most 1.5 MB, JPEG, PNG or WebP by their first bytes) and
@@ -79,5 +83,11 @@ John wants a rough plan drawn from photos of a room, for the kitchen and for the
   tables and zones stay).
 - **Windows** are a new furniture kind in both rooms. A door or window put down within 40 of a wall settles on it (`settleOnWall`, `snap.ts`).
 - **Reshaping:** the kitchen plan has the wall list and the draggable corner points of the front-of-house plan (`Walls` in `floor-parts.tsx`, `useAnchors`).
-- **Not built, on purpose:** tables, furniture and equipment from photos (John: skip for now, keep as a later option), reading a LiDAR scan, keeping the photos.
+- **Not built, on purpose:** reading a LiDAR scan, keeping the photos.
 
+
+## Amendment: furniture, equipment and tables from photos (John, 18 December)
+John asked for the photo draft to include equipment and tables, on both plans. The reading gets `pieces` (furniture and equipment: kind from that room's `ROOM_KINDS` without door and window, the middle, width, depth, rotation) and, for the dining room only, `tables` (shape, middle, east-west and north-south extent, seats counted from chairs). They use the metres of the outline, so the one typed length scales them too, and `fitDraft` keeps each box inside the room.
+- `readingFrom(input, room)` drops kinds that do not belong in the room, so a kitchen never gets tables or a sofa; the prompt and the answer's schema list only that room's kinds.
+- `keepDraft` adds them only with `things: true` (the screen's box, ticked to start). It never moves, renames or removes what is already on the plan, also with `replace: true`, which still concerns only walls, doors and windows. Tables are named T1, T2... skipping names the site uses; a person renames them on the plan.
+- On screen they are boxes in the draft like the doors; the person corrects them on the plan afterwards. Still a reading of pictures: what no photo shows is not listed.
