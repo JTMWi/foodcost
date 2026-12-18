@@ -1077,7 +1077,8 @@ label.fc-button {
     gap: 10px;
     margin-top: 8px;
   }
-  .fc-screen--desk .fc-actions .fc-button {
+  /* Doubled class: an app's own `.fc-actions .fc-button + .fc-button` margin must not push every button but the first down in the row. */
+  .fc-screen--desk .fc-actions .fc-button.fc-button {
     width: auto;
     min-width: 200px;
     margin-top: 0;
