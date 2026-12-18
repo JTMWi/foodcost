@@ -39,10 +39,10 @@ for (const target of TARGETS) {
       ]);
       expect(plan.seats).toBe(12);
       const [t1, t2, t3] = plan.tables;
-      // The grid is six to a row, 150 apart from 20; a rectangle is wider than a square or a circle.
-      expect([t1!.x, t1!.y, t1!.w, t1!.h]).toEqual([20, 20, 90, 90]);
-      expect([t2!.x, t2!.y]).toEqual([170, 20]);
-      expect([t3!.x, t3!.y, t3!.w, t3!.h, t3!.shape, t3!.minParty]).toEqual([320, 20, 140, 80, "rect", 4]);
+      // The grid is five to a row, 190 apart from 20; a rectangle is wider than a square or a circle.
+      expect([t1!.x, t1!.y, t1!.w, t1!.h]).toEqual([20, 20, 130, 130]);
+      expect([t2!.x, t2!.y]).toEqual([210, 20]);
+      expect([t3!.x, t3!.y, t3!.w, t3!.h, t3!.shape, t3!.minParty]).toEqual([400, 20, 190, 110, "rect", 4]);
       expect(t1!.combinable).toBe(true);
     });
 
@@ -61,7 +61,7 @@ for (const target of TARGETS) {
       await a((s) => updateTable(s, BY, ids.t2!, { x: 500, y: 400 }));
       await a((s) => updateTable(s, BY, ids.t2!, { seats: 5, combinable: false, zoneId: null }));
       const t2 = (await a((s) => listPlan(s, "a-site"))).tables.find((t) => t.id === ids.t2)!;
-      expect(t2).toMatchObject({ name: "T2", seats: 5, x: 500, y: 400, w: 90, h: 90, combinable: false, zoneId: null });
+      expect(t2).toMatchObject({ name: "T2", seats: 5, x: 500, y: 400, w: 130, h: 130, combinable: false, zoneId: null });
       // Less seats than the smallest party is refused, and nothing changes.
       expect((await refused(a((s) => updateTable(s, BY, ids.t3!, { seats: 3 })))).field).toBe("minParty");
       expect((await a((s) => listPlan(s, "a-site"))).tables.find((t) => t.id === ids.t3)!.seats).toBe(6);

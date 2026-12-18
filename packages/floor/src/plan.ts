@@ -233,11 +233,11 @@ async function check(
   return out;
 }
 
-/** The first free place on a grid of six tables a row, for a table added without one. */
+/** The first free place on a grid of five tables a row, for a table added without one. */
 function freeSpot(taken: readonly FloorTable[]): { x: number; y: number } {
   const n = taken.length;
-  for (let i = n; i < n + 36; i++) {
-    const spot = { x: 20 + (i % 6) * 150, y: 20 + (Math.floor(i / 6) % 6) * 150 };
+  for (let i = n; i < n + 25; i++) {
+    const spot = { x: 20 + (i % 5) * 190, y: 20 + (Math.floor(i / 5) % 5) * 190 };
     if (!taken.some((t) => t.x === spot.x && t.y === spot.y)) return spot;
   }
   return { x: 20, y: 20 };
@@ -250,7 +250,7 @@ export async function addTable(scope: CompanyScope, ctx: ChangeContext, input: T
   const plan = await listPlan(scope, site);
   const shape = input.shape ?? "square";
   const spot = freeSpot(plan.tables);
-  const size = shape === "rect" ? { w: 140, h: 80 } : { w: 90, h: 90 };
+  const size = shape === "rect" ? { w: 190, h: 110 } : { w: 130, h: 130 };
   const placed = {
     x: input.x === undefined ? spot.x : input.x,
     y: input.y === undefined ? spot.y : input.y,

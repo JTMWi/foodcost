@@ -11,8 +11,8 @@ afterEach(() => {
 
 const zones = [{ id: "z1", name: "Terrace", tables: 1 }];
 const tables = [
-  { id: "t1", zoneId: "z1", name: "T1", seats: 2, minParty: null, shape: "round", x: 20, y: 20, w: 90, h: 90, combinable: true },
-  { id: "t2", zoneId: null, name: "12", seats: 6, minParty: 4, shape: "rect", x: 320, y: 20, w: 140, h: 80, combinable: false },
+  { id: "t1", zoneId: "z1", name: "T1", seats: 2, minParty: null, shape: "round", x: 20, y: 20, w: 130, h: 130, combinable: true },
+  { id: "t2", zoneId: null, name: "12", seats: 6, minParty: 4, shape: "rect", x: 320, y: 20, w: 190, h: 110, combinable: false },
 ];
 const plan = { zones, tables, seats: 8 };
 const base = { "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] }, "GET /kitchen/floor": { body: plan } };
@@ -59,8 +59,8 @@ describe("the floor plan screen", () => {
       minParty: 4,
       zoneId: null,
       shape: "rect",
-      w: 190,
-      h: 100,
+      w: 250,
+      h: 130,
       x: 320,
       y: 20,
       combinable: true,

@@ -37,9 +37,9 @@ const said = (e: unknown) => (e instanceof Error && e.message ? e.message : t("f
 
 /** The three sizes a table can have on the plan, by shape. The room is 1000 wide and 1000 high. */
 const SIZES: Record<Shape, { small: [number, number]; medium: [number, number]; large: [number, number] }> = {
-  round: { small: [70, 70], medium: [90, 90], large: [120, 120] },
-  square: { small: [70, 70], medium: [90, 90], large: [120, 120] },
-  rect: { small: [110, 65], medium: [140, 80], large: [190, 100] },
+  round: { small: [100, 100], medium: [130, 130], large: [170, 170] },
+  square: { small: [100, 100], medium: [130, 130], large: [170, 170] },
+  rect: { small: [150, 90], medium: [190, 110], large: [250, 130] },
 };
 type Size = keyof (typeof SIZES)["round"];
 const SIZE_NAMES: Size[] = ["small", "medium", "large"];

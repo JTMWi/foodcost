@@ -773,6 +773,65 @@ test.describe("screens", () => {
   });
 });
 
+test.describe("floor plan", () => {
+  test("the owner adds a zone and two tables, moves one by dragging and one with the keys, and the plan keeps them after a reload", async () => {
+    await owner.goto("/admin/#floorPlan");
+    await expect(owner.getByRole("heading", { name: "Floor plan", exact: true })).toBeVisible();
+    await expect(owner.getByText("No tables yet. Add the first one below.")).toBeVisible();
+
+    await owner.getByLabel("New zone").fill("Terrace");
+    await owner.getByRole("button", { name: "Add the zone" }).click();
+    await expect(owner.getByText("Terrace is added.")).toBeVisible();
+
+    for (const [name, seats] of [
+      ["T1", "2"],
+      ["12", "6"],
+    ] as const) {
+      await owner.getByLabel("Name or number").fill(name);
+      await owner.getByLabel("Seats", { exact: true }).fill(seats);
+      await owner.getByRole("button", { name: "Add the table" }).click();
+      await expect(owner.getByText(`${name} is added to the plan.`)).toBeVisible();
+    }
+    await expect(owner.getByText("2 tables, 8 seats")).toBeVisible();
+
+    // A second table with the same name is refused, with the reason under the field.
+    await owner.getByLabel("Name or number").fill("t1");
+    await owner.getByLabel("Seats", { exact: true }).fill("4");
+    await owner.getByRole("button", { name: "Add the table" }).click();
+    await expect(owner.getByText("This site already has a table with that name.")).toBeVisible();
+
+    const plan = async () =>
+      (await (await owner.request.get("/api/kitchen/floor")).json()) as { tables: { name: string; x: number; y: number }[] };
+    const before = (await plan()).tables.find((t) => t.name === "T1")!;
+
+    // By the keys: 10 to the right.
+    const t1 = owner.getByRole("button", { name: "T1, 2 seats" });
+    await t1.focus();
+    await owner.keyboard.press("ArrowRight");
+    await expect(owner.getByText("T1 is moved.")).toBeVisible();
+    expect((await plan()).tables.find((t) => t.name === "T1")!.x).toBe(before.x + 10);
+
+    // By dragging: a table follows the pointer by the same fraction of the room.
+    const room = (await owner.getByRole("group", { name: /^Floor plan of/ }).boundingBox())!;
+    const box = (await owner.getByRole("button", { name: "12, 6 seats" }).boundingBox())!;
+    const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await owner.mouse.move(start.x, start.y);
+    await owner.mouse.down();
+    await owner.mouse.move(start.x + room.width * 0.2, start.y + room.height * 0.3, { steps: 6 });
+    await owner.mouse.up();
+    await expect(owner.getByText("12 is moved.")).toBeVisible();
+    const moved = (await plan()).tables.find((t) => t.name === "12")!;
+    expect(Math.abs(moved.y - 20 - 300)).toBeLessThan(15);
+
+    await owner.reload();
+    await expect(owner.getByRole("button", { name: "12, 6 seats" })).toBeVisible();
+    await owner.screenshot({
+      path: process.env.FOODCOST_E2E_SHOTS ? `${process.env.FOODCOST_E2E_SHOTS}/floor-plan-phone.png` : "test-results/floor-plan-phone.png",
+      fullPage: true,
+    });
+  });
+});
+
 test.describe("business options", () => {
   test("the owner sets the time zone and how long changes are kept, and they stay after opening the app again", async () => {
     await owner.goto("/admin/#business");

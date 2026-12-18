@@ -385,7 +385,9 @@ body {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  padding: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 2px;
   font: inherit;
   color: var(--fc-ink);
   border: var(--fc-border) solid var(--fc-ink);
@@ -404,6 +406,8 @@ body {
   color: var(--fc-on-header);
 }
 .bo-floor__name {
+  font-size: 14px;
+  line-height: 1.2;
   font-weight: 700;
   max-width: 100%;
   overflow: hidden;
@@ -411,5 +415,6 @@ body {
   white-space: nowrap;
 }
 .bo-floor__seats {
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 1.2;
 }
