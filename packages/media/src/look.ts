@@ -86,7 +86,8 @@ export function cleanLook(input: unknown, before: MenuLook = DEFAULT_LOOK): Menu
   if (!theme) throw new InputError("Choose light, dark or high contrast.", "theme");
   let brand = before.brand;
   if (has("brand")) {
-    const raw = o.brand == null || o.brand === "" ? null : String(o.brand).trim().toLowerCase();
+    let raw = o.brand == null || o.brand === "" ? null : String(o.brand).trim().toLowerCase();
+    if (raw !== null && /^[0-9a-f]{6}$/.test(raw)) raw = "#" + raw;
     if (raw !== null && !/^#[0-9a-f]{6}$/.test(raw)) throw new InputError("Give the colour as six digits, like #b4472a.", "brand");
     brand = raw;
   }

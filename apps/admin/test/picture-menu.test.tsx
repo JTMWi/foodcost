@@ -207,9 +207,9 @@ describe("the picture menu editor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add a price" }));
     const added = within(stage()).getByRole("button", { name: "Price of Steak" });
     expect(added.getAttribute("aria-pressed")).toBe("true");
-    // In the middle: (100 - 20) / 2 = 40 % from the left, (100 - 5) / 2 = 47.5 % from the top.
-    expect((screen.getByLabelText("From the left (%)") as HTMLInputElement).value).toBe("40");
-    expect((screen.getByLabelText("From the top (%)") as HTMLInputElement).value).toBe("47.5");
+    // Boxes are already there, so the new one goes to the right (100 - 8 - 20 = 72 %) and under the lowest one.
+    expect((screen.getByLabelText("From the left (%)") as HTMLInputElement).value).toBe("72");
+    expect((screen.getByLabelText("From the top (%)") as HTMLInputElement).value).toBe("27");
     expect((screen.getByLabelText("Font") as HTMLSelectElement).value).toBe("lora");
     // Steak is the last of Mains: nothing to add below it.
     fireEvent.click(screen.getByRole("button", { name: "Same again below" }));
@@ -425,14 +425,14 @@ describe("the picture menu editor", () => {
     const kinds = screen.getByRole("group", { name: "“Add a price” adds a box for" });
     for (const name of ["Dine in", "Takeaway", "Delivery"]) fireEvent.click(within(kinds).getByRole("button", { name }));
     fireEvent.click(screen.getByRole("button", { name: "Add a price" }));
-    // Three boxes of 20 % with 1 % between: (100 - 62) / 2 = 19 %, then 40 % and 61 % from the left.
+    // Three boxes of 20 % with 1 % between, ending 8 % from the right edge: 30 %, then 51 % and 72 % from the left.
     const dineIn = within(stage()).getByRole("button", { name: "Price of Steak, Dine in" });
     expect(dineIn.getAttribute("aria-pressed")).toBe("true");
-    expect((screen.getByLabelText("From the left (%)") as HTMLInputElement).value).toBe("19");
+    expect((screen.getByLabelText("From the left (%)") as HTMLInputElement).value).toBe("30");
     fireEvent.click(within(stage()).getByRole("button", { name: "Price of Steak, Takeaway" }));
-    expect((screen.getByLabelText("From the left (%)") as HTMLInputElement).value).toBe("40");
+    expect((screen.getByLabelText("From the left (%)") as HTMLInputElement).value).toBe("51");
     fireEvent.click(within(stage()).getByRole("button", { name: "Price of Steak, Delivery" }));
-    expect((screen.getByLabelText("From the left (%)") as HTMLInputElement).value).toBe("61");
+    expect((screen.getByLabelText("From the left (%)") as HTMLInputElement).value).toBe("72");
     // The button to remove the chosen box is the first thing under its name.
     const panel = screen.getByRole("region", { name: "The chosen box" });
     expect(within(panel).getAllByRole("button")[0]!.textContent).toBe("Remove this box");

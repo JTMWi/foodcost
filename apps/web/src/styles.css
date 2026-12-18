@@ -45,9 +45,6 @@
   border-radius: var(--fc-radius-control);
   background: var(--fc-field);
 }
-.fc-actions .fc-button + .fc-button {
-  margin-top: 10px;
-}
 body {
   margin: 0;
 }
@@ -67,9 +64,6 @@ body {
 }
 .fc-block {
   display: block;
-}
-.fc-actions .fc-button--secondary {
-  margin-top: 10px;
 }
 .fc-details {
   margin: 16px 0;

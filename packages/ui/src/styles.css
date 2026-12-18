@@ -188,9 +188,13 @@ label.fc-button {
   color: var(--fc-ink);
   border-color: var(--fc-ink);
 }
+/* A column of buttons and links: the gap, never a margin on the second one, so a link and a button sit alike whatever their order. */
 .fc-actions {
   margin-top: auto;
   padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 /* Text field */
@@ -1072,6 +1076,7 @@ label.fc-button {
   }
   .fc-screen--desk .fc-actions {
     display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
     align-items: flex-start;
     gap: 10px;

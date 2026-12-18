@@ -31,7 +31,7 @@
   "menus.themeDark": "Sombre",
   "menus.themeContrast": "Contraste élevé",
   "menus.brand": "Couleur de marque",
-  "menus.brandHint": "Six chiffres comme #b4472a, pour les titres et les accents. Laisse vide pour utiliser la couleur du texte. Une couleur illisible sur le fond est refusée.",
+  "menus.brandHint": "Six chiffres comme b4472a ou #b4472a, pour les titres et les accents. Laisse vide pour utiliser la couleur du texte. Une couleur illisible sur le fond est refusée.",
   "menus.headingFont": "Police des titres",
   "menus.bodyFont": "Police du texte",
   "menus.fontDefault": "Standard",

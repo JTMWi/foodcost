@@ -25,10 +25,6 @@ body {
   opacity: 0.7;
   font-size: 14px;
 }
-.fc-actions .fc-button + .fc-button,
-.fc-actions .fc-button--secondary {
-  margin-top: 10px;
-}
 .fc-details {
   margin: 16px 0;
 }

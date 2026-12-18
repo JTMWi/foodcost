@@ -47,5 +47,8 @@
   "clock.problemsClear": "Compris",
   "clock.queueNoOfflinePin": "Ton code PIN n'est pas sur cette tablette. Il lui faut 6 chiffres et une connexion une fois.",
   "clock.showQr": "Pointer avec un code QR",
-  "clock.showPin": "Pointer avec un code PIN"
+  "clock.showPin": "Pointer avec un code PIN",
+  "clock.weak.same": "Ce code PIN est trop facile à deviner : le même chiffre répété. Choisis-en un autre.",
+  "clock.weak.row": "Ce code PIN est trop facile à deviner : des chiffres à la suite. Choisis-en un autre.",
+  "clock.weak.common": "Ce code PIN est choisi par beaucoup de gens. Choisis-en un autre."
 }

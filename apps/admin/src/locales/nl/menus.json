@@ -31,7 +31,7 @@
   "menus.themeDark": "Donker",
   "menus.themeContrast": "Hoog contrast",
   "menus.brand": "Merkkleur",
-  "menus.brandHint": "Zes cijfers zoals #b4472a, voor titels en accenten. Laat leeg om de tekstkleur te gebruiken. Een kleur die op de achtergrond niet leesbaar is, wordt geweigerd.",
+  "menus.brandHint": "Zes cijfers zoals b4472a of #b4472a, voor titels en accenten. Laat leeg om de tekstkleur te gebruiken. Een kleur die op de achtergrond niet leesbaar is, wordt geweigerd.",
   "menus.headingFont": "Titellettertype",
   "menus.bodyFont": "Tekstlettertype",
   "menus.fontDefault": "Standaard",
