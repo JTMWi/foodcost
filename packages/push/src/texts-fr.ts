@@ -77,4 +77,9 @@ export const FR: Record<string, string> = {
   "{{product}}: shift swap not approved": "{{product}} : échange de service non approuvé",
   "You get this mail because your manager planned you in Shifty. Open the app to see your shifts and to stop these mails.":
     "Tu reçois ce mail parce que ton manager t'a planifié(e) dans Shifty. Ouvre l'appli pour voir tes services et arrêter ces mails.",
+  // Invitation mail (apps/server/src/invitation-mail.ts)
+  "{{product}}: {{inviter}} invited you to {{company}}": "{{product}} : {{inviter}} t'invite à rejoindre {{company}}",
+  "{{inviter}} invited you to join {{company}} on {{product}}.": "{{inviter}} t'invite à rejoindre {{company}} sur {{product}}.",
+  "Open this link to set up your account:": "Ouvre ce lien pour créer ton compte :",
+  "If you did not expect this, you can ignore this mail.": "Tu ne t'attendais pas à ce message ? Tu peux simplement l'ignorer.",
 };

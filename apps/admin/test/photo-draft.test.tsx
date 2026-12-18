@@ -33,6 +33,8 @@ const draft = (scaled: boolean, lengths: number[]) => ({
     },
   ],
   items: [{ kind: "door", x: 440, y: 223, w: 120, h: 20, rotation: 0 }],
+  pieces: [] as { kind: string; x: number; y: number; w: number; h: number; rotation: number }[],
+  tables: [] as { shape: string; seats: number; x: number; y: number; w: number; h: number }[],
   lengths,
   metresAcross: scaled ? 5.6 : 7.5,
   scaled,
@@ -80,6 +82,46 @@ describe("drawing a room from photos", () => {
       anchor: { wall: 0, metres: 4.5 },
     });
     expect(kept.mock.calls[0]![0]).toContain("1 walls, 1 doors and 0 windows");
+  });
+
+  it("shows the furniture and tables the reader saw, and keeps them only while the box is ticked", async () => {
+    const withThings = {
+      ...draft(false, [6, 4, 6, 4]),
+      pieces: [{ kind: "fridge", x: 180, y: 313, w: 107, h: 107, rotation: 0 }],
+      tables: [{ shape: "round", seats: 4, x: 553, y: 420, w: 160, h: 160 }],
+    };
+    const server = fakeServer({
+      "POST /kitchen/floor/draft": { body: { reading, draft: withThings } },
+      "POST /kitchen/floor/draft/keep": { status: 201, body: { walls: 1, doors: 1, windows: 0, pieces: 1, tables: 1 } },
+    });
+    const kept = vi.fn();
+    render(<PhotoDraft siteId="s1" room="dining" hasDrawing={false} onKept={kept} shrink={shrink} />);
+    fireEvent.click(screen.getByRole("button", { name: "Draw from photos" }));
+    choose(["a", "b", "c"]);
+    fireEvent.click(screen.getByRole("button", { name: "Send the photos and draw" }));
+    expect(await screen.findByText(/also saw 1 pieces of furniture or equipment and 1 tables/)).toBeTruthy();
+    const box = screen.getByLabelText(/Also add the furniture, equipment and tables/) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Keep this draft" }));
+    await waitFor(() => expect(kept).toHaveBeenCalledTimes(1));
+    expect(server.sent("/kitchen/floor/draft/keep")[0]!.body).toMatchObject({ things: true });
+    expect(kept.mock.calls[0]![0]).toContain("1 pieces of furniture or equipment and 1 tables");
+  });
+
+  it("sends no things when the box is unticked", async () => {
+    const withThings = { ...draft(false, [6, 4, 6, 4]), tables: [{ shape: "rect", seats: 2, x: 1, y: 1, w: 100, h: 100 }] };
+    const server = fakeServer({
+      "POST /kitchen/floor/draft": { body: { reading, draft: withThings } },
+      "POST /kitchen/floor/draft/keep": { status: 201, body: { walls: 1, doors: 1, windows: 0, pieces: 0, tables: 0 } },
+    });
+    render(<PhotoDraft siteId="s1" room="dining" hasDrawing={false} onKept={vi.fn()} shrink={shrink} />);
+    fireEvent.click(screen.getByRole("button", { name: "Draw from photos" }));
+    choose(["a", "b", "c"]);
+    fireEvent.click(screen.getByRole("button", { name: "Send the photos and draw" }));
+    fireEvent.click(await screen.findByLabelText(/Also add the furniture, equipment and tables/));
+    fireEvent.click(screen.getByRole("button", { name: "Keep this draft" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/draft/keep")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/draft/keep")[0]!.body).not.toHaveProperty("things");
   });
 
   it("asks for at least three photos before anything is sent", async () => {

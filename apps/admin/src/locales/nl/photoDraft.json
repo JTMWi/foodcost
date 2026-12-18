@@ -2,7 +2,7 @@
   "photoDraft.open": "Tekenen vanaf foto's",
   "photoDraft.close": "Sluiten",
   "photoDraft.title": "De ruimte tekenen vanaf foto's",
-  "photoDraft.intro": "Neem 3 tot 12 foto's van de ruimte: één vanuit elke hoek naar het midden gericht en één van elke deur. De muren, deuren en ramen worden getekend als ontwerp dat je corrigeert voor je het bewaart.",
+  "photoDraft.intro": "Neem 3 tot 12 foto's van de ruimte: één vanuit elke hoek naar het midden gericht en één van elke deur. De muren, deuren en ramen, en de meubels, toestellen en tafels die te zien zijn, worden getekend als ontwerp dat je corrigeert voor je het bewaart.",
   "photoDraft.privacy": "De foto's worden met de eigen sleutel van je zaak naar Anthropic gestuurd om gelezen te worden en worden hier niet bewaard. Houd mensen buiten beeld.",
   "photoDraft.files": "Foto's van de ruimte",
   "photoDraft.filesHint": "JPEG, PNG of WebP. Ze worden op dit toestel kleiner gemaakt voor ze worden verstuurd.",
@@ -32,5 +32,8 @@
   "photoDraft.keep": "Dit ontwerp bewaren",
   "photoDraft.keeping": "Bewaren...",
   "photoDraft.discard": "Weggooien",
-  "photoDraft.kept": "Het ontwerp staat op het plan: {{walls}} muren, {{doors}} deuren en {{windows}} ramen. Maak het ongedaan via Wijzigingen als je van gedacht verandert."
+  "photoDraft.kept": "Het ontwerp staat op het plan: {{walls}} muren, {{doors}} deuren en {{windows}} ramen. Maak het ongedaan via Wijzigingen als je van gedacht verandert.",
+  "photoDraft.things": "De lezer zag ook {{pieces}} meubels of toestellen en {{tables}} tafels. Ze staan hier als vakjes; je verplaatst en benoemt ze op het plan.",
+  "photoDraft.addThings": "Voeg ook de meubels, toestellen en tafels toe aan het plan. Wat al op het plan staat, blijft waar het is.",
+  "photoDraft.keptMore": "Het ontwerp staat op het plan: {{walls}} muren, {{doors}} deuren, {{windows}} ramen, {{pieces}} meubels of toestellen en {{tables}} tafels. Maak het ongedaan via Wijzigingen als je van gedacht verandert."
 }

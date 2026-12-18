@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
 import { Actions, Body, Button, Line, Notice, RecordGate, ScreenHeader, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
 import { api, may } from "../api.ts";
 import en from "../locales/en/floor.json";
@@ -104,6 +104,14 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
   const wallsNow = useRef<Wall[]>([]);
   /** Where a drag began: the pointer and the table's place then, so a click that moves nothing only selects. */
   const grab = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
+
+  /** The thing moved with the arrow keys: the plan is read again after each move, so focus is put back on it (or the next press is lost). */
+  const refocus = useRef<string | null>(null);
+  useEffect(() => {
+    if (!refocus.current) return;
+    const again = document.querySelector<HTMLElement>(`[data-floor-id="${refocus.current}"]`);
+    if (again && document.activeElement !== again) again.focus();
+  });
 
   /** One change: sends it, says what happened and reads the plan again. */
   async function change(send: () => Promise<string | null>) {
@@ -238,7 +246,10 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
     e.preventDefault();
     const x = clamp(table.x + d[0], 0, 1000 - table.w);
     const y = clamp(table.y + d[1], 0, 1000 - table.h);
-    if (x !== table.x || y !== table.y) void mover(table, x, y);
+    if (x !== table.x || y !== table.y) {
+      refocus.current = table.id;
+      void mover(table, x, y);
+    }
   }
 
   return (
@@ -329,6 +340,10 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                       setDrag(null);
                     }}
                     onKeyDown={(e) => keys(e, x, moveItem)}
+                    data-floor-id={x.id}
+                    onBlur={(e) => {
+                      if (e.relatedTarget) refocus.current = null;
+                    }}
                   />
                 );
               })}
@@ -355,6 +370,10 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                       setDrag(null);
                     }}
                     onKeyDown={(e) => keys(e, x, move)}
+                    data-floor-id={x.id}
+                    onBlur={(e) => {
+                      if (e.relatedTarget) refocus.current = null;
+                    }}
                   >
                     <span className="bo-floor__name">{x.name}</span>
                     <span className="bo-floor__seats">{x.seats}</span>

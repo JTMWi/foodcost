@@ -59,5 +59,14 @@
   "team.makeAResetLink": "Or make a link to choose a new password",
   "team.rolesFor": "Roles for {{name}}",
   "team.frontOfHouse": "Front of house (no prices)",
-  "team.frontOfHouseHint": "Serves guests: sees the menu, recipes and today's orders, marks a dish sent back by a guest, clocks in. Never sees prices or costs, and doesn't count stock."
+  "team.frontOfHouseHint": "Serves guests: sees the menu, recipes and today's orders, marks a dish sent back by a guest, clocks in. Never sees prices or costs, and doesn't count stock.",
+  "team.mailLanguage": "Language of the email",
+  "team.mailLanguageOwn": "Same as yours",
+  "team.mailSentTo": "The email went out to {{email}}.",
+  "team.mailFailed": "The email did not go out. {{reason}} Send the link yourself.",
+  "team.mailOff": "This server sends no email, so send them the link yourself.",
+  "team.mailUnknown": "No email was noted for this invitation.",
+  "team.mailSentShort": "Email sent on {{at}}",
+  "team.mailFailedShort": "Email did not go out: {{reason}}",
+  "team.sendEmailAgain": "Send the email again"
 }
