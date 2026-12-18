@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: parked orders for any day
+
+- **Parked orders:** an order can be saved for any day within a year, not only the next 24 hours. The phone form has a "Wanted on" date next to the time, and the saved list says the day when it is not today. Kitchen and prep displays list only parked orders wanted within the next day, so a booking for next week does not crowd "Coming up".
+
 ## Next: Dutch review, and words for quantity, stock and site
 
 - **Quantity and amount (all languages):** a text about a quantity says "quantity" ("hoeveelheid", "quantité"); "amount" is only for money. 20 screen texts and 7 server sentences changed, and the CSV of the stock waste and stock numbers reports has a "Quantity" column where it said "Amount".

@@ -69,7 +69,7 @@
   "An ingredient has at most {{MAX_PACKS}} other pack sizes.": "An ingredient has at most {{MAX_PACKS}} other pack sizes.",
   "An invoice has at most 50 lines.": "An invoice has at most 50 lines.",
   "An invoice like this one was already applied on {{v1}}. If it is a different delivery, confirm that and apply again.": "An invoice like this one was already applied on {{v1}}. If it is a different delivery, confirm that and apply again.",
-  "An order can be parked for at most a day ahead.": "An order can be parked for at most a day ahead.",
+  "An order can be parked for at most a year ahead.": "An order can be parked for at most a year ahead.",
   "An order has at most 300 lines.": "An order has at most 300 lines.",
   "An order has at most {{LINES_MAX}} lines.": "An order has at most {{LINES_MAX}} lines.",
   "Another backup is being made or opened on this server. Try again in a minute.": "Another backup is being made or opened on this server. Try again in a minute.",

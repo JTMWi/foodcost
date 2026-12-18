@@ -117,7 +117,7 @@ describe("booking an order for the kitchen", () => {
     fireEvent.change(screen.getByLabelText(/^Wanted at/), { target: { value: "00:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Add Penne" }));
     fireEvent.click(screen.getByRole("button", { name: "Save for later" }));
-    expect(await screen.findByText("That time has already passed today.")).toBeTruthy();
+    expect(await screen.findByText("That time has already passed.")).toBeTruthy();
     expect(server.sent("/kitchen/orders").filter((c) => c.method === "POST")).toHaveLength(0);
     fireEvent.change(screen.getByLabelText(/^Wanted at/), { target: { value: "23:59" } });
     fireEvent.click(screen.getByRole("button", { name: "Save for later" }));
@@ -128,5 +128,33 @@ describe("booking an order for the kitchen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send Table 9 to the kitchen now" }));
     await waitFor(() => expect(screen.queryByText("Saved for later")).toBeNull());
     expect(server.sent("/kitchen/orders/p1/release")).toHaveLength(1);
+  });
+
+  it("parks an order for another day", async () => {
+    rememberAccess("floor", ["order.read", "order.book"]);
+    const day = new Date();
+    day.setDate(day.getDate() + 9);
+    const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+    const at = new Date(day);
+    at.setHours(19, 30, 0, 0);
+    const server = fakeServer({
+      "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
+      "GET /kitchen/orders/menu": { body: menu },
+      "GET /kitchen/orders/open": { body: { orders: [] } },
+      "GET /kitchen/orders/parked": { body: { orders: [] } },
+      "POST /kitchen/orders": { status: 201, body: { id: "p2" } },
+    });
+    render(<BookOrder role="floor" go={() => {}} />);
+    fireEvent.change(await screen.findByLabelText(/^Table or name/), { target: { value: "Smith, 4" } });
+    fireEvent.change(screen.getByLabelText(/^Wanted on/), { target: { value: iso } });
+    // A day without a time is not enough.
+    fireEvent.click(screen.getByRole("button", { name: "Add Penne" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send to the kitchen" }));
+    expect(await screen.findByText("Say at what time the order is wanted.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/^Wanted at/), { target: { value: "19:30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save for later" }));
+    await waitFor(() => expect(server.sent("/kitchen/orders").filter((c) => c.method === "POST")).toHaveLength(1));
+    const body = server.sent("/kitchen/orders").find((c) => c.method === "POST")!.body as { readyAt: number };
+    expect(body.readyAt).toBe(at.getTime());
   });
 });
