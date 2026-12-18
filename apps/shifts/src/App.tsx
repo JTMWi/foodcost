@@ -27,6 +27,7 @@ const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(
 const ShiftForm = later(() => import("./screens/Shift.tsx").then((m) => m.ShiftForm));
 const PeopleList = later(() => import("./screens/People.tsx").then((m) => m.PeopleList));
 const PersonForm = later(() => import("./screens/People.tsx").then((m) => m.PersonForm));
+const ManagerChart = later(() => import("./screens/Managers.tsx").then((m) => m.ManagerChart));
 const ContractForm = later(() => import("./screens/People.tsx").then((m) => m.ContractForm));
 const PositionList = later(() => import("./screens/Positions.tsx").then((m) => m.PositionList));
 const PositionForm = later(() => import("./screens/Positions.tsx").then((m) => m.PositionForm));
@@ -230,7 +231,8 @@ export function App() {
     else if (section === "roster") {
       const view = VIEWS.find((v) => v === id) ?? "week";
       screen = <Roster company={company} view={view} day={isDay(sub) ? sub : today()} go={go} dimona={dimonaOn} />;
-    } else if (section === "people" && id)
+    } else if (section === "people" && id === "chart" && seesPeople(role)) screen = <ManagerChart go={go} />;
+    else if (section === "people" && id)
       screen = <PersonForm key={id} id={id === "new" ? null : id} go={go} role={role} dimona={dimonaOn} />;
     else if (section === "people") screen = <PeopleList company={company} go={go} />;
     else if (section === "positions" && id) screen = <PositionForm key={id} id={id} go={go} />;

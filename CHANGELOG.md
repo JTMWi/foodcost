@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: managers of people, seen in Shifty
+
+- **Managers:** on a person's page (owners and admins) you choose their main manager and any other managers, each with what they decide: shifts, time off, swaps and shift asks, or timesheets. People shows a "Who reports to whom" chart, My shifts shows your own managers and team, and the roster can be filtered to "My team". Nothing yet changes who is asked or who may answer; that comes next.
+
 ## Next: managers of people (base)
 
 - **Managers:** the data and rules for a manager of a person are in: one main manager, extra managers who decide only what they are given (shifts, time off, swaps, timesheets), no loops, and the people of an archived manager move up to that manager's own manager. No screen yet; it comes next.

@@ -5,6 +5,7 @@ import type { Company } from "../App.tsx";
 import { dateName, dayName, today } from "../days.ts";
 import { AnnouncementList } from "./Announcements.tsx";
 import { ClockCard } from "./ClockCard.tsx";
+import { MyTeamCard } from "./Managers.tsx";
 import { MailChoice } from "./MailChoice.tsx";
 import { PushChoice } from "./PushChoice.tsx";
 import { MyPinSection } from "./Pin.tsx";
@@ -221,6 +222,7 @@ export function MyShifts({ company, go, tasksOn = false }: { company: Company; g
           </>
         ) : null}
 
+        <MyTeamCard />
         <CalendarSection />
         <MyPinSection />
         <LanguageChoice />

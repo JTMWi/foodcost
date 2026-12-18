@@ -124,6 +124,18 @@ export interface Person {
   contract?: Contract | null;
   contracts?: Contract[];
 }
+export type Authority = "plan" | "timeoff" | "swaps" | "timesheets";
+export const AUTHORITIES: Authority[] = ["plan", "timeoff", "swaps", "timesheets"];
+/** One manager of a person (ADR 0036): the main one decides everything, another only what is listed. */
+export interface ManagerLink {
+  managerId: string;
+  main: boolean;
+  authorities: Authority[];
+}
+export interface TeamView {
+  managers: { id: string; name: string; main: boolean; authorities: Authority[] }[];
+  team: { id: string; name: string }[];
+}
 export interface Login {
   userId: string;
   name: string;

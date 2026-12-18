@@ -91,7 +91,7 @@ export function sumOf(shifts: Shift[]): { shifts: number; open: number; minutes:
   return sum;
 }
 
-/** "" means all. `who` is a person's id, or "open" for shifts nobody has yet. */
+/** "" means all. `who` is a person's id, "open" for shifts nobody has yet, or "team" for the people under the signed-in person. */
 export interface Filters {
   positionId: string;
   who: string;
@@ -102,12 +102,18 @@ export const NO_FILTERS: Filters = { positionId: "", who: "", kind: "", repeat: 
 export const filtering = (f: Filters) => f.positionId !== "" || f.who !== "" || f.kind !== "" || f.repeat !== "";
 
 /** Every filter that is set must fit. The contract type is the person's; an open shift has none. */
-export function applyFilters(shifts: Shift[], f: Filters, people: Pick<Person, "id" | "contract">[]): Shift[] {
+export function applyFilters(
+  shifts: Shift[],
+  f: Filters,
+  people: Pick<Person, "id" | "contract">[],
+  team: ReadonlySet<string> = new Set(),
+): Shift[] {
   const kindOf = new Map(people.map((p) => [p.id, p.contract?.kind ?? null]));
   return shifts.filter(
     (s) =>
       (f.positionId === "" || s.positionId === f.positionId) &&
-      (f.who === "" || (f.who === "open" ? s.staffId === null : s.staffId === f.who)) &&
+      (f.who === "" ||
+        (f.who === "open" ? s.staffId === null : f.who === "team" ? s.staffId !== null && team.has(s.staffId) : s.staffId === f.who)) &&
       (f.kind === "" || (s.staffId !== null && kindOf.get(s.staffId) === f.kind)) &&
       (f.repeat === "" || (f.repeat === "repeat") === (s.seriesId !== null)),
   );
