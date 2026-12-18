@@ -441,6 +441,7 @@ export interface CompanyRolesTable {
   archived_at: number | null;
   /** 1: plans everyone. Otherwise only people whose positions are all on `plan_positions`, at `plan_sites` (ADR 0027). */
   plans_all: Generated<number>;
+  plans_team: Generated<number>;
   /** JSON list of position ids. */
   plan_positions: Generated<string>;
   /** JSON list of site ids; empty means every site. */

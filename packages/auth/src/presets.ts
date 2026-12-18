@@ -35,6 +35,7 @@ export const PRESETS: readonly Preset[] = [
   small("plan_roster", ["roster.read", "roster.write"]),
   small("publish_roster", ["roster.read", "roster.publish"]),
   small("see_people", ["staff.read"]),
+  small("arrange_teams", ["staff.read", "staff.arrange"]),
   small("correct_clock", ["clock.use", "clock.correct"]),
   small("give_tasks", ["task.read", "task.write"]),
   small("confirm_allergens", ["allergen.confirm"]),

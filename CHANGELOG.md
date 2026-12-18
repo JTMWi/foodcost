@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: managers set their own team, and plan for it
+
+- **Roles:** a new right, "Set who reports to whom in their own team" (owners, admins and managers have it; also a small role "Can arrange their team"). Someone who has it can name the managers of people in their own team, not of themselves or of others.
+- **Plans at:** a role can plan for "My team", the people who report to its holder (through every level, by the manager links that carry planning), whatever their positions.
+
 ## Next: asks go to the manager first
 
 - **Managers:** when someone asks for days off, an open shift or a swap, the phone notice goes to their manager first (the main manager, or an extra manager who has that authority). If none of their managers may answer, everyone who may answer is told, as before. Anyone with reach can still answer.

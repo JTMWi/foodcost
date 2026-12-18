@@ -1,6 +1,7 @@
 import type { Context, Hono } from "hono";
 import { listLogins } from "@foodcost/auth";
 import { InputError } from "@foodcost/db";
+import { staffOfUser } from "@foodcost/roster";
 import {
   addContract,
   addPerson,
@@ -8,6 +9,7 @@ import {
   addUsualPositions,
   allManagers,
   setManagers,
+  teamOf,
   removePositions,
   correctContract,
   getPerson,
@@ -55,10 +57,19 @@ export function peopleRoutes(app: Hono<Env>, k: Kit) {
     return c.json({ managers: Object.fromEntries(all) });
   });
   app.put("/people/:id/managers", async (c) => {
-    if (!allowed(c, "staff", "write")) return refuse(c);
+    const everyone = allowed(c, "staff", "write");
+    // Whoever arranges teams (`staff arrange`) sets managers only for people in their own team, never for themselves.
+    if (!everyone && !(allowed(c, "staff", "read") && allowed(c, "staff", "arrange"))) return refuse(c);
     const input = await body<ManagerInput>(c);
     const ctx = changeContext(c);
     const id = c.req.param("id");
+    if (!everyone) {
+      const mine = await run(c, async (s) => {
+        const me = await staffOfUser(s, c.get("member").userId);
+        return me && me.id !== id ? (await teamOf(s, me.id)).has(id) : false;
+      });
+      if (!mine) return c.json({ error: "You can only arrange people in your own team." }, 403);
+    }
     await run(c, (s) => setManagers(s, ctx, id, input));
     const all = await run(c, (s) => allManagers(s));
     return c.json({ managers: all.get(id) ?? [] });

@@ -16,6 +16,7 @@ import {
 } from "@foodcost/ui";
 import {
   api,
+  arrangesPeople,
   changesPeople,
   correctsClock,
   plansRoster,
@@ -290,7 +291,7 @@ export function PersonForm({
                 </Button>
               </Actions>
             </form>
-            {person ? (
+            {person && (changesPeople(role) || arrangesPeople(role)) ? (
               <Suspense fallback={null}>
                 <PersonManagers personId={person.id} />
               </Suspense>

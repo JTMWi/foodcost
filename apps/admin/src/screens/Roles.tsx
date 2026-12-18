@@ -21,6 +21,7 @@ const SWITCH_WORDS = (): Record<string, string> => ({
   "report.read": t("roles.switch_reportRead"),
   "staff.read": t("roles.switch_staffRead"),
   "staff.write": t("roles.switch_staffWrite"),
+  "staff.arrange": t("roles.switch_staffArrange"),
   "device.read": t("roles.switch_deviceRead"),
   "device.write": t("roles.switch_deviceWrite"),
   "settings.read": t("roles.switch_settingsRead"),
@@ -66,6 +67,7 @@ const PRESET_WORDS = (): Record<string, string> => ({
   plan_roster: t("roles.preset_planRoster"),
   publish_roster: t("roles.preset_publishRoster"),
   see_people: t("roles.preset_seePeople"),
+  arrange_teams: t("roles.preset_arrangeTeams"),
   correct_clock: t("roles.preset_correctClock"),
   give_tasks: t("roles.preset_giveTasks"),
   see_compliance: t("roles.preset_seeCompliance"),
@@ -130,6 +132,7 @@ interface Plan {
   all: boolean;
   positions: string[];
   sites: string[];
+  team?: boolean;
 }
 interface Named {
   id: string;
@@ -367,9 +370,12 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
               <h3 className="fc-h3">{t("roles.plansHeading")}</h3>
               <ToggleChips
                 label={t("roles.plansWho")}
-                options={[{ value: "all", label: t("roles.plansEveryone") }]}
-                value={plan.all ? ["all"] : []}
-                onChange={(v) => setPlan({ ...plan, all: v.includes("all") })}
+                options={[
+                  { value: "all", label: t("roles.plansEveryone") },
+                  { value: "team", label: t("roles.plansTeam") },
+                ]}
+                value={[...(plan.all ? ["all"] : []), ...(plan.team ? ["team"] : [])]}
+                onChange={(v) => setPlan({ ...plan, all: v.includes("all"), team: v.includes("team") })}
               />
               {plan.all ? null : (
                 <>

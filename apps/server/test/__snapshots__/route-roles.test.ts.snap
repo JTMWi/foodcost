@@ -461,7 +461,7 @@ PUT /people/:id/bank-account: owner admin
 PUT /people/:id/contracts/:contractId: owner admin
 PUT /people/:id/documents/:documentId: owner admin
 PUT /people/:id/documents/:documentId/file: owner admin manager front_of_house cook kitchen_help chef viewer
-PUT /people/:id/managers: owner admin
+PUT /people/:id/managers: owner admin manager
 PUT /people/:id/national-number: owner admin
 PUT /people/:id/student-year: owner admin
 PUT /person-settings: owner admin manager front_of_house cook kitchen_help chef viewer
