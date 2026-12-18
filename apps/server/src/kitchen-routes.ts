@@ -227,13 +227,20 @@ export function kitchenRoutes(
   documentRoutes(app, kit, opts.sealer ?? null);
   serverRoutes(app, kit, opts.serverSettings);
   roleRoutes(app, kit);
-  teamRoutes(app, db, auth, opts.baseURL ?? "", {
-    allowed,
-    refuse,
-    body,
-    passwordAgain,
-    log: (c, kind, detail) => log(c, kind, (detail ?? null) as SecurityEvent["detail"]),
-  });
+  teamRoutes(
+    app,
+    db,
+    auth,
+    opts.baseURL ?? "",
+    {
+      allowed,
+      refuse,
+      body,
+      passwordAgain,
+      log: (c, kind, detail) => log(c, kind, (detail ?? null) as SecurityEvent["detail"]),
+    },
+    { mailer: kit.mailer, productName: kit.productName },
+  );
 
   priceRoutes(app, kit);
 

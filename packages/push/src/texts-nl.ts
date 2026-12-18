@@ -76,4 +76,10 @@ export const NL: Record<string, string> = {
   "{{product}}: shift swap not approved": "{{product}}: shiftruil niet goedgekeurd",
   "You get this mail because your manager planned you in Shifty. Open the app to see your shifts and to stop these mails.":
     "Je krijgt deze mail omdat je manager je ingepland heeft in Shifty. Open de app om je shifts te zien en om deze mails te stoppen.",
+  // Invitation mail (apps/server/src/invitation-mail.ts)
+  "{{product}}: {{inviter}} invited you to {{company}}": "{{product}}: {{inviter}} heeft je uitgenodigd voor {{company}}",
+  "{{inviter}} invited you to join {{company}} on {{product}}.":
+    "{{inviter}} heeft je uitgenodigd om bij {{company}} te komen werken in {{product}}.",
+  "Open this link to set up your account:": "Open deze link om je account aan te maken:",
+  "If you did not expect this, you can ignore this mail.": "Verwachtte je dit niet? Dan kun je deze mail negeren.",
 };

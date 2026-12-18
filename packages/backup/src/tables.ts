@@ -707,6 +707,7 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
     "the address of a phone is a secret its browser handed out for this server's key; after a restore people switch notifications on again",
   push_outbox: "a notification waiting to go out or already sent belongs to the server; a restore must not send old ones again",
   mail_outbox: "mail waiting to go out or already sent belongs to the server and its mail host; a restore must not send old mail again",
+  invitation_mail: "how the mail of an open invitation went; invitations are not in the backup file, so neither is this",
   shift_requests: "a question about one open shift, answered within days; the shift it led to is in the backup",
   menu_fonts: "a font added by name is fetched again by typing the name; until then a restored menu that names it shows the standard font",
   menu_font_files: "the files of an added font, fetched again with the font",

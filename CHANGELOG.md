@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: invitation emails
+
+- **Did the email go out?** The Team screen now says, for each invitation, whether its email was sent, failed (with the reason) or could not be tried because the server has no mail host. A failed email can be sent again with one tap; the link works either way.
+- **Dutch and French invitation emails:** when you invite someone you can pick the language of the email (English, Dutch or French); it starts as your own language.
+
 ## Next: furniture, equipment and tables from photos
 
 - **Draft from photos:** the draft also lists the furniture and equipment it sees (on the kitchen plan: fridges, ovens, worktops and so on) and the tables with their seats (on the front-of-house plan). A tick box, on to start, adds them to the plan; nothing already there is moved, renamed or removed. New tables are named T1, T2 and so on, for you to rename.

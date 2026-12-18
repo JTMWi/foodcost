@@ -6,12 +6,14 @@ import {
   Line,
   Notice,
   ScreenHeader,
+  SelectField,
   TextField,
   ToggleChips,
   copyText,
   productName,
   textsOf,
   dateLocale,
+  languageName,
 } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import { shortDate } from "../format.ts";
@@ -57,12 +59,24 @@ interface Invitation {
   roles: string[];
   expiresAt: number;
   link: string;
+  mail: { status: "sent" | "failed" | "off" | "unknown"; reason: string | null; language: string | null; at: number | null };
 }
 interface Team {
+  /** The server has a mail host: invitations are mailed too. */
+  mailOn?: boolean;
   members: Person[];
   invitations: Invitation[];
   roles: { key: string; name: string | null; builtIn: boolean; canGive: boolean }[];
 }
+
+/** One sentence on how an invitation's email went. */
+const mailLine = (i: Invitation, long: boolean) => {
+  const m = i.mail;
+  if (m.status === "sent") return long ? t("team.mailSentTo", { email: i.email }) : t("team.mailSentShort", { at: shortDate(m.at ?? 0) });
+  if (m.status === "failed")
+    return long ? t("team.mailFailed", { reason: m.reason ?? "" }) : t("team.mailFailedShort", { reason: m.reason ?? "" });
+  return m.status === "off" ? t("team.mailOff") : t("team.mailUnknown");
+};
 
 /** The name of a role, ready-made or the business's own. */
 const nameOf = (team: Team, key: string) => ROLE_NAMES()[key] ?? team.roles.find((r) => r.key === key)?.name ?? key;
@@ -116,6 +130,7 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [made, setMade] = useState<Invitation | null>(null);
+  const [mailLanguage, setMailLanguage] = useState("");
   const [reset, setReset] = useState<{ name: string; link: string; expiresAt: number } | null>(null);
   // A new link is shown selected, so it can be copied by hand where the browser won't copy for us.
   useEffect(() => {
@@ -151,7 +166,10 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
     setBusy("invite");
     setError(null);
     try {
-      const inv = await api<Invitation>("/kitchen/team/invitations", { method: "POST", body: { email, roles: role } });
+      const inv = await api<Invitation>("/kitchen/team/invitations", {
+        method: "POST",
+        body: { email, roles: role, ...(mailLanguage ? { language: mailLanguage } : {}) },
+      });
       setMade(inv);
       setEmail("");
       await load();
@@ -353,6 +371,9 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
             <p id="invite-link" className="fc-code fc-code--wrap">
               {made.link}
             </p>
+            <p className="fc-line__sub" role="status" data-mail={made.mail.status}>
+              {mailLine(made, true)}
+            </p>
             <Actions>
               <Button onClick={async () => setNote(await shareLink(made.link, company, () => setMade(made)))}>
                 {t("team.sendTheLink")}
@@ -374,6 +395,17 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
               error={fieldErrors.email}
               required
             />
+            {team.mailOn ? (
+              <SelectField
+                label={t("team.mailLanguage")}
+                value={mailLanguage}
+                onChange={setMailLanguage}
+                options={[
+                  { value: "", label: t("team.mailLanguageOwn") },
+                  ...["en", "nl", "fr"].map((code) => ({ value: code, label: languageName(code) })),
+                ]}
+              />
+            ) : null}
             <ToggleChips label={t("team.role")} options={roleOptions(team, [])} value={role} onChange={setRole} />
             {fieldErrors.roles ? <Notice tone="error">{fieldErrors.roles}</Notice> : null}
             <p className="fc-line__sub">
@@ -400,10 +432,31 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
                   sub={t("team.linkWorksUntil", { expiresAt: shortDate(i.expiresAt) })}
                   value={namesOf(team, i.roles)}
                 />
+                <p className="fc-line__sub" data-mail={i.mail.status}>
+                  {mailLine(i, false)}
+                </p>
                 <Actions>
                   <Button variant="secondary" onClick={async () => setNote(await shareLink(i.link, company, () => setMade(i)))}>
                     {t("team.sendTheLinkAgain")}
                   </Button>
+                  {team.mailOn ? (
+                    <Button
+                      variant="secondary"
+                      disabled={busy != null}
+                      onClick={() =>
+                        act(`resend-${i.id}`, async () => {
+                          const out = await api<Invitation["mail"]>(`/kitchen/team/invitations/${i.id}/resend`, {
+                            method: "POST",
+                            body: {},
+                          });
+                          setNote(mailLine({ ...i, mail: out }, true));
+                          await load();
+                        })
+                      }
+                    >
+                      {t("team.sendEmailAgain")}
+                    </Button>
+                  ) : null}
                   <Button
                     variant="secondary"
                     disabled={busy != null}

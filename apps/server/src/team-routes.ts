@@ -13,7 +13,9 @@ import {
   type Auth,
 } from "@foodcost/auth";
 import { InputError, withCompany, type Db } from "@foodcost/db";
+import type { Mailer } from "@foodcost/mail";
 import { removeDevicesOf } from "@foodcost/push";
+import { inviteLanguage, inviteMailOf, sendInvitationMail, type InviteMailView } from "./invitation-mail.ts";
 import type { SessionVars } from "./session.ts";
 import { sayOf } from "./say.ts";
 
@@ -45,6 +47,8 @@ export interface InvitationView {
   roles: string[];
   expiresAt: number;
   link: string;
+  /** How the invitation's mail went (see `InviteMailView`). */
+  mail: InviteMailView;
 }
 
 /** Link an invited person opens: the phone app's join screen. */
@@ -59,7 +63,24 @@ export const invitationLink = (baseURL: string, id: string) => `${baseURL.replac
  * typed again. Better Auth's organization plugin does the work and keeps its
  * own rules (only an owner makes an owner, a business keeps an owner).
  */
-export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, h: Helpers) {
+export function teamRoutes(
+  app: Hono<Env>,
+  db: Db,
+  auth: Auth,
+  baseURL: string,
+  h: Helpers,
+  mail: { mailer: Mailer | null; productName: string } = { mailer: null, productName: "Foodcost" },
+) {
+  /** The names an invitation mail needs: who invites and which business. */
+  const senderOf = async (c: Context<Env>) => {
+    const m = c.get("member");
+    const { members } = await auth.api.listMembers({ headers: headers(c), query: { organizationId: m.companyId, limit: 500 } });
+    const company = await auth.api.getFullOrganization({ headers: headers(c), query: { organizationId: m.companyId } });
+    return {
+      inviter: members.find((x) => x.userId === m.userId)?.user.name ?? mail.productName,
+      company: company?.name ?? mail.productName,
+    };
+  };
   const headers = (c: Context<Env>) => c.req.raw.headers;
   const fail = (c: Context<Env>, e: unknown) => {
     if (e instanceof InputError)
@@ -92,17 +113,24 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
           you: x.userId === m.userId,
         }))
         .sort((a, b) => a.name.localeCompare(b.name));
-      const open: InvitationView[] = invitations
-        .filter((i) => i.status === "pending" && new Date(i.expiresAt).getTime() > now)
-        .map((i) => ({
-          id: i.id,
-          email: i.email,
-          role: i.role,
-          roles: rolesOf(i.role),
-          expiresAt: new Date(i.expiresAt).getTime(),
-          link: invitationLink(baseURL, i.id),
-        }));
+      const pending = invitations.filter((i) => i.status === "pending" && new Date(i.expiresAt).getTime() > now);
+      const noted = await inviteMailOf(
+        db,
+        m.companyId,
+        pending.map((i) => i.id),
+        mail.mailer !== null,
+      );
+      const open: InvitationView[] = pending.map((i) => ({
+        id: i.id,
+        email: i.email,
+        role: i.role,
+        roles: rolesOf(i.role),
+        expiresAt: new Date(i.expiresAt).getTime(),
+        link: invitationLink(baseURL, i.id),
+        mail: noted.get(i.id)!,
+      }));
       return c.json({
+        mailOn: mail.mailer !== null,
         members: people,
         invitations: open,
         roles: (await listRoles(db, m.companyId)).map((r) => ({
@@ -119,7 +147,7 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
 
   app.post("/team/invitations", async (c) => {
     if (!h.allowed(c, "settings", "write")) return h.refuse(c);
-    const input = await h.body<{ email?: unknown; role?: unknown; roles?: unknown }>(c);
+    const input = await h.body<{ email?: unknown; role?: unknown; roles?: unknown; language?: unknown }>(c);
     try {
       const email = String(input.email ?? "")
         .trim()
@@ -143,6 +171,21 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
         await auth.api.cancelInvitation({ headers: headers(c), body: { invitationId: made.id } }).catch(() => undefined);
         throw e;
       }
+      const link = invitationLink(baseURL, made.id);
+      // The mail is a courtesy: whatever happens to it, the invitation stands and the link is on the screen.
+      let noted: InviteMailView = { status: "off", reason: null, language: null, at: null };
+      if (mail.mailer) {
+        const m = c.get("member");
+        noted = await sendInvitationMail(db, mail.mailer, {
+          companyId: m.companyId,
+          id: made.id,
+          email: made.email,
+          ...(await senderOf(c)),
+          product: mail.productName,
+          url: link,
+          language: await inviteLanguage(db, m.companyId, m.userId, input.language),
+        });
+      }
       return c.json(
         {
           id: made.id,
@@ -150,10 +193,38 @@ export function teamRoutes(app: Hono<Env>, db: Db, auth: Auth, baseURL: string, 
           role: give.keys.join(","),
           roles: give.keys,
           expiresAt: new Date(made.expiresAt).getTime(),
-          link: invitationLink(baseURL, made.id),
+          link,
+          mail: noted,
         },
         201,
       );
+    } catch (e) {
+      return fail(c, e);
+    }
+  });
+
+  /** Sends the mail of an open invitation again (after a failure, or in another language). */
+  app.post("/team/invitations/:id/resend", async (c) => {
+    if (!h.allowed(c, "settings", "write")) return h.refuse(c);
+    const input = await h.body<{ language?: unknown }>(c);
+    try {
+      const m = c.get("member");
+      if (!mail.mailer) throw new InputError("This server has no mail host yet, so it can't send mail. Send the link by hand.");
+      const id = c.req.param("id");
+      const found = (await auth.api.listInvitations({ headers: headers(c), query: { organizationId: m.companyId } })).find(
+        (i) => i.id === id && i.status === "pending" && new Date(i.expiresAt).getTime() > Date.now(),
+      );
+      if (!found) throw new InputError("That invitation is no longer open.");
+      const noted = await sendInvitationMail(db, mail.mailer, {
+        companyId: m.companyId,
+        id,
+        email: found.email,
+        ...(await senderOf(c)),
+        product: mail.productName,
+        url: invitationLink(baseURL, id),
+        language: await inviteLanguage(db, m.companyId, m.userId, input.language),
+      });
+      return c.json(noted);
     } catch (e) {
       return fail(c, e);
     }
