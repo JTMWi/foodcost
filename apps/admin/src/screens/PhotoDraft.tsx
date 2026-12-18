@@ -25,12 +25,16 @@ function sureness(confidence: "low" | "medium" | "high"): string {
 interface Reading {
   outline: { x: number; y: number }[];
   openings: { kind: "door" | "window"; wall: number; along: number; width: number }[];
+  pieces?: unknown[];
+  tables?: unknown[];
   confidence: "low" | "medium" | "high";
   notes: string;
 }
 interface Draft {
   walls: { points: Point[]; thickness: number }[];
   items: { kind: "door" | "window"; x: number; y: number; w: number; h: number; rotation: number }[];
+  pieces: { kind: string; x: number; y: number; w: number; h: number; rotation: number }[];
+  tables: { shape: "round" | "square" | "rect"; seats: number; x: number; y: number; w: number; h: number }[];
   lengths: number[];
   metresAcross: number;
   scaled: boolean;
@@ -68,6 +72,7 @@ export function PhotoDraft({
   const [wall, setWall] = useState("0");
   const [metres, setMetres] = useState("");
   const [replace, setReplace] = useState(false);
+  const [things, setThings] = useState(true);
 
   const close = () => {
     setOpen(false);
@@ -77,6 +82,7 @@ export function PhotoDraft({
     setAnchor(null);
     setProblem(null);
     setReplace(false);
+    setThings(true);
     setMetres("");
     setWall("0");
   };
@@ -127,12 +133,22 @@ export function PhotoDraft({
     if (hasDrawing && !replace) return setProblem(t("photoDraft.replaceNeeded"));
     setBusy(true);
     try {
-      const done = await api<{ walls: number; doors: number; windows: number }>("/kitchen/floor/draft/keep", {
-        method: "POST",
-        body: { siteId, room, reading: result.reading, anchor, ...(hasDrawing ? { replace: true } : {}) },
-      });
+      const done = await api<{ walls: number; doors: number; windows: number; pieces: number; tables: number }>(
+        "/kitchen/floor/draft/keep",
+        {
+          method: "POST",
+          body: {
+            siteId,
+            room,
+            reading: result.reading,
+            anchor,
+            ...(things && thingsCount > 0 ? { things: true } : {}),
+            ...(hasDrawing ? { replace: true } : {}),
+          },
+        },
+      );
       close();
-      onKept(t("photoDraft.kept", done));
+      onKept(done.pieces + done.tables > 0 ? t("photoDraft.keptMore", done) : t("photoDraft.kept", done));
     } catch (err) {
       setProblem(said(err));
     } finally {
@@ -150,6 +166,7 @@ export function PhotoDraft({
     );
   }
   const draft = result?.draft ?? null;
+  const thingsCount = draft ? draft.pieces.length + draft.tables.length : 0;
   return (
     <section className="bo-draft">
       <h2>{t("photoDraft.title")}</h2>
@@ -185,7 +202,28 @@ export function PhotoDraft({
                 transform={`rotate(${it.rotation} ${it.x + it.w / 2} ${it.y + it.h / 2})`}
               />
             ))}
+            {draft.pieces.map((p, i) => (
+              <rect
+                key={`p${i}`}
+                className="bo-draft__piece"
+                x={p.x}
+                y={p.y}
+                width={p.w}
+                height={p.h}
+                transform={`rotate(${p.rotation} ${p.x + p.w / 2} ${p.y + p.h / 2})`}
+              />
+            ))}
+            {draft.tables.map((tb, i) =>
+              tb.shape === "round" ? (
+                <ellipse key={`t${i}`} className="bo-draft__table" cx={tb.x + tb.w / 2} cy={tb.y + tb.h / 2} rx={tb.w / 2} ry={tb.h / 2} />
+              ) : (
+                <rect key={`t${i}`} className="bo-draft__table" x={tb.x} y={tb.y} width={tb.w} height={tb.h} />
+              ),
+            )}
           </svg>
+          {thingsCount > 0 ? (
+            <p className="fc-line__sub">{t("photoDraft.things", { pieces: draft.pieces.length, tables: draft.tables.length })}</p>
+          ) : null}
           <Notice tone="info">{sureness(result.reading.confidence)}</Notice>
           {result.reading.notes ? <p className="fc-line__sub">{t("photoDraft.notes", { notes: result.reading.notes })}</p> : null}
 
@@ -214,6 +252,12 @@ export function PhotoDraft({
               <label className="fc-check">
                 <input type="checkbox" checked={replace} onChange={(e: ChangeEvent<HTMLInputElement>) => setReplace(e.target.checked)} />{" "}
                 {t("photoDraft.replace")}
+              </label>
+            ) : null}
+            {thingsCount > 0 ? (
+              <label className="fc-check">
+                <input type="checkbox" checked={things} onChange={(e: ChangeEvent<HTMLInputElement>) => setThings(e.target.checked)} />{" "}
+                {t("photoDraft.addThings")}
               </label>
             ) : null}
             <Actions>
