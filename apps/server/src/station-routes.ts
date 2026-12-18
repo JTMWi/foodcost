@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import {
+  addDefaultStations,
   addStation,
   dishStations,
   getCourses,
@@ -45,6 +46,12 @@ export function stationRoutes(app: Hono<Env>, k: Kit) {
     const input = await body<{ siteId?: unknown; name?: unknown }>(c);
     const id = await run(c, (s) => addStation(s, changeContext(c), { siteId: input.siteId, name: input.name }));
     return c.json({ id }, 201);
+  });
+  app.post("/stations/defaults", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const input = await body<{ siteId?: unknown; names?: unknown }>(c);
+    const added = await run(c, (s) => addDefaultStations(s, changeContext(c), { siteId: input.siteId, names: input.names }));
+    return c.json({ added }, 201);
   });
   // The two fixed paths come before "/stations/:id", so neither is read as a station's id.
   // What is sent is changed and what is left out stays: the station (per site), the course and the minutes to plate (per dish).

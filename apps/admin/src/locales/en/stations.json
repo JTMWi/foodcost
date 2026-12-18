@@ -91,5 +91,15 @@
   "stations.noticeSave": "Save the minutes",
   "stations.noticeSaved_one": "The others now get a message after {{count}} minute.",
   "stations.noticeSaved_other": "The others now get a message after {{count}} minutes.",
-  "stations.noticeWrong": "Give a whole number of minutes from 1 to 30."
+  "stations.noticeWrong": "Give a whole number of minutes from 1 to 30.",
+  "stations.usual1": "Hot kitchen",
+  "stations.usual2": "Grill",
+  "stations.usual3": "Cold kitchen",
+  "stations.usual4": "Pastry",
+  "stations.usual5": "Bar",
+  "stations.usualHint": "Not sure where to start? The usual stations are {{names}}. You can rename or remove any of them afterwards, and add your own above. For a pass display that shows everything, choose no station for it under Screens.",
+  "stations.usualAdd": "Add the usual stations",
+  "stations.usualAdded_one": "{{count}} station is added. Give it its dishes below.",
+  "stations.usualAdded_other": "{{count}} stations are added. Give them their dishes below.",
+  "stations.usualNothing": "This site already has all the usual stations."
 }

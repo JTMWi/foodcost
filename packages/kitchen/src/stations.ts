@@ -64,6 +64,29 @@ export async function addStation(scope: CompanyScope, ctx: ChangeContext, input:
   return id;
 }
 
+/**
+ * The starting set: adds each name the site does not have yet (a name already there, in any capitals, is skipped), in the order given,
+ * so pressing it twice changes nothing. The names come from the screen, in the person's language, and are checked like any other name.
+ */
+export async function addDefaultStations(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  input: { siteId: unknown; names: unknown },
+): Promise<number> {
+  const siteId = await siteOf(scope, input.siteId);
+  if (!Array.isArray(input.names) || input.names.length === 0 || input.names.length > 12)
+    throw new InputError("Choose 1 to 12 station names.", "names");
+  let added = 0;
+  for (const raw of input.names) {
+    const name = cleanName(raw);
+    const have = (await listStations(scope, siteId)).some((s) => s.name.toLowerCase() === name.toLowerCase());
+    if (have) continue;
+    await addStation(scope, ctx, { siteId, name });
+    added += 1;
+  }
+  return added;
+}
+
 export async function renameStation(scope: CompanyScope, ctx: ChangeContext, id: string, input: { name: unknown }): Promise<boolean> {
   const row = await scope
     .selectFrom("stations")

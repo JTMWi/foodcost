@@ -5,6 +5,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 ## Next: fixes from the browser test
 
+- **Kitchen stations:** one tap adds the usual stations (Hot kitchen, Grill, Cold kitchen, Pastry, Bar) to a site, in your language; names it already has are skipped, and each can be renamed or removed.
 - **Brand colour:** six digits work without the `#` now, and the hint says so.
 - **Shifty:** the tab bar stays at the bottom of a short page (People with an empty list).
 - **Buttons and links in a row of actions** are spaced by the row itself, so a link and a button always sit level, on a phone and at a desk.
