@@ -24,6 +24,19 @@ export {
   type PositionView,
 } from "./positions.ts";
 export {
+  allManagers,
+  AUTHORITIES,
+  managersFor,
+  managersOf,
+  MAX_EXTRA_MANAGERS,
+  passReportsUp,
+  setManagers,
+  teamOf,
+  type Authority,
+  type ManagerInput,
+  type ManagerLink,
+} from "./managers.ts";
+export {
   addContract,
   addPerson,
   CONTRACT_KINDS,

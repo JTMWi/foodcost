@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: managers of people (base)
+
+- **Managers:** the data and rules for a manager of a person are in: one main manager, extra managers who decide only what they are given (shifts, time off, swaps, timesheets), no loops, and the people of an archived manager move up to that manager's own manager. No screen yet; it comes next.
+
 ## Next: fixes from the browser test
 
 - **Brand colour:** six digits work without the `#` now, and the hint says so.
