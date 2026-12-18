@@ -63,6 +63,10 @@ moved on a plan. Built in three phases.
 - **Phase 2**: a read-only map (`@foodcost/ui/kitchen-map`) lights an item's storage places, from the inventory app's item page and the
   phone app's Stock screen; it is fetched on first use.
 
+- **Walk order** (the optional last part, John 18 December): `walkOrder` (`@foodcost/ui/walk-order`) reads the storage places of the kitchen plan
+  in four bands from the top, each walked the other way from the one before. The inventory stocktake offers "Count in walk order" while
+  two of the site's places are on the plan; the choice is not saved and the set-up order stays the default. Places not on the plan come last.
+
 ## Amendment: a draft of the room from photos (John, 18 December)
 John wants a rough plan drawn from photos of a room, for the kitchen and for the front of house. Plan doc: "Kitchen floor plan from photos" (option A).
 - **A draft, never a record.** `POST /floor/draft` takes 3 to 12 photos (each made small in the browser, at most 1.5 MB, JPEG, PNG or WebP by their first bytes) and

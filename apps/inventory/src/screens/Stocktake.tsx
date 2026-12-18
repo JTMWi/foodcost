@@ -15,6 +15,7 @@ import {
   useStockGroup,
 } from "@foodcost/ui";
 import { BarcodeInput } from "@foodcost/ui/scanner";
+import { inWalkOrder, type WalkMark } from "@foodcost/ui/walk-order";
 import { GroupChips } from "../GroupChips.tsx";
 import { api, ApiError, type Barcode, type StockItem, type StockView, type StocktakeView } from "../api.ts";
 import type { Company } from "../App.tsx";
@@ -52,6 +53,9 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
   const [scanning, setScanning] = useState(false);
   const { queue, problems, lastSent } = useOffline();
   const [sent, setSent] = useState<PendingCount[]>([]);
+  // The storage places on the site's kitchen plan, for counting in the order they are walked; nothing when there is no plan to read.
+  const [plan, setPlan] = useState<WalkMark[]>([]);
+  const [walk, setWalk] = useState(false);
 
   useEffect(() => {
     api<StocktakeView>(`/kitchen/stocktakes/${id}`).then(
@@ -82,6 +86,13 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
       () => {},
     );
   }, [company.id, siteId]);
+  useEffect(() => {
+    if (!siteId) return;
+    api<{ marks: (WalkMark & { kind: string })[] }>(`/kitchen/floor?siteId=${encodeURIComponent(siteId)}&room=kitchen`).then(
+      (p) => setPlan(p.marks.filter((m) => m.kind === "storage")),
+      () => setPlan([]),
+    );
+  }, [siteId]);
   // A sent count leaves the phone's queue, so fetch the stocktake again to keep showing it as counted.
   useEffect(() => {
     if (lastSent == null) return;
@@ -145,7 +156,10 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
     );
   }
 
-  const locations = stock.locations;
+  // Walk order is offered when at least two of this site's places are on its kitchen plan.
+  const onPlan = stock.locations.filter((l) => plan.some((m) => m.locationId === l.id));
+  const canWalk = onPlan.length >= 2;
+  const locations = walk && canWalk ? inWalkOrder(stock.locations, plan) : stock.locations;
   const here = loc && locations.some((l) => l.id === loc) ? loc : (locations[0]?.id ?? null);
   const itemsAt = (l: string) => stock.items.filter((i) => l in i.levels && inStockGroup(i.supply, group));
   const done = (l: string) => itemsAt(l).filter((i) => counted.has(key(i.id, l))).length;
@@ -193,6 +207,11 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
         <SyncBar />
         <GroupChips value={group} onChange={setGroup} both={stock.items.some((i) => i.supply) && stock.items.some((i) => !i.supply)} />
         {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
+        {canWalk ? (
+          <Button variant="secondary" onClick={() => setWalk((on) => !on)}>
+            {walk ? t("stocktake.setUpOrder") : t("stocktake.walkOrder")}
+          </Button>
+        ) : null}
         {locations.length > 1 ? (
           <FilterChips
             label={t("stocktake.location")}
