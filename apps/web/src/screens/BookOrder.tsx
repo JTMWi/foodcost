@@ -18,6 +18,11 @@ import en from "../locales/en/bookOrder.json";
 
 const t = textsOf("web", en);
 const clock = (ms: number) => new Date(ms).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
+/** The time, and the day before it when it is not today. */
+const moment = (ms: number) =>
+  new Date(ms).toDateString() === new Date().toDateString()
+    ? clock(ms)
+    : `${new Date(ms).toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short" })} ${clock(ms)}`;
 
 interface Site {
   id: string;
@@ -134,6 +139,7 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
     `book-parked-${siteId}-${reload}`,
   );
   const [wanted, setWanted] = useState("");
+  const [wantedDay, setWantedDay] = useState("");
   const [wantedError, setWantedError] = useState<string | null>(null);
   const [label, setLabel] = useState("");
   const [note, setNote] = useState("");
@@ -168,11 +174,19 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
     e.preventDefault();
     setMessage(null);
     setLabelError(label.trim() ? null : t("bookOrder.needLabel"));
-    // The wanted time is today's, on this phone's clock; a minute of slack for a clock a little ahead.
+    // The wanted time is on this phone's clock, today unless a day is chosen; a minute of slack for a clock a little ahead.
     let readyAt: number | null = null;
+    if (wantedDay && !wanted) {
+      setWantedError(t("bookOrder.needTime"));
+      return;
+    }
     if (wanted) {
       const [h, m] = wanted.split(":").map(Number);
       const at = new Date();
+      if (wantedDay) {
+        const [y, mo, d] = wantedDay.split("-").map(Number);
+        at.setFullYear(y ?? 0, (mo ?? 1) - 1, d ?? 1);
+      }
       at.setHours(h ?? 0, m ?? 0, 0, 0);
       readyAt = at.getTime();
       if (readyAt < Date.now() - 60_000) {
@@ -203,10 +217,11 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
       setMessage({
         tone: "info",
         text: readyAt
-          ? t("bookOrder.sentLater", { label: label.trim(), time: clock(readyAt) })
+          ? t("bookOrder.sentLater", { label: label.trim(), time: moment(readyAt) })
           : t("bookOrder.sent", { label: label.trim() }),
       });
       setWanted("");
+      setWantedDay("");
       setLabel("");
       setNote("");
       setLines([]);
@@ -236,6 +251,7 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
                 error={labelError}
                 required
               />
+              <TextField label={t("bookOrder.wantedDay")} type="date" value={wantedDay} onChange={setWantedDay} />
               <TextField
                 label={t("bookOrder.wanted")}
                 type="time"
@@ -326,7 +342,7 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
                     <Line
                       label={o.label}
                       sub={t("bookOrder.parkedLine", {
-                        time: clock(o.readyAt),
+                        time: moment(o.readyAt),
                         dishes: o.lines.map((l) => t("bookOrder.line", { qty: l.qty, name: l.name })).join(" · "),
                       })}
                       value=""

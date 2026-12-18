@@ -135,6 +135,7 @@ describe("pendingMigrations", () => {
         "0068-bank",
         "0069-vat-returns",
         "0070-parked-orders",
+        "0071-floor-plan",
       ],
       isNew: false,
       unknown: [],
@@ -445,6 +446,8 @@ for (const target of TARGETS) {
         "ledger_bank_lines",
         "ledger_cash_counts",
         "ledger_vat_returns",
+        "floor_zones",
+        "floor_tables",
         "company_roles",
         "device_pairings",
       ])

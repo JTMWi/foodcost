@@ -82,8 +82,10 @@ export function parkedUntil(
   return now < showsAt ? showsAt : null;
 }
 
-/** How far ahead an order can be parked: the business day that is running, never longer than a day. */
-export const PARK_AHEAD_MS = 24 * 3_600_000;
+/** How far ahead an order can be parked: any day within a year (a booking's pre-order may be made weeks before). */
+export const PARK_AHEAD_MS = 366 * 24 * 3_600_000;
+/** How far ahead a kitchen display lists parked orders ("Coming up"): the next day. Later ones wait on the phone's list. */
+export const DISPLAY_AHEAD_MS = 24 * 3_600_000;
 
 const LINES_MAX = 60;
 const text = (raw: unknown, max: number): string | null => {
@@ -107,7 +109,7 @@ function cleanReadyAt(raw: unknown, now: number): number | null {
   if (raw == null) return null;
   if (typeof raw !== "number" || !Number.isFinite(raw)) throw new InputError("Say when the order is wanted.", "readyAt");
   if (raw < now - 60_000) throw new InputError("That time has already passed.", "readyAt");
-  if (raw > now + PARK_AHEAD_MS) throw new InputError("An order can be parked for at most a day ahead.", "readyAt");
+  if (raw > now + PARK_AHEAD_MS) throw new InputError("An order can be parked for at most a year ahead.", "readyAt");
   return Math.round(raw);
 }
 
@@ -121,7 +123,7 @@ export async function bookOrder(
     lines: unknown;
     userId: string | null;
     now?: number;
-    /** When the order is wanted (epoch ms), to park it until a little before: not in the past, at most a day ahead. Left out = for now. */
+    /** When the order is wanted (epoch ms), to park it until a little before: not in the past, at most a year ahead. Left out = for now. */
     readyAt?: unknown;
     /** A till's own id for the order (and `id` on each line): sending it again books nothing twice. */
     id?: string;
@@ -219,13 +221,19 @@ async function tickets(
   stations: readonly string[],
   which: "open" | { id: string },
   now = Date.now(),
+  /** Leaves out parked orders wanted after this moment (a display lists only the next day). */
+  readyBefore?: number,
 ): Promise<Ticket[]> {
   let q = scope
     .selectFrom("kitchen_orders")
     .select(["id", "label", "note", "created_at", "ready_at", "released_at"])
     .where("site_id", "=", siteId);
   q = which === "open" ? q.where("closed_at", "is", null) : q.where("id", "=", which.id);
-  const orders = await q.orderBy("created_at").limit(200).execute();
+  if (readyBefore != null) q = q.where((eb) => eb.or([eb("ready_at", "is", null), eb("ready_at", "<=", readyBefore)]));
+  const orders = await q
+    .orderBy("created_at")
+    .limit(which === "open" && readyBefore == null ? 500 : 200)
+    .execute();
   if (!orders.length) return [];
   const lines = await scope
     .selectFrom("kitchen_order_lines")
@@ -305,7 +313,8 @@ export async function openOrders(
   scope: CompanyScope,
   opts: { siteId: string; stations?: readonly string[]; now?: number },
 ): Promise<Ticket[]> {
-  return (await tickets(scope, opts.siteId, opts.stations ?? [], "open", opts.now)).filter(
+  const now = opts.now ?? Date.now();
+  return (await tickets(scope, opts.siteId, opts.stations ?? [], "open", now, now + DISPLAY_AHEAD_MS)).filter(
     (t) => !t.parked && t.lines.some((l) => l.own && toMake(l)),
   );
 }
@@ -315,7 +324,8 @@ export async function upcomingOrders(
   scope: CompanyScope,
   opts: { siteId: string; stations?: readonly string[]; now?: number },
 ): Promise<Ticket[]> {
-  return (await tickets(scope, opts.siteId, opts.stations ?? [], "open", opts.now))
+  const now = opts.now ?? Date.now();
+  return (await tickets(scope, opts.siteId, opts.stations ?? [], "open", now, now + DISPLAY_AHEAD_MS))
     .filter((t) => t.parked && t.lines.some((l) => l.own && toMake(l)))
     .sort((a, b) => a.readyAt! - b.readyAt! || a.at - b.at);
 }

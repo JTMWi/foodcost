@@ -105,7 +105,7 @@ setting, not from a number typed at the hub. `GET /site` answers `establishmentN
 site has none or what is typed is not ten digits. One place to type it, so the hub and the Sites screen cannot disagree.
 
 Amendment (17 Dec, contract 0.5.0): rounds for later. `order.sent` may carry `readyAt`, the time the guests want the round
-(epoch ms, at most a day ahead). The kitchen parks it: kitchen displays list it as "Coming up" and show it as a normal order
+(epoch ms, at most a year ahead; a display lists the next day only). The kitchen parks it: kitchen displays list it as "Coming up" and show it as a normal order
 the longest minutes to plate of its dishes before that time; a cook can start it earlier. The new event `order.released` is a
 server starting a parked round on the till; the kitchen's own release by a cook is seen by the till in `GET /kitchen`, where an
 order that still waits carries `parkedUntil` (optional). A `readyAt` that has already passed (the till was offline) is made now,

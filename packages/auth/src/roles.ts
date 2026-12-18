@@ -24,6 +24,8 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
  * its own permission, so entering shows a manager only what they may use.
  * `books` (ADR 0035): `read` sees the accounts, journals and entries, `write` makes and posts entries, `close` closes a financial year.
  * Owners and admins have all three; a business gives them to a bookkeeper or an outside accountant through a role of its own.
+ * `floor` (ADR 0036): `read` sees the floor plan and, later, the bookings; `write` draws the plan and takes bookings. Owners, admins and
+ * managers have both; front of house and kitchen staff read.
  * `roles` (read, write) is who sees and edits the roles themselves: owners write, admins read.
  * Shift planning (ADR 0017) adds three: `roster` (read everyone's shifts, plan them, publish, and override a
  * block with a reason), `task` (see and set tasks) and `clock` (clock in and out; correct someone's times).
@@ -52,6 +54,7 @@ export const statements = {
   order: ["read", "sendback", "book"],
   labour: ["read"],
   books: ["read", "write", "close"],
+  floor: ["read", "write"],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -76,6 +79,7 @@ const adminRights = {
   order: ["read", "sendback", "book"],
   labour: ["read"],
   books: ["read", "write", "close"],
+  floor: ["read", "write"],
 } as const;
 
 const kitchenStaff = {
@@ -84,6 +88,7 @@ const kitchenStaff = {
   stock: ["read", "count"],
   clock: ["use"],
   order: ["read", "sendback", "book"],
+  floor: ["read"],
 } as const;
 
 export const roles = {
@@ -117,6 +122,7 @@ export const roles = {
     allergen: ["confirm"],
     backoffice: ["enter"],
     order: ["read", "sendback", "book"],
+    floor: ["read", "write"],
   }),
   // Front of house (John, 2026-12-13): serves guests. Sees the menu, recipes (for allergens), stock and today's orders, marks a dish sent
   // back, clocks in. No prices, costs or stock counts.
@@ -126,6 +132,7 @@ export const roles = {
     stock: ["read"],
     clock: ["use"],
     order: ["read", "sendback", "book"],
+    floor: ["read"],
   }),
   cook: ac.newRole(kitchenStaff),
   kitchen_help: ac.newRole(kitchenStaff),
@@ -143,6 +150,7 @@ export const roles = {
     settings: ["read"],
     roster: ["read"],
     task: ["read"],
+    floor: ["read"],
   }),
 };
 

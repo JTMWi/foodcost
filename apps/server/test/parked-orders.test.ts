@@ -65,11 +65,21 @@ beforeAll(async () => {
 afterAll(async () => both.db.close());
 
 describe("a parked order", () => {
-  it("is refused when its time has passed or is more than a day away, and a plain order is not parked", async () => {
+  it("is refused when its time has passed or is more than a year away, and a plain order is not parked", async () => {
     expect((await book("Past", Date.now() - HOUR)).status).toBe(400);
-    expect((await book("Far", Date.now() + 25 * HOUR)).status).toBe(400);
+    expect((await book("Far", Date.now() + 400 * 24 * HOUR)).status).toBe(400);
     const now = await json(await book("Now"));
     expect((await lists(ids.tv!)).open).toContain(now.id);
+  });
+
+  it("can be booked for any day: the phone lists it, a display shows only the next day", async () => {
+    const week = await json(await book("Next week", Date.now() + 7 * 24 * HOUR));
+    const l = await lists(ids.tv!);
+    expect(l.upcoming).not.toContain(week.id);
+    expect(l.open).not.toContain(week.id);
+    const parked = await json(await both.call(`/orders/parked?siteId=${ids.site}`, both.owner));
+    expect(parked.orders.map((o: { id: string }) => o.id)).toContain(week.id);
+    expect((await both.call(`/orders/${week.id}?siteId=${ids.site}`, both.owner, "DELETE")).status).toBe(200);
   });
 
   it("waits for its time: upcoming on a display, not new, and it can't be accepted or done", async () => {

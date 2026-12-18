@@ -7,6 +7,14 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - **Back office, Texts:** every text of every app in one list, in English beside Dutch or French, with filters for missing and changed texts and a search. A change shows in the apps for everyone in the business the next time they open. "Download as JSON" or CSV exports the changes, and `scripts/apply-texts.mjs` writes them into the locale files.
 
+## Next: floor plan
+
+- **Floor plan (back office, Floor plan):** zones (a terrace, a bar, the main room) and tables with their seats, per site, drawn on a plan. Drag a table to move it, or select it and use the arrow keys (10 at a time, 50 with Shift); a form changes the name, seats, smallest party, zone, shape, size and whether the table may be joined to others. It is the foundation under reservations, which come next, and under table service on the till later. A new switch under Apps ("Floor plan and reservations", on until you switch it off) hides it and closes its routes; what was written stays. New rights `floor read` (front of house, kitchen staff, viewers, managers, owners, admins) and `floor write` (owners, admins, managers), and a small preset "edit_floor_plan". Zones and tables are in every backup file and come back by site and name.
+
+## Next: parked orders for any day
+
+- **Parked orders:** an order can be saved for any day within a year, not only the next 24 hours. The phone form has a "Wanted on" date next to the time, and the saved list says the day when it is not today. Kitchen and prep displays list only parked orders wanted within the next day, so a booking for next week does not crowd "Coming up".
+
 ## Next: Dutch review, and words for quantity, stock and site
 
 - **Quantity and amount (all languages):** a text about a quantity says "quantity" ("hoeveelheid", "quantité"); "amount" is only for money. 20 screen texts and 7 server sentences changed, and the CSV of the stock waste and stock numbers reports has a "Quantity" column where it said "Amount".

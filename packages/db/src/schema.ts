@@ -113,6 +113,38 @@ export interface StationsTable {
   archived_at: number | null;
 }
 
+/** A part of a site's floor: a terrace, a bar, the main room (ADR 0036). */
+export interface FloorZonesTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  name: string;
+  sort_order: Generated<number>;
+  archived_at: number | null;
+}
+
+/**
+ * A table of the floor plan with its seats (ADR 0036). `x`, `y`, `w`, `h` are its place and size as thousandths of the room
+ * (0 to 1000), never pixels. `min_party` is the smallest party worth giving it; `combinable` 0 keeps it from being joined to others.
+ */
+export interface FloorTablesTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  zone_id: string | null;
+  name: string;
+  seats: number;
+  min_party: number | null;
+  shape: Generated<"round" | "square" | "rect">;
+  x: Generated<number>;
+  y: Generated<number>;
+  w: Generated<number>;
+  h: Generated<number>;
+  combinable: Generated<number>;
+  sort_order: Generated<number>;
+  archived_at: number | null;
+}
+
 /**
  * Append-only log of things that happened (orders, stock movements, ...).
  * Rows are never updated or deleted; triggers refuse it in both databases.
@@ -1541,6 +1573,8 @@ export interface Database {
   food_lookups: FoodLookupsTable;
   sites: SitesTable;
   stations: StationsTable;
+  floor_zones: FloorZonesTable;
+  floor_tables: FloorTablesTable;
   events: EventsTable;
   staff: StaffTable;
   employment_contracts: EmploymentContractsTable;

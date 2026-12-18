@@ -18,6 +18,8 @@
   "apps.tasksHint": "Standard tasks with steps, given to people and shifts, with a Tasks tab in the shift planning app.",
   "apps.dimona": "Dimona list (part of shift planning)",
   "apps.dimonaHint": "What to declare to the RSZ for the roster, and what you marked as filed. Turning it off hides the list, its reminders and its check; what was marked stays.",
+  "apps.floor": "Floor plan and reservations",
+  "apps.floorHint": "Zones and tables with their seats for each site, drawn on a plan; bookings will be checked against them. On until you switch it off. Turning it off hides them and closes their routes; what was written stays.",
   "apps.accounting": "Accounting (the books)",
   "apps.accountingHint": "Double-entry books with a chart of accounts, journals and financial years, in the back office under Books. Off until you switch it on. Turning it off hides the books and closes their routes; what was written stays.",
   "apps.screens": "Store screens",
