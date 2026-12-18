@@ -74,7 +74,14 @@ export function Furniture({
         ))}
       </div>
       {canWrite && selected ? (
-        <ItemForm key={`${selected.id}-${selected.w}-${selected.rotation}`} item={selected} change={change} removing={removing} setRemoving={setRemoving} pick={pick} />
+        <ItemForm
+          key={`${selected.id}-${selected.w}-${selected.rotation}`}
+          item={selected}
+          change={change}
+          removing={removing}
+          setRemoving={setRemoving}
+          pick={pick}
+        />
       ) : null}
       {canWrite ? (
         <>
@@ -122,7 +129,13 @@ function ItemForm({
     try {
       await api(`/kitchen/floor/items/${item.id}`, {
         method: "PATCH",
-        body: { w, h, rotation: ((Math.round(Number(turn) || 0) % 360) + 360) % 360, x: clamp(item.x, 0, 1000 - w), y: clamp(item.y, 0, 1000 - h) },
+        body: {
+          w,
+          h,
+          rotation: ((Math.round(Number(turn) || 0) % 360) + 360) % 360,
+          x: clamp(item.x, 0, 1000 - w),
+          y: clamp(item.y, 0, 1000 - h),
+        },
       });
       await change(async () => t("floor.itemSaved", { name: itemName(item.kind) }));
     } catch (err) {
@@ -138,8 +151,22 @@ function ItemForm({
         </Notice>
       ) : null}
       <p className="fc-line__sub">{t("floor.itemHint")}</p>
-      <TextField label={t("floor.itemSize")} type="number" inputMode="numeric" value={size} onChange={setSize} hint={t("floor.itemSizeHint")} />
-      <TextField label={t("floor.itemTurn")} type="number" inputMode="numeric" value={turn} onChange={setTurn} hint={t("floor.itemTurnHint")} />
+      <TextField
+        label={t("floor.itemSize")}
+        type="number"
+        inputMode="numeric"
+        value={size}
+        onChange={setSize}
+        hint={t("floor.itemSizeHint")}
+      />
+      <TextField
+        label={t("floor.itemTurn")}
+        type="number"
+        inputMode="numeric"
+        value={turn}
+        onChange={setTurn}
+        hint={t("floor.itemTurnHint")}
+      />
       <Actions>
         <Button type="submit">{t("floor.saveItem")}</Button>
       </Actions>

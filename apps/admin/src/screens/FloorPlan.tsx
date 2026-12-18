@@ -28,9 +28,17 @@ interface Site {
   name: string;
 }
 
+/** Anything on the plan that has a box and can be moved. */
+interface Box {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 /** What is being reshaped: a table's corners or a wall's points. */
 interface Shaping {
-  kind: "tables" | "walls";
+  kind: "tables" | "walls" | "zones";
   id: string;
 }
 
@@ -82,6 +90,8 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
   const [failed, setFailed] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [wallId, setWallId] = useState<string | null>(null);
+  const [itemId, setItemId] = useState<string | null>(null);
+  const [zoneId, setZoneId] = useState<string | null>(null);
   const [anchor, setAnchor] = useState<number | null>(null);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
   /** A corner or wall point being dragged: whose it is, which one and where it is now. */
@@ -103,21 +113,29 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
       setFailed(said(e));
     }
   }
-  const move = (table: FloorTable, x: number, y: number) =>
+  const move = (table: Box, x: number, y: number) =>
     change(async () => {
       await api(`/kitchen/floor/tables/${table.id}`, { method: "PATCH", body: { x, y } });
-      return t("floor.moved", { name: table.name });
+      return t("floor.moved", { name: (table as FloorTable).name });
+    });
+  const moveItem = (item: Box, x: number, y: number) =>
+    change(async () => {
+      await api(`/kitchen/floor/items/${item.id}`, { method: "PATCH", body: { x, y } });
+      return t("floor.itemMoved", { name: itemName((item as Item).kind) });
     });
 
-  const pick = (id: string | null, wall: string | null = null) => {
-    setSelected(id);
-    setWallId(wall);
+  /** Selects one thing on the plan (a table, a wall, a piece of furniture or a zone) and nothing else. */
+  const pick = (sel: { table?: string; wall?: string; item?: string; zone?: string }) => {
+    setSelected(sel.table ?? null);
+    setWallId(sel.wall ?? null);
+    setItemId(sel.item ?? null);
+    setZoneId(sel.zone ?? null);
     setAnchor(null);
   };
   /** Sends new points for a table or a wall. */
   const reshape = (what: Shaping, points: Point[] | null, said: string) =>
     change(async () => {
-      await api(`/kitchen/floor/${what.kind === "tables" ? "tables" : "walls"}/${what.id}`, { method: "PATCH", body: { points } });
+      await api(`/kitchen/floor/${what.kind}/${what.id}`, { method: "PATCH", body: what.kind === "zones" ? { area: points } : { points } });
       return said;
     });
   function anchorDown(e: PointerEvent<HTMLButtonElement>, id: string, index: number, at: Point) {
@@ -174,13 +192,13 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
       );
   }
 
-  function down(e: PointerEvent<HTMLButtonElement>, table: FloorTable) {
-    pick(table.id);
+  function down(e: PointerEvent<HTMLButtonElement>, table: Box, select: () => void) {
+    select();
     if (!canWrite) return;
     grab.current = { px: e.clientX, py: e.clientY, x: table.x, y: table.y, moved: false };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   }
-  function dragging(e: PointerEvent<HTMLButtonElement>, table: FloorTable) {
+  function dragging(e: PointerEvent<HTMLButtonElement>, table: Box) {
     const g = grab.current;
     const box = room.current?.getBoundingClientRect();
     if (!g || !box || box.width === 0 || box.height === 0) return;
@@ -192,14 +210,14 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
       y: clamp(Math.round(g.y + ((e.clientY - g.py) / box.height) * 1000), 0, 1000 - table.h),
     });
   }
-  function up(table: FloorTable) {
+  function up(table: Box, mover: (b: Box, x: number, y: number) => Promise<void>) {
     const g = grab.current;
     grab.current = null;
     const at = drag;
     setDrag(null);
-    if (g?.moved && at && at.id === table.id && (at.x !== table.x || at.y !== table.y)) void move(table, at.x, at.y);
+    if (g?.moved && at && at.id === table.id && (at.x !== table.x || at.y !== table.y)) void mover(table, at.x, at.y);
   }
-  function keys(e: KeyboardEvent<HTMLButtonElement>, table: FloorTable) {
+  function keys(e: KeyboardEvent<HTMLButtonElement>, table: Box, mover: (b: Box, x: number, y: number) => Promise<void>) {
     if (!canWrite) return;
     const step = e.shiftKey ? 50 : 10;
     const by: Record<string, [number, number]> = {
@@ -213,7 +231,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
     e.preventDefault();
     const x = clamp(table.x + d[0], 0, 1000 - table.w);
     const y = clamp(table.y + d[1], 0, 1000 - table.h);
-    if (x !== table.x || y !== table.y) void move(table, x, y);
+    if (x !== table.x || y !== table.y) void mover(table, x, y);
   }
 
   return (
@@ -223,6 +241,8 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
         const zoneName = (id: string | null) => plan.zones.find((z) => z.id === id)?.name ?? "";
         const table = plan.tables.find((x) => x.id === selected) ?? null;
         const wall = plan.walls.find((x) => x.id === wallId) ?? null;
+        const item = plan.items.find((x) => x.id === itemId) ?? null;
+        const zone = plan.zones.find((x) => x.id === zoneId) ?? null;
         /** The points of what is being reshaped, with the one being dragged where it is now. */
         const live = (id: string, pts: Point[]): Point[] =>
           pull?.id === id ? pts.map((p, i) => (i === pull.index ? [pull.x, pull.y] : p)) : pts;
@@ -231,7 +251,9 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
             ? { what: { kind: "tables", id: table.id }, points: table.points, label: (n) => t("floor.corner", { n, name: table.name }) }
             : wall && canWrite
               ? { what: { kind: "walls", id: wall.id }, points: wall.points, label: (n) => t("floor.wallPoint", { n }) }
-              : null;
+              : zone?.area && canWrite
+                ? { what: { kind: "zones", id: zone.id }, points: zone.area, label: (n) => t("floor.zoneCorner", { n, name: zone.name }) }
+                : null;
         return (
           <>
             {message ? <Notice tone="info">{message}</Notice> : null}
@@ -244,13 +266,22 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
             {plan.tables.length === 0 ? <p>{t("floor.empty")}</p> : null}
             <div ref={room} className="bo-floor" role="group" aria-label={t("floor.plan", { site: site.name })}>
               <svg className="bo-floor__svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+                {plan.zones.map((z) =>
+                  z.area ? (
+                    <polygon
+                      key={z.id}
+                      className={`bo-floor__zone${zoneId === z.id ? " bo-floor__zone--selected" : ""}`}
+                      points={asPoints(live(z.id, z.area))}
+                    />
+                  ) : null,
+                )}
                 {plan.walls.map((w) => (
                   <polyline
                     key={w.id}
                     className={`bo-floor__wall${wallId === w.id ? " bo-floor__wall--selected" : ""}`}
                     points={asPoints(live(w.id, w.points))}
                     strokeWidth={w.thickness}
-                    onClick={() => pick(null, w.id)}
+                    onClick={() => pick({ wall: w.id })}
                   />
                 ))}
                 {plan.tables.map((x) => {
@@ -265,6 +296,34 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                   );
                 })}
               </svg>
+              {plan.items.map((x) => {
+                const at = drag?.id === x.id ? drag : x;
+                return (
+                  <button
+                    key={x.id}
+                    type="button"
+                    className={`bo-floor__item bo-floor__item--${x.kind}`}
+                    aria-pressed={itemId === x.id}
+                    aria-label={itemName(x.kind)}
+                    style={{
+                      left: `${at.x / 10}%`,
+                      top: `${at.y / 10}%`,
+                      width: `${x.w / 10}%`,
+                      height: `${x.h / 10}%`,
+                      transform: `rotate(${x.rotation}deg)`,
+                    }}
+                    onClick={() => pick({ item: x.id })}
+                    onPointerDown={(e) => down(e, x, () => pick({ item: x.id }))}
+                    onPointerMove={(e) => dragging(e, x)}
+                    onPointerUp={() => up(x, moveItem)}
+                    onPointerCancel={() => {
+                      grab.current = null;
+                      setDrag(null);
+                    }}
+                    onKeyDown={(e) => keys(e, x, moveItem)}
+                  />
+                );
+              })}
               {plan.tables.map((x) => {
                 const at = drag?.id === x.id ? drag : x;
                 return (
@@ -279,15 +338,15 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                         : t("floor.tableLabel", { name: x.name, seats: x.seats })
                     }
                     style={{ left: `${at.x / 10}%`, top: `${at.y / 10}%`, width: `${x.w / 10}%`, height: `${x.h / 10}%` }}
-                    onClick={() => pick(x.id)}
-                    onPointerDown={(e) => down(e, x)}
+                    onClick={() => pick({ table: x.id })}
+                    onPointerDown={(e) => down(e, x, () => pick({ table: x.id }))}
                     onPointerMove={(e) => dragging(e, x)}
-                    onPointerUp={() => up(x)}
+                    onPointerUp={() => up(x, move)}
                     onPointerCancel={() => {
                       grab.current = null;
                       setDrag(null);
                     }}
-                    onKeyDown={(e) => keys(e, x)}
+                    onKeyDown={(e) => keys(e, x, move)}
                   >
                     <span className="bo-floor__name">{x.name}</span>
                     <span className="bo-floor__seats">{x.seats}</span>
@@ -324,11 +383,19 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                 table={table}
                 zones={plan.zones}
                 change={change}
-                close={() => pick(null)}
+                close={() => pick({})}
                 points={{ at: anchor, reshape: (pts, said) => reshape({ kind: "tables", id: table.id }, pts, said), pick: setAnchor }}
               />
             ) : null}
             {canWrite ? <NewTable siteId={site.id} zones={plan.zones} change={change} /> : null}
+            <Furniture
+              siteId={site.id}
+              items={plan.items}
+              selected={item}
+              canWrite={canWrite}
+              change={change}
+              pick={(id) => pick(id ? { item: id } : {})}
+            />
             <Walls
               siteId={site.id}
               walls={plan.walls}
@@ -336,11 +403,29 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
               selected={wall}
               anchor={anchor}
               change={change}
-              pick={(id) => pick(null, id)}
+              pick={(id) => pick(id ? { wall: id } : {})}
               pickAnchor={setAnchor}
               reshape={(pts, said) => (wall ? reshape({ kind: "walls", id: wall.id }, pts, said) : Promise.resolve())}
             />
-            <Zones siteId={site.id} zones={plan.zones} canWrite={canWrite} change={change} />
+            <Zones
+              siteId={site.id}
+              zones={plan.zones}
+              canWrite={canWrite}
+              change={change}
+              editing={zone?.id ?? null}
+              edit={(id) => pick(id ? { zone: id } : {})}
+            />
+            {zone && canWrite ? (
+              <ZoneEditor
+                key={`${zone.id}-${reload}`}
+                zone={zone}
+                tables={plan.tables}
+                anchor={anchor}
+                change={change}
+                reshape={(pts, said) => reshape({ kind: "zones", id: zone.id }, pts, said)}
+                close={() => pick({})}
+              />
+            ) : null}
           </>
         );
       }}
@@ -762,7 +847,21 @@ function NewTable({ siteId, zones, change }: { siteId: string; zones: Zone[]; ch
   );
 }
 
-function Zones({ siteId, zones, canWrite, change }: { siteId: string; zones: Zone[]; canWrite: boolean; change: Change }) {
+function Zones({
+  siteId,
+  zones,
+  canWrite,
+  change,
+  editing,
+  edit,
+}: {
+  siteId: string;
+  zones: Zone[];
+  canWrite: boolean;
+  change: Change;
+  editing: string | null;
+  edit: (id: string | null) => void;
+}) {
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
@@ -833,6 +932,13 @@ function Zones({ siteId, zones, canWrite, change }: { siteId: string; zones: Zon
                 label={t("floor.renameZoneNamed", { name: z.name })}
               >
                 {t("floor.renameZone")}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => edit(editing === z.id ? null : z.id)}
+                label={t("floor.editZoneNamed", { name: z.name })}
+              >
+                {editing === z.id ? t("floor.close") : t("floor.editZone")}
               </Button>
               <Button variant="secondary" onClick={() => setRemoving(z.id)} label={t("floor.removeZoneNamed", { name: z.name })}>
                 {t("floor.removeZone")}

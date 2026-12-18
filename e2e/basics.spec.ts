@@ -852,6 +852,26 @@ test.describe("floor plan", () => {
     await expect(owner.getByText("A wall is added.")).toBeVisible();
     expect((await shaped()).walls).toHaveLength(1);
 
+    // Furniture: add a bench, then give the zone an outline and put table T1 in it.
+    await owner.getByLabel("Add furniture").selectOption("bench");
+    await owner.getByRole("button", { name: "Add it to the plan" }).click();
+    await expect(owner.getByText("A Bench is added at the bottom of the plan.")).toBeVisible();
+    await expect(owner.getByRole("button", { name: "Bench", exact: true })).toBeVisible();
+    await owner.getByRole("button", { name: "Outline and tables of Terrace" }).click();
+    await owner.getByRole("button", { name: "Draw an outline" }).click();
+    await expect(owner.getByText("The outline shows on the plan.")).toBeVisible();
+    await owner.getByRole("checkbox", { name: "T1" }).check();
+    await owner.getByRole("button", { name: "Save the tables" }).click();
+    await expect(owner.getByText("The tables of Terrace are saved.")).toBeVisible();
+    const done = (await (await owner.request.get("/api/kitchen/floor")).json()) as {
+      zones: { name: string; area: unknown[] | null }[];
+      tables: { name: string; zoneId: string | null }[];
+      items: { kind: string }[];
+    };
+    expect(done.items.map((i) => i.kind)).toEqual(["bench"]);
+    expect(done.zones.find((z) => z.name === "Terrace")!.area).toHaveLength(4);
+    expect(done.tables.find((x) => x.name === "T1")!.zoneId).not.toBeNull();
+
     await owner.screenshot({
       path: process.env.FOODCOST_E2E_SHOTS ? `${process.env.FOODCOST_E2E_SHOTS}/floor-plan-phone.png` : "test-results/floor-plan-phone.png",
       fullPage: true,

@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: floor plan furniture and zone outlines
+
+- **Furniture (back office, Floor plan):** benches, bars, counters, sofas, plants, doors, stairs and cupboards from a fixed list. A piece is dragged or moved with the arrow keys, resized in percent of its normal size (the proportions stay, it is never reshaped) and turned in degrees. Furniture only shows on the plan and is never bookable.
+- **Zone outlines and picking tables:** a zone can have an outline with corners you drag, add and remove; it shades the zone on the plan. Which tables belong to a zone is set by ticking them in a list ("Outline and tables"), and "Tick the tables inside the outline" ticks those whose middle lies inside it. A zone with no outline works as before. New migration 0073 (`floor_zones.area`, table `floor_items`); both are in every backup file.
+
 ## Next: floor plan shapes
 
 - **Reshape tables and draw walls (back office, Floor plan):** a square or rectangular table can be reshaped by its corners: "Reshape by its corners" shows a handle on each corner to drag (or select and use the arrow keys), "Add a corner" puts a new one halfway after the selected one, and "Back to a plain shape" undoes it. A round table is resized by width and height, so it can become an oval (the three size names are gone). Moving or resizing a reshaped table takes its corners along. Walls and divisions are lines through two or more points with a thickness; they only show on the plan and are never bookable. New migration 0072 (`floor_tables.points`, table `floor_walls`); walls and corners are in every backup file.
