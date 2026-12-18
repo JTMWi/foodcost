@@ -25,6 +25,8 @@ import {
   type MarkInput,
   type TableInput,
   type WallInput,
+  roomOf,
+  ROOM_KINDS,
 } from "@foodcost/floor";
 import { photoReaderConfig, photoType, readRoomPhotos, PHOTOS_MAX, PHOTOS_MIN, PHOTO_BYTES_MAX, type RoomPhoto } from "@foodcost/importer";
 import { InputError, type Sealer } from "@foodcost/db";
@@ -165,11 +167,15 @@ export function floorRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null = null
     await log(c, "floor.photo_draft", { photos: photos.length });
     let text: string;
     try {
-      text = await readRoomPhotos(cfg, photos);
+      const room = roomOf(input.room);
+      text = await readRoomPhotos(cfg, photos, {
+        kinds: ROOM_KINDS[room].filter((k) => k !== "door" && k !== "window"),
+        tables: room === "dining",
+      });
     } catch (e) {
       return c.json({ error: String((e as Error)?.message ?? e).slice(0, 400), field: "photos" }, 502);
     }
-    const reading = readingFrom(text);
+    const reading = readingFrom(text, input.room);
     return c.json({ reading, draft: fitDraft(reading) });
   });
   // The same draft again at the length the person measured: no photos, no key, nothing saved.
@@ -180,7 +186,14 @@ export function floorRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null = null
   });
   app.post("/floor/draft/keep", async (c) => {
     if (!allowed(c, "floor", "write")) return refuse(c);
-    const input = await body<{ siteId?: unknown; room?: unknown; reading?: unknown; anchor?: unknown; replace?: unknown }>(c);
+    const input = await body<{
+      siteId?: unknown;
+      room?: unknown;
+      reading?: unknown;
+      anchor?: unknown;
+      replace?: unknown;
+      things?: unknown;
+    }>(c);
     return c.json(await run(c, (s) => keepDraft(s, changeContext(c), input)), 201);
   });
 }
