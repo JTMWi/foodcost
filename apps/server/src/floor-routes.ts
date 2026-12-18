@@ -1,0 +1,52 @@
+import type { Hono } from "hono";
+import { addTable, addZone, listPlan, removeTable, removeZone, renameZone, updateTable, type TableInput } from "@foodcost/floor";
+import { type Env, type Kit } from "./route-kit.ts";
+
+/**
+ * The floor plan (ADR 0036): the zones and tables of a site, with their seats and their place on the plan. Whoever may read the plan
+ * sees it (front of house, cooks); drawing and changing it needs `floor write`. No prices, no people.
+ */
+export function floorRoutes(app: Hono<Env>, k: Kit) {
+  const { allowed, refuse, changeContext, run, body } = k;
+  app.get("/floor", async (c) => {
+    if (!allowed(c, "floor", "read")) return refuse(c);
+    const siteId = c.req.query("siteId") || null;
+    return c.json(await run(c, (s) => listPlan(s, siteId)));
+  });
+  app.post("/floor/zones", async (c) => {
+    if (!allowed(c, "floor", "write")) return refuse(c);
+    const input = await body<{ siteId?: unknown; name?: unknown }>(c);
+    const id = await run(c, (s) => addZone(s, changeContext(c), { siteId: input.siteId, name: input.name }));
+    return c.json({ id }, 201);
+  });
+  app.patch("/floor/zones/:id", async (c) => {
+    if (!allowed(c, "floor", "write")) return refuse(c);
+    const input = await body<{ name?: unknown }>(c);
+    if (!(await run(c, (s) => renameZone(s, changeContext(c), c.req.param("id"), { name: input.name }))))
+      return c.json({ error: "That zone is gone." }, 404);
+    return c.json({ ok: true });
+  });
+  app.delete("/floor/zones/:id", async (c) => {
+    if (!allowed(c, "floor", "write")) return refuse(c);
+    if (!(await run(c, (s) => removeZone(s, changeContext(c), c.req.param("id"))))) return c.json({ error: "That zone is gone." }, 404);
+    return c.json({ ok: true });
+  });
+  app.post("/floor/tables", async (c) => {
+    if (!allowed(c, "floor", "write")) return refuse(c);
+    const input = await body<TableInput>(c);
+    const id = await run(c, (s) => addTable(s, changeContext(c), input));
+    return c.json({ id }, 201);
+  });
+  app.patch("/floor/tables/:id", async (c) => {
+    if (!allowed(c, "floor", "write")) return refuse(c);
+    const input = await body<TableInput>(c);
+    if (!(await run(c, (s) => updateTable(s, changeContext(c), c.req.param("id"), input))))
+      return c.json({ error: "That table is gone." }, 404);
+    return c.json({ ok: true });
+  });
+  app.delete("/floor/tables/:id", async (c) => {
+    if (!allowed(c, "floor", "write")) return refuse(c);
+    if (!(await run(c, (s) => removeTable(s, changeContext(c), c.req.param("id"))))) return c.json({ error: "That table is gone." }, 404);
+    return c.json({ ok: true });
+  });
+}

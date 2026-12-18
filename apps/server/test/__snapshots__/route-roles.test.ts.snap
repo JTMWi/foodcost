@@ -12,6 +12,8 @@ DELETE /backups/locations/:id/files/:name: owner admin
 DELETE /barcodes/:id: owner admin manager
 DELETE /books/entries/:id: owner admin
 DELETE /clock/pins/:staffId: owner admin manager
+DELETE /floor/tables/:id: owner admin manager
+DELETE /floor/zones/:id: owner admin manager
 DELETE /home-layout: owner admin manager front_of_house cook kitchen_help chef viewer
 DELETE /import/learned: owner admin manager
 DELETE /ingredients/:id: owner admin manager
@@ -103,6 +105,7 @@ GET /clock/rules: owner admin manager
 GET /clock/settings: owner admin manager chef viewer
 GET /confirm-password: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /dimona: owner admin manager
+GET /floor: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /groups: owner admin manager viewer
 GET /history: owner admin manager viewer
 GET /history/saves: owner admin manager viewer
@@ -240,6 +243,8 @@ GET /timesheets/:staffId: owner admin manager
 GET /vendor-papers/:id/file: owner admin manager viewer
 GET /vendors: owner admin manager viewer
 GET /vendors/:id/papers: owner admin manager viewer
+PATCH /floor/tables/:id: owner admin manager
+PATCH /floor/zones/:id: owner admin manager
 PATCH /ingredients/:id: owner admin manager
 PATCH /positions/:id: owner admin
 PATCH /screens/:id: owner admin manager
@@ -296,6 +301,8 @@ POST /clock/rules/:siteId/new-tag: owner admin manager
 POST /confirm-password: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /dimona/filed: owner admin manager
 POST /dimona/unfiled: owner admin manager
+POST /floor/tables: owner admin manager
+POST /floor/zones: owner admin manager
 POST /groups: owner admin manager
 POST /history/:batchId/undo: owner admin manager
 POST /images: owner admin manager front_of_house cook kitchen_help chef viewer

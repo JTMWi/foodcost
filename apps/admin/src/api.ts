@@ -143,4 +143,6 @@ export interface Apps {
   till?: boolean;
   /** Accounting: the books. Off until a business chooses it, so only `true` means on. */
   accounting?: boolean;
+  /** The floor plan and reservations. Not said = on. */
+  floor?: boolean;
 }

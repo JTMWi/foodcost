@@ -32,7 +32,8 @@ const BUDGETS = [
   // 96 kB on 2026-12-14: it stood at 95.0 and one more link in the hub (supplier price changes, two short texts) tipped it over.
   // 97 kB on 2026-12-16: it stood at 96.1 and the same shared language code tipped it over.
   // 98 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file (the texts themselves are fetched on first use).
-  { app: "apps/admin", kB: 98 },
+  // 99 kB on 2026-12-18: it stood at 98.0 and the Floor plan entry of the hub, its switch under Apps and the words of the new rights (about 0.4 kB) tipped it over; the screen itself is fetched on first use.
+  { app: "apps/admin", kB: 99 },
   // The screens app (ADR 0029): a TV loads this and nothing else; React and the shared words are most of it.
   // 93 kB on 2026-12-14: it was at 92.0 and three shared words (Dine in, Takeaway, Delivery) for the price columns tipped it over; the menu views themselves are fetched on first use.
   // 94 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file (the texts themselves are fetched on first use).

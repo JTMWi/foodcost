@@ -364,3 +364,57 @@ body {
     border: 0;
   }
 }
+
+/* The floor plan (ADR 0036): the room is a square; each table stands where its fractions say, drawn by the screen as left, top, width and height in percent. */
+.bo-floor {
+  position: relative;
+  width: 100%;
+  max-width: 720px;
+  aspect-ratio: 1 / 1;
+  margin: 8px 0;
+  box-sizing: border-box;
+  border: var(--fc-border) solid var(--fc-ink);
+  border-radius: var(--fc-radius-control);
+  background: var(--fc-field);
+  touch-action: none;
+}
+.bo-floor__table {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 2px;
+  font: inherit;
+  color: var(--fc-ink);
+  border: var(--fc-border) solid var(--fc-ink);
+  border-radius: var(--fc-radius-control);
+  background: var(--fc-paper);
+  cursor: grab;
+  touch-action: none;
+}
+.bo-floor__table--round {
+  border-radius: 50%;
+}
+.bo-floor__table[aria-pressed="true"] {
+  outline: 3px solid var(--fc-ink);
+  outline-offset: 2px;
+  background: var(--fc-header);
+  color: var(--fc-on-header);
+}
+.bo-floor__name {
+  font-size: 14px;
+  line-height: 1.2;
+  font-weight: 700;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bo-floor__seats {
+  font-size: 12px;
+  line-height: 1.2;
+}

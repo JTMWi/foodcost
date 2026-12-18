@@ -44,6 +44,7 @@ describe("what a person may do from their roles (ADR 0027)", () => {
       "order.read",
       "order.sendback",
       "order.book",
+      "floor.read",
     ]);
   });
 

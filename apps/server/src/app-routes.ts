@@ -17,6 +17,8 @@ const TASKS = /^\/(tasks|my\/tasks)(\/|$)/;
 const STOCK = /^\/(stock|stocktakes)(\/|$)/;
 /** Our own till's side of the back office: enrolled hubs, the till fields of dishes, published menu versions. */
 const TILL = /^\/(tills|menu-versions)(\/|$)/;
+/** The floor plan and reservations (ADR 0036). Stands on nothing, so it is closed or open whatever else is on. */
+const FLOOR = /^\/floor(\/|$)/;
 /** Accounting (ADR 0035): the books. Stands on nothing, so it is closed or open whatever else is on. */
 const ACCOUNTING = /^\/books(\/|$)/;
 /** Starting a bill from an imported invoice joins accounting and food costing: it is there only while both are on. */
@@ -35,6 +37,7 @@ const SCREEN_MENUS = /^\/(menus|menu-schedules|menu-logo)(\/|$)/;
 export function appsOfPath(path: string): (keyof CompanyApps)[] {
   const p = path.replace(/^\/api\/(kitchen|v1)(?=\/|$)/, "");
   if (SHARED.test(p)) return [];
+  if (FLOOR.test(p)) return ["floor"];
   if (ACCOUNTING_FROM_TILL.test(p)) return ["accounting", "till"];
   if (ACCOUNTING_FROM_INVOICE.test(p)) return ["accounting", "kitchen"];
   if (ACCOUNTING.test(p)) return ["accounting"];
@@ -53,6 +56,8 @@ const OFF: Record<keyof CompanyApps, string> = {
   screens: "Store screens are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
   till: "The till is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   accounting: "Accounting is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
+  floor:
+    "The floor plan and reservations are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
   inventory: "The Stock app is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   shifts: "Shift planning is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   tasks: "Tasks are switched off for this business. An owner or admin can switch them on in the back office, Apps.",

@@ -25,7 +25,7 @@ export interface OrderSent extends EventBase {
   /**
    * Optional (0.5.0). When the guests want this round, epoch milliseconds. The kitchen then keeps it as upcoming and shows it as a
    * normal order a little before this time (the longest minutes to plate of its dishes); a cook or `order.released` can start it
-   * earlier. Left out, or in the past: for now. At most a day ahead.
+   * earlier. Left out, or in the past: for now. At most a year ahead; displays list the next day.
    */
   readyAt?: number;
   lines: OrderLine[];
