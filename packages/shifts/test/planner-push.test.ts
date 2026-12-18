@@ -172,5 +172,23 @@ for (const target of TARGETS) {
         url: "/shifts/#roster/asks",
       });
     });
+
+    it("tells only the asker's manager first, and everyone with reach when the manager is not among them", async () => {
+      await admin.kysely.updateTable("staff").set({ user_id: "u-chef" }).where("id", "=", "gone-a").execute();
+      await admin.kysely
+        .insertInto("staff_managers")
+        .values({ id: "m-bob", company_id: "a", staff_id: "bob-a", manager_id: "gone-a", main: 1, authorities: "[]", created_at: 1 })
+        .execute();
+      await fresh();
+      const ask = await a((s) => askTimeOff(s, ctx(), "bob-a", { from: "2027-01-11", to: "2027-01-11" }, { now: NOW }));
+      // Bob's manager is the chef's login: only the chef is told, though the boss and others could answer too.
+      expect(await a((s) => queuePlannerPushes(s, PLANNERS, { what: "timeoff", id: ask.id }, NOW))).toBe(1);
+      expect((await fresh()).map((r) => r.user_id)).toEqual(["u-chef"]);
+      // A manager who cannot answer (out of the list of planners): everyone with reach is told, as before.
+      const rest = PLANNERS.filter((p) => p.userId !== "u-chef");
+      const ask2 = await a((s) => askTimeOff(s, ctx(), "bob-a", { from: "2027-01-12", to: "2027-01-12" }, { now: NOW }));
+      expect(await a((s) => queuePlannerPushes(s, rest, { what: "timeoff", id: ask2.id }, NOW))).toBe(3);
+      await admin.kysely.deleteFrom("staff_managers").where("id", "=", "m-bob").execute();
+    });
   });
 }
