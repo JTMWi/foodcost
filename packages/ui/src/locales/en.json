@@ -189,5 +189,15 @@
   "names.waste.sentBack": "Sent back by a guest",
   "names.waste.other": "Other",
   "names.department.foh": "Front of house",
-  "names.department.boh": "Back of house"
+  "names.department.boh": "Back of house",
+  "kitchenMap.loading": "Loading the kitchen plan…",
+  "kitchenMap.couldNotLoad": "The kitchen plan could not be loaded. Try again later.",
+  "kitchenMap.noPlan": "This site has no kitchen plan yet. An owner or manager can draw one in the back office, under Kitchen plan.",
+  "kitchenMap.plan": "Kitchen plan",
+  "kitchenMap.stationLabel": "Station {{name}}",
+  "kitchenMap.storageLabel": "Storage place {{name}}",
+  "kitchenMap.storageLit": "Storage place {{name}}, where it is kept",
+  "kitchenMap.notOnPlan_one": "{{places}} is not on the kitchen plan yet.",
+  "kitchenMap.notOnPlan_other": "These are not on the kitchen plan yet: {{places}}.",
+  "kitchenMap.nonePlaced": "None of its places are on the kitchen plan yet."
 }
