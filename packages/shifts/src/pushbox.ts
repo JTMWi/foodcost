@@ -1,7 +1,7 @@
 import type { CompanyScope } from "@foodcost/db";
 import { queuePush, S, sayText, type NotifyKind, type Said } from "@foodcost/push";
 import type { PublishedPayload } from "./publish.ts";
-import { mayPlan, personInReach, type Reach } from "./scope.ts";
+import { mayPlan, personInReach, withTeam, type Reach } from "./scope.ts";
 import { readTold } from "./shifts.ts";
 import { weekdayOf } from "./time.ts";
 
@@ -293,7 +293,12 @@ export async function queuePlannerPushes(
   }
   const candidates: PushPlanner[] = [];
   for (const planner of planners) {
-    if (not.has(planner.userId) || (news.what === "swap" && !planner.publishes) || !(await inReach(planner.reach))) continue;
+    if (
+      not.has(planner.userId) ||
+      (news.what === "swap" && !planner.publishes) ||
+      !(await inReach(await withTeam(scope, planner.reach, planner.userId)))
+    )
+      continue;
     candidates.push(planner);
   }
   // Managers first (ADR 0036, phase 2): when the asker has managers for this kind of ask and any of them is among those who

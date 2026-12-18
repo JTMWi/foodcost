@@ -66,6 +66,7 @@ type Row = {
   task_level: string;
   archived_at: number | null;
   plans_all: number;
+  plans_team: number;
   plan_positions: string;
   plan_sites: string;
 };
@@ -101,7 +102,9 @@ function view(key: string, row: Row | undefined, holders: number, invited: numbe
     preset,
     presetSwitches,
     changed: changed && (changed.on.length || changed.off.length) ? changed : null,
-    plan: row ? { all: row.plans_all === 1, positions: idsOf(row.plan_positions), sites: idsOf(row.plan_sites) } : builtInPlan(key),
+    plan: row
+      ? { all: row.plans_all === 1, positions: idsOf(row.plan_positions), sites: idsOf(row.plan_sites), team: row.plans_team === 1 }
+      : builtInPlan(key),
     holders,
     invited,
   };
@@ -133,6 +136,7 @@ async function savedRows(db: Db, companyId: string): Promise<Row[]> {
         "task_level",
         "archived_at",
         "plans_all",
+        "plans_team",
         "plan_positions",
         "plan_sites",
       ])
@@ -173,10 +177,10 @@ function cleanSwitches(raw: unknown): string[] {
 
 /** Reads the plan a request names; a part left out is empty. Ids are kept as sent: one that matches nothing does no harm. */
 function cleanPlan(raw: unknown): PlanReach {
-  const x = (raw ?? {}) as { all?: unknown; positions?: unknown; sites?: unknown };
+  const x = (raw ?? {}) as { all?: unknown; positions?: unknown; sites?: unknown; team?: unknown };
   const ids = (v: unknown) =>
     Array.isArray(v) ? [...new Set(v.filter((i): i is string => typeof i === "string" && i.length > 0 && i.length < 80))] : [];
-  return { all: x.all === true, positions: ids(x.positions), sites: ids(x.sites) };
+  return { all: x.all === true, positions: ids(x.positions), sites: ids(x.sites), team: x.team === true };
 }
 
 /** A plan beyond the giver's own reach (they can only hand out what they can do). */
@@ -186,7 +190,7 @@ function planBeyond(actor: Access, plan: PlanReach): void {
     plan.sites.length === 0
       ? actor.plan.sites.length > 0
       : plan.sites.some((s) => actor.plan.sites.length > 0 && !actor.plan.sites.includes(s));
-  if (plan.all || plan.positions.some((p) => !actor.plan.positions.includes(p)) || extraSites)
+  if (plan.all || (plan.team && !actor.plan.team) || plan.positions.some((p) => !actor.plan.positions.includes(p)) || extraSites)
     throw new InputError("You can't let a role plan for people you can't plan for yourself.", "plan");
 }
 
@@ -260,12 +264,13 @@ export async function saveRole(
   const plan: PlanReach =
     asked ??
     (row
-      ? { all: row.plans_all === 1, positions: idsOf(row.plan_positions), sites: idsOf(row.plan_sites) }
+      ? { all: row.plans_all === 1, positions: idsOf(row.plan_positions), sites: idsOf(row.plan_sites), team: row.plans_team === 1 }
       : given && isBuiltIn(given)
         ? builtInPlan(given)
         : { all: false, positions: [], sites: [] });
   const planColumns = {
     plans_all: plan.all ? 1 : 0,
+    plans_team: plan.team ? 1 : 0,
     plan_positions: JSON.stringify(plan.positions),
     plan_sites: JSON.stringify(plan.sites),
   };

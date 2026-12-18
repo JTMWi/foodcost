@@ -35,6 +35,7 @@ import {
   setSiteBudget,
   dayOf,
   mayPlan,
+  withTeam,
   type ShiftInput,
 } from "@foodcost/roster";
 import { ConflictError, InputError } from "@foodcost/db";
@@ -168,12 +169,12 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
     const input = await body<{ siteId?: unknown; from?: unknown; to?: unknown }>(c);
     const userId = c.get("member").userId;
     const { country } = await company(c);
-    const reach = c.get("member").access.plan;
     // A shift a check blocks stops the publish until it is changed or let through (ADR 0020). Someone who plans only some
     // people publishes only the changes in their reach.
     return c.json(
       await run(c, async (s) => {
         let only: string[] | undefined;
+        const reach = await withTeam(s, c.get("member").access.plan, userId);
         if (!reach.all) {
           const { from, to } = rangeOf(input.from, input.to);
           const changes = await pendingChanges(s, { siteId: String(input.siteId ?? ""), from, to });

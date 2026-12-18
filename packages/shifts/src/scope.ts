@@ -10,6 +10,38 @@ export interface Reach {
   all: boolean;
   positions: readonly string[];
   sites: readonly string[];
+  /** Also the people who report to the holder (ADR 0036). Their ids are in `teamIds`, put there by `withTeam`. */
+  team?: boolean;
+  teamIds?: readonly string[];
+}
+
+/**
+ * The people who report to someone, through every level, by the links that carry the `plan` authority (a main manager has
+ * them all). Never the person themselves, and a loop in the links stops at once.
+ */
+export async function planTeamOf(scope: CompanyScope, managerId: string): Promise<string[]> {
+  const rows = await scope.selectFrom("staff_managers").select(["staff_id", "manager_id", "main", "authorities"]).execute();
+  const planning = rows.filter((r) => r.main === 1 || r.authorities.includes('"plan"'));
+  const seen = new Set<string>([managerId]);
+  let frontier = [managerId];
+  for (let depth = 0; depth < 12 && frontier.length; depth++) {
+    const next: string[] = [];
+    for (const r of planning) {
+      if (!frontier.includes(r.manager_id) || seen.has(r.staff_id)) continue;
+      next.push(r.staff_id);
+      seen.add(r.staff_id);
+    }
+    frontier = next;
+  }
+  seen.delete(managerId);
+  return [...seen];
+}
+
+/** A reach with the holder's team filled in, when the reach has one: the person is found from their login. */
+export async function withTeam(scope: CompanyScope, reach: Reach, userId: string): Promise<Reach> {
+  if (reach.all || !reach.team) return reach;
+  const me = await scope.selectFrom("staff").select("id").where("user_id", "=", userId).executeTakeFirst();
+  return { ...reach, teamIds: me ? await planTeamOf(scope, me.id) : [] };
 }
 
 /** What a shift is, for the reach: where, in which position, for whom (none: an open shift). */
@@ -28,6 +60,7 @@ async function positionsOf(scope: CompanyScope, staffId: string): Promise<string
 /** Whether a person is in reach: they have positions, and every one is on the list. */
 export async function personInReach(scope: CompanyScope, reach: Reach, staffId: string): Promise<boolean> {
   if (reach.all) return true;
+  if (reach.team && reach.teamIds?.includes(staffId)) return true;
   const mine = await positionsOf(scope, staffId);
   return mine.length > 0 && mine.every((p) => reach.positions.includes(p));
 }
@@ -39,6 +72,7 @@ export async function personInReach(scope: CompanyScope, reach: Reach, staffId: 
 export async function mayPlan(scope: CompanyScope, reach: Reach, t: Target): Promise<boolean> {
   if (reach.all) return true;
   if (t.siteId && reach.sites.length > 0 && !reach.sites.includes(t.siteId)) return false;
+  if (t.staffId && reach.team && reach.teamIds?.includes(t.staffId)) return true;
   if (t.positionId && !reach.positions.includes(t.positionId)) return false;
   if (t.staffId) return personInReach(scope, reach, t.staffId);
   return !!t.positionId;

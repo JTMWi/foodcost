@@ -159,6 +159,9 @@ export const correctsClock = (role: string) =>
 /** Who gets the whole window on a monitor: the people who may open the back office (owners, admins, managers). */
 export const worksAtDesk = (role: string) =>
   mayDo(role, "backoffice", "enter", () => role === "owner" || role === "admin" || role === "manager");
+/** Setting who reports to whom: whoever changes people, and whoever arranges teams (their own, the server checks). */
+export const arrangesPeople = (role: string) =>
+  mayDo(role, "staff", "arrange", () => role === "owner" || role === "admin" || role === "manager");
 export const changesPeople = (role: string) => mayDo(role, "staff", "write", () => role === "owner" || role === "admin");
 /** The wage estimate of a week on the roster: owners and admins, and whoever an owner gave `labour read`. */
 export const seesLabour = (role: string) => mayDo(role, "labour", "read", () => role === "owner" || role === "admin");

@@ -369,6 +369,7 @@ export const COLUMNS = {
     created_at: true,
     archived_at: true,
     plans_all: true,
+    plans_team: true,
     plan_positions: true,
     plan_sites: true,
   }),

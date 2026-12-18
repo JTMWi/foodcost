@@ -107,7 +107,9 @@ export function clockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp, trustedP
     };
     if (!may.board && !may.asks && !may.reminders) return c.json({ planner: null });
     return c.json({
-      planner: await run(c, (s) => plannerHome(s, { reach: c.get("member").access.plan, ...may, country, today: day })),
+      planner: await run(c, (s) =>
+        plannerHome(s, { reach: c.get("member").access.plan, userId: c.get("member").userId, ...may, country, today: day }),
+      ),
     });
   });
   app.post("/my/clock", async (c) => {
