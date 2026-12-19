@@ -6,5 +6,7 @@
   "kitchen.newOrders_other": "{{count}} nouvelles commandes sont arrivées.",
   "kitchen.showOrders": "Afficher les commandes",
   "kitchen.tapForSound": "Touche l'écran une fois pour que l'alarme puisse sonner quand une commande arrive.",
-  "kitchen.loading": "Chargement…"
+  "kitchen.loading": "Chargement…",
+  "kitchen.lightLook": "Affichage clair",
+  "kitchen.darkLook": "Affichage sombre"
 }

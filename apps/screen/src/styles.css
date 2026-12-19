@@ -656,7 +656,7 @@ body {
   font-style: italic;
 }
 /* Filter tabs over the orders, each with how many orders it holds. */
-.sc-tabs {
+.sc-filter {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;

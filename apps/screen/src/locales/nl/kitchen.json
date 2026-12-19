@@ -6,5 +6,7 @@
   "kitchen.newOrders_other": "Er zijn {{count}} nieuwe bestellingen binnengekomen.",
   "kitchen.showOrders": "Bestellingen tonen",
   "kitchen.tapForSound": "Tik één keer op het scherm zodat het alarm kan klinken als er een bestelling binnenkomt.",
-  "kitchen.loading": "Laden…"
+  "kitchen.loading": "Laden…",
+  "kitchen.lightLook": "Lichte weergave",
+  "kitchen.darkLook": "Donkere weergave"
 }

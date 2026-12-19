@@ -166,7 +166,7 @@ function Tickets({ look }: { look: OrderLook }) {
       ) : null}
       {data && data.orders.length === 0 ? <p className="sc-small">{t("tickets.none")}</p> : null}
       {data && data.orders.length > 0 ? (
-        <div className="sc-tabs" role="group" aria-label={t("tickets.filter")}>
+        <div className="sc-filter" role="group" aria-label={t("tickets.filter")}>
           <button type="button" className="sc-tab" aria-pressed={show === "all"} onClick={() => setShow("all")}>
             {t("tickets.tabAll")} <span className="sc-count">{data.orders.length}</span>
           </button>
