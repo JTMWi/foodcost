@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a recipe says which lines have no price
+
+- **Missing prices are named:** a recipe marked "Price missing" now says how many lines lack a price in the list, and its page names each line and why (no price, units that don't match, no quantity), instead of only saying that some lines are marked in a closed list.
+
 ## Next: the timesheets authority is enforced
 
 - **Approving hours stays in your team:** when someone has people reporting to them, they can approve the worked hours only of those they hold the "timesheets" authority over (a main manager holds it; an extra manager only when it is ticked), at any level below them. Anyone else's week is refused with a plain sentence and goes to someone with wider rights: an owner or admin, or a person with nobody reporting to them, is not narrowed. Reading timesheets and every other action are unchanged.
