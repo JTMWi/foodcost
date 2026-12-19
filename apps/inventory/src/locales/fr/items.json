@@ -29,5 +29,16 @@
   "items.wholeServingsLeft_one": "{{count}} portion entière restante",
   "items.wholeServingsLeft_other": "{{count}} portions entières restantes",
   "items.wholeServings": "Portions entières restantes",
-  "items.wholeServingsHint": "Arrondi à l'inférieur : une partie de portion n'est pas comptée."
+  "items.wholeServingsHint": "Arrondi à l'inférieur : une partie de portion n'est pas comptée.",
+  "items.summaryItems_one": "{{count}} article",
+  "items.summaryItems_other": "{{count}} articles",
+  "items.summaryValue": "{{value}} en stock",
+  "items.summaryLow_one": "{{count}} à commander",
+  "items.summaryLow_other": "{{count}} à commander",
+  "items.showWhich": "Quels articles afficher",
+  "items.chipAll": "Tous {{count}}",
+  "items.chipLow": "À commander {{count}}",
+  "items.keysHint": "Touches : / cherche, J et K déplacent, Entrée ouvre.",
+  "items.keep": "garder {{amount}}",
+  "items.par": "commander jusqu'à {{amount}}"
 }

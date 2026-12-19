@@ -31,5 +31,16 @@
   "items.wholeServingsLeft_one": "{{count}} whole serving left",
   "items.wholeServingsLeft_other": "{{count}} whole servings left",
   "items.wholeServings": "Whole servings left",
-  "items.wholeServingsHint": "Rounded down: part of a serving is not counted."
+  "items.wholeServingsHint": "Rounded down: part of a serving is not counted.",
+  "items.summaryItems_one": "{{count}} item",
+  "items.summaryItems_other": "{{count}} items",
+  "items.summaryValue": "{{value}} in stock",
+  "items.summaryLow_one": "{{count}} to order",
+  "items.summaryLow_other": "{{count}} to order",
+  "items.showWhich": "Show which items",
+  "items.chipAll": "All {{count}}",
+  "items.chipLow": "To order {{count}}",
+  "items.keysHint": "Keys: / finds, J and K move, Enter opens.",
+  "items.keep": "keep {{amount}}",
+  "items.par": "order up to {{amount}}"
 }
