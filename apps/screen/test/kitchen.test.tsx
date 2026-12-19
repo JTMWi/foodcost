@@ -111,6 +111,30 @@ describe("a kitchen display", () => {
     expect(container.querySelector(".sc-note")?.textContent).toBe("No mushrooms");
   });
 
+  it("has filter tabs with counts, and a tab shows only the orders in its group", async () => {
+    fakeServer({
+      "GET /config": config({ shows: "orders" }),
+      "GET /tickets": tickets([
+        ticket("o1", "Table 4", "Penne"),
+        ticket("o2", "Table 9", "Steak", "accepted"),
+        ticket("o3", "Table 2", "Soup"),
+      ]),
+    });
+    render(<App />);
+    expect(await screen.findByText("1 × Steak")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "All 3" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "New 2" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cooking 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ready 0" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cooking 1" }));
+    expect(screen.getByText("1 × Steak")).toBeTruthy();
+    expect(screen.queryByText("1 × Penne")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ready 0" }));
+    expect(screen.getByText("No orders in this group.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "All 3" }));
+    expect(screen.getByText("1 × Penne")).toBeTruthy();
+  });
+
   it("accepts an order with a tap, marks a dish done, then everything that is left, and shows what other stations make", async () => {
     const far = { note: null, stationId: "st2", acceptedAt: null, doneAt: null, own: false };
     // The grill's fish is a main course like ours; the dessert is not, so it is not named here.

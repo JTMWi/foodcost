@@ -85,5 +85,8 @@
   "tickets.upcomingHint": "Booked for later. They show up with the other orders a little before their time. Start one now to prepare it earlier.",
   "tickets.wantedAt": "wanted at {{time}}",
   "tickets.startNow": "Start now",
-  "tickets.startNowNamed": "Start the order for {{label}} now"
+  "tickets.startNowNamed": "Start the order for {{label}} now",
+  "tickets.filter": "Show orders",
+  "tickets.tabAll": "All",
+  "tickets.noneHere": "No orders in this group."
 }

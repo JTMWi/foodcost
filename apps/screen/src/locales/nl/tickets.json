@@ -80,5 +80,8 @@
   "tickets.age_one": "{{count}} min",
   "tickets.age_other": "{{count}} min",
   "tickets.ageLate_one": "{{count}} min, te laat",
-  "tickets.ageLate_other": "{{count}} min, te laat"
+  "tickets.ageLate_other": "{{count}} min, te laat",
+  "tickets.filter": "Bestellingen tonen",
+  "tickets.tabAll": "Alle",
+  "tickets.noneHere": "Geen bestellingen in deze groep."
 }
