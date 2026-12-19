@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: narrower pages on a desktop
+
+- **Rows you can follow:** on a wide screen, lists and detail pages in the phone app (recipe lines, Prices, and so on) stop at 840 px instead of 1280 px, so a name and its price are not a screen apart. Phones are unchanged.
+
 ## Next: a recipe says which lines have no price
 
 - **Missing prices are named:** a recipe marked "Price missing" now says how many lines lack a price in the list, and its page names each line and why (no price, units that don't match, no quantity), instead of only saying that some lines are marked in a closed list.
