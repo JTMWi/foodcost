@@ -1217,6 +1217,7 @@ describe("inventory app API", () => {
       screens: true,
       accounting: false,
       floor: true,
+      quotes: false,
       till: true,
     });
     expect((await call("/apps", cook, "PUT", { inventory: false })).status).toBe(403);
@@ -1231,6 +1232,7 @@ describe("inventory app API", () => {
       screens: true,
       accounting: false,
       floor: true,
+      quotes: false,
       till: true,
     });
     expect(await (await call("/apps", cook)).json()).toEqual({
@@ -1243,6 +1245,7 @@ describe("inventory app API", () => {
       screens: true,
       accounting: false,
       floor: true,
+      quotes: false,
       till: true,
     });
     await call("/apps", owner, "PUT", { inventory: true });

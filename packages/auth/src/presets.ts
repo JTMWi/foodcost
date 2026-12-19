@@ -45,6 +45,7 @@ export const PRESETS: readonly Preset[] = [
   small("see_labour_cost", ["roster.read", "labour.read"]),
   small("keep_books", ["books.read", "books.write"]),
   small("edit_floor_plan", ["floor.read", "floor.write"]),
+  small("handle_quotes", ["quote.read", "quote.write", "quote.send", "price.read", "menu.read"]),
 ];
 
 export function presetOf(key: string): Preset | undefined {

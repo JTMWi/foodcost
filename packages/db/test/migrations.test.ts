@@ -150,6 +150,7 @@ describe("pendingMigrations", () => {
         "0083-task-repeats",
         "0084-shelf-order",
         "0085-order-kind",
+        "0086-quotes",
       ],
       isNew: false,
       unknown: [],

@@ -4,15 +4,15 @@ import { appsOfPath } from "../src/app-routes.ts";
 import { cleanUp, install, type Install } from "./shift-install.ts";
 
 /*
- * Every combination of the switches (John, 2026-12-16: "Every combination"). Eight switches close routes or parts:
- * food costing, stock, the Stock app, the till, shift planning, tasks, store screens, accounting and the floor plan. That is
- * 512 ways to set them; the 128 with food costing and shift planning both off are refused, and the other 384 are each saved
- * here and asked for one route per part. What a part stands on (`APP_NEEDS`) leaves 160 different results among them:
- * 7 for food costing with its add-ons, times 3 for shift planning with tasks, times 2 for store screens, times 2 for the
- * floor plan, less the 4 with neither food costing nor shift planning.
+ * Every combination of the switches (John, 2026-12-16: "Every combination"). Ten switches close routes or parts: food costing,
+ * stock, the Stock app, the till, shift planning, tasks, store screens, accounting, the floor plan and quotes. That is 1,024 ways to
+ * set them; the 256 with food costing and shift planning both off are refused, and the other 768 are each saved here and asked for
+ * one route per part. What a part stands on (`APP_NEEDS`) leaves 304 different results among them: 13 for food costing with its
+ * add-ons and quotes, times 3 for shift planning with tasks, times 2 for store screens, times 2 for accounting, times 2 for the
+ * floor plan, less the 8 with neither food costing nor shift planning.
  */
-type Part = "kitchen" | "stock" | "inventory" | "till" | "shifts" | "tasks" | "screens" | "accounting" | "floor";
-const PARTS: Part[] = ["kitchen", "stock", "inventory", "till", "shifts", "tasks", "screens", "accounting", "floor"];
+type Part = "kitchen" | "stock" | "inventory" | "till" | "shifts" | "tasks" | "screens" | "accounting" | "floor" | "quotes";
+const PARTS: Part[] = ["kitchen", "stock", "inventory", "till", "shifts", "tasks", "screens", "accounting", "floor", "quotes"];
 type Chosen = Record<Part, boolean>;
 
 /** One route per part, and one that stands on two parts. Each is checked against `appsOfPath` below. */
@@ -25,6 +25,7 @@ const PROBES: { path: string; parts: Part[] }[] = [
   { path: "/screens", parts: ["screens"] },
   { path: "/books", parts: ["accounting"] },
   { path: "/floor", parts: ["floor"] },
+  { path: "/quotes", parts: ["quotes"] },
   { path: "/menus", parts: ["kitchen", "screens"] },
 ];
 
@@ -53,25 +54,31 @@ describe("every combination of the switches", () => {
     expect([...new Set(PROBES.flatMap((p) => p.parts))].sort()).toEqual(PARTS.filter((p) => p !== "inventory").sort());
   });
 
-  it("refuses the 128 with food costing and shift planning both off, and changes nothing", async () => {
+  it("refuses the 256 with food costing and shift planning both off, and changes nothing", async () => {
     const before = await (await server.call("/apps", server.owner)).json();
     const refused = every().filter((c) => !c.kitchen && !c.shifts);
-    expect(refused).toHaveLength(128);
+    expect(refused).toHaveLength(256);
     for (const c of refused) expect((await server.call("/apps", server.owner, "PUT", c)).status, words(c)).toBe(400);
     expect(await (await server.call("/apps", server.owner)).json()).toEqual(before);
   });
 
-  // In six tests, so that none comes near the time limit of one test.
-  for (const [kitchen, shifts, floor] of [
-    [true, true, true],
-    [true, true, false],
-    [true, false, true],
-    [true, false, false],
-    [false, true, true],
-    [false, true, false],
+  // In twelve tests, so that none comes near the time limit of one test.
+  for (const [kitchen, shifts, floor, quotes] of [
+    [true, true, true, true],
+    [true, true, true, false],
+    [true, true, false, true],
+    [true, true, false, false],
+    [true, false, true, true],
+    [true, false, true, false],
+    [true, false, false, true],
+    [true, false, false, false],
+    [false, true, true, true],
+    [false, true, true, false],
+    [false, true, false, true],
+    [false, true, false, false],
   ] as const)
-    it(`saves and follows each one with food costing ${kitchen ? "on" : "off"}, shift planning ${shifts ? "on" : "off"} and the floor plan ${floor ? "on" : "off"}`, async () => {
-      const mine = every().filter((c) => c.kitchen === kitchen && c.shifts === shifts && c.floor === floor);
+    it(`saves and follows each one with food costing ${kitchen ? "on" : "off"}, shift planning ${shifts ? "on" : "off"}, the floor plan ${floor ? "on" : "off"} and quotes ${quotes ? "on" : "off"}`, async () => {
+      const mine = every().filter((c) => c.kitchen === kitchen && c.shifts === shifts && c.floor === floor && c.quotes === quotes);
       expect(mine).toHaveLength(64);
       for (const chosen of mine) {
         const saved = await server.call("/apps", server.owner, "PUT", chosen);
@@ -97,13 +104,14 @@ describe("every combination of the switches", () => {
       }
     });
 
-  it("leaves 160 different results", () => {
+  it("leaves 304 different results", () => {
     const results = new Set(
       every()
         .filter((c) => c.kitchen || c.shifts)
         .map((c) => PARTS.map((p) => (on(c, p) ? "1" : "0")).join("")),
     );
-    // Both off is refused, so the 3 x 7 x 2 x 2 x 2 = 168 lose the 8 where neither food costing nor shift planning is on.
-    expect(results.size).toBe(160);
+    // Quotes stand on food costing: 13 ways for food costing with its add-ons and quotes (1 off, 6 on x quotes on or off).
+    // Both off is refused, so the 13 x 3 x 2 x 2 x 2 = 312 lose the 8 where neither food costing nor shift planning is on.
+    expect(results.size).toBe(304);
   });
 });

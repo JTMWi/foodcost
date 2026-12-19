@@ -145,4 +145,6 @@ export interface Apps {
   accounting?: boolean;
   /** The floor plan and reservations. Not said = on. */
   floor?: boolean;
+  /** Quotes for customers. Off until a business chooses it, so only `true` means on. */
+  quotes?: boolean;
 }

@@ -24,6 +24,12 @@ describe("what the back office offers", () => {
     expect(ids("owner", apps, true).at(-1)).toBe("data: backups, changes, supplierPrices, server");
   });
 
+  it("shows Quotes only where the part is on and food costing is on", () => {
+    expect(ids("owner", { ...apps, quotes: true })).toContain("quotes: quotes");
+    expect(ids("owner").some((g) => g.startsWith("quotes"))).toBe(false);
+    expect(ids("owner", { ...apps, kitchen: false, quotes: true }).some((g) => g.startsWith("quotes"))).toBe(false);
+  });
+
   it("shows a manager only people, sites, their own tokens, their own sign-in and the changes", () => {
     rememberAccess("manager", ["staff.read", "cost.read", "settings.read", "backoffice.enter", "device.read"]);
     expect(ids("manager")).toEqual([

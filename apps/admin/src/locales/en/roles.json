@@ -138,5 +138,9 @@
   "roles.preset_handleOrders": "Can see today's orders and mark one as sent back by a guest",
   "roles.preset_frontOfHouse": "Front of house",
   "roles.built_frontOfHouse": "Front of house",
-  "roles.partsOff": "The switches of parts that are switched off for this business are not shown. A role keeps them, and they show again when the part is on (Apps)."
+  "roles.partsOff": "The switches of parts that are switched off for this business are not shown. A role keeps them, and they show again when the part is on (Apps).",
+  "roles.switch_quoteRead": "See quotes",
+  "roles.switch_quoteWrite": "Make and change quotes",
+  "roles.switch_quoteSend": "Send quotes and record the customer's answer",
+  "roles.preset_handleQuotes": "Can make, send and answer quotes"
 }

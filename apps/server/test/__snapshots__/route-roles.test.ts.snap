@@ -37,6 +37,7 @@ DELETE /people/:id/contracts/:contractId: owner admin
 DELETE /people/:id/documents/:documentId: owner admin
 DELETE /people/:id/documents/:documentId/file: owner admin
 DELETE /push/devices/:id: owner admin manager front_of_house cook kitchen_help chef viewer
+DELETE /quotes/:id: owner admin manager
 DELETE /recipes/:id: owner admin manager
 DELETE /roles/:key: owner
 DELETE /roster/templates/:id: owner admin manager chef
@@ -185,6 +186,9 @@ GET /price-changes: owner admin manager viewer
 GET /push: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /push/choices: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /push/settings: owner admin
+GET /quote-contacts: owner admin manager
+GET /quotes: owner admin manager
+GET /quotes/:id: owner admin manager
 GET /recipes: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /recipes/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /recipes/:id/cost-trend: owner admin manager viewer
@@ -371,6 +375,14 @@ POST /push/devices: owner admin manager front_of_house cook kitchen_help chef vi
 POST /push/forget: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /push/here: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /push/test: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /quote-contacts: owner admin manager
+POST /quote-contacts/:id/archive: owner admin manager
+POST /quotes: owner admin manager
+POST /quotes/:id/answer: owner admin manager
+POST /quotes/:id/copy: owner admin manager
+POST /quotes/:id/done: owner admin manager
+POST /quotes/:id/send: owner admin manager
+POST /quotes/:id/withdraw: owner admin manager
 POST /recipes: owner admin manager cook kitchen_help chef
 POST /roles: owner
 POST /roster/copy-week: owner admin manager chef
@@ -479,6 +491,8 @@ PUT /person-settings: owner admin manager front_of_house cook kitchen_help chef 
 PUT /price-alerts/threshold: owner admin
 PUT /push/choices: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /push/settings: owner admin
+PUT /quote-contacts/:id: owner admin manager
+PUT /quotes/:id: owner admin manager
 PUT /recipes/:id: owner admin manager cook kitchen_help chef
 PUT /roles/:key: owner
 PUT /roster/checks: owner admin
