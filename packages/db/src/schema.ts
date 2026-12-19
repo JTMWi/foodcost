@@ -691,6 +691,8 @@ export interface AnnouncementsTable {
   created_by_name: string;
   created_at: number;
   removed_at: number | null;
+  /** The staff id whose team it is for (them and everyone under them); null = everyone. */
+  team_of: string | null;
 }
 /** A person's private calendar address; only a hash of its secret is kept. */
 export interface CalendarFeedsTable {

@@ -144,10 +144,13 @@ export function TimesheetList({ week, go }: { week: string; go: (path: string) =
           />
         ))}
         <Actions>
-          <ButtonLink href={`/api/kitchen/hours-export?from=${week}&to=${to}`} variant="secondary">
+          <ButtonLink href={`/api/kitchen/hours-export?from=${week}&to=${to}${onlyTeam ? "&team=1" : ""}`} variant="secondary">
             {t("timesheets.export")}
           </ButtonLink>
-          <ButtonLink href={`/api/kitchen/hours-export?from=${week}&to=${to}&sep=semicolon`} variant="secondary">
+          <ButtonLink
+            href={`/api/kitchen/hours-export?from=${week}&to=${to}&sep=semicolon${onlyTeam ? "&team=1" : ""}`}
+            variant="secondary"
+          >
             {t("timesheets.exportSemicolon")}
           </ButtonLink>
           <Button variant="secondary" onClick={() => go(`attendance/${week}`)}>

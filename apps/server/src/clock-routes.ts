@@ -24,6 +24,7 @@ import {
   setLateMinutes,
   setPin,
   setRemark,
+  myTeamIds,
   staffOfUser,
   timesheetOf,
   timesheetsOfWeek,
@@ -309,12 +310,28 @@ export function clockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp, trustedP
   app.get("/attendance", async (c) => {
     if (!allowed(c, "clock", "correct")) return refuse(c);
     const { from, to } = rangeOf(c.req.query("from"), c.req.query("to"));
-    return c.json(await run(c, (s) => attendanceFigures(s, { from, to, staffId: c.req.query("staffId") || null, today: today() })));
+    const userId = c.get("member").userId;
+    const team = c.req.query("team") === "1";
+    return c.json(
+      await run(c, async (s) =>
+        attendanceFigures(s, {
+          from,
+          to,
+          staffId: c.req.query("staffId") || null,
+          staffIds: team ? await myTeamIds(s, userId) : null,
+          today: today(),
+        }),
+      ),
+    );
   });
   app.get("/hours-export", async (c) => {
     if (!allowed(c, "clock", "correct")) return refuse(c);
     const { from, to } = rangeOf(c.req.query("from"), c.req.query("to"));
-    const csv = await run(c, (s) => hoursCsv(s, { from, to, semicolon: c.req.query("sep") === "semicolon" }));
+    const userId = c.get("member").userId;
+    const team = c.req.query("team") === "1";
+    const csv = await run(c, async (s) =>
+      hoursCsv(s, { from, to, staffIds: team ? await myTeamIds(s, userId) : null, semicolon: c.req.query("sep") === "semicolon" }),
+    );
     c.header("Content-Type", "text/csv; charset=utf-8");
     c.header("Content-Disposition", `attachment; filename="hours-${from}-${to}.csv"`);
     return c.body(csv);

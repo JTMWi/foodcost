@@ -43,5 +43,7 @@
   "labour.salesSave": "Enregistrer les ventes",
   "labour.salesSaved": "Ventes enregistrées.",
   "labour.export": "Télécharger 12 semaines (CSV)",
-  "labour.exportSemicolon": "Télécharger 12 semaines (CSV pour Excel avec virgule décimale)"
+  "labour.exportSemicolon": "Télécharger 12 semaines (CSV pour Excel avec virgule décimale)",
+  "labour.team": "Votre équipe cette semaine : {{hours}}, environ {{amount}} de salaires.",
+  "labour.teamHoursOnly": "Votre équipe cette semaine : {{hours}}."
 }

@@ -20,8 +20,16 @@ export interface Reach {
  * them all). Never the person themselves, and a loop in the links stops at once.
  */
 export async function planTeamOf(scope: CompanyScope, managerId: string): Promise<string[]> {
+  return reportsOf(scope, managerId, "plan");
+}
+
+/**
+ * The people who report to someone, through every level: by every link, or, with `authority`, by the links that carry it
+ * (a main manager has them all). Never the person themselves, and a loop in the links stops at once.
+ */
+export async function reportsOf(scope: CompanyScope, managerId: string, authority?: string): Promise<string[]> {
   const rows = await scope.selectFrom("staff_managers").select(["staff_id", "manager_id", "main", "authorities"]).execute();
-  const planning = rows.filter((r) => r.main === 1 || r.authorities.includes('"plan"'));
+  const planning = rows.filter((r) => !authority || r.main === 1 || r.authorities.includes(`"${authority}"`));
   const seen = new Set<string>([managerId]);
   let frontier = [managerId];
   for (let depth = 0; depth < 12 && frontier.length; depth++) {
@@ -35,6 +43,12 @@ export async function planTeamOf(scope: CompanyScope, managerId: string): Promis
   }
   seen.delete(managerId);
   return [...seen];
+}
+
+/** The people who report to the person behind a login, through every level (none when the login has no staff row). */
+export async function myTeamIds(scope: CompanyScope, userId: string): Promise<string[]> {
+  const me = await scope.selectFrom("staff").select("id").where("user_id", "=", userId).executeTakeFirst();
+  return me ? reportsOf(scope, me.id) : [];
 }
 
 /** A reach with the holder's team filled in, when the reach has one: the person is found from their login. */

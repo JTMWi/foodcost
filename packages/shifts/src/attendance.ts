@@ -27,7 +27,7 @@ export interface Attendance {
 
 export async function attendanceFigures(
   scope: CompanyScope,
-  opts: { from: unknown; to: unknown; staffId?: string | null; today?: string; now?: number },
+  opts: { from: unknown; to: unknown; staffId?: string | null; staffIds?: readonly string[] | null; today?: string; now?: number },
 ): Promise<{ from: string; to: string; lateMinutes: number; people: Attendance[] }> {
   const from = dayOf(opts.from, "from");
   const to = dayOf(opts.to, "to");
@@ -109,6 +109,8 @@ export async function attendanceFigures(
     from,
     to,
     lateMinutes: late,
-    people: [...people.values()].sort((a, b) => a.name.localeCompare(b.name) || a.staffId.localeCompare(b.staffId)),
+    people: [...people.values()]
+      .filter((p) => !opts.staffIds || opts.staffIds.includes(p.staffId))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.staffId.localeCompare(b.staffId)),
   };
 }

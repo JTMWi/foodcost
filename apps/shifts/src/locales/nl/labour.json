@@ -43,5 +43,7 @@
   "labour.salesSave": "Verkoop bewaren",
   "labour.salesSaved": "Verkoop bewaard.",
   "labour.export": "12 weken downloaden (CSV)",
-  "labour.exportSemicolon": "12 weken downloaden (CSV voor Excel met een decimale komma)"
+  "labour.exportSemicolon": "12 weken downloaden (CSV voor Excel met een decimale komma)",
+  "labour.team": "Jouw team deze week: {{hours}}, ongeveer {{amount}} aan lonen.",
+  "labour.teamHoursOnly": "Jouw team deze week: {{hours}}."
 }

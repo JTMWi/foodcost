@@ -10,7 +10,10 @@ import { addDays, dayOf, formatTime, mondayOf } from "./time.ts";
  */
 export const HOURS_HEADER = ["Person", "Contract type", "Site", "Day", "Clocked in", "Clocked out", "Break (min)", "Worked (hours)"];
 
-export async function hoursRows(scope: CompanyScope, opts: { from: unknown; to: unknown; now?: number }): Promise<string[][]> {
+export async function hoursRows(
+  scope: CompanyScope,
+  opts: { from: unknown; to: unknown; staffIds?: readonly string[] | null; now?: number },
+): Promise<string[][]> {
   const from = dayOf(opts.from, "from");
   const to = dayOf(opts.to, "to");
   const sites = new Map((await scope.selectFrom("sites").select(["id", "name", "time_zone"]).execute()).map((s) => [s.id, s] as const));
@@ -18,7 +21,7 @@ export async function hoursRows(scope: CompanyScope, opts: { from: unknown; to: 
   const rows: string[][] = [];
   for (let week = mondayOf(from); week <= to; week = addDays(week, 7)) {
     for (const sheet of await timesheetsOfWeek(scope, week, { now: opts.now })) {
-      if (sheet.status !== "approved") continue;
+      if (sheet.status !== "approved" || (opts.staffIds && !opts.staffIds.includes(sheet.staffId))) continue;
       for (const line of sheet.lines) {
         if (line.day < from || line.day > to) continue;
         const type =
@@ -48,7 +51,7 @@ export async function hoursRows(scope: CompanyScope, opts: { from: unknown; to: 
 /** The export as a file's text. `semicolon` for spreadsheets with a decimal comma. */
 export async function hoursCsv(
   scope: CompanyScope,
-  opts: { from: unknown; to: unknown; semicolon?: boolean; now?: number },
+  opts: { from: unknown; to: unknown; staffIds?: readonly string[] | null; semicolon?: boolean; now?: number },
 ): Promise<string> {
   const rows = await hoursRows(scope, opts);
   const comma = (r: string[]) => (opts.semicolon ? [...r.slice(0, 7), r[7]!.replace(".", ",")] : r);

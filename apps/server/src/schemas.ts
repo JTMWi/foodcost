@@ -294,7 +294,7 @@ export const BODY = {
   "PUT /clock/rules/:siteId": obj({ own: any, methods: any, outside: any, ips: any, circle: any }),
   "POST /clock/rules/:siteId/new-tag": obj({}),
   "POST /my/swaps": obj({ shiftId: any, toStaffId: any, swapShiftId: any, note: any }),
-  "POST /announcements": obj({ text: any, until: any }),
+  "POST /announcements": obj({ text: any, until: any, audience: any }),
   "POST /books/setup": obj({ start: any, end: any }),
   "POST /books/accounts": obj({ code: any, name: any, kind: any }),
   "PUT /books/accounts/:id": obj({ name: any }),

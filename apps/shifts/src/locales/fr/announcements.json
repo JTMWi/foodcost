@@ -23,5 +23,14 @@
   "announcements.notYours": "Seule une personne qui planifie pour tout le monde peut écrire une annonce. Tu peux lire ce qui est affiché.",
   "announcements.back": "Retour au planning",
   "announcements.heading": "De la part de ton manager",
-  "announcements.failed": "Cela n'a pas fonctionné. Vérifie la connexion et réessaie."
+  "announcements.failed": "Cela n'a pas fonctionné. Vérifie la connexion et réessaie.",
+  "announcements.introTeam": "Dites quelque chose aux personnes qui dépendent de vous, par exemple un changement dans la liste de préparation. C'est affiché en haut de Mes services, et ceux qui ont activé les notifications en reçoivent une sur leur téléphone. Personne ne peut répondre ici.",
+  "announcements.audience": "À qui s'adresser",
+  "announcements.everyone": "Tout le personnel",
+  "announcements.myTeam": "Mon équipe",
+  "announcements.postTeam": "Prévenir mon équipe",
+  "announcements.postSureTeam": "Oui, prévenir mon équipe maintenant",
+  "announcements.postedTeam_one": "Votre équipe peut le lire dans Mes services. {{count}} téléphone a été prévenu.",
+  "announcements.postedTeam_other": "Votre équipe peut le lire dans Mes services. {{count}} téléphones ont été prévenus.",
+  "announcements.forTeam": "Pour une équipe"
 }

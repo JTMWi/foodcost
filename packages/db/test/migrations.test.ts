@@ -142,6 +142,7 @@ describe("pendingMigrations", () => {
         "0075-floor-kitchen",
         "0076-invitation-mail",
         "0077-role-plans-team",
+        "0078-announcement-audience",
       ],
       isNew: false,
       unknown: [],

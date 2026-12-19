@@ -51,4 +51,33 @@ describe("the announcement routes", () => {
     // One way: there is nothing to send back.
     expect((await alone.app.request(`${BASE}/my/announcements`, { method: "POST" })).status).not.toBe(200);
   });
+
+  it("lets someone who writes the roster but not for everyone tell their own team, and only theirs", async () => {
+    const { call, owner, chef, cook, userIds } = alone;
+    const make = async (name: string, userId?: string) =>
+      (await json<{ id: string }>(await call("/people", owner, "POST", { name, ...(userId ? { userId } : {}) }))).id;
+    const lead = await make("Lead", userIds.chef);
+    const crew = await make("Crew", userIds.cook);
+    // Nobody reports to the chef yet: no team to tell, and no announcement for everyone.
+    expect((await json(await call("/announcements", chef))).canTeam).toBe(false);
+    const alone1 = await call("/announcements", chef, "POST", { text: "Hi", audience: "team" });
+    expect(alone1.status).toBe(400);
+    expect((await call("/announcements", chef, "POST", { text: "Hi", audience: "everyone" })).status).toBe(403);
+    await call(`/people/${crew}/managers`, owner, "PUT", { main: lead });
+    expect(await json(await call("/announcements", chef))).toMatchObject({ canWrite: false, canTeam: true });
+    const made = await call("/announcements", chef, "POST", { text: "Prep list changed.", audience: "team", until: null });
+    expect(made.status).toBe(201);
+    const id = (await json<{ announcement: { id: string; team: boolean } }>(made)).announcement.id;
+    // The team and the writer read it; others do not.
+    expect((await json(await call("/my/announcements", cook))).announcements.map((x: { text: string }) => x.text)).toEqual([
+      "Prep list changed.",
+    ]);
+    expect((await json(await call("/my/announcements", chef))).announcements.map((x: { text: string }) => x.text)).toEqual([
+      "Prep list changed.",
+    ]);
+    expect((await json(await call("/my/announcements", owner))).announcements).toEqual([]);
+    // Only the writer, or a planner for everyone, takes it away.
+    expect((await call(`/announcements/${id}`, cook, "DELETE")).status).toBe(403);
+    expect((await call(`/announcements/${id}`, chef, "DELETE")).status).toBe(200);
+  });
 });

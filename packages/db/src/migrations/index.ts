@@ -78,6 +78,7 @@ import { staffManagers } from "./0074-staff-managers.ts";
 import { floorKitchen } from "./0075-floor-kitchen.ts";
 import { invitationMail } from "./0076-invitation-mail.ts";
 import { rolePlansTeam } from "./0077-role-plans-team.ts";
+import { announcementAudience } from "./0078-announcement-audience.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -177,6 +178,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0075-floor-kitchen": floorKitchen(kind),
     "0076-invitation-mail": invitationMail(kind),
     "0077-role-plans-team": rolePlansTeam(),
+    "0078-announcement-audience": announcementAudience(),
   });
 }
 
