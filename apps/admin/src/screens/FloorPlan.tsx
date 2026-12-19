@@ -25,6 +25,7 @@ import {
 import { Furniture, Walls, ZoneEditor } from "./floor-parts.tsx";
 import { PhotoDraft } from "./PhotoDraft.tsx";
 import { settleOnWall } from "./snap.ts";
+import { ColourField, SizeSlider, inkOn } from "./floor-settings.tsx";
 
 interface Site {
   id: string;
@@ -628,6 +629,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                         width: `${x.w / 10}%`,
                         height: `${x.h / 10}%`,
                         transform: `rotate(${x.rotation}deg)`,
+                        ...(x.color ? { background: x.color } : {}),
                       }}
                       onClick={() => pick({ item: x.id })}
                       onPointerDown={(e) => down(e, x, () => pick({ item: x.id }))}
@@ -659,7 +661,13 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                           ? t("floor.tableLabelZone", { name: x.name, seats: x.seats, zone: zoneName(x.zoneId) })
                           : t("floor.tableLabel", { name: x.name, seats: x.seats })
                       }
-                      style={{ left: `${at.x / 10}%`, top: `${at.y / 10}%`, width: `${big.w / 10}%`, height: `${big.h / 10}%` }}
+                      style={{
+                        left: `${at.x / 10}%`,
+                        top: `${at.y / 10}%`,
+                        width: `${big.w / 10}%`,
+                        height: `${big.h / 10}%`,
+                        ...(x.color ? { background: x.color, color: inkOn(x.color) } : {}),
+                      }}
                       onClick={() => pick({ table: x.id })}
                       onPointerDown={(e) => down(e, x, () => pick({ table: x.id }))}
                       onPointerMove={(e) => dragging(e, x)}
@@ -890,6 +898,32 @@ function TableForm({
           {error.text}
         </Notice>
       ) : null}
+      <SizeSlider
+        label={t("floor.tableSizeSlider")}
+        value={clamp(Math.round(table.w / 10), 4, 60)}
+        min={4}
+        max={60}
+        unit="%"
+        onCommit={(pct) =>
+          void change(async () => {
+            // The width in thousandths of the room; the height follows, so the table keeps its proportions, and it stays inside the room.
+            const w = clamp(pct * 10, 20, 1000 - table.x);
+            const h = clamp(Math.round((table.h * w) / table.w), 20, 1000 - table.y);
+            await api(`/kitchen/floor/tables/${table.id}`, { method: "PATCH", body: { w, h } });
+            return t("floor.resized", { name: table.name });
+          })
+        }
+      />
+      <ColourField
+        label={t("floor.colour")}
+        value={table.color ?? null}
+        onCommit={(color) =>
+          void change(async () => {
+            await api(`/kitchen/floor/tables/${table.id}`, { method: "PATCH", body: { color } });
+            return t("floor.saved", { name: table.name });
+          })
+        }
+      />
       <TextField label={t("floor.tableName")} value={name} onChange={setName} error={on("name")} required />
       <TextField
         label={t("floor.seats")}

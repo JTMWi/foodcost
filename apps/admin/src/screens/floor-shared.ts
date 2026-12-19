@@ -24,6 +24,7 @@ export interface FloorTable {
   h: number;
   combinable: boolean;
   points: Point[] | null;
+  color?: string | null;
 }
 export interface Wall {
   id: string;
@@ -82,6 +83,7 @@ export interface Item {
   w: number;
   h: number;
   rotation: number;
+  color?: string | null;
 }
 export interface Plan {
   zones: Zone[];

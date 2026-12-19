@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Actions, Button, Notice, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api } from "../api.ts";
+import { ColourField, SizeSlider } from "./floor-settings.tsx";
 import en from "../locales/en/floor.json";
 import {
   clamp,
@@ -155,6 +156,35 @@ function ItemForm({
         </Notice>
       ) : null}
       <p className="fc-line__sub">{t("floor.itemHint")}</p>
+      <SizeSlider
+        label={t("floor.itemSizeSlider")}
+        value={clamp(Math.round((item.w / base.w) * 100), 20, 300)}
+        min={20}
+        max={300}
+        unit="%"
+        onCommit={(pct) =>
+          void change(async () => {
+            // The proportions of the piece stay; it is kept inside the room.
+            const w = clamp(Math.round((base.w * pct) / 100), 20, 1000);
+            const h = clamp(Math.round((base.h * pct) / 100), 20, 1000);
+            await api(`/kitchen/floor/items/${item.id}`, {
+              method: "PATCH",
+              body: { w, h, x: clamp(item.x, 0, 1000 - w), y: clamp(item.y, 0, 1000 - h) },
+            });
+            return t("floor.itemSaved", { name: itemName(item.kind) });
+          })
+        }
+      />
+      <ColourField
+        label={t("floor.colour")}
+        value={item.color ?? null}
+        onCommit={(color) =>
+          void change(async () => {
+            await api(`/kitchen/floor/items/${item.id}`, { method: "PATCH", body: { color } });
+            return t("floor.itemSaved", { name: itemName(item.kind) });
+          })
+        }
+      />
       <TextField
         label={t("floor.itemSize")}
         type="number"
