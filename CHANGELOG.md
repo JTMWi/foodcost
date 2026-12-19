@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the customer's page for a quote
+
+- Back office, Quotes: your business details (name, address, VAT number, a line under the quote) are typed once and a copy goes into each version when it is sent. For a sent quote you can make the customer's address (a long private link, shown once, a new one ends the old, or remove it): the customer reads the sent version in Dutch, French or English, and says yes or no with a plain form (no script, no sign-in; at most 30 asks a minute from one address). It never shows a cost. A yes or no from the page is recorded like one typed by staff. Migration 0087 (`quote_links`, only a hash of the secret). Not yet: backup of quotes, Home block, push (ADR 0038).
+
 ## Next: quotes for customers
 
 - Back office, Quotes (an optional part, off until switched on under Apps; needs food costing): make an offer for a group, event or catering from the menu's dishes and free lines, with the total worked out per VAT rate (private customers with VAT, businesses without), an optional deposit, a version kept each time it is sent, and the customer's answer recorded by hand. Food cost and margin show only with the cost right. A quote moves no stock and books nothing. New switches "quote read/write/send" (owner, admin, manager). Migration 0086 (`quotes`, `quote_lines`, `quote_versions`, `quote_answers`, `quote_contacts`). Not yet: the customer's own page, backup of quotes, invoices (ADR 0038).

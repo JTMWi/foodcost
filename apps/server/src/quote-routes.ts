@@ -8,6 +8,11 @@ import {
   deleteQuote,
   finishQuote,
   getQuote,
+  getSeller,
+  linkOf,
+  makeLink,
+  removeLink,
+  setSeller,
   listContacts,
   listQuotes,
   saveQuote,
@@ -88,6 +93,16 @@ export function quoteRoutes(app: Hono<Env>, k: Kit) {
     const status = c.req.query("status") || null;
     return c.json(await run(c, (s) => listQuotes(s, { today: today(), status })));
   });
+  // The seller's own details come before `/quotes/:id`, so "seller" is never read as a quote id.
+  app.get("/quotes/seller", async (c) => {
+    if (!allowed(c, "quote", "read")) return refuse(c);
+    return c.json(await run(c, (s) => getSeller(s)));
+  });
+  app.put("/quotes/seller", async (c) => {
+    if (!allowed(c, "quote", "write")) return refuse(c);
+    const input = await body<Record<string, unknown>>(c);
+    return c.json(await run(c, (s) => setSeller(s, input)));
+  });
   app.get("/quotes/:id", async (c) => {
     if (!allowed(c, "quote", "read")) return refuse(c);
     return c.json(await run(c, (s) => getQuote(s, c.req.param("id"), { withCosts: withCosts(c), today: today() })));
@@ -109,7 +124,25 @@ export function quoteRoutes(app: Hono<Env>, k: Kit) {
   });
   app.post("/quotes/:id/send", async (c) => {
     if (!allowed(c, "quote", "send")) return refuse(c);
-    return c.json(await run(c, (s) => sendQuote(s, c.req.param("id"), { userId: c.get("member").userId }, { name: null }, today())));
+    return c.json(
+      await run(c, async (s) => sendQuote(s, c.req.param("id"), { userId: c.get("member").userId }, await getSeller(s), today())),
+    );
+  });
+  // The customer's address: made (and replaced) here, shown once, never read back. Only the hash of its secret is kept.
+  app.get("/quotes/:id/link", async (c) => {
+    if (!allowed(c, "quote", "read")) return refuse(c);
+    return c.json(await run(c, (s) => linkOf(s, c.req.param("id"))));
+  });
+  app.post("/quotes/:id/link", async (c) => {
+    if (!allowed(c, "quote", "send")) return refuse(c);
+    const companyId = c.get("member").companyId;
+    const made = await run(c, (s) => makeLink(s, companyId, c.req.param("id")));
+    return c.json({ path: `/api/quote/${made.token}` }, 201);
+  });
+  app.delete("/quotes/:id/link", async (c) => {
+    if (!allowed(c, "quote", "send")) return refuse(c);
+    await run(c, (s) => removeLink(s, c.req.param("id")));
+    return c.json({ ok: true });
   });
   app.post("/quotes/:id/answer", async (c) => {
     if (!allowed(c, "quote", "send")) return refuse(c);

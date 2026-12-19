@@ -28,6 +28,12 @@ This record covers the customer side, phases Q0 and Q1.
   between Belgian VAT-registered companies must be Peppol invoices since 1 January 2026; this rests on non-official sources and goes to the
   accountant and the certifier. The catering VAT rate is also unconfirmed: the rate is typed per line, never fixed in code.
 
+## Phase Q2, first part: the customer's page
+- **The address** is `/api/quote/<business id>.<secret>`, the calendar-address pattern (ADR 0026): 256 bits of randomness, only its hash kept (`quote_links`, migration 0087), a new address ends the old one, and an unknown, replaced, removed or switched-off address gets the same plain 404. Made only for a quote that was sent, by whoever may send quotes; shown once. At most 30 asks a minute from one client address.
+- **The page** is plain HTML with no script and no inline style (the policy allows only the server's own files), built from the sent version's snapshot, so it can never show a cost or a draft. Dutch, French or English by the quote's language. A yes or no is an ordinary form that posts back (the origin check refuses another site) and is recorded as an answer from the link, once per version.
+- **Seller details** (`quotes.seller`, a company setting apart from the books') are copied into each version when it is sent.
+- Not yet: backup of quotes (the tables are still `NOT_BACKED_UP`), a Home block and a push when a customer answers.
+
 ## Consequences
 - A new link between quotes and another part gets a case in `optional-parts.test.ts`, and `part-combinations.test.ts` already probes `/quotes`.
 - The seller's own details on the quote (name, address, VAT number) come with the customer's page; until then a quote carries none.

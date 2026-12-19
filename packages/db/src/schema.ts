@@ -677,6 +677,15 @@ export interface QuoteAnswersTable {
   answered_at: number;
 }
 
+/** The customer's address for a quote: only a hash of its secret is kept. */
+export interface QuoteLinksTable {
+  id: string;
+  company_id: string;
+  quote_id: string;
+  secret_hash: string;
+  created_at: number;
+}
+
 /** Someone the business sends invoices to (ADR 0035, phase 3). */
 export interface LedgerCustomersTable {
   id: string;
@@ -1811,6 +1820,7 @@ export interface Database {
   quote_lines: QuoteLinesTable;
   quote_versions: QuoteVersionsTable;
   quote_answers: QuoteAnswersTable;
+  quote_links: QuoteLinksTable;
   ledger_customers: LedgerCustomersTable;
   ledger_sales: LedgerSalesTable;
   ledger_sale_receipts: LedgerSaleReceiptsTable;
