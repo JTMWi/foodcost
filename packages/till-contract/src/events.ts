@@ -76,7 +76,11 @@ export interface SaleClosed extends EventBase {
   lines: SaleLine[];
   /** What the guest paid, VAT included; the sum of the lines. Positive for a refund too: `kind` says which way. */
   totalCents: number;
-  payments: { method: PaymentMethod; amountCents: number }[];
+  /**
+   * `giftCard` (optional, 0.8.0): the code of the gift card a `voucher` payment was made with. Foodcost takes the amount off the card once
+   * per event; a voucher payment without a code is only counted.
+   */
+  payments: { method: PaymentMethod; amountCents: number; giftCard?: string }[];
 }
 export interface SaleLine {
   /** A UUID. */
@@ -270,7 +274,11 @@ export const saleClosedSchema: Schema = {
         type: "object",
         additionalProperties: false,
         required: ["method", "amountCents"],
-        properties: { method: { type: "string", enum: PAYMENT_METHODS }, amountCents: { type: "integer" } },
+        properties: {
+          method: { type: "string", enum: PAYMENT_METHODS },
+          amountCents: { type: "integer" },
+          giftCard: { type: "string", minLength: 8, maxLength: 40 },
+        },
       },
     },
   },

@@ -373,6 +373,57 @@ describe("what a hub sends", () => {
     expect(wrong[0]).toMatchObject({ status: "refused" });
   });
 
+  it("makes a gift card, tells the till what is on it, takes a payment off it once and gives it back on a refund", async () => {
+    expect((await both.call("/tills/gift-cards", both.cook, "POST", { amountCents: 5000 })).status).toBe(403);
+    expect((await both.call("/tills/gift-cards", both.owner, "POST", { amountCents: 50 })).status).toBe(400);
+    const made = await json<{ id: string; code: string; last4: string }>(
+      await both.call("/tills/gift-cards", both.owner, "POST", { amountCents: 5000, siteId: ids.site, note: "Birthday" }),
+    );
+    expect(made.code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+    // The till writes the code any way a person typed it.
+    const asked = await hub("/giftcards/check", "POST", { code: made.code.toLowerCase().replace(/-/g, " ") });
+    expect(await json(asked)).toEqual({ last4: made.last4, balanceCents: 5000, expiresAt: null, usable: true, reason: null });
+    expect((await hub("/giftcards/check", "POST", { code: "AAAA-BBBB-CCCC" })).status).toBe(404);
+    expect((await hub("/giftcards/check", "POST", {})).status).toBe(400);
+
+    const total = sampleSaleClosed.totalCents;
+    const paid: SaleClosed = {
+      ...sampleSaleClosed,
+      eventId: uuid(90),
+      saleId: uuid(91),
+      at: Date.now() - 300,
+      lines: sampleSaleClosed.lines.map((l, i) => ({ ...l, lineId: uuid(92 + i), orderLineId: null })),
+      payments: [{ method: "voucher", amountCents: total, giftCard: made.code }],
+    };
+    expect((await send(paid))[0]).toMatchObject({ status: "recorded" });
+    expect((await send(paid))[0]).toMatchObject({ status: "duplicate" });
+    const left = await json<{ balanceCents: number }>(await hub("/giftcards/check", "POST", { code: made.code }));
+    expect(left.balanceCents).toBe(5000 - total);
+    // The record of the sale keeps only the end of the code.
+    const row = await both.db.kysely.selectFrom("events").select("payload").where("id", "=", uuid(90)).executeTakeFirstOrThrow();
+    expect(row.payload).not.toContain(made.code);
+    expect(JSON.parse(row.payload).payments).toEqual([{ method: "voucher", amountCents: total, giftCard: made.last4 }]);
+
+    const refund: SaleClosed = {
+      ...paid,
+      eventId: uuid(96),
+      saleId: uuid(97),
+      kind: "refund",
+      refundOf: uuid(91),
+      lines: paid.lines.map((l, i) => ({ ...l, lineId: uuid(98 + i) })),
+    };
+    expect((await send(refund))[0]).toMatchObject({ status: "recorded" });
+    expect((await json<{ balanceCents: number }>(await hub("/giftcards/check", "POST", { code: made.code }))).balanceCents).toBe(5000);
+
+    const listed = await json<{ cards: { last4: string; balanceCents: number; state: string }[] }>(
+      await both.call("/tills/gift-cards", both.owner),
+    );
+    expect(listed.cards).toMatchObject([{ last4: made.last4, balanceCents: 5000, state: "usable" }]);
+    expect(JSON.stringify(listed)).not.toContain(made.code);
+    // Cancelling a card asks for the password again (a later test confirms it for the session, so the cancel itself is in the stock tests).
+    expect((await both.call(`/tills/gift-cards/${made.id}/void`, both.owner, "POST", {})).status).not.toBe(200);
+  });
+
   it("answers per event: training is ignored, and what does not fit the contract is refused with the reason", async () => {
     const results = await send(
       { ...order, eventId: uuid(30), orderId: uuid(31), training: true, lines: [{ ...order.lines[0]!, lineId: uuid(32) }] },

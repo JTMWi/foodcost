@@ -1,5 +1,6 @@
 import type { EventAnswer, TillEvent } from "./events.ts";
 import type { MenuVersion } from "./menu-version.ts";
+import type { GiftCardBalance } from "./gift-card.ts";
 import type { KitchenState } from "./kitchen-state.ts";
 import type { TillSettings } from "./settings.ts";
 import type { TillStaff } from "./staff.ts";
@@ -40,6 +41,8 @@ export interface TillClient {
   staff(token: string): Promise<TillStaff>;
   /** What is sold out, and how far the kitchen is with the open orders. */
   kitchen(token: string): Promise<KitchenState>;
+  /** How much is on a gift card; a code Foodcost does not know answers 404 as a TillRefused. */
+  giftCard(token: string, code: string): Promise<GiftCardBalance>;
   /** Sends events, oldest first; one answer per event in the same order. */
   send(token: string, events: TillEvent[]): Promise<EventAnswer>;
 }
@@ -72,6 +75,7 @@ export function tillClient(server: string, fetcher: Fetch = (url, init) => fetch
     menu: (token, number) => call<MenuVersion | null>(`/menu/${number}`, { token }, null),
     staff: (token) => call<TillStaff>("/staff", { token }),
     kitchen: (token) => call<KitchenState>("/kitchen", { token }),
+    giftCard: (token, code) => call<GiftCardBalance>("/giftcards/check", { method: "POST", token, body: { code } }),
     send: (token, events) => call<EventAnswer>("/events", { method: "POST", token, body: { events } }),
   };
 }

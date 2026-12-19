@@ -256,6 +256,7 @@ GET /team: owner admin
 GET /texts: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /tills: owner admin manager viewer
 GET /tills/display: owner admin manager viewer
+GET /tills/gift-cards: owner admin manager viewer
 GET /tills/products: owner admin manager
 GET /time-off: owner admin manager chef viewer
 GET /timesheets: owner admin manager
@@ -444,6 +445,8 @@ POST /team/invitations/:id/resend: owner admin
 POST /team/members/:id/reset-link: owner admin
 POST /team/members/:id/reset-password: owner admin
 POST /tills: owner admin manager
+POST /tills/gift-cards: owner admin manager
+POST /tills/gift-cards/:id/void: owner admin manager
 POST /time-off: owner admin manager chef
 POST /time-off/:id/answer: owner admin manager chef
 POST /timesheets/:staffId/approve: owner admin manager

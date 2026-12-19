@@ -5,6 +5,8 @@ import {
   CONTRACT_VERSION,
   eventSchemas,
   fits,
+  giftCardBalanceSchema,
+  sampleGiftCardBalance,
   kitchenStateSchema,
   menuVersionFaults,
   menuVersionSchema,
@@ -229,6 +231,30 @@ describe("the till client", () => {
     expect(sent.url).toBe("https://foodcost.test/api/till/v1/events");
     expect(sent.init.headers).toMatchObject({ authorization: "Bearer fcd_x", "content-type": "application/json" });
     expect(Number(sent.init.headers!["content-length"])).toBe(sent.init.body!.length + 1);
+  });
+});
+
+describe("gift cards (0.8.0)", () => {
+  it("a balance fits its schema and refuses a field nobody named", () => {
+    expect(problems(giftCardBalanceSchema, sampleGiftCardBalance)).toEqual([]);
+    expect(fits(giftCardBalanceSchema, { ...sampleGiftCardBalance, code: "SECRET" })).toBe(false);
+  });
+
+  it("a voucher payment may name its card, and the code is sent in the body, never the address", async () => {
+    const sale = {
+      ...sampleSaleClosed,
+      payments: [{ method: "voucher" as const, amountCents: sampleSaleClosed.totalCents, giftCard: "ABCD-EFGH-JKLM" }],
+    };
+    expect(problems(saleClosedSchema, sale)).toEqual([]);
+    expect(fits(saleClosedSchema, { ...sale, payments: [{ ...sale.payments[0], giftCard: "x" }] })).toBe(false);
+    const calls: { url: string; body?: string }[] = [];
+    const client = tillClient("https://foodcost.test", async (url, init = {}) => {
+      calls.push({ url, ...(init.body === undefined ? {} : { body: init.body }) });
+      return new Response(JSON.stringify(sampleGiftCardBalance));
+    });
+    expect(await client.giftCard("t", "ABCD-EFGH-JKLM")).toEqual(sampleGiftCardBalance);
+    expect(calls[0]?.url).toBe("https://foodcost.test/api/till/v1/giftcards/check");
+    expect(calls[0]?.body).toContain("ABCD-EFGH-JKLM");
   });
 });
 

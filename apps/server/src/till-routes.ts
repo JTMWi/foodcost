@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import { claimTill, listTills, revokeDevice, setTillNationalNumbers } from "@foodcost/auth";
 import { InputError } from "@foodcost/db";
+import { issueGiftCard, listGiftCards, voidGiftCard } from "@foodcost/stock";
 import { getTillDisplay, listDepartments, saveDepartments, setTillDisplay, setTillFields, tillDishes } from "@foodcost/kitchen";
 import { type Env, type Kit } from "./route-kit.ts";
 
@@ -43,6 +44,38 @@ export function tillRoutes(app: Hono<Env>, k: Kit) {
     const display = await run(c, (s) => setTillDisplay(s, input.siteId, input));
     await log(c, "till.display", { site: input.siteId });
     return c.json({ display });
+  });
+  // Gift cards (till contract 0.8.0): made here, spent at the till. The code is shown once, when the card is made.
+  app.get("/tills/gift-cards", async (c) => {
+    if (!allowed(c, "device", "read")) return refuse(c);
+    return c.json({ cards: await run(c, (s) => listGiftCards(s, Date.now())), mayChange: allowed(c, "device", "write") });
+  });
+  app.post("/tills/gift-cards", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const input = await body<{ amountCents?: unknown; siteId?: unknown; expiresAt?: unknown; note?: unknown }>(c);
+    const made = await run(c, (s) =>
+      issueGiftCard(
+        s,
+        {
+          amountCents: input.amountCents as number,
+          siteId: typeof input.siteId === "string" && input.siteId ? input.siteId : null,
+          expiresAt: typeof input.expiresAt === "number" ? input.expiresAt : null,
+          note: typeof input.note === "string" ? input.note : null,
+          userId: c.get("member").userId,
+        },
+        Date.now(),
+      ),
+    );
+    await log(c, "till.gift_card_made", { last4: made.last4, cents: input.amountCents });
+    return c.json(made, 201);
+  });
+  app.post("/tills/gift-cards/:id/void", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const again = passwordAgain(c);
+    if (again) return again;
+    await run(c, (s) => voidGiftCard(s, c.req.param("id"), Date.now()));
+    await log(c, "till.gift_card_voided", { id: c.req.param("id") });
+    return c.json({ ok: true });
   });
   app.get("/tills", async (c) => {
     if (!allowed(c, "device", "read")) return refuse(c);

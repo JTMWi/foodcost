@@ -15,6 +15,7 @@ import {
   type SaleClosed,
   type TillEvent,
 } from "@foodcost/till-contract";
+import { useGiftCard } from "./gift-cards.ts";
 import { bookOrder, parkedUntil, releaseOrder } from "./kitchen-orders.ts";
 import { recordUsage } from "./usage.ts";
 
@@ -193,12 +194,25 @@ async function saleClosed(scope: CompanyScope, from: TillSource, e: SaleClosed, 
         staffId: e.staffId,
         lines: e.lines,
         totalCents: e.totalCents,
-        payments: e.payments,
+        // A gift card's code is a way to spend money: only its last four characters stay in the record.
+        payments: e.payments.map((p) => (p.giftCard ? { ...p, giftCard: p.giftCard.slice(-4) } : p)),
       }),
       at: e.at,
       recorded_at: now,
     })
     .execute();
+  // A gift card named on a voucher payment is used up (or given back by a refund), once per payment and event.
+  for (const [i, p] of e.payments.entries()) {
+    if (p.method !== "voucher" || !p.giftCard) continue;
+    await useGiftCard(scope, {
+      code: p.giftCard,
+      amountCents: p.amountCents,
+      back: e.kind !== "sale",
+      eventId: `${e.eventId}:${i}`,
+      siteId: from.siteId,
+      at: e.at,
+    });
+  }
   // A refund moves no stock by itself: whether the dish came back to be thrown away is for the kitchen to say ("sent back").
   if (e.kind !== "sale") return { eventId: e.eventId, status: "recorded", reason: null };
   const direct = e.lines.filter((l) => l.productId !== null && l.orderLineId === null);

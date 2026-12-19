@@ -707,6 +707,9 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   quote_lines: "see quote_contacts",
   quote_versions: "see quote_contacts: what was sent must come back whole and unchanged, which needs a restore of its own",
   quote_answers: "see quote_contacts",
+  gift_cards:
+    "money owed to guests: a restore of it needs its own care (a card must never come back with a balance it has already spent); until then it is in the server copy and the nightly database copy only",
+  gift_card_moves: "see gift_cards",
   quote_links: "see quote_contacts; the address holds only a hash and a restore makes no address, the owner makes a new one",
   changes:
     "the change history stays with the server, except what it says about ingredients (their prices over time), which has its own list in the file; a restore is recorded as one change of its own",
