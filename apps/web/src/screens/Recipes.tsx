@@ -136,7 +136,10 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
             value={
               seesCosts(role) ? (
                 r.incompleteLines ? (
-                  <Missing>{t("recipes.priceMissing")}</Missing>
+                  <>
+                    <Missing>{t("recipes.priceMissing")}</Missing>
+                    <span className="fc-line__sub">{t("recipes.linesMissing", { count: r.incompleteLines })}</span>
+                  </>
                 ) : (
                   <>
                     {money(r.perServingCents, currency)}
@@ -266,7 +269,18 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
             }
           />
         ) : null}
-        {totals?.incompleteLines ? <Notice>{t("recipes.someLinesHaveNoUsablePrice")}</Notice> : null}
+        {totals?.incompleteLines ? (
+          <Notice>
+            {t("recipes.someLinesHaveNoUsablePrice")}
+            <ul className="fc-missing-lines">
+              {r.lines
+                .filter((l) => l.costCents == null)
+                .map((l) => (
+                  <li key={l.id}>{t("recipes.missingLine", { name: l.name, why: PROBLEM()[l.problem ?? ""] ?? t("recipes.noPrice") })}</li>
+                ))}
+            </ul>
+          </Notice>
+        ) : null}
         <IngredientFold title={t("recipes.ingredients", { count: r.lines.length })} gaps={r.lines.map((l) => l.gaps)}>
           {(showNutrition) =>
             r.lines.map((l) => (

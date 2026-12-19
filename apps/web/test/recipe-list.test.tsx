@@ -27,4 +27,11 @@ describe("recipe list", () => {
     await screen.findByText("Pizza base");
     expect(screen.queryByText(/food cost$/)).toBeNull();
   });
+
+  it("says how many lines have no price beside the badge", async () => {
+    fakeServer({ "GET /kitchen/recipes": { body: [{ ...recipes[0]!, incompleteLines: 2 }] } });
+    render(<RecipeList currency="EUR" role="owner" go={() => {}} />);
+    expect(await screen.findByText("Price missing")).toBeTruthy();
+    expect(screen.getByText("2 lines")).toBeTruthy();
+  });
 });

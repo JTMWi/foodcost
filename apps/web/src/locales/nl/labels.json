@@ -36,7 +36,6 @@
   "labels.basedOn": "Gebaseerd op wat jouw zaak invulde. Controleer het etiket van de verpakking in je hand. Kruisbesmetting in de keuken valt hier niet onder.",
   "labels.iconAllergens": "Allergenen niet gecontroleerd",
   "labels.iconNutrition": "Voedingsinformatie ontbreekt",
-  "labels.foldMissing": "Informatie ontbreekt",
   "labels.noneChecked_one": "Het ingrediënt is niet op allergenen gecontroleerd.",
   "labels.noneChecked_other": "Geen van de {{count}} ingrediënten is op allergenen gecontroleerd.",
   "labels.checkNow": "Nu controleren"

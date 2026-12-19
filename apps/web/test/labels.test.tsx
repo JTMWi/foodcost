@@ -143,7 +143,7 @@ describe("the folded ingredient list", () => {
     const fold = container.querySelector("details")!;
     expect(fold.open).toBe(false);
     expect(fold.className).toContain("fc-fold--gaps");
-    expect(within(fold.querySelector("summary")!).getByText("⚠ Information is missing")).toBeTruthy();
+    expect(within(fold.querySelector("summary")!).getByText("⚠ Allergens not checked · ▤ Nutrition information missing")).toBeTruthy();
     // One icon per kind on the line that lacks both, none on the line that lacks nothing.
     expect(screen.getAllByRole("img").map((i) => i.getAttribute("aria-label"))).toEqual([
       "Allergens not checked",
@@ -160,7 +160,7 @@ describe("the folded ingredient list", () => {
     const fold = container.querySelector("details")!;
     expect(fold.open).toBe(false);
     expect(fold.className).not.toContain("fc-fold--gaps");
-    expect(screen.queryByText(/Information is missing/)).toBeNull();
+    expect(screen.queryByText(/not checked|missing/)).toBeNull();
   });
 
   it("says nothing about nutrition to someone who chose not to see it", async () => {
