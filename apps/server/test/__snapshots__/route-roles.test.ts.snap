@@ -50,6 +50,7 @@ DELETE /stock/locations/:id: owner admin manager
 DELETE /tasks/assignments/:id: owner admin manager
 DELETE /tasks/library/:id: owner admin manager
 DELETE /tasks/media/:id: owner admin manager
+DELETE /tasks/repeats/:id: owner admin manager
 DELETE /team/invitations/:id: owner admin
 DELETE /team/members/:id: owner admin
 DELETE /tills/:id: owner admin manager
@@ -240,6 +241,7 @@ GET /tasks/library: owner admin manager
 GET /tasks/media/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /tasks/recipes: owner admin manager
 GET /tasks/recipes/:id/plan: owner admin manager
+GET /tasks/repeats: owner admin manager
 GET /team: owner admin
 GET /texts: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /tills: owner admin manager viewer
@@ -414,6 +416,7 @@ POST /tasks/assignments/:id/complete: owner admin manager front_of_house cook ki
 POST /tasks/library: owner admin manager
 POST /tasks/library/from-recipe: owner admin manager
 POST /tasks/recipes/:id/plan: owner admin manager
+POST /tasks/repeats: owner admin manager
 POST /team/invitations: owner admin
 POST /team/invitations/:id/resend: owner admin
 POST /team/members/:id/reset-link: owner admin
@@ -494,6 +497,7 @@ PUT /tasks/assignments/:id/steps/:stepId: owner admin manager front_of_house coo
 PUT /tasks/departments: owner admin manager
 PUT /tasks/library/:id: owner admin manager
 PUT /tasks/library/:id/media: owner admin manager
+PUT /tasks/repeats/:id: owner admin manager
 PUT /texts: owner admin
 PUT /tills/:id/national-numbers: owner admin
 PUT /tills/departments: owner admin manager

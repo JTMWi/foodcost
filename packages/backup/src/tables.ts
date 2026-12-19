@@ -711,6 +711,8 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   push_subscriptions:
     "the address of a phone is a secret its browser handed out for this server's key; after a restore people switch notifications on again",
   push_outbox: "a notification waiting to go out or already sent belongs to the server; a restore must not send old ones again",
+  task_repeats:
+    "a repeat rule is a setting of the running business, and a restore into another business has no site or task of the same ids to point it at; the tasks it already made are in the backup with the tasks part",
   mail_outbox: "mail waiting to go out or already sent belongs to the server and its mail host; a restore must not send old mail again",
   invitation_mail: "how the mail of an open invitation went; invitations are not in the backup file, so neither is this",
   shift_requests: "a question about one open shift, answered within days; the shift it led to is in the backup",

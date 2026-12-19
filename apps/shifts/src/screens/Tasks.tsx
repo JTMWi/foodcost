@@ -78,6 +78,9 @@ export function TasksDay({ company, day, go }: { company: Company; day: string; 
             <Button variant="secondary" onClick={() => go("tasks/library")}>
               {t("tasks.library")}
             </Button>
+            <Button variant="secondary" onClick={() => go("tasks/repeats")}>
+              {t("tasks.repeating")}
+            </Button>
           </>
         ) : undefined
       }

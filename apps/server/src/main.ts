@@ -16,6 +16,7 @@ import { startMailSender } from "./mail-service.ts";
 import { mailAtStart } from "./mail-start.ts";
 import { pushSetup } from "./push-keys.ts";
 import { startPushSender } from "./push-service.ts";
+import { startTaskRepeats } from "./task-repeat-service.ts";
 import { parseTrustedProxies } from "./client-ip.ts";
 import { dataFolderProblem } from "./data-folder.ts";
 import { mergeSettings, readSettingsFile, settingsPath, writeSettingsFile, type Env, type Source } from "./settings-file.ts";
@@ -304,6 +305,7 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
   });
   if (mailer) startMailSender(db, mailer, log);
   if (pusher) startPushSender(db, pusher, log, startApp);
+  startTaskRepeats(db, startApp, log);
   startAllergenRefresh(db, log);
   // The stored Open Food Facts extract sits in the data folder, beside the database (or in data/ with PostgreSQL).
   startOffExtract(env, resolve(env.DATABASE_URL ? "data" : dirname(env.SQLITE_PATH?.trim() || "data/foodcost.db"), "off-extract.db"), log);
