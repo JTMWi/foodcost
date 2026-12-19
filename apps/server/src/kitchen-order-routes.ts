@@ -58,12 +58,22 @@ export function kitchenOrderRoutes(app: Hono<Env>, k: Kit) {
   });
   app.post("/orders", async (c) => {
     if (!allowed(c, "order", "book")) return refuse(c);
-    const input = await body<{ siteId?: unknown; label?: unknown; note?: unknown; lines?: unknown; readyAt?: unknown }>(c);
+    const input = await body<{
+      siteId?: unknown;
+      label?: unknown;
+      note?: unknown;
+      kind?: unknown;
+      guests?: unknown;
+      lines?: unknown;
+      readyAt?: unknown;
+    }>(c);
     const id = await run(c, (s) =>
       bookOrder(s, {
         siteId: input.siteId,
         label: input.label,
         note: input.note,
+        kind: input.kind,
+        guests: input.guests,
         lines: input.lines,
         readyAt: input.readyAt,
         userId: c.get("member").userId,

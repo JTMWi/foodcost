@@ -88,5 +88,9 @@
   "tickets.startNowNamed": "Start the order for {{label}} now",
   "tickets.filter": "Show orders",
   "tickets.tabAll": "All",
-  "tickets.noneHere": "No orders in this group."
+  "tickets.noneHere": "No orders in this group.",
+  "tickets.guests_one": "{{count}} guest",
+  "tickets.guests_other": "{{count}} guests",
+  "tickets.takeout": "Takeout",
+  "tickets.dineIn": "Dine in"
 }

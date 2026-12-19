@@ -47,5 +47,10 @@
   "bookOrder.sendNow": "Send now",
   "bookOrder.sendNowNamed": "Send {{label}} to the kitchen now",
   "bookOrder.takeOff": "Take off",
-  "bookOrder.takeOffNamed": "Take {{label}} off"
+  "bookOrder.takeOffNamed": "Take {{label}} off",
+  "bookOrder.kind": "Dine in or takeout (optional)",
+  "bookOrder.kindNone": "Not said",
+  "bookOrder.kindDineIn": "Dine in",
+  "bookOrder.kindTakeout": "Takeout",
+  "bookOrder.guests": "Number of guests (optional)"
 }

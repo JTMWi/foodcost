@@ -631,6 +631,10 @@ body {
   font-weight: 700;
   font-size: 0.9em;
 }
+.sc-guests {
+  margin-inline-start: auto;
+  font-weight: 700;
+}
 .sc-chip--new {
   border-style: dashed;
 }

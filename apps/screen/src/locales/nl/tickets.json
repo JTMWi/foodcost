@@ -83,5 +83,9 @@
   "tickets.ageLate_other": "{{count}} min, te laat",
   "tickets.filter": "Bestellingen tonen",
   "tickets.tabAll": "Alle",
-  "tickets.noneHere": "Geen bestellingen in deze groep."
+  "tickets.noneHere": "Geen bestellingen in deze groep.",
+  "tickets.guests_one": "{{count}} gast",
+  "tickets.guests_other": "{{count}} gasten",
+  "tickets.takeout": "Meenemen",
+  "tickets.dineIn": "Ter plaatse"
 }

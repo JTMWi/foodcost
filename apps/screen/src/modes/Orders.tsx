@@ -39,6 +39,9 @@ export interface Ticket {
   id: string;
   label: string;
   note: string | null;
+  /** Said by the booker: dine in or takeout, and how many guests. */
+  kind?: "dine_in" | "takeout" | null;
+  guests?: number | null;
   at: number;
   /** For an order that was parked: when it is wanted. */
   readyAt?: number | null;
@@ -193,12 +196,14 @@ function Tickets({ look }: { look: OrderLook }) {
               <article key={o.id} className={`sc-ticket${fresh ? " sc-ticket--new" : ""}${draft || tell ? " sc-ticket--tools" : ""}`}>
                 <div className="sc-ticket__head">
                   <h3>{o.label}</h3>
+                  {o.guests ? <span className="sc-guests">{t("tickets.guests", { count: o.guests })}</span> : null}
                   <span className={`sc-age${state.overdue ? " sc-age--late" : ""}`}>
                     {t(state.overdue ? "tickets.ageLate" : "tickets.age", { count: state.elapsed })}
                   </span>
                 </div>
                 <p className="sc-chips">
                   <span className={`sc-chip sc-chip--${state.status}`}>{statusWords(state.status)}</span>
+                  {o.kind ? <span className="sc-chip">{o.kind === "takeout" ? t("tickets.takeout") : t("tickets.dineIn")}</span> : null}
                 </p>
                 <p className="sc-small">
                   {t("tickets.booked", { time: time(o.at) })}

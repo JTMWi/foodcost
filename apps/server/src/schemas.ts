@@ -184,7 +184,7 @@ export const BODY = {
   "PATCH /screens/:id": obj({ name: any, mode: any, config: any }),
   "POST /screens/:id/orders": obj({ on: any, stationId: any }),
   "PUT /screens/:id/spot": obj({ x: any, y: any }),
-  "POST /orders": obj({ siteId: any, label: any, note: any, lines: any, readyAt: any }),
+  "POST /orders": obj({ siteId: any, label: any, note: any, kind: any, guests: any, lines: any, readyAt: any }),
   "PUT /orders/:id/ready-at": obj({ readyAt: any }),
   "POST /menu-versions": obj({ siteId: any }),
   "POST /tills": obj({ code: any, siteId: any, name: any }),

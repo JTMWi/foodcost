@@ -34,5 +34,10 @@
   "bookOrder.stateWait_one": "{{count}} minute d'attente en plus",
   "bookOrder.stateWait_other": "{{count}} minutes d'attente en plus",
   "bookOrder.addonOn": "Ajouter {{addon}} à {{name}}",
-  "bookOrder.addonOff": "Retirer {{addon}} de {{name}}"
+  "bookOrder.addonOff": "Retirer {{addon}} de {{name}}",
+  "bookOrder.kind": "Sur place ou à emporter (facultatif)",
+  "bookOrder.kindNone": "Non précisé",
+  "bookOrder.kindDineIn": "Sur place",
+  "bookOrder.kindTakeout": "À emporter",
+  "bookOrder.guests": "Nombre de convives (facultatif)"
 }

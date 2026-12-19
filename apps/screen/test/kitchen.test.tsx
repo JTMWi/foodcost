@@ -111,6 +111,18 @@ describe("a kitchen display", () => {
     expect(container.querySelector(".sc-note")?.textContent).toBe("No mushrooms");
   });
 
+  it("names dine in or takeout and the number of guests when the booker said", async () => {
+    fakeServer({
+      "GET /config": config({ shows: "orders" }),
+      "GET /tickets": tickets([{ ...ticket("o1", "T8", "Penne"), kind: "takeout", guests: 4 }, ticket("o2", "T9", "Steak")]),
+    });
+    const { container } = render(<App />);
+    expect(await screen.findByText("1 × Steak")).toBeTruthy();
+    expect(screen.getByText("Takeout")).toBeTruthy();
+    expect(screen.getByText("4 guests")).toBeTruthy();
+    expect(container.querySelectorAll(".sc-guests")).toHaveLength(1);
+  });
+
   it("has filter tabs with counts, and a tab shows only the orders in its group", async () => {
     fakeServer({
       "GET /config": config({ shows: "orders" }),
