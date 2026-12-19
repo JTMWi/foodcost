@@ -73,5 +73,12 @@
   "tickets.servedFailed": "Les instructions de service n'ont pas pu être récupérées. Touche encore le plat.",
   "tickets.servedNone": "Ce plat n'a plus d'instructions de service.",
   "tickets.servedPicture": "Image {{n}} de la façon dont {{name}} est servi",
-  "tickets.servedClose": "Fermer"
+  "tickets.servedClose": "Fermer",
+  "tickets.status.new": "Nouvelle",
+  "tickets.status.cooking": "En cuisine",
+  "tickets.status.ready": "Prête",
+  "tickets.age_one": "{{count}} min",
+  "tickets.age_other": "{{count}} min",
+  "tickets.ageLate_one": "{{count}} min, en retard",
+  "tickets.ageLate_other": "{{count}} min, en retard"
 }

@@ -73,5 +73,12 @@
   "tickets.servedFailed": "De serveerinstructies konden niet opgehaald worden. Tik opnieuw op het gerecht.",
   "tickets.servedNone": "Dit gerecht heeft geen serveerinstructies meer.",
   "tickets.servedPicture": "Afbeelding {{n}} van hoe {{name}} wordt geserveerd",
-  "tickets.servedClose": "Sluiten"
+  "tickets.servedClose": "Sluiten",
+  "tickets.status.new": "Nieuw",
+  "tickets.status.cooking": "In de maak",
+  "tickets.status.ready": "Klaar",
+  "tickets.age_one": "{{count}} min",
+  "tickets.age_other": "{{count}} min",
+  "tickets.ageLate_one": "{{count}} min, te laat",
+  "tickets.ageLate_other": "{{count}} min, te laat"
 }

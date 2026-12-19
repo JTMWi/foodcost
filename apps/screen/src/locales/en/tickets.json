@@ -1,4 +1,11 @@
 {
+  "tickets.status.new": "New",
+  "tickets.status.cooking": "Cooking",
+  "tickets.status.ready": "Ready",
+  "tickets.age_one": "{{count}} min",
+  "tickets.age_other": "{{count}} min",
+  "tickets.ageLate_one": "{{count}} min, late",
+  "tickets.ageLate_other": "{{count}} min, late",
   "tickets.title": "Orders",
   "tickets.forStations": "For {{stations}}, and the dishes that have no station.",
   "tickets.none": "No orders are waiting.",

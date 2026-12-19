@@ -3,7 +3,7 @@ import { textsOf, dateLocale } from "@foodcost/ui";
 import { ask } from "../api.ts";
 import { useAnswer } from "./poll.ts";
 import { OrderHistory } from "./OrderHistory.tsx";
-import { minutesOf, othersOf, ownLeft } from "./timer.ts";
+import { minutesOf, othersOf, ownLeft, stateOf, type OrderStatus } from "./timer.ts";
 import en from "../locales/en/tickets.json";
 
 const t = textsOf("screen", en);
@@ -61,6 +61,9 @@ export const lookOf = (config: Record<string, unknown>): OrderLook => ({
   othersLine: config.othersLine !== false,
   timerNumbers: config.timerNumbers !== false,
 });
+
+const statusWords = (status: OrderStatus): string =>
+  status === "new" ? t("tickets.status.new") : status === "cooking" ? t("tickets.status.cooking") : t("tickets.status.ready");
 
 const time = (ms: number) => new Date(ms).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
 
@@ -162,18 +165,27 @@ function Tickets({ look }: { look: OrderLook }) {
           const fresh = waiting.some((l) => !l.acceptedAt);
           const accepted = Math.min(...own.filter((l) => l.acceptedAt).map((l) => l.acceptedAt!));
           const others = othersOf(o.lines, now);
+          const state = stateOf(o.at, o.lines, now);
           const draft = editing?.id === o.id ? editing.draft : null;
           const tell = telling === o.id;
           const set = (d: Draft) => setEditing({ id: o.id, draft: d });
           const withChoices = waiting.filter((l) => l.addonChoices?.length && !draft?.off.includes(l.id));
           return (
             <article key={o.id} className={`sc-ticket${fresh ? " sc-ticket--new" : ""}${draft || tell ? " sc-ticket--tools" : ""}`}>
-              <h3>{o.label}</h3>
+              <div className="sc-ticket__head">
+                <h3>{o.label}</h3>
+                <span className={`sc-age${state.overdue ? " sc-age--late" : ""}`}>
+                  {t(state.overdue ? "tickets.ageLate" : "tickets.age", { count: state.elapsed })}
+                </span>
+              </div>
+              <p className="sc-chips">
+                <span className={`sc-chip sc-chip--${state.status}`}>{statusWords(state.status)}</span>
+              </p>
               <p className="sc-small">
                 {t("tickets.booked", { time: time(o.at) })}
                 {Number.isFinite(accepted) ? ` · ${t("tickets.accepted", { time: time(accepted) })}` : ""}
               </p>
-              {o.note ? <p>{o.note}</p> : null}
+              {o.note ? <p className="sc-note">{o.note}</p> : null}
               {draft ? <h4 className="sc-ticket__part">{t("tickets.changeQty")}</h4> : null}
               <ul className="sc-list sc-list--tight">
                 {own.map((l) => {
