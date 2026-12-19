@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { othersOf, ownLeft, type TimedLine } from "../src/modes/timer.ts";
+import { othersOf, ownLeft, stateOf, type TimedLine } from "../src/modes/timer.ts";
 
 /* The line for the other stations and its timer, worked out by hand. Times are minutes after the order was booked. */
 const min = (n: number) => n * 60_000;
@@ -70,5 +70,26 @@ describe("extra wait and out of stock", () => {
     const out = othersOf([penne, { ...steak, outAt: 1 }], min(15));
     expect([out.lines.length, out.state]).toEqual([0, "none"]);
     expect(ownLeft({ ...penne, outAt: 1 }, min(1))).toBeNull();
+  });
+});
+
+describe("the state of an order card", () => {
+  const penne = line("Penne", { own: true, plateMinutes: 12 });
+  it("is new until a dish of this display's is accepted, then cooking, then ready", () => {
+    expect(stateOf(0, [penne], min(1)).status).toBe("new");
+    expect(stateOf(0, [{ ...penne, acceptedAt: min(1) }], min(2)).status).toBe("cooking");
+    expect(stateOf(0, [{ ...penne, acceptedAt: min(1), doneAt: min(9) }], min(10)).status).toBe("ready");
+  });
+  it("counts whole minutes since booking and is overdue past the dish's minutes, never once ready", () => {
+    expect(stateOf(0, [penne], min(12) + 59_000)).toEqual({ status: "new", elapsed: 12, overdue: false });
+    expect(stateOf(0, [penne], min(13))).toEqual({ status: "new", elapsed: 13, overdue: true });
+    expect(stateOf(0, [{ ...penne, doneAt: min(5) }], min(30)).overdue).toBe(false);
+  });
+  it("adds the wait the kitchen told, and falls back to 20 minutes for a dish with no minutes to plate", () => {
+    expect(stateOf(0, [{ ...penne, extraMinutes: 5 }], min(17)).overdue).toBe(false);
+    expect(stateOf(0, [{ ...penne, extraMinutes: 5 }], min(18)).overdue).toBe(true);
+    const plain = line("Bread", { own: true });
+    expect(stateOf(0, [plain], min(20)).overdue).toBe(false);
+    expect(stateOf(0, [plain], min(21)).overdue).toBe(true);
   });
 });

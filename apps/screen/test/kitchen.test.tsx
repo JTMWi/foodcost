@@ -95,6 +95,22 @@ describe("a kitchen display", () => {
     expect(await screen.findByText("1 × Penne")).toBeTruthy();
   });
 
+  it("shows a status chip, the minutes since booking (red when overdue) and the order's note in a box of its own", async () => {
+    const late = { ...ticket("o2", "Table 9", "Steak", "accepted"), at: Date.now() - 30 * 60_000, note: "No mushrooms" };
+    fakeServer({
+      "GET /config": config({ shows: "orders" }),
+      "GET /tickets": tickets([ticket("o1", "Table 4", "Penne"), late]),
+    });
+    const { container } = render(<App />);
+    expect(await screen.findByText("1 × Steak")).toBeTruthy();
+    expect(container.querySelector(".sc-chip--new")?.textContent).toBe("New");
+    expect(container.querySelector(".sc-chip--cooking")?.textContent).toBe("Cooking");
+    expect(screen.getByText("2 min")).toBeTruthy();
+    expect(container.querySelectorAll(".sc-age--late")).toHaveLength(1);
+    expect(screen.getByText("30 min, late")).toBeTruthy();
+    expect(container.querySelector(".sc-note")?.textContent).toBe("No mushrooms");
+  });
+
   it("accepts an order with a tap, marks a dish done, then everything that is left, and shows what other stations make", async () => {
     const far = { note: null, stationId: "st2", acceptedAt: null, doneAt: null, own: false };
     // The grill's fish is a main course like ours; the dessert is not, so it is not named here.
