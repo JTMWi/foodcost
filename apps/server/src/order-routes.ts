@@ -1,4 +1,6 @@
 import type { Hono } from "hono";
+import { InputError } from "@foodcost/db";
+import { queueMail } from "@foodcost/roster";
 import {
   cancelOrder,
   cleanGroup,
@@ -8,6 +10,7 @@ import {
   leaveGroup,
   listOrders,
   markOrdered,
+  orderMail,
   orderSuggestions,
   orderTable,
   planNotes,
@@ -20,7 +23,7 @@ import { csvOr, type Env, type Kit } from "./route-kit.ts";
 
 /** Purchase orders. */
 export function orderRoutes(app: Hono<Env>, k: Kit) {
-  const { allowed, refuse, run, body } = k;
+  const { allowed, refuse, run, body, db } = k;
   // Ordering: managers and up make and send orders; whoever counts stock ticks off a delivery.
   // Prices only for roles that see costs. A CSV of one order with ?format=csv.
   app.get("/stock/orders/suggestions", async (c) => {
@@ -90,6 +93,31 @@ export function orderRoutes(app: Hono<Env>, k: Kit) {
     return c.json(
       await run(c, async (s) => {
         await markOrdered(s, id, { userId: c.get("member").userId, via: "manual" });
+        return getOrder(s, id, { withPrices: allowed(c, "cost", "read") });
+      }),
+    );
+  });
+  // Whether this install can mail an order at all (an SMTP host is set); the screen offers the button only then.
+  app.get("/stock/orders-email", (c) => {
+    if (!allowed(c, "stock", "read")) return refuse(c);
+    return c.json({ on: k.mailer !== null });
+  });
+  // The order goes to the supplier's order address as mail and is marked ordered in the same step. It is only ever mailed to the address
+  // saved on the supplier, never one that came with the request; a resend is a no-op (the mail has a key of its own).
+  app.post("/stock/orders/:id/email", async (c) => {
+    if (!allowed(c, "stock", "setup")) return refuse(c);
+    if (!k.mailer) throw new InputError("This server has no mail host yet, so the order can't be mailed. Share or print it instead.");
+    const id = c.req.param("id");
+    const business =
+      (await db.kysely.selectFrom("companies").select("name").where("id", "=", c.get("member").companyId).executeTakeFirst())?.name ?? "";
+    return c.json(
+      await run(c, async (s) => {
+        const o = await getOrder(s, id, { withPrices: false });
+        if (o.status !== "draft") throw new InputError("This order was already sent.");
+        if (!o.vendorEmail) throw new InputError("Type the supplier's order email address first, on the supplier.");
+        const mail = orderMail(o, { business, person: null });
+        await queueMail(s, { staffId: null, to: o.vendorEmail, subject: mail.subject, body: mail.body, kind: "order", key: `order:${id}` });
+        await markOrdered(s, id, { userId: c.get("member").userId, via: "email" });
         return getOrder(s, id, { withPrices: allowed(c, "cost", "read") });
       }),
     );

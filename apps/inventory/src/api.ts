@@ -232,6 +232,8 @@ export interface Order {
   siteName?: string;
   /** The orders of other sites that go out with this one as one order to the supplier. */
   together?: (Order & { siteName: string })[];
+  /** On a draft with a supplier: where its orders are mailed, when an address is saved. */
+  vendorEmail?: string | null;
   /** On a draft: drafts for the same supplier at other sites that could go out with it. */
   canJoin?: { id: string; siteId: string; siteName: string; lines: number }[];
 }

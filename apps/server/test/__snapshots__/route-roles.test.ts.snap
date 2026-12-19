@@ -219,6 +219,7 @@ GET /stations: owner admin manager viewer
 GET /stock: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stock/items/:id/history: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stock/orders: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /stock/orders-email: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stock/orders/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stock/orders/plan-notes: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stock/orders/suggestions: owner admin manager front_of_house cook kitchen_help chef viewer
@@ -389,6 +390,7 @@ POST /stock/locations: owner admin manager
 POST /stock/moved: owner admin manager cook kitchen_help chef
 POST /stock/orders: owner admin manager
 POST /stock/orders/:id/cancel: owner admin manager
+POST /stock/orders/:id/email: owner admin manager
 POST /stock/orders/:id/join: owner admin manager
 POST /stock/orders/:id/leave: owner admin manager
 POST /stock/orders/:id/ordered: owner admin manager

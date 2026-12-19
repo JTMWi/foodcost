@@ -83,7 +83,7 @@ export interface QueuedMail {
   to: string;
   subject: string;
   body: string;
-  kind: "published" | "timeoff" | "swap" | "test";
+  kind: "published" | "timeoff" | "swap" | "test" | "order";
   /** Queuing the same key again is a no-op. */
   key: string;
 }
@@ -96,7 +96,7 @@ export async function queueMail(scope: CompanyScope, mail: QueuedMail, now = Dat
       staff_id: mail.staffId,
       to_email: mail.to,
       subject: mail.subject.slice(0, 200),
-      body: mail.body.slice(0, 5000),
+      body: mail.body.slice(0, 20_000),
       kind: mail.kind,
       key: mail.key,
       status: "queued",

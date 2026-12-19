@@ -112,5 +112,7 @@
   "orders.sendTodayBefore": "Verstuur deze bestelling vandaag vóór {{time}} om ze op {{delivery}} geleverd te krijgen.",
   "orders.sendToday": "Verstuur deze bestelling vandaag om ze op {{delivery}} geleverd te krijgen.",
   "orders.sendByDayBefore": "Verstuur deze bestelling uiterlijk {{day}}, vóór {{time}}, om ze op {{delivery}} geleverd te krijgen.",
-  "orders.sendByDay": "Verstuur deze bestelling uiterlijk {{day}} om ze op {{delivery}} geleverd te krijgen."
+  "orders.sendByDay": "Verstuur deze bestelling uiterlijk {{day}} om ze op {{delivery}} geleverd te krijgen.",
+  "orders.mailTo": "Mailen naar {{email}}",
+  "orders.mailed": "De bestelling is onderweg naar {{email}} en staat als verstuurd. Vink af wanneer de levering binnenkomt."
 }

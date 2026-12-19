@@ -112,5 +112,7 @@
   "orders.sendTodayBefore": "Envoie cette commande avant {{time}} aujourd'hui pour être livré le {{delivery}}.",
   "orders.sendToday": "Envoie cette commande aujourd'hui pour être livré le {{delivery}}.",
   "orders.sendByDayBefore": "Envoie cette commande d'ici {{day}}, avant {{time}}, pour être livré le {{delivery}}.",
-  "orders.sendByDay": "Envoie cette commande d'ici {{day}} pour être livré le {{delivery}}."
+  "orders.sendByDay": "Envoie cette commande d'ici {{day}} pour être livré le {{delivery}}.",
+  "orders.mailTo": "Envoyer par e-mail à {{email}}",
+  "orders.mailed": "La commande part vers {{email}} et est marquée comme envoyée. Cochez-la à l'arrivée de la livraison."
 }
