@@ -178,3 +178,24 @@ describe("recording a recipe as prepped", () => {
     expect(screen.queryByRole("button", { name: "Prepped" })).toBeNull();
   });
 });
+
+describe("a recipe with unpriced lines", () => {
+  it("names each line that has no usable price and why", async () => {
+    const bolognese = {
+      ...soup,
+      totals: { totalCents: 300, incompleteLines: 2, perServingCents: 75 },
+      lines: [
+        soup.lines[0],
+        { ...soup.lines[1]!, id: "w", name: "Water", costCents: null, problem: "no_price" },
+        { ...soup.lines[1]!, id: "x", name: "Oil", costCents: null, problem: "units_differ" },
+      ],
+    };
+    fakeServer({
+      "GET /kitchen/recipes/soup": { body: bolognese },
+      "GET /kitchen/recipes/soup/cost-trend": { body: { points: [] } },
+    });
+    render(<RecipeDetail id="soup" currency="EUR" role="owner" go={() => {}} />);
+    expect(await screen.findByText("Water: No price yet")).toBeTruthy();
+    expect(screen.getByText("Oil: Units don't match the price")).toBeTruthy();
+  });
+});
