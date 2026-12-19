@@ -27,6 +27,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - **Everything in stock, at a glance:** the stock app's list opens with a line saying how many items there are, what they are worth (for whoever sees prices) and how many are to order, with two choices to show all or only what is to order. Each item also says how much to keep and what to order up to. At a desk, "/" goes to the search box, J and K move down and up the list and Enter opens an item; nothing changes while you are typing.
 
+## Next: tasks that come back by themselves
+
+- Shift planning, Tasks, Repeating tasks: opening, closing and cleaning lists can repeat every day, on chosen weekdays or on one day of the month, from and until the days you give. A timer makes the day's task (today and tomorrow, for the site's own day) and never twice; a day that has passed is never made late, and an archived task makes nothing. Rules are not part of the backup file.
+
 ## Next: announcements and reports by team
 
 - **Announcements to a team:** whoever writes the roster and has people reporting to them can tell their own team (everyone under them, at any level) instead of everyone. Only that team reads it on My shifts and gets the phone notification, and it says "For a team". Someone who plans for everyone chooses between the two; anyone else may only tell their team and take away their own. Announcements stay one way: nobody answers, and nobody is counted as having read one. Older announcements are still for everyone. New migration 0078.

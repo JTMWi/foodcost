@@ -874,6 +874,28 @@ export interface TasksTable {
   archived_at: number | null;
   created_at: number;
 }
+/** A task that comes back by itself (migration 0082): see `packages/tasks/src/repeats.ts`. */
+export interface TaskRepeatsTable {
+  id: string;
+  company_id: string;
+  task_id: string;
+  site_id: string;
+  /** An id from the company setting `tasks.departments`, or null for whoever of the task's level is there. */
+  department: string | null;
+  start_min: number | null;
+  /** "daily", "weekly" (on `weekdays`) or "monthly" (on `month_day`). */
+  repeat: string;
+  /** "mon,thu" for a weekly rule. */
+  weekdays: string | null;
+  /** 1 to 28 for a monthly rule. */
+  month_day: number | null;
+  starts_on: string;
+  /** Last day it applies, or null for no end. */
+  until: string | null;
+  /** The last day a task was made for; never made again for a day on or before it. */
+  last_made_day: string | null;
+  created_at: number;
+}
 export interface TaskStepsTable {
   id: string;
   company_id: string;
@@ -1702,6 +1724,7 @@ export interface Database {
   staff_files: StaffFilesTable;
   student_years: StudentYearsTable;
   tasks: TasksTable;
+  task_repeats: TaskRepeatsTable;
   task_steps: TaskStepsTable;
   task_media: TaskMediaTable;
   task_assignments: TaskAssignmentsTable;
