@@ -14,6 +14,8 @@
   "floor.tableLabelZone": "{{name}}, {{seats}} seats, {{zone}}",
   "floor.moved": "{{name}} is moved.",
   "floor.addTable": "Add a table",
+  "floor.addTableNamed": "Add a table with its own name",
+  "floor.quickAdded": "Table {{name}} is added. Drag it into place, or change its name and seats below.",
   "floor.tableName": "Name or number",
   "floor.tableNameHint": "For example \"12\" or \"Window 3\". Each table of a site has its own name.",
   "floor.seats": "Seats",

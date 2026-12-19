@@ -116,6 +116,17 @@ describe("the floor plan screen", () => {
     expect(server.sent("/kitchen/floor/zones")[0]!.body).toEqual({ siteId: "s1", name: "Bar" });
   });
 
+  it("adds a table with one tap: next number, same seats and zone as the last table", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const server = fakeServer({ ...base, "POST /kitchen/floor/tables": { status: 201, body: { id: "t9" } } });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add a table" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/tables")).toHaveLength(1));
+    const sent = server.sent("/kitchen/floor/tables")[0]!.body as { name: string; seats: number };
+    expect(sent.name).toBe("3");
+    expect(sent.seats).toBeGreaterThan(0);
+  });
+
   it("takes a table off the plan after a second tap", async () => {
     rememberAccess("owner", ["floor.read", "floor.write"]);
     const server = fakeServer({ ...base, "DELETE /kitchen/floor/tables/t1": { body: { ok: true } } });

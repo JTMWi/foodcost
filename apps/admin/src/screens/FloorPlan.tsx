@@ -283,6 +283,34 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
             ) : null}
             {canWrite ? null : <p className="fc-line__sub">{t("floor.readOnly")}</p>}
             {plan.tables.length === 0 ? <p>{t("floor.empty")}</p> : null}
+            {canWrite ? (
+              <Actions>
+                <Button
+                  onClick={() => {
+                    // One tap: the next free number, the seats of the table in hand (or the last one, or 4), in the same zone.
+                    const names = new Set(plan.tables.map((x) => x.name.toLowerCase()));
+                    let n = plan.tables.length + 1;
+                    while (names.has(String(n))) n++;
+                    const like = table ?? plan.tables[plan.tables.length - 1];
+                    void change(async () => {
+                      const made = await api<{ id: string }>("/kitchen/floor/tables", {
+                        method: "POST",
+                        body: {
+                          siteId: site.id,
+                          name: String(n),
+                          seats: like?.seats ?? 4,
+                          ...(like?.zoneId ? { zoneId: like.zoneId } : {}),
+                        },
+                      });
+                      pick({ table: made.id });
+                      return t("floor.quickAdded", { name: String(n) });
+                    });
+                  }}
+                >
+                  {t("floor.addTable")}
+                </Button>
+              </Actions>
+            ) : null}
             <div ref={room} className="bo-floor" role="group" aria-label={t("floor.plan", { site: site.name })}>
               <svg className="bo-floor__svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
                 {plan.zones.map((z) =>
@@ -698,7 +726,7 @@ function NewTable({ siteId, zones, change }: { siteId: string; zones: Zone[]; ch
   const on = (field: string) => (error?.field === field ? error.text : null);
   return (
     <form onSubmit={(e) => void add(e)}>
-      <h2>{t("floor.addTable")}</h2>
+      <h2>{t("floor.addTableNamed")}</h2>
       {error && !["name", "seats", "zoneId"].includes(error.field) ? (
         <Notice tone="error" toast>
           {error.text}
@@ -724,7 +752,9 @@ function NewTable({ siteId, zones, change }: { siteId: string; zones: Zone[]; ch
         />
       ) : null}
       <Actions>
-        <Button type="submit">{t("floor.add")}</Button>
+        <Button type="submit" variant="secondary">
+          {t("floor.add")}
+        </Button>
       </Actions>
     </form>
   );
