@@ -80,5 +80,8 @@
   "prices.sameProductHint": "Kies een product dat je ook bij een andere leverancier koopt: de twee worden dan vergeleken onder Leveranciers vergelijken.",
   "prices.keepsFor": "Houdbaar, in dagen (optioneel)",
   "prices.keepsForHint": "Hoe lang het ongeopend houdbaar is. Wat een maand of meer houdbaar is, wordt voorgesteld als een bestelling net onder het bedrag voor gratis levering van de leverancier zit.",
-  "prices.keepsForError": "Geef een geheel aantal dagen van 1 tot 3650, of laat leeg."
+  "prices.keepsForError": "Geef een geheel aantal dagen van 1 tot 3650, of laat leeg.",
+  "prices.usualYield": "Gebruikelijk rendement, % (optioneel)",
+  "prices.usualYieldHint": "Hoeveel van wat je koopt overblijft na schillen of bijsnijden, bijvoorbeeld 80 voor wortelen. Recepten met dit ingrediënt nemen het over, tenzij een regel een eigen rendement heeft.",
+  "prices.usualYieldError": "Geef een percentage van 1 tot 100, of laat het leeg."
 }

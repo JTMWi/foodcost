@@ -53,6 +53,8 @@ interface RecipeLineView {
   qty: number;
   unit: string;
   yieldPercent: number | null;
+  /** What the ingredient usually yields; a line with no yield of its own takes it. */
+  usualYieldPercent?: number | null;
   note: string | null;
   costCents?: number | null;
   problem?: string;
@@ -272,11 +274,15 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
                 key={l.id}
                 {...(totals ? { status: l.costCents == null ? ("attention" as const) : ("good" as const) } : {})}
                 label={`${qty(shownAmount(l.qty, l.unit))} ${l.unit === SERVING ? t("recipes.servings2", { count: shownAmount(l.qty, l.unit) }) : unitShort(l.unit)} ${l.name}`}
-                {...(l.yieldPercent || l.allergens || l.gaps?.allergens || (showNutrition && l.gaps?.nutrition)
+                {...(l.yieldPercent || l.usualYieldPercent || l.allergens || l.gaps?.allergens || (showNutrition && l.gaps?.nutrition)
                   ? {
                       sub: (
                         <>
-                          {l.yieldPercent ? t("recipes.yieldShown", { yieldPercent: qty(l.yieldPercent) }) : null}
+                          {l.yieldPercent
+                            ? t("recipes.yieldShown", { yieldPercent: qty(l.yieldPercent) })
+                            : l.usualYieldPercent
+                              ? t("recipes.yieldFromIngredient", { yieldPercent: qty(l.usualYieldPercent) })
+                              : null}
                           {l.allergens ? <LineMark a={l.allergens} /> : null}
                           <GapIcons gaps={l.gaps} nutrition={showNutrition} />
                         </>
@@ -478,7 +484,7 @@ const SERVING = "serving";
 /** Units that measure the same kind of thing (weight, volume, pieces) as `unit`. */
 const sameKind = (unit: string) => (isUnit(unit) ? UNITS.filter((u) => UNIT_SIZES[u].kind === UNIT_SIZES[unit].kind) : []);
 
-type Draft = { key: string; target: string; qty: string; unit: string; yieldPercent: string };
+type Draft = { key: string; target: string; qty: string; unit: string; yieldPercent: string; usual?: number | null };
 let draftKey = 0;
 const blankLine = (): Draft => ({ key: String(++draftKey), target: "", qty: "", unit: "g", yieldPercent: "" });
 
@@ -505,6 +511,7 @@ function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: Rec
           qty: String(l.qty),
           unit: l.unit,
           yieldPercent: l.yieldPercent ? String(l.yieldPercent) : "",
+          usual: l.usualYieldPercent ?? null,
         }))
       : [blankLine()],
   );
@@ -539,6 +546,12 @@ function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: Rec
   const pick = (l: Draft, target: string) =>
     set(l.key, { target, unit: target.startsWith("r:") ? SERVING : l.unit === SERVING || l.target.startsWith("r:") ? "g" : l.unit });
   /** Makes an ingredient from just its name (no price needed, and a cook may do it) and puts it on the line. */
+  /** What the chosen ingredient usually yields: from the list for an ingredient, from the saved line for a group. */
+  function usualFor(l: Draft): number | null {
+    if (l.target.startsWith("i:")) return (ingredients.find((x) => `i:${x.id}` === l.target)?.yieldPercent ?? null) || null;
+    return l.target.startsWith("g:") ? (l.usual ?? null) : null;
+  }
+
   async function addIngredient(l: Draft) {
     const name = adding?.name.trim() ?? "";
     if (!name) return setAdding({ key: l.key, name: "", error: t("recipes.giveTheIngredientAName") });
@@ -708,7 +721,11 @@ function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: Rec
                   value={l.yieldPercent}
                   onChange={(v) => set(l.key, { yieldPercent: v })}
                   inputMode="decimal"
-                  hint={t("recipes.forExample80IfAFifth")}
+                  hint={
+                    usualFor(l) != null && l.yieldPercent.trim() === ""
+                      ? t("recipes.yieldUsesIngredient", { yieldPercent: qty(usualFor(l)!) })
+                      : t("recipes.forExample80IfAFifth")
+                  }
                 />
               )}
               <Button variant="secondary" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>

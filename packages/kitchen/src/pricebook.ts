@@ -59,6 +59,8 @@ export type KitchenBook = PriceBook &
     name(ref: string): string;
     /** The ingredient that stands for a recipe in stock (kind "prep"), when it has one. */
     prepOf(recipeId: string): string | null;
+    /** The usual yield in percent of an ingredient (a group: its usual ingredient's), when one was said. */
+    usualYield(ref: string): number | null;
   };
 
 /**
@@ -89,7 +91,7 @@ export function packOfRow(i: {
 export async function loadPriceBook(scope: CompanyScope): Promise<KitchenBook> {
   const ingredients = await scope
     .selectFrom("ingredients")
-    .select(["id", "name", "pack_price_cents", "pack_qty", "pack_unit", "allergens", "may_contain", "diet", "nutrition"])
+    .select(["id", "name", "pack_price_cents", "pack_qty", "pack_unit", "allergens", "may_contain", "diet", "nutrition", "yield_percent"])
     .execute();
   const groups = await scope.selectFrom("ingredient_groups").select(["id", "name", "default_ingredient_id"]).execute();
   const recipes = await scope
@@ -120,13 +122,26 @@ export async function loadPriceBook(scope: CompanyScope): Promise<KitchenBook> {
     const n = nutrition.get(g.default_ingredient_id);
     if (n) nutrition.set(g.id, n);
   }
+  // The usual yield of an ingredient; a group has its usual ingredient's. A line's own yield wins over it.
+  const usualYield = new Map<string, number>();
+  for (const i of ingredients) if (i.yield_percent != null) usualYield.set(i.id, i.yield_percent);
+  for (const g of groups) {
+    const y = g.default_ingredient_id ? usualYield.get(g.default_ingredient_id) : undefined;
+    if (y != null) usualYield.set(g.id, y);
+  }
   const byRecipe = new Map<string, RecipeLine[]>();
   for (const l of lines) {
     const line: RecipeLine = l.sub_recipe_id
       ? l.unit === SERVING
         ? { kind: "recipe", recipeId: l.sub_recipe_id, servings: l.qty }
         : { kind: "recipe", recipeId: l.sub_recipe_id, servings: 0, amount: { qty: l.qty, unit: l.unit } }
-      : { kind: "ingredient", ref: (l.ingredient_id ?? l.group_id)!, qty: l.qty, unit: l.unit, yieldPercent: l.yield_percent };
+      : {
+          kind: "ingredient",
+          ref: (l.ingredient_id ?? l.group_id)!,
+          qty: l.qty,
+          unit: l.unit,
+          yieldPercent: l.yield_percent ?? usualYield.get((l.ingredient_id ?? l.group_id)!) ?? null,
+        };
     byRecipe.set(l.recipe_id, [...(byRecipe.get(l.recipe_id) ?? []), line]);
   }
   const recipeMap = new Map<string, Recipe>(
@@ -154,6 +169,7 @@ export async function loadPriceBook(scope: CompanyScope): Promise<KitchenBook> {
     nutrition: (ref) => nutrition.get(ref) ?? null,
     name: (ref) => names.get(ref) ?? "",
     prepOf: (recipeId) => prepOf.get(recipeId) ?? null,
+    usualYield: (ref) => usualYield.get(ref) ?? null,
   };
   /**
    * What the kitchen makes itself is worth what its recipe costs: the whole batch is the "pack".

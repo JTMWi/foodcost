@@ -7,6 +7,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - **Rows you can follow:** on a wide screen, lists and detail pages in the phone app (recipe lines, Prices, and so on) stop at 840 px instead of 1280 px, so a name and its price are not a screen apart. Phones are unchanged.
 
+## Next: an ingredient has its own yield
+
+- **Yield on the ingredient:** an ingredient can say how much of what you buy is left to use after peeling or trimming ("Usual yield, %", for example 80 for carrots). A recipe line that has no yield of its own now takes it, so the trim loss is typed once and not in every recipe; a line's own yield still wins. The same rule is used for the cost of a recipe and for what is taken from stock. The recipe page says "(from the ingredient)" beside such a line, and the recipe editor says so under an empty yield. Nothing changes for an ingredient without a yield. New migration 0082.
+
 ## Next: where an ingredient is used
 
 - **Used in:** the ingredient's page now lists every route from it to what you sell, one whole route per line, for example `Cilantro → Chipotle dip → Snacks - nachos`. Each name opens that recipe or dish. A recipe no dish uses yet is a row of its own. Five rows show at first, the rest sit behind "N more". Cooks see the recipes; dishes show for whoever may read the menu. No prices anywhere in it.

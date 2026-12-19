@@ -146,6 +146,7 @@ describe("pendingMigrations", () => {
         "0079-floor-colours",
         "0080-floor-chairs",
         "0081-vendor-order-email",
+        "0082-ingredient-yield",
       ],
       isNew: false,
       unknown: [],
@@ -327,6 +328,7 @@ for (const target of TARGETS) {
             "allergens_proposed_by",
             "allergens_proposed_at",
             "shelf_life_days",
+            "yield_percent",
           ])
           .where("company_id", "=", "up")
           .execute(),
@@ -349,6 +351,8 @@ for (const target of TARGETS) {
           allergens_proposed_at: null,
           // 0054: nobody said how long an ingredient that existed before keeps.
           shelf_life_days: null,
+          // 0082: nobody said what an ingredient that existed before usually yields.
+          yield_percent: null,
         },
       ]);
       // 0041 and 0054: a supplier that existed before has no lead time and no delivery conditions.

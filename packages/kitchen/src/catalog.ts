@@ -28,6 +28,8 @@ export interface IngredientInput {
   nutrition?: Nutrition | null;
   /** How many days it keeps; optional, only used to suggest what to add to an order. */
   shelfLifeDays?: number | null;
+  /** The usual yield in percent (1 to 100); a recipe line without a yield of its own uses it. Null: not said. */
+  yieldPercent?: number | null;
   /** "supply": bought and counted, never in a recipe (cleaning products, packaging). Default "food". */
   kind?: IngredientKind;
 }
@@ -476,6 +478,12 @@ export async function groupTogether(scope: CompanyScope, ctx: ChangeContext, inp
   return groupId;
 }
 
+function cleanYieldPercent(v: unknown): number | null {
+  if (v == null || v === "") return null;
+  if (typeof v !== "number" || !(v > 0 && v <= 100)) throw new InputError("Yield is a percentage from 1 to 100, or empty.", "yieldPercent");
+  return v;
+}
+
 function cleanShelfLife(v: unknown): number | null {
   if (v == null || v === "") return null;
   if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > 3650) {
@@ -527,6 +535,7 @@ export async function createIngredient(
       ...cleanPack(input.pack),
       ...labels,
       shelf_life_days: cleanShelfLife(input.shelfLifeDays),
+      yield_percent: cleanYieldPercent(input.yieldPercent),
       kind: cleanKind(input.kind),
       archived_at: null,
       created_at: now,
@@ -569,6 +578,7 @@ export async function updateIngredient(
   }
   if (input.pack !== undefined) Object.assign(patch, cleanPack(input.pack));
   if (input.shelfLifeDays !== undefined) patch.shelf_life_days = cleanShelfLife(input.shelfLifeDays);
+  if (input.yieldPercent !== undefined) patch.yield_percent = cleanYieldPercent(input.yieldPercent);
   if (input.kind !== undefined) {
     patch.kind = cleanKind(input.kind);
     if (patch.kind === "supply") {
