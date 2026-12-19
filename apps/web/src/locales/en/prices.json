@@ -83,5 +83,6 @@
   "prices.keepsForError": "Give a whole number of days from 1 to 3650, or leave it empty.",
   "prices.usualYield": "Usual yield, % (optional)",
   "prices.usualYieldHint": "How much of what you buy is left to use after peeling or trimming, for example 80 for carrots. Recipes that use this ingredient take it unless a line gives its own yield.",
-  "prices.usualYieldError": "Give a percentage from 1 to 100, or leave it empty."
+  "prices.usualYieldError": "Give a percentage from 1 to 100, or leave it empty.",
+  "prices.lookAlikes": "Look-alikes"
 }

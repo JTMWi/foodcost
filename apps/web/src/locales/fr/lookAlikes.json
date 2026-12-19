@@ -1,0 +1,9 @@
+{
+  "lookAlikes.lookAlikes": "Noms semblables",
+  "lookAlikes.loading": "Chargement…",
+  "lookAlikes.groups_one": "{{count}} nom à vérifier",
+  "lookAlikes.groups_other": "{{count}} noms à vérifier",
+  "lookAlikes.back": "Retour aux prix",
+  "lookAlikes.explain": "Ingrédients dont les noms utilisent les mêmes mots, comme « Tomates concassées » et « Tomate, concassée ». Si deux sont la même chose, gardez-en un : ouvrez l'autre et archivez-le, après avoir déplacé les recettes qui l'utilisent. Les ingrédients déjà groupés ne sont pas listés.",
+  "lookAlikes.none": "Aucun nom ne se ressemble."
+}

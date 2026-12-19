@@ -1,0 +1,9 @@
+{
+  "lookAlikes.lookAlikes": "Look-alikes",
+  "lookAlikes.loading": "Loading…",
+  "lookAlikes.groups_one": "{{count}} name to check",
+  "lookAlikes.groups_other": "{{count}} names to check",
+  "lookAlikes.back": "Back to prices",
+  "lookAlikes.explain": "Ingredients whose names use the same words, like \"Crushed tomatoes\" and \"Tomato, crushed\". If two are the same thing, keep one: open the other and archive it, after moving the recipes that use it. Ingredients you already grouped together are not listed.",
+  "lookAlikes.none": "No names look alike."
+}

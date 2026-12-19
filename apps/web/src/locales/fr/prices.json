@@ -83,5 +83,6 @@
   "prices.keepsForError": "Indique un nombre entier de jours de 1 à 3650, ou laisse vide.",
   "prices.usualYield": "Rendement habituel, % (facultatif)",
   "prices.usualYieldHint": "La part de ce que vous achetez qui reste utilisable après épluchage ou parage, par exemple 80 pour les carottes. Les recettes qui utilisent cet ingrédient le reprennent, sauf si une ligne donne son propre rendement.",
-  "prices.usualYieldError": "Indiquez un pourcentage de 1 à 100, ou laissez vide."
+  "prices.usualYieldError": "Indiquez un pourcentage de 1 à 100, ou laissez vide.",
+  "prices.lookAlikes": "Noms semblables"
 }
