@@ -671,11 +671,12 @@ body {
   margin-bottom: 0.75rem;
 }
 .sc-tab {
+  /* Square like every other button: the round pills on a card are labels, and a label is not tapped. */
   font: inherit;
   color: inherit;
   background: none;
   border: 2px solid var(--fc-ink);
-  border-radius: 999px;
+  border-radius: 0;
   padding: 0.25rem 0.9rem;
   min-height: 2.75rem;
   cursor: pointer;
@@ -700,6 +701,23 @@ body {
   background: var(--fc-attention);
   border-color: var(--fc-attention);
   color: var(--fc-on-attention);
+}
+/* "How does this work?" at the top of the orders: native open and close, nothing to load. */
+.sc-help {
+  margin: 0 0 0.75rem;
+}
+.sc-help summary {
+  cursor: pointer;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+}
+.sc-help ul {
+  margin: 0;
+  padding-inline-start: 1.2em;
+  display: grid;
+  gap: 0.35rem;
 }
 .sc-ticket--parked {
   border-style: dotted;

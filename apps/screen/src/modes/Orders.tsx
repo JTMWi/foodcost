@@ -160,6 +160,15 @@ function Tickets({ look }: { look: OrderLook }) {
   return (
     <section>
       <h2>{t("tickets.title")}</h2>
+      <details className="sc-help">
+        <summary>{t("tickets.help")}</summary>
+        <ul>
+          <li>{t("tickets.helpNew")}</li>
+          <li>{t("tickets.helpDone")}</li>
+          <li>{t("tickets.helpLate")}</li>
+          <li>{t("tickets.helpFix")}</li>
+        </ul>
+      </details>
       {data?.stations.length ? <p className="sc-small">{t("tickets.forStations", { stations: data.stations.join(", ") })}</p> : null}
       {offline ? <p className="sc-small">{t("tickets.offline")}</p> : null}
       {failed ? (
@@ -247,6 +256,7 @@ function Tickets({ look }: { look: OrderLook }) {
                               onClick={() => void showServing(o.id, l.id)}
                             >
                               <strong>{t("tickets.line", { qty, name: l.name })}</strong>
+                              <span className="sc-small"> ({t("tickets.howServed")})</span>
                             </button>
                           ) : (
                             <strong>{t("tickets.line", { qty, name: l.name })}</strong>
@@ -372,7 +382,7 @@ function Tickets({ look }: { look: OrderLook }) {
                         ) : l.acceptedAt ? (
                           <button
                             type="button"
-                            className="sc-button"
+                            className={waiting.length === 1 ? "sc-button sc-button--main" : "sc-button"}
                             disabled={busy}
                             aria-label={t("tickets.doneNamed", { name: l.name, label: o.label })}
                             onClick={() => void send(`/tickets/${o.id}/done`, { lineId: l.id })}
