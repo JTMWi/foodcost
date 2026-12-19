@@ -102,6 +102,21 @@ body {
   font-size: 15px;
   line-height: 1;
 }
+/* The two kinds of gap differ in shape and in colour (red: allergens, blue: nutrition); the words always say which.
+   Contrast mode keeps the ink colour, where only the shape tells them apart. */
+.fc-gapicon--allergens {
+  color: var(--fc-bad);
+}
+.fc-gapicon--nutrition {
+  color: #1d4ed8;
+}
+[data-fc-mode="dark"] .fc-gapicon--nutrition {
+  color: #8db3ff;
+}
+[data-fc-mode="contrast"] .fc-gapicon--allergens,
+[data-fc-mode="contrast"] .fc-gapicon--nutrition {
+  color: inherit;
+}
 /* An item's name that opens its editor: a big enough target, underlined so it reads as a link. */
 .fc-namelink {
   display: inline-flex;
