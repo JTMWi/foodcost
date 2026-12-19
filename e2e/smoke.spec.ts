@@ -50,6 +50,17 @@ test("sign up, create a business, add an ingredient", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("link", { name: /Flour/ })).toBeVisible();
 
+  // At a desk width the buttons of a row sit level: Cancel is not lower than the button beside it.
+  await page.setViewportSize({ width: 1200, height: 900 });
+  for (const hash of ["#prices/invoices", "#prices/new", "#recipes/new"]) {
+    await page.goto(`/${hash}`);
+    const row = page.locator(".fc-actions:visible").last();
+    await expect(row).toBeVisible();
+    const tops = await row.locator(".fc-button").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(tops.length).toBeGreaterThan(1);
+    expect(new Set(tops).size, `${hash}: ${tops.join(", ")}`).toBe(1);
+  }
+
   // A phone on its side is short: the navigation takes less than before (it was 72px) and nothing overflows.
   await page.setViewportSize({ width: 667, height: 375 });
   const nav = await page.getByRole("navigation", { name: "Main" }).boundingBox();
