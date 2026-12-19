@@ -31,6 +31,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - Shift planning, Tasks, Repeating tasks: opening, closing and cleaning lists can repeat every day, on chosen weekdays or on one day of the month, from and until the days you give. A timer makes the day's task (today and tomorrow, for the site's own day) and never twice; a day that has passed is never made late, and an archived task makes nothing. Rules are not part of the backup file.
 
+## Next: make up to par
+
+- Stock, Plans to make: a recipe kept ready-made that has an "order up to" amount and is below its minimum (or below par when no minimum is set) is listed under "Below par", with the whole servings that bring it back. One tap makes those plans for today. What open plans will already make counts as on the shelf, so a second tap makes none. Nothing moves stock.
+
 ## Next: announcements and reports by team
 
 - **Announcements to a team:** whoever writes the roster and has people reporting to them can tell their own team (everyone under them, at any level) instead of everyone. Only that team reads it on My shifts and gets the phone notification, and it says "For a team". Someone who plans for everyone chooses between the two; anyone else may only tell their team and take away their own. Announcements stay one way: nobody answers, and nobody is counted as having read one. Older announcements are still for everyone. New migration 0078.

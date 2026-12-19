@@ -30,5 +30,12 @@
   "plans.booked": "Booked as made: {{servings}} servings of {{recipe}}.",
   "plans.closed": "Plan closed. No stock was moved.",
   "plans.dropped": "Plan dropped.",
-  "plans.tasksStayInTheFoodcostApp": "Giving a plan to a person, sharing it with other sites and sending it on is done in {{product}}, on the recipe."
+  "plans.tasksStayInTheFoodcostApp": "Giving a plan to a person, sharing it with other sites and sending it on is done in {{product}}, on the recipe.",
+  "plans.belowPar": "Below par",
+  "plans.haveOfPar": "{{have}} {{unit}} on hand, par {{par}} {{unit}}",
+  "plans.makeServings_one": "Make {{servings}} serving",
+  "plans.makeServings_other": "Make {{servings}} servings",
+  "plans.makeUpToPar": "Make these plans for today",
+  "plans.madeUpToPar_one": "Made {{count}} plan for today.",
+  "plans.madeUpToPar_other": "Made {{count}} plans for today."
 }

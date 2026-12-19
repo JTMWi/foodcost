@@ -18,6 +18,15 @@ interface Plan {
   note: string | null;
   overdue: boolean;
 }
+/** A kept-ready recipe that is below par, and the batch that would bring it back. */
+interface ParSuggestion {
+  recipeId: string;
+  recipeName: string;
+  servings: number;
+  unit: string;
+  have: number;
+  par: number;
+}
 interface RecipeOption {
   id: string;
   name: string;
@@ -38,6 +47,7 @@ export function Plans({ company, go }: { company: Company; go: (path: string) =>
   const site = useSite(company);
   const siteId = site.siteId;
   const [plans, setPlans] = useState<Plan[] | null>(null);
+  const [belowPar, setBelowPar] = useState<ParSuggestion[]>([]);
   const [recipes, setRecipes] = useState<RecipeOption[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
@@ -55,10 +65,38 @@ export function Plans({ company, go }: { company: Company; go: (path: string) =>
       }),
     [siteId],
   );
+  /** What is below par; a person who may not plan gets no answer and no card. */
+  const loadPar = useCallback(
+    () =>
+      api<{ suggestions: ParSuggestion[] }>(`/kitchen/stock/production/par${siteId ? `?site=${siteId}` : ""}`).then(
+        (r) => setBelowPar(r.suggestions),
+        () => setBelowPar([]),
+      ),
+    [siteId],
+  );
   useEffect(() => {
     setPlans(null);
     void load();
-  }, [load]);
+    void loadPar();
+  }, [load, loadPar]);
+
+  async function makeUpToPar() {
+    setError(null);
+    setSaid(null);
+    setBusy(true);
+    try {
+      const r = await api<{ made: ParSuggestion[] }>(`/kitchen/stock/production/par${siteId ? `?site=${siteId}` : ""}`, {
+        method: "POST",
+        body: {},
+      });
+      setSaid(t("plans.madeUpToPar", { count: r.made.length }));
+      await Promise.all([load(), loadPar()]);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function openNew() {
     setForm({ id: null, recipeId: "", servings: "", day: todayIso(), note: "" });
@@ -179,6 +217,26 @@ export function Plans({ company, go }: { company: Company; go: (path: string) =>
             <Button onClick={openNew}>{t("plans.makeAPlan")}</Button>
           </Actions>
         )}
+        {belowPar.length ? (
+          <div className="inv-card">
+            <p>
+              <strong>{t("plans.belowPar")}</strong>
+            </p>
+            {belowPar.map((b) => (
+              <Line
+                key={b.recipeId}
+                label={b.recipeName}
+                sub={t("plans.haveOfPar", { have: qty(b.have), par: qty(b.par), unit: b.unit })}
+                value={t("plans.makeServings", { count: b.servings, servings: qty(b.servings) })}
+              />
+            ))}
+            <Actions>
+              <Button variant="secondary" disabled={busy} onClick={() => void makeUpToPar()}>
+                {t("plans.makeUpToPar")}
+              </Button>
+            </Actions>
+          </div>
+        ) : null}
         {!plans ? (
           <p>{t("plans.loading")}</p>
         ) : plans.length === 0 ? (

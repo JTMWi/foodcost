@@ -14,7 +14,9 @@ import {
   getPlan,
   listPlans,
   listRequests,
+  planUpToPar,
   sendShares,
+  suggestPrepPlans,
   setPlanAssignment,
   setPlanParts,
   takeBackShare,
@@ -160,6 +162,17 @@ export function productionRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
         }),
       ),
     );
+  });
+  // Kept-ready recipes below par: what a plan for today would make up (preview), and making those plans (never twice: the plans count).
+  app.get("/stock/production/par", async (c) => {
+    if (!mayPlan(c)) return refuse(c);
+    return c.json({ suggestions: await run(c, (s) => suggestPrepPlans(s, { siteId: c.req.query("site") ?? null })) });
+  });
+  app.post("/stock/production/par", async (c) => {
+    if (!mayPlan(c)) return refuse(c);
+    const ctx = changeContext(c);
+    const made = await run(c, (s) => planUpToPar(s, ctx, { siteId: c.req.query("site") ?? null }));
+    return c.json({ made, batchId: ctx.batchId }, 201);
   });
   app.post("/stock/production", async (c) => {
     if (!mayPlan(c)) return refuse(c);
