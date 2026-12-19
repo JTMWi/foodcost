@@ -14,6 +14,8 @@ import {
   proposeNone,
   usedIn,
   turnDownProposal,
+  mergeIngredients,
+  mergePreview,
 } from "@foodcost/kitchen";
 import { memberNames } from "@foodcost/auth";
 import { type Env, type Kit } from "./route-kit.ts";
@@ -84,6 +86,15 @@ export function priceRoutes(app: Hono<Env>, k: Kit) {
     const ctx = changeContext(c);
     await run(c, (s) => turnDownProposal(s, ctx, c.req.param("id")));
     return c.json({ batchId: ctx.batchId });
+  });
+  // Two ingredients that are the same thing written twice: a look first (counts only), then the merge, one undoable save.
+  app.post("/ingredients/merge", async (c) => {
+    if (!allowed(c, "price", "write") || !allowed(c, "recipe", "write")) return refuse(c);
+    const input = await body<{ keepId?: string; removeId?: string; preview?: boolean }>(c);
+    if (input.preview) return c.json(await run(c, (s) => mergePreview(s, input.keepId, input.removeId)));
+    const ctx = changeContext(c);
+    const done = await run(c, (s) => mergeIngredients(s, ctx, input as { keepId: string; removeId: string }));
+    return c.json({ ...done, batchId: ctx.batchId });
   });
   app.delete("/ingredients/:id", async (c) => {
     if (!allowed(c, "price", "write")) return refuse(c);

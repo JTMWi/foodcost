@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { lookAlikes, likeness } from "../src/lookalikes.ts";
 import { LookAlikes } from "../src/screens/LookAlikes.tsx";
@@ -46,11 +46,48 @@ describe("names that look alike", () => {
         body: [i("1", "Crushed tomatoes"), i("2", "Tomato, crushed", { vendorName: "Metro" }), i("3", "Basil")],
       },
     });
-    render(<LookAlikes go={() => {}} />);
+    render(<LookAlikes go={() => {}} role="owner" />);
     expect(await screen.findByRole("link", { name: /Crushed tomatoes/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Tomato, crushed/ }).getAttribute("href")).toBe("#prices/2");
     expect(screen.queryByRole("link", { name: /Basil/ })).toBeNull();
     expect(screen.getByText("1 name to check")).toBeTruthy();
     expect(server.calls.every((c) => c.method === "GET")).toBe(true);
+  });
+
+  it("looks at what a merge moves, then merges only after a confirmation", async () => {
+    const preview = {
+      keep: { id: "1", name: "Crushed tomatoes" },
+      remove: { id: "2", name: "Tomato, crushed" },
+      recipeLines: 2,
+      dishParts: 0,
+      addons: 0,
+      stockItems: 1,
+      barcodes: 1,
+      invoiceWordings: 0,
+      packs: 0,
+      orderLines: 0,
+      stockClashes: [],
+    };
+    const server = fakeServer({
+      "GET /kitchen/ingredients": { body: [i("1", "Crushed tomatoes"), i("2", "Tomato, crushed")] },
+      "POST /kitchen/ingredients/merge": (call) => ({ body: (call.body as { preview?: boolean }).preview ? preview : { batchId: "b1" } }),
+    });
+    render(<LookAlikes go={() => {}} role="owner" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Merge into Crushed tomatoes" }));
+    expect(await screen.findByText("2 recipe lines")).toBeTruthy();
+    expect(screen.getByText("1 barcode")).toBeTruthy();
+    expect(server.calls.filter((c) => c.method === "POST")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Merge" }));
+    await screen.findByText(/Merged|No names look alike|name to check/);
+    const posts = server.calls.filter((c) => c.method === "POST");
+    expect(posts).toHaveLength(2);
+    expect(posts[1]!.body).toEqual({ keepId: "1", removeId: "2" });
+  });
+
+  it("offers no merge to someone who may not change prices", async () => {
+    fakeServer({ "GET /kitchen/ingredients": { body: [i("1", "Crushed tomatoes"), i("2", "Tomato, crushed")] } });
+    render(<LookAlikes go={() => {}} role="viewer" />);
+    await screen.findByRole("link", { name: /Crushed tomatoes/ });
+    expect(screen.queryByRole("button", { name: /Merge into/ })).toBeNull();
   });
 });

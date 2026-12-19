@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: merge duplicate ingredients
+
+- Phone app, Prices, Look-alikes: next to each look-alike there is "Merge into ...". A look shows what would move (recipe lines, dish parts and add-ons, stock count places with their counts, barcodes, remembered invoice wordings, extra pack sizes, order lines); after a confirmation all of it names the kept ingredient and the other one is archived (its price history stays). It is one save, so it can be undone from the Undo bar or under Changes. Refused when both are counted at the same site, for supplies against food, and for made-recipe stock rows. Needs `price write` and `recipe write`. `POST /api/kitchen/ingredients/merge`; no migration, nothing new in the backup file (it holds the same tables).
+
 ## Next: a shelf order for each stock place
 
 - Stock, counting: the items of a place can be put in the order you walk past them ("Set the shelf order of ..." on a stocktake), and counting follows that order from then on. Saved per place (migration 0084, `stock_levels.shelf_pos`); items not placed come after, as before. Anyone who counts stock may set it. It is a layout choice: no stock moves and it is not in the change history.

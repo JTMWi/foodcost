@@ -384,6 +384,7 @@ export const BODY = {
   "PUT /tasks/repeats/:id": repeatRule,
   "POST /vendors": obj({ name: str, contact: str, orderEmail: str, notes: str, leadTimeDays: num, ...conditions }),
   "PATCH /vendors/:id": obj({ name: str, contact: str, orderEmail: str, notes: str, leadTimeDays: num, archived: flag, ...conditions }),
+  "POST /ingredients/merge": obj({ keepId: str, removeId: str, preview: flag }),
   "POST /groups": obj({ name: str, ingredientIds: strings }),
   "PUT /price-alerts/threshold": obj({ percent: num }),
 
