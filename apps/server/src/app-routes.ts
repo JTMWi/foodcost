@@ -25,7 +25,7 @@ const QUOTES = /^\/(quotes|quote-contacts)(\/|$)/;
 const ACCOUNTING = /^\/books(\/|$)/;
 /** Starting a bill from an imported invoice joins accounting and food costing: it is there only while both are on. */
 /** Takings from the till joins accounting and the till (which stands on food costing). */
-const ACCOUNTING_FROM_TILL = /^\/books\/(takings\/from-till|figures\/till)(\/|$)/;
+const ACCOUNTING_FROM_TILL = /^\/books\/(takings\/from-till|figures\/till|cash\/till-counts)(\/|$)/;
 const ACCOUNTING_FROM_INVOICE = /^\/books\/from-invoice(\/|$)/;
 /** Store screens in the back office: pairing and settings, and their pictures. */
 const SCREENS = /^\/screens(\/|$)/;

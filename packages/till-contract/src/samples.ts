@@ -1,4 +1,4 @@
-import type { ClockPunch, EventBatch, OrderChanged, OrderReleased, OrderSent, SaleClosed } from "./events.ts";
+import type { CashCounted, ClockPunch, EventBatch, OrderChanged, OrderReleased, OrderSent, SaleClosed } from "./events.ts";
 import type { KitchenState } from "./kitchen-state.ts";
 import type { MenuVersion } from "./menu-version.ts";
 import type { TillSettings } from "./settings.ts";
@@ -6,7 +6,7 @@ import type { TillStaff } from "./staff.ts";
 
 /** One sample per message. Both sides test against these; the product codes are those of the official GKS test restaurant's style. */
 export const sampleMenuVersion: MenuVersion = {
-  contract: "0.6.0",
+  contract: "0.7.0",
   siteId: "site-1",
   number: 3,
   publishedAt: 1_765_780_000_000,
@@ -76,7 +76,7 @@ export const sampleMenuVersion: MenuVersion = {
 };
 
 export const sampleTillSettings: TillSettings = {
-  contract: "0.6.0",
+  contract: "0.7.0",
   companyId: "company-1",
   companyName: "Bistro BV",
   vatNumber: "BE0123456749",
@@ -177,8 +177,25 @@ export const sampleClockOut: ClockPunch = {
   at: 1_765_800_000_000,
 };
 
+/** The cash was counted at close: 5.00 short. */
+export const sampleCashCounted: CashCounted = {
+  eventId: "0b0e6a52-0001-4000-8000-000000000006",
+  type: "cash.counted",
+  at: 1_765_801_000_000,
+  training: false,
+  countId: "0b0e6a52-0006-4000-8000-000000000001",
+  businessDate: "2026-12-15",
+  terminalId: "T1",
+  staffId: "staff-1",
+  expectedCents: 24_500,
+  countedCents: 24_000,
+  differenceCents: -500,
+  leftInDrawerCents: 15_000,
+  note: "Change given wrongly at table 4",
+};
+
 export const sampleEventBatch: EventBatch = {
-  events: [sampleClockIn, sampleOrderSent, sampleOrderChanged, sampleOrderReleased, sampleSaleClosed, sampleClockOut],
+  events: [sampleClockIn, sampleOrderSent, sampleOrderChanged, sampleOrderReleased, sampleSaleClosed, sampleClockOut, sampleCashCounted],
 };
 
 /** The second person's number is not sent: not filled in, or this till may not receive it. The first is a made-up number that passes the check. */

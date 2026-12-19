@@ -83,6 +83,7 @@ GET /books/bills: owner admin
 GET /books/bills/:id: owner admin
 GET /books/cash: owner admin
 GET /books/cash/counts: owner admin
+GET /books/cash/till-counts: owner admin
 GET /books/customers: owner admin
 GET /books/entries: owner admin
 GET /books/entries/:id: owner admin
@@ -301,6 +302,7 @@ POST /books/bills: owner admin
 POST /books/bills/:id/pay: owner admin
 POST /books/cash/counts: owner admin
 POST /books/cash/moves: owner admin
+POST /books/cash/till-counts/:countId/book: owner admin
 POST /books/customers: owner admin
 POST /books/customers/:id/archive: owner admin
 POST /books/entries: owner admin
