@@ -212,7 +212,7 @@ function OpenBooks({ overview, tillOn, onReload }: { overview: Overview; tillOn:
       ) : null}
       {tab === "suppliers" ? <SupplierDetails canWrite={overview.may.write} /> : null}
       {tab === "bank" ? <Bank canWrite={overview.may.write} /> : null}
-      {tab === "cash" ? <Cash canWrite={overview.may.write} /> : null}
+      {tab === "cash" ? <Cash canWrite={overview.may.write} tillOn={tillOn} /> : null}
       {tab === "figures" && yearId ? <Figures key={`${yearId}-${version}`} yearId={yearId} tillOn={tillOn} /> : null}
       {tab === "yearEnd" && yearId ? <YearEndTab key={yearId} yearId={yearId} canClose={overview.may.close} onClosed={onReload} /> : null}
       {tab === "wages" ? <Wages /> : null}

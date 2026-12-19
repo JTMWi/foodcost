@@ -9,6 +9,7 @@ import {
   sampleOrderReleased,
   sampleOrderSent,
   sampleSaleClosed,
+  sampleCashCounted,
   simulateService,
   tillClient,
   tillSettingsSchema,
@@ -355,6 +356,21 @@ describe("what a hub sends", () => {
       .where("id", "in", [uuid(50), uuid(52)])
       .execute();
     expect(events).toEqual([{ id: uuid(50), type: "till.sale" }]);
+  });
+
+  it("keeps a cash count as a figure, once, and refuses one whose difference is wrong", async () => {
+    const counted = { ...sampleCashCounted, eventId: uuid(80), countId: uuid(81), at: Date.now() - 400 };
+    expect(await send(counted)).toEqual([{ eventId: uuid(80), status: "recorded", reason: null }]);
+    expect(await send(counted)).toEqual([{ eventId: uuid(80), status: "duplicate", reason: null }]);
+    const row = await both.db.kysely
+      .selectFrom("events")
+      .select(["type", "business_date", "payload"])
+      .where("id", "=", uuid(80))
+      .executeTakeFirst();
+    expect(row).toMatchObject({ type: "till.cash_counted", business_date: "2026-12-15" });
+    expect(JSON.parse(row!.payload)).toMatchObject({ countId: uuid(81), expectedCents: 24500, countedCents: 24000, differenceCents: -500 });
+    const wrong = await send({ ...counted, eventId: uuid(82), differenceCents: 100 });
+    expect(wrong[0]).toMatchObject({ status: "refused" });
   });
 
   it("answers per event: training is ignored, and what does not fit the contract is refused with the reason", async () => {

@@ -242,7 +242,7 @@ interface Count {
 }
 
 /** The cash account with a running balance, plain cash moves, and a count that books the difference. */
-export function Cash({ canWrite }: { canWrite: boolean }) {
+export function Cash({ canWrite, tillOn = false }: { canWrite: boolean; tillOn?: boolean }) {
   const [version, setVersion] = useState(0);
   const [from, setFrom] = useState(`${today().slice(0, 7)}-01`);
   const [to, setTo] = useState(today());
@@ -308,6 +308,21 @@ export function Cash({ canWrite }: { canWrite: boolean }) {
           />
         </>
       ) : null}
+      {tillOn ? (
+        <TillCounts
+          canWrite={canWrite}
+          version={version}
+          onDone={() => {
+            setError(null);
+            setMessage(t("bookBank.tillBooked"));
+            changed();
+          }}
+          onError={(m) => {
+            setMessage(null);
+            setError(m);
+          }}
+        />
+      ) : null}
       <RecordGate record={counts}>
         {(c) =>
           c!.counts.length > 0 ? (
@@ -326,6 +341,70 @@ export function Cash({ canWrite }: { canWrite: boolean }) {
         }
       </RecordGate>
     </>
+  );
+}
+
+interface TillCount {
+  countId: string;
+  date: string;
+  terminalId: string;
+  expectedCents: number;
+  countedCents: number;
+  differenceCents: number;
+  note: string | null;
+  settled: boolean;
+}
+
+/** What the tills counted in their drawers at close; a difference is booked from here, one tap each. */
+function TillCounts({
+  canWrite,
+  version,
+  onDone,
+  onError,
+}: {
+  canWrite: boolean;
+  version: number;
+  onDone: () => void;
+  onError: (message: string) => void;
+}) {
+  const list = useRecord<{ counts: TillCount[] }>(() => api("/kitchen/books/cash/till-counts"), `till-counts-${version}`);
+  async function book(id: string) {
+    try {
+      await api(`/kitchen/books/cash/till-counts/${encodeURIComponent(id)}/book`, { method: "POST", body: {} });
+      onDone();
+    } catch (err) {
+      onError(said(err));
+    }
+  }
+  return (
+    <RecordGate record={list}>
+      {(l) =>
+        l!.counts.length > 0 ? (
+          <>
+            <h2>{t("bookBank.tillTitle")}</h2>
+            <p className="fc-line__sub">{t("bookBank.tillHint")}</p>
+            {l!.counts.map((x) => (
+              <div key={x.countId}>
+                <Line
+                  label={t("bookBank.tillLine", { date: x.date, terminal: x.terminalId })}
+                  sub={t("bookBank.tillSub", { counted: euros(x.countedCents), expected: euros(x.expectedCents), note: x.note ?? "" })}
+                  value={x.differenceCents === 0 ? t("bookBank.tillRight") : t("bookBank.tillDiff", { diff: euros(x.differenceCents) })}
+                />
+                {canWrite && !x.settled ? (
+                  <Actions>
+                    <Button variant="secondary" onClick={() => void book(x.countId)}>
+                      {t("bookBank.tillBook", { diff: euros(Math.abs(x.differenceCents)) })}
+                    </Button>
+                  </Actions>
+                ) : x.differenceCents !== 0 ? (
+                  <p className="fc-line__sub">{t("bookBank.tillIsBooked")}</p>
+                ) : null}
+              </div>
+            ))}
+          </>
+        ) : null
+      }
+    </RecordGate>
   );
 }
 

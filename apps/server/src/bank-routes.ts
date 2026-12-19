@@ -4,6 +4,8 @@ import {
   bookBankLine,
   cashBook,
   cashMove,
+  bookTillCashCount,
+  listTillCashCounts,
   countCash,
   ignoreBankLine,
   importStatement,
@@ -77,6 +79,20 @@ export function bankRoutes(app: Hono<Env>, k: Kit) {
     const input = await body<{ date?: unknown; countedCents?: unknown; note?: unknown; accountCode?: unknown }>(c);
     const made = await run(c, (s) => countCash(s, input, by(c)));
     await log(c, "books.cash_counted", { count: made.id, difference: made.differenceCents });
+    return c.json(made, 201);
+  });
+  // What the till counted in its drawer at close (contract 0.7.0), and booking a difference. Closed while the till is off.
+  app.get("/books/cash/till-counts", async (c) => {
+    if (!can(c, "read")) return refuse(c);
+    const from = c.req.query("from");
+    const to = c.req.query("to");
+    return c.json({ counts: await run(c, (s) => listTillCashCounts(s, { ...(from ? { from } : {}), ...(to ? { to } : {}) })) });
+  });
+  app.post("/books/cash/till-counts/:countId/book", async (c) => {
+    if (!can(c, "write")) return refuse(c);
+    const input = await body<{ accountCode?: unknown }>(c);
+    const made = await run(c, (s) => bookTillCashCount(s, { countId: c.req.param("countId"), accountCode: input.accountCode }, by(c)));
+    await log(c, "books.till_cash_booked", { count: c.req.param("countId"), entry: made.entryId });
     return c.json(made, 201);
   });
 }

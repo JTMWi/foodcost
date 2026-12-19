@@ -1,9 +1,11 @@
 import type { CompanyScope } from "@foodcost/db";
 import { InputError } from "@foodcost/kitchen";
 import {
+  cashCountFaults,
   eventSchemas,
   problems,
   saleFaults,
+  type CashCounted,
   type ClockPunch,
   type KitchenState,
   type LineState,
@@ -31,6 +33,8 @@ import { recordUsage } from "./usage.ts";
  * here is fiscal: the signed record of a sale lives in the till.
  */
 export const TILL_SALE_EVENT = "till.sale";
+/** The drawer was counted on the till (contract 0.7.0): a management figure the books can turn into a cash difference. */
+export const TILL_CASH_EVENT = "till.cash_counted";
 
 export interface TillEventResult {
   eventId: string | null;
@@ -136,6 +140,36 @@ async function orderChanged(scope: CompanyScope, from: TillSource, e: OrderChang
   };
 }
 
+async function cashCounted(scope: CompanyScope, from: TillSource, e: CashCounted, now: number): Promise<TillEventResult> {
+  const faults = cashCountFaults(e);
+  if (faults.length) return refused(e.eventId, `${faults[0]}.`);
+  await scope
+    .insertInto("events", {
+      id: e.eventId,
+      site_id: from.siteId,
+      device_id: from.deviceId,
+      device_seq: null,
+      user_id: null,
+      type: TILL_CASH_EVENT,
+      business_date: e.businessDate,
+      training: 0,
+      payload: JSON.stringify({
+        countId: e.countId,
+        terminalId: e.terminalId,
+        staffId: e.staffId,
+        expectedCents: e.expectedCents,
+        countedCents: e.countedCents,
+        differenceCents: e.differenceCents,
+        leftInDrawerCents: e.leftInDrawerCents,
+        note: e.note,
+      }),
+      at: e.at,
+      recorded_at: now,
+    })
+    .execute();
+  return { eventId: e.eventId, status: "recorded", reason: null };
+}
+
 async function saleClosed(scope: CompanyScope, from: TillSource, e: SaleClosed, now: number): Promise<TillEventResult> {
   const faults = saleFaults(e);
   if (faults.length) return refused(e.eventId, `${faults[0]}.`);
@@ -238,6 +272,7 @@ export async function recordTillEvent(
   if (await scope.selectFrom("events").select("id").where("id", "=", e.eventId).executeTakeFirst())
     return { eventId: e.eventId, status: "duplicate", reason: null };
   if (e.type === "sale.closed") return saleClosed(scope, from, e, now);
+  if (e.type === "cash.counted") return cashCounted(scope, from, e, now);
   const done = e.type === "order.released" ? await orderReleased(scope, from, e, now) : await orderChanged(scope, from, e);
   if (done.status === "recorded")
     await scope

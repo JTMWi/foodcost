@@ -58,5 +58,14 @@
   "bookBank.cashCountLine": "{{date}}: counted {{counted}}, expected {{expected}}",
   "bookBank.cashCountDiff": "{{diff}}",
   "bookBank.cashBadAmount": "Type an amount like 12.50.",
-  "bookBank.cashBadCode": "Type an account number."
+  "bookBank.cashBadCode": "Type an account number.",
+  "bookBank.tillTitle": "Counted at the till",
+  "bookBank.tillHint": "The tills count their drawer when the day closes. A difference is not in the books until you book it here; a shortage goes to account 613 and a surplus to 740.",
+  "bookBank.tillLine": "{{date}} · till {{terminal}}",
+  "bookBank.tillSub": "Counted {{counted}}, the till expected {{expected}}. {{note}}",
+  "bookBank.tillRight": "Right",
+  "bookBank.tillDiff": "{{diff}}",
+  "bookBank.tillBook": "Book the {{diff}} difference",
+  "bookBank.tillBooked": "The difference is booked in the cash book.",
+  "bookBank.tillIsBooked": "Booked in the cash book."
 }

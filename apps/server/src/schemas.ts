@@ -389,6 +389,7 @@ export const BODY = {
   "POST /books/vat/filed": obj({ year: any, month: any, quarter: any, filedOn: any, note: any }),
   "POST /books/cash/moves": obj({ date: any, amountCents: any, direction: any, counter: any, description: any }),
   "POST /books/cash/counts": obj({ date: any, countedCents: any, note: any, accountCode: any }),
+  "POST /books/cash/till-counts/:countId/book": obj({ accountCode: any }),
   "POST /books/bills/:id/pay": obj({ date: any, amountCents: any }),
   "PUT /books/suppliers/:vendorId": obj({ vatNumber: any, address: any, iban: any }),
   "POST /books/payments/sepa": obj({ billIds: any, date: any, debtorName: any, debtorIban: any }),

@@ -18,6 +18,8 @@ import {
   sampleMenuVersion,
   sampleOrderSent,
   sampleSaleClosed,
+  sampleCashCounted,
+  cashCountFaults,
   sampleTillSettings,
   sampleTillStaff,
   simulateService,
@@ -42,6 +44,13 @@ describe("the checker", () => {
       kind: { type: "string", enum: ["a", "b"] },
     },
   };
+  it("says what is wrong with a cash count the schema can't", () => {
+    expect(cashCountFaults({ ...sampleCashCounted, differenceCents: 100 })).toEqual([
+      "The difference is not what was counted minus what was expected",
+    ]);
+    expect(cashCountFaults({ ...sampleCashCounted, leftInDrawerCents: 30_000 })).toEqual(["More is left in the drawer than was counted"]);
+  });
+
   it("accepts what fits", () => {
     expect(problems(schema, { n: 2, tags: ["ab"], note: null, kind: "a" })).toEqual([]);
     expect(fits(schema, { n: 1, tags: ["x"] })).toBe(true);
@@ -122,6 +131,7 @@ describe("till settings and events", () => {
     for (const e of sampleEventBatch.events) expect(problems(eventSchemas[e.type], e), e.type).toEqual([]);
     expect([...new Set(sampleEventBatch.events.map((e) => e.type))].sort()).toEqual(Object.keys(eventSchemas).sort());
     expect(saleFaults(sampleSaleClosed)).toEqual([]);
+    expect(cashCountFaults(sampleCashCounted)).toEqual([]);
     expect(problems(tillStaffSchema, sampleTillStaff)).toEqual([]);
     expect(problems(kitchenStateSchema, sampleKitchenState)).toEqual([]);
   });
