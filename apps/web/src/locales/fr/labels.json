@@ -36,7 +36,6 @@
   "labels.basedOn": "Basé sur ce que ton entreprise a saisi. Vérifie l'étiquette de l'emballage que tu as en main. La contamination croisée en cuisine n'est pas couverte ici.",
   "labels.iconAllergens": "Allergènes non vérifiés",
   "labels.iconNutrition": "Informations nutritionnelles manquantes",
-  "labels.foldMissing": "Des informations manquent",
   "labels.noneChecked_one": "L'ingrédient n'a pas été vérifié pour les allergènes.",
   "labels.noneChecked_other": "Aucun des {{count}} ingrédients n'a été vérifié pour les allergènes.",
   "labels.checkNow": "Les vérifier maintenant"

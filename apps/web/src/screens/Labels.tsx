@@ -99,7 +99,13 @@ export function IngredientFold({
     <details className={missing ? "fc-details fc-fold fc-fold--gaps" : "fc-details fc-fold"}>
       <summary>
         {title}
-        {missing ? <span className="fc-fold__flag">{`⚠ ${t("labels.foldMissing")}`}</span> : null}
+        {missing ? (
+          <span className="fc-fold__flag">
+            {[allergens ? `⚠ ${t("labels.iconAllergens")}` : null, nutrition ? `▤ ${t("labels.iconNutrition")}` : null]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        ) : null}
       </summary>
       {children(showNutrition)}
       {missing ? (
