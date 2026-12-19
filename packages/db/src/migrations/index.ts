@@ -84,6 +84,7 @@ import { floorChairs } from "./0080-floor-chairs.ts";
 import { vendorOrderEmail } from "./0081-vendor-order-email.ts";
 import { ingredientYield } from "./0082-ingredient-yield.ts";
 import { taskRepeats } from "./0083-task-repeats.ts";
+import { shelfOrder } from "./0084-shelf-order.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -189,6 +190,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0081-vendor-order-email": vendorOrderEmail(),
     "0082-ingredient-yield": ingredientYield(),
     "0083-task-repeats": taskRepeats(kind),
+    "0084-shelf-order": shelfOrder(),
   });
 }
 

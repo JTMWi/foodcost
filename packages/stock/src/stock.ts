@@ -100,6 +100,32 @@ export async function renameLocation(scope: CompanyScope, ctx: ChangeContext, id
 }
 
 /**
+ * The order a place is walked in: the items named, first to last. Items of the place not named keep no position and come after, by name.
+ * Only the rows that change are written, with plain statements: it is a layout choice, not a stock change, so it has no history and no event.
+ */
+export async function setShelfOrder(scope: CompanyScope, locationId: string, itemIds: unknown): Promise<void> {
+  if (!Array.isArray(itemIds) || itemIds.some((x) => typeof x !== "string"))
+    throw new InputError("Send the items in the order they stand.", "itemIds");
+  const ids = itemIds as string[];
+  if (new Set(ids).size !== ids.length) throw new InputError("Each item can stand once.", "itemIds");
+  const loc = await scope.selectFrom("stock_locations").select(["id", "archived_at"]).where("id", "=", locationId).executeTakeFirst();
+  if (!loc || loc.archived_at != null) throw new InputError("That location no longer exists.");
+  const rows = await scope
+    .selectFrom("stock_levels")
+    .select(["id", "stock_item_id", "shelf_pos"])
+    .where("location_id", "=", locationId)
+    .execute();
+  const byItem = new Map(rows.map((r) => [r.stock_item_id, r]));
+  if (ids.some((id) => !byItem.has(id))) throw new InputError("One of those items isn't kept in this place.", "itemIds");
+  const want = new Map<string, number | null>(rows.map((r) => [r.id, null]));
+  ids.forEach((id, n) => want.set(byItem.get(id)!.id, n));
+  for (const r of rows) {
+    const next = want.get(r.id) ?? null;
+    if (next !== r.shelf_pos) await scope.updateTable("stock_levels").set({ shelf_pos: next }).where("id", "=", r.id).execute();
+  }
+}
+
+/**
  * Stops using a place. Refused while stock is still there, so the stock value doesn't silently drop:
  * move it or count it as 0 first. Undo, or adding a place with the same name, brings it back.
  */
@@ -186,7 +212,7 @@ async function setPlaces(
       scope,
       ctx,
       "stock_levels",
-      { id: crypto.randomUUID(), stock_item_id: item.id, location_id: w, qty: 0, counted_at: null, counted_by: null },
+      { id: crypto.randomUUID(), stock_item_id: item.id, location_id: w, qty: 0, counted_at: null, counted_by: null, shelf_pos: null },
       label,
     );
   }
@@ -320,7 +346,7 @@ export async function trackItem(scope: CompanyScope, ctx: ChangeContext, input: 
       scope,
       ctx,
       "stock_levels",
-      { id: crypto.randomUUID(), stock_item_id: id, location_id: l, qty: 0, counted_at: null, counted_by: null },
+      { id: crypto.randomUUID(), stock_item_id: id, location_id: l, qty: 0, counted_at: null, counted_by: null, shelf_pos: null },
       label,
     );
   }
@@ -597,6 +623,8 @@ export interface StockView {
     servingQty?: number | null;
     /** Quantity per location id, only for locations where the item is kept. */
     levels: Record<string, number>;
+    /** Where the item stands in the order each place is walked (0 first), only where one was set. */
+    shelf: Record<string, number>;
     total: number;
     /** Below the minimum for the whole site. */
     low: boolean;
@@ -725,6 +753,7 @@ export async function getStock(
         recipeId: recipe?.id ?? null,
         ...(i.kind === "prep" ? servingsLeft(total, i.unit, recipe) : {}),
         levels: Object.fromEntries(mine.map((l) => [l.location_id, l.qty])),
+        shelf: Object.fromEntries(mine.filter((l) => l.shelf_pos != null).map((l) => [l.location_id, l.shelf_pos!])),
         total,
         low: i.min_qty != null && total < i.min_qty,
         countedAt: counted.length ? Math.max(...counted) : null,

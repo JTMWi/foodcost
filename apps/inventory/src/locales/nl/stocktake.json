@@ -25,5 +25,13 @@
   "stocktake.loose": "los {{unit}}",
   "stocktake.inAll": "{{total}} {{unit}} in totaal",
   "stocktake.saveCount": "Telling bewaren",
-  "stocktake.in2": "{{name}} in {{value}}"
+  "stocktake.in2": "{{name}} in {{value}}",
+  "stocktake.setShelfOrder": "Stel de schapvolgorde van {{place}} in",
+  "stocktake.shelfOrderExplain": "Zet de items van {{place}} in de volgorde waarin je er langs loopt. Het tellen volgt die volgorde voortaan.",
+  "stocktake.moveUp": "{{name}} omhoog",
+  "stocktake.moveDown": "{{name}} omlaag",
+  "stocktake.saveShelfOrder": "Schapvolgorde bewaren",
+  "stocktake.cancelShelfOrder": "Volgorde laten zoals ze was",
+  "stocktake.shelfOrderSaved": "De schapvolgorde van {{place}} is bewaard.",
+  "stocktake.shelfOrderNeedsSignal": "Voor de schapvolgorde heb je bereik nodig. Er is niets gewijzigd."
 }

@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a shelf order for each stock place
+
+- Stock, counting: the items of a place can be put in the order you walk past them ("Set the shelf order of ..." on a stocktake), and counting follows that order from then on. Saved per place (migration 0084, `stock_levels.shelf_pos`); items not placed come after, as before. Anyone who counts stock may set it. It is a layout choice: no stock moves and it is not in the change history.
+
 ## Next: look-alike ingredient names
 
 - Phone app, Prices, Look-alikes: lists ingredients whose names use the same words (case, accents, plurals, order and small words ignored), so a name written twice can be found and one archived. Ingredients already grouped together and supplies are left out. Nothing is merged or changed from there.

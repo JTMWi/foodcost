@@ -226,4 +226,31 @@ describe("counting a stocktake without signal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Count in the order they are set up" }));
     expect(screen.getByRole("heading", { name: "Cooler" })).toBeTruthy();
   });
+
+  it("sets the order the items of a place stand in, and counts in that order afterwards", async () => {
+    let order: string[] = [];
+    const placed = () => ({
+      ...stock,
+      items: stock.items.map((x) => (order.includes(x.id) ? { ...x, shelf: { cooler: order.indexOf(x.id) } } : x)),
+    });
+    const server = fakeServer({
+      "GET /kitchen/stocktakes/t1": { body: take },
+      "GET /kitchen/stock": () => ({ body: placed() }),
+      "GET /kitchen/barcodes": { body: [] },
+      "GET /kitchen/floor": { body: { walls: [], items: [], unplaced: [], marks: [] } },
+      "PUT /kitchen/stock/locations/cooler/shelf-order": (call) => {
+        order = (call.body as { itemIds: string[] }).itemIds;
+        return { body: { ok: true } };
+      },
+    });
+    await openStocktake();
+    const names = () => [...document.querySelectorAll(".inv-items strong")].map((n) => n.textContent);
+    expect(names()).toEqual(["Oat milk", "Butter"]);
+    fireEvent.click(screen.getByRole("button", { name: "Set the shelf order of Cooler" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move Butter up" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save the shelf order" }));
+    expect(await screen.findByText("The shelf order of Cooler is saved.")).toBeTruthy();
+    expect(server.sent("/kitchen/stock/locations/cooler/shelf-order")[0]?.body).toEqual({ itemIds: ["butter", "milk"] });
+    expect(names()).toEqual(["Butter", "Oat milk"]);
+  });
 });

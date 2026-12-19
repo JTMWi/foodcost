@@ -492,6 +492,7 @@ PUT /stations/courses: owner admin manager
 PUT /stations/dish: owner admin manager
 PUT /stations/notice: owner admin manager
 PUT /stock/count: owner admin manager cook kitchen_help chef
+PUT /stock/locations/:id/shelf-order: owner admin manager cook kitchen_help chef
 PUT /stock/orders/:id: owner admin manager
 PUT /stock/production/:id: owner admin manager
 PUT /stock/waste-reasons: owner admin manager

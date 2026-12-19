@@ -59,6 +59,7 @@ const good = (): Record<string, unknown> => ({
   "PUT /menu-settings": { targetPercent: 30, vat: { dine_in: 12, takeaway: 6, delivery: 6 } },
   "POST /stock/locations": { name: "Cellar" },
   "PATCH /stock/locations/:id": { name: "Dry store" },
+  "PUT /stock/locations/:id/shelf-order": { itemIds: [] },
   "POST /stock/items": { ingredientId: ids.ingredient2, unit: "kg", locationIds: [ids.location] },
   "PATCH /stock/items/:id": { minQty: 5 },
   "POST /stocktakes": { note: "Monday" },

@@ -298,7 +298,15 @@ export const COLUMNS = {
     archived_at: true,
     created_at: true,
   }),
-  stock_levels: c<"stock_levels">({ id: true, stock_item_id: true, location_id: true, qty: true, counted_at: true, counted_by: true }),
+  stock_levels: c<"stock_levels">({
+    id: true,
+    stock_item_id: true,
+    location_id: true,
+    qty: true,
+    counted_at: true,
+    counted_by: true,
+    shelf_pos: true,
+  }),
   purchase_orders: c<"purchase_orders">({
     id: true,
     site_id: true,
