@@ -82,6 +82,23 @@ describe("scaling a recipe", () => {
     expect(server.calls.filter((c) => c.method !== "GET")).toEqual([]);
   });
 
+  it("starts with the servings the recipe is for, which can be cleared or changed", async () => {
+    open();
+    const field = (await screen.findByLabelText("Servings I need")) as HTMLInputElement;
+    expect(field.value).toBe("4");
+    expect(screen.getByText(/600 g Carrot/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Back to the saved quantities" })).toBeNull();
+    fireEvent.change(field, { target: { value: "" } });
+    expect(field.value).toBe("");
+    expect(screen.getByText(/600 g Carrot/)).toBeTruthy();
+    expect(screen.queryByText("Type a number above 0, such as 40.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "× 3" }));
+    expect(field.value).toBe("12");
+    expect(screen.getByText(/1,?800 g Carrot/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to the saved quantities" }));
+    expect(field.value).toBe("4");
+  });
+
   it("rounds whole pieces to a quarter and says so", async () => {
     open();
     fireEvent.change(await screen.findByLabelText("Servings I need"), { target: { value: "6.667" } });
@@ -99,6 +116,7 @@ describe("scaling a recipe", () => {
     expect(screen.getByText(/1,?200 g Carrot/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Back to the saved quantities" }));
     expect(screen.getByText(/600 g Carrot/)).toBeTruthy();
+    expect((field as HTMLInputElement).value).toBe("4");
   });
 
   it("has one filled button on the page, and the multipliers are small chips", async () => {
@@ -176,5 +194,26 @@ describe("recording a recipe as prepped", () => {
     render(<RecipeDetail id="soup" currency="EUR" role="viewer" go={() => {}} />);
     await screen.findByText("Soup");
     expect(screen.queryByRole("button", { name: "Prepped" })).toBeNull();
+  });
+});
+
+describe("a recipe with unpriced lines", () => {
+  it("names each line that has no usable price and why", async () => {
+    const bolognese = {
+      ...soup,
+      totals: { totalCents: 300, incompleteLines: 2, perServingCents: 75 },
+      lines: [
+        soup.lines[0],
+        { ...soup.lines[1]!, id: "w", name: "Water", costCents: null, problem: "no_price" },
+        { ...soup.lines[1]!, id: "x", name: "Oil", costCents: null, problem: "units_differ" },
+      ],
+    };
+    fakeServer({
+      "GET /kitchen/recipes/soup": { body: bolognese },
+      "GET /kitchen/recipes/soup/cost-trend": { body: { points: [] } },
+    });
+    render(<RecipeDetail id="soup" currency="EUR" role="owner" go={() => {}} />);
+    expect(await screen.findByText("Water: No price yet")).toBeTruthy();
+    expect(screen.getByText("Oil: Units don't match the price")).toBeTruthy();
   });
 });

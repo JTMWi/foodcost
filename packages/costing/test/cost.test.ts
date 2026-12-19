@@ -6,6 +6,7 @@ import {
   packCost,
   vatCode,
   recipeTotals,
+  unitPrice,
   wouldLoop,
   type PriceBook,
   type Recipe,
@@ -19,7 +20,34 @@ describe("costing rules (hand-checked)", () => {
   it("explains why a line cannot be costed", () => {
     expect(packCost(100, "g", { priceCents: 300, packQty: 12, packUnit: "each" }).problem).toBe("units_differ");
     expect(packCost(1, "pinch", { priceCents: 300, packQty: 1, packUnit: "kg" }).problem).toBe("unknown_unit");
-    expect(packCost(1, "g", { priceCents: 0, packQty: 1, packUnit: "kg" }).problem).toBe("no_price");
+    expect(packCost(1, "g", { priceCents: null as unknown as number, packQty: 1, packUnit: "kg" }).problem).toBe("no_price");
+    expect(packCost(1, "g", { priceCents: -5, packQty: 1, packUnit: "kg" }).problem).toBe("no_price");
+    expect(packCost(1, "g", { priceCents: 100, packQty: 0, packUnit: "kg" }).problem).toBe("no_price");
+  });
+
+  it("counts a price of 0 as free, not as unpriced", () => {
+    expect(packCost(500, "ml", { priceCents: 0, packQty: 1, packUnit: "l" })).toEqual({ cents: 0 });
+    expect(unitPrice({ priceCents: 0, packQty: 1, packUnit: "l" })).toEqual({ cents: 0, per: "l" });
+    const book: PriceBook = {
+      pack: (ref) =>
+        ref === "water"
+          ? { priceCents: 0, packQty: 1, packUnit: "l" }
+          : ref === "salt"
+            ? { priceCents: 200, packQty: 1, packUnit: "kg" }
+            : null,
+      recipe: () => null,
+    };
+    const r: Recipe = {
+      id: "r",
+      servings: 1,
+      lines: [
+        { kind: "ingredient", ref: "water", qty: 200, unit: "ml" },
+        { kind: "ingredient", ref: "salt", qty: 10, unit: "g" },
+      ],
+    };
+    expect(recipeTotals(book, r)).toMatchObject({ totalCents: 2, incompleteLines: 0 });
+    const unpriced = recipeTotals(book, { ...r, lines: [...r.lines, { kind: "ingredient", ref: "mystery", qty: 1, unit: "g" }] });
+    expect(unpriced.incompleteLines).toBe(1);
   });
 
   it("does not hang on loops that are already in the data", () => {

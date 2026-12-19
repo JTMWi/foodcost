@@ -136,7 +136,10 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
             value={
               seesCosts(role) ? (
                 r.incompleteLines ? (
-                  <Missing>{t("recipes.priceMissing")}</Missing>
+                  <>
+                    <Missing>{t("recipes.priceMissing")}</Missing>
+                    <span className="fc-line__sub">{t("recipes.linesMissing", { count: r.incompleteLines })}</span>
+                  </>
                 ) : (
                   <>
                     {money(r.perServingCents, currency)}
@@ -182,7 +185,8 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
 export function RecipeDetail({ id, currency, role, go }: { id: string; currency: string; role: string; go: (path: string) => void }) {
   const [r, setR] = useState<RecipeView | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [want, setWant] = useState("");
+  // null = not touched yet: the box then shows what the recipe is for. Cleared by hand it is "" and the saved amounts show.
+  const [typed, setWant] = useState<string | null>(null);
   useEffect(() => {
     api<RecipeView>(`/kitchen/recipes/${id}`).then(setR, (e: Error) => setError(e.message));
   }, [id]);
@@ -200,6 +204,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
         <p>{t("recipes.loading")}</p>
       </Body>
     );
+  const want = typed ?? qty(r.servings);
   const totals = r.totals;
   // Scaling only changes what is shown here: the saved recipe stays as it is.
   const wanted = parseNumber(want);
@@ -247,8 +252,8 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
                 {t("recipes.times", { factor: qty(m) })}
               </button>
             ))}
-            {want ? (
-              <button type="button" className="fc-chip" onClick={() => setWant("")}>
+            {want !== qty(r.servings) ? (
+              <button type="button" className="fc-chip" onClick={() => setWant(null)}>
                 {t("recipes.backToTheSavedAmounts")}
               </button>
             ) : null}
@@ -266,7 +271,18 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
             }
           />
         ) : null}
-        {totals?.incompleteLines ? <Notice>{t("recipes.someLinesHaveNoUsablePrice")}</Notice> : null}
+        {totals?.incompleteLines ? (
+          <Notice>
+            {t("recipes.someLinesHaveNoUsablePrice")}
+            <ul className="fc-missing-lines">
+              {r.lines
+                .filter((l) => l.costCents == null)
+                .map((l) => (
+                  <li key={l.id}>{t("recipes.missingLine", { name: l.name, why: PROBLEM()[l.problem ?? ""] ?? t("recipes.noPrice") })}</li>
+                ))}
+            </ul>
+          </Notice>
+        ) : null}
         <IngredientFold title={t("recipes.ingredients", { count: r.lines.length })} gaps={r.lines.map((l) => l.gaps)}>
           {(showNutrition) =>
             r.lines.map((l) => (
