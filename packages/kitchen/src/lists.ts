@@ -19,6 +19,8 @@ export interface IngredientListItem {
   nutrition: Nutrition | null;
   /** How many days it keeps, when someone said. */
   shelfLifeDays?: number | null;
+  /** The usual yield in percent, when someone said; recipe lines without a yield of their own take it. */
+  yieldPercent?: number | null;
   /** Price fields are left out for roles that may not see prices. */
   vendorId?: string | null;
   vendorName?: string | null;
@@ -57,6 +59,7 @@ export async function listIngredients(scope: CompanyScope, opts: { withPrices: b
         r.allergens == null && r.allergens_proposed_at != null ? { byUserId: r.allergens_proposed_by, at: r.allergens_proposed_at } : null,
       nutrition: r.nutrition ? JSON.parse(r.nutrition) : null,
       shelfLifeDays: r.shelf_life_days,
+      yieldPercent: r.yield_percent,
     };
     if (!opts.withPrices) return base;
     const pack = { priceCents: r.pack_price_cents, qty: r.pack_qty, unit: r.pack_unit };
