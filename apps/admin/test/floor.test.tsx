@@ -139,6 +139,37 @@ describe("the floor plan screen", () => {
     expect(Object.keys(body).sort()).toEqual(["h", "w"]);
   });
 
+  it("draws the room with one tap and pushes a side of it with the arrow keys", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const box = [
+      [150, 150],
+      [850, 150],
+      [850, 850],
+      [150, 850],
+      [150, 150],
+    ];
+    const withWall = { ...plan, walls: [{ id: "w1", points: box, thickness: 8 }] };
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/floor": { body: withWall },
+      "PATCH /kitchen/floor/walls/w1": { body: { ok: true } },
+    });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Draw the room" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /^Wall 1/ }));
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Move the right wall of the room" }), { key: "ArrowRight" });
+    await waitFor(() => expect(server.sent("/kitchen/floor/walls/w1")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/walls/w1")[0]!.body).toEqual({
+      points: [
+        [150, 150],
+        [860, 150],
+        [860, 850],
+        [150, 850],
+        [150, 150],
+      ],
+    });
+  });
+
   it("takes a table off the plan after a second tap", async () => {
     rememberAccess("owner", ["floor.read", "floor.write"]);
     const server = fakeServer({ ...base, "DELETE /kitchen/floor/tables/t1": { body: { ok: true } } });
