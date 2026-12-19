@@ -30,5 +30,12 @@
   "plans.booked": "Als gemaakt geboekt: {{servings}} porties {{recipe}}.",
   "plans.closed": "Plan gesloten. Er is geen stock verplaatst.",
   "plans.dropped": "Plan geschrapt.",
-  "plans.tasksStayInTheFoodcostApp": "Een plan aan een persoon geven, het delen met andere sites en doorsturen doe je in {{product}}, bij het recept."
+  "plans.tasksStayInTheFoodcostApp": "Een plan aan een persoon geven, het delen met andere sites en doorsturen doe je in {{product}}, bij het recept.",
+  "plans.belowPar": "Onder par",
+  "plans.haveOfPar": "{{have}} {{unit}} in voorraad, par {{par}} {{unit}}",
+  "plans.makeServings_one": "Maak {{servings}} portie",
+  "plans.makeServings_other": "Maak {{servings}} porties",
+  "plans.makeUpToPar": "Maak deze plannen voor vandaag",
+  "plans.madeUpToPar_one": "{{count}} plan voor vandaag gemaakt.",
+  "plans.madeUpToPar_other": "{{count}} plannen voor vandaag gemaakt."
 }

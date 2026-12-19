@@ -30,5 +30,12 @@
   "plans.booked": "Enregistré comme préparé : {{servings}} portions de {{recipe}}.",
   "plans.closed": "Plan clôturé. Aucun stock n'a été déplacé.",
   "plans.dropped": "Plan abandonné.",
-  "plans.tasksStayInTheFoodcostApp": "Donner un plan à une personne, le partager avec d'autres sites et l'envoyer se fait dans {{product}}, sur la recette."
+  "plans.tasksStayInTheFoodcostApp": "Donner un plan à une personne, le partager avec d'autres sites et l'envoyer se fait dans {{product}}, sur la recette.",
+  "plans.belowPar": "Sous le niveau cible",
+  "plans.haveOfPar": "{{have}} {{unit}} en stock, niveau cible {{par}} {{unit}}",
+  "plans.makeServings_one": "Préparer {{servings}} portion",
+  "plans.makeServings_other": "Préparer {{servings}} portions",
+  "plans.makeUpToPar": "Créer ces plans pour aujourd'hui",
+  "plans.madeUpToPar_one": "{{count}} plan créé pour aujourd'hui.",
+  "plans.madeUpToPar_other": "{{count}} plans créés pour aujourd'hui."
 }
