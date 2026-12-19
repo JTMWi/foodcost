@@ -25,6 +25,17 @@ const strings = list(z.string()).nullish();
 const pack = obj({ priceCents: num, qty: num, unit: str }).nullish();
 const allergens = obj({ contains: strings, mayContain: strings, diet: strings }).nullish();
 const nutrition = z.record(z.string(), any).nullish();
+const repeatRule = obj({
+  taskId: any,
+  siteId: any,
+  department: any,
+  start: any,
+  repeat: any,
+  weekdays: any,
+  monthDay: any,
+  startsOn: any,
+  until: any,
+});
 const conditions = {
   minOrderCents: num,
   deliveryCostCents: num,
@@ -369,6 +380,8 @@ export const BODY = {
 
   "POST /ingredients": ingredient,
   "PATCH /ingredients/:id": ingredient,
+  "POST /tasks/repeats": repeatRule,
+  "PUT /tasks/repeats/:id": repeatRule,
   "POST /vendors": obj({ name: str, contact: str, orderEmail: str, notes: str, leadTimeDays: num, ...conditions }),
   "PATCH /vendors/:id": obj({ name: str, contact: str, orderEmail: str, notes: str, leadTimeDays: num, archived: flag, ...conditions }),
   "POST /groups": obj({ name: str, ingredientIds: strings }),

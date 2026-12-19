@@ -147,6 +147,7 @@ describe("pendingMigrations", () => {
         "0080-floor-chairs",
         "0081-vendor-order-email",
         "0082-ingredient-yield",
+        "0083-task-repeats",
       ],
       isNew: false,
       unknown: [],
