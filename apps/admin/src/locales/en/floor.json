@@ -13,6 +13,8 @@
   "floor.tableLabel": "{{name}}, {{seats}} seats",
   "floor.tableLabelZone": "{{name}}, {{seats}} seats, {{zone}}",
   "floor.moved": "{{name}} is moved.",
+  "floor.resized": "{{name}} is resized.",
+  "floor.resizeHandle": "Resize {{name}}: drag, or use the arrow keys",
   "floor.addTable": "Add a table",
   "floor.addTableNamed": "Add a table with its own name",
   "floor.quickAdded": "Table {{name}} is added. Drag it into place, or change its name and seats below.",

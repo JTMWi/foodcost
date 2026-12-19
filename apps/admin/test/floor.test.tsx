@@ -127,6 +127,18 @@ describe("the floor plan screen", () => {
     expect(sent.seats).toBeGreaterThan(0);
   });
 
+  it("resizes the selected table from its corner handle with the arrow keys, without opening anything", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const server = fakeServer({ ...base, "PATCH /kitchen/floor/tables/t1": { body: { ok: true } } });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "T1, 2 seats, Terrace" }));
+    fireEvent.keyDown(await screen.findByRole("button", { name: /^Resize T1/ }), { key: "ArrowRight" });
+    await waitFor(() => expect(server.sent("/kitchen/floor/tables/t1")).toHaveLength(1));
+    const body = server.sent("/kitchen/floor/tables/t1")[0]!.body as { w: number; h: number };
+    expect(body.w).toBeGreaterThan(0);
+    expect(Object.keys(body).sort()).toEqual(["h", "w"]);
+  });
+
   it("takes a table off the plan after a second tap", async () => {
     rememberAccess("owner", ["floor.read", "floor.write"]);
     const server = fakeServer({ ...base, "DELETE /kitchen/floor/tables/t1": { body: { ok: true } } });

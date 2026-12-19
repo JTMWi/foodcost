@@ -523,6 +523,28 @@ body {
 .bo-floor__anchor[aria-pressed="true"]::before {
   background: var(--fc-header);
 }
+.bo-floor__resize {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  border: 0;
+  cursor: nwse-resize;
+  touch-action: none;
+  z-index: 2;
+}
+.bo-floor__resize::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: auto;
+  background: var(--fc-field);
+  border: 3px solid var(--fc-ink);
+  border-radius: 3px;
+}
 .bo-floor__table--round {
   border-radius: 50%;
 }

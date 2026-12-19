@@ -48,6 +48,9 @@ interface Shaping {
  * The floor plan of a site (ADR 0037): zones and tables with their seats, and where each table stands. A table is moved by dragging it,
  * or by selecting it and using the arrow keys; the form under the plan changes the rest. Whoever may change the floor writes; others read.
  */
+/** The smallest a table is dragged to, in thousandths of the room. */
+const RESIZE_MIN = 40;
+
 export function FloorPlanScreen({ role, go }: { role: string; go: (path: string) => void }) {
   const sites = useRecord<Site[]>(() => api<Site[]>("/kitchen/sites"), "floor-sites");
   const [chosen, setChosen] = useState<string | null>(null);
@@ -100,6 +103,9 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
   const [pull, setPull] = useState<{ id: string; index: number; x: number; y: number } | null>(null);
   const pulled = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
   const room = useRef<HTMLDivElement>(null);
+  /** A table being resized by its corner handle: whose it is and its size now. */
+  const [size, setSize] = useState<{ id: string; w: number; h: number } | null>(null);
+  const sizing = useRef<{ px: number; py: number; w: number; h: number; moved: boolean } | null>(null);
   /** The walls as last read, for a door or window to settle on. */
   const wallsNow = useRef<Wall[]>([]);
   /** Where a drag began: the pointer and the table's place then, so a click that moves nothing only selects. */
@@ -205,6 +211,54 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
         points.map((q, i) => (i === index ? [x, y] : q)),
         said,
       );
+  }
+
+  const resize = (table: Box, w: number, h: number) =>
+    change(async () => {
+      await api(`/kitchen/floor/tables/${table.id}`, { method: "PATCH", body: { w, h } });
+      return t("floor.resized", { name: (table as FloorTable).name });
+    });
+  const fit = (table: Box, w: number, h: number) => ({
+    w: clamp(Math.round(w), RESIZE_MIN, 1000 - table.x),
+    h: clamp(Math.round(h), RESIZE_MIN, 1000 - table.y),
+  });
+  function sizeDown(e: PointerEvent<HTMLButtonElement>, table: Box) {
+    if (!canWrite) return;
+    sizing.current = { px: e.clientX, py: e.clientY, w: table.w, h: table.h, moved: false };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  }
+  function sizeMove(e: PointerEvent<HTMLButtonElement>, table: Box) {
+    const g = sizing.current;
+    const box = room.current?.getBoundingClientRect();
+    if (!g || !box || box.width === 0 || box.height === 0) return;
+    if (!g.moved && Math.hypot(e.clientX - g.px, e.clientY - g.py) < 4) return;
+    g.moved = true;
+    setSize({ id: table.id, ...fit(table, g.w + ((e.clientX - g.px) / box.width) * 1000, g.h + ((e.clientY - g.py) / box.height) * 1000) });
+  }
+  function sizeUp(table: Box) {
+    const g = sizing.current;
+    sizing.current = null;
+    const at = size;
+    setSize(null);
+    if (g?.moved && at && at.id === table.id && (at.w !== table.w || at.h !== table.h)) void resize(table, at.w, at.h);
+  }
+  function sizeKeys(e: KeyboardEvent<HTMLButtonElement>, table: Box) {
+    if (!canWrite) return;
+    const step = e.shiftKey ? 50 : 10;
+    const by: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
+    const d = by[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const next = fit(table, table.w + d[0], table.h + d[1]);
+    if (next.w !== table.w || next.h !== table.h) {
+      refocus.current = `size-${table.id}`;
+      void resize(table, next.w, next.h);
+    }
   }
 
   function down(e: PointerEvent<HTMLButtonElement>, table: Box, select: () => void) {
@@ -377,6 +431,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
               })}
               {plan.tables.map((x) => {
                 const at = drag?.id === x.id ? drag : x;
+                const big = size?.id === x.id ? size : x;
                 return (
                   <button
                     key={x.id}
@@ -388,7 +443,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                         ? t("floor.tableLabelZone", { name: x.name, seats: x.seats, zone: zoneName(x.zoneId) })
                         : t("floor.tableLabel", { name: x.name, seats: x.seats })
                     }
-                    style={{ left: `${at.x / 10}%`, top: `${at.y / 10}%`, width: `${x.w / 10}%`, height: `${x.h / 10}%` }}
+                    style={{ left: `${at.x / 10}%`, top: `${at.y / 10}%`, width: `${big.w / 10}%`, height: `${big.h / 10}%` }}
                     onClick={() => pick({ table: x.id })}
                     onPointerDown={(e) => down(e, x, () => pick({ table: x.id }))}
                     onPointerMove={(e) => dragging(e, x)}
@@ -408,6 +463,29 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                   </button>
                 );
               })}
+              {table && canWrite && !table.points ? (
+                <button
+                  type="button"
+                  className="bo-floor__resize"
+                  aria-label={t("floor.resizeHandle", { name: table.name })}
+                  data-floor-id={`size-${table.id}`}
+                  style={{
+                    left: `${(drag?.id === table.id ? drag.x : table.x) / 10 + (size?.id === table.id ? size.w : table.w) / 10}%`,
+                    top: `${(drag?.id === table.id ? drag.y : table.y) / 10 + (size?.id === table.id ? size.h : table.h) / 10}%`,
+                  }}
+                  onPointerDown={(e) => sizeDown(e, table)}
+                  onPointerMove={(e) => sizeMove(e, table)}
+                  onPointerUp={() => sizeUp(table)}
+                  onPointerCancel={() => {
+                    sizing.current = null;
+                    setSize(null);
+                  }}
+                  onKeyDown={(e) => sizeKeys(e, table)}
+                  onBlur={(e) => {
+                    if (e.relatedTarget) refocus.current = null;
+                  }}
+                />
+              ) : null}
               {shaping
                 ? live(shaping.what.id, shaping.points).map((p, i) => (
                     <button
