@@ -170,21 +170,39 @@ describe("the floor plan screen", () => {
     });
   });
 
-  it("opens an empty site on a room with its corners, and a palette that adds a bench with one tap", async () => {
+  it("opens an empty site on a room with its corners, drawn once", async () => {
     rememberAccess("owner", ["floor.read", "floor.write"]);
     const empty = { zones: [], tables: [], walls: [], items: [], seats: 0 };
     const server = fakeServer({
       ...base,
       "GET /kitchen/floor": { body: empty },
       "POST /kitchen/floor/walls": { status: 201, body: { id: "w9" } },
-      "POST /kitchen/floor/items": { status: 201, body: { id: "i9" } },
     });
     render(<FloorPlanScreen role="owner" go={() => {}} />);
     await waitFor(() => expect(server.sent("/kitchen/floor/walls")).toHaveLength(1));
     expect((server.sent("/kitchen/floor/walls")[0]!.body as { points: unknown[] }).points).toHaveLength(5);
+  });
+
+  it("adds a bench from the palette with one tap", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const room = [
+      [10, 10],
+      [990, 10],
+      [990, 990],
+      [10, 990],
+      [10, 10],
+    ];
+    const withRoom = { ...plan, walls: [{ id: "w1", points: room, thickness: 8 }] };
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/floor": { body: withRoom },
+      "POST /kitchen/floor/items": { status: 201, body: { id: "i9" } },
+    });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
     fireEvent.click(await screen.findByRole("button", { name: "Add Bench" }));
     await waitFor(() => expect(server.sent("/kitchen/floor/items")).toHaveLength(1));
     expect(server.sent("/kitchen/floor/items")[0]!.body).toEqual({ siteId: "s1", room: "dining", kind: "bench" });
+    expect(server.sent("/kitchen/floor/walls")).toHaveLength(0);
   });
 
   it("takes a table off the plan after a second tap", async () => {
