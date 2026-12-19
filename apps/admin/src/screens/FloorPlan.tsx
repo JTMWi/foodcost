@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { Actions, Body, Button, Line, Notice, RecordGate, ScreenHeader, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
 import { api, may } from "../api.ts";
 import en from "../locales/en/floor.json";
@@ -15,6 +15,7 @@ import {
   type Change,
   type FloorTable,
   type Item,
+  type ItemKind,
   type Plan,
   type Point,
   type Shape,
@@ -49,6 +50,16 @@ interface Shaping {
  * or by selecting it and using the arrow keys; the form under the plan changes the rest. Whoever may change the floor writes; others read.
  */
 type Side = "top" | "right" | "bottom" | "left";
+/** What the side palette offers on the dining plan, besides a table and a wall. */
+const PALETTE: ItemKind[] = ["bench", "bar", "counter", "sofa", "plant", "door", "window", "stairs", "cupboard"];
+/** A new room: a box almost as large as the plan, so the first tables fall inside it. */
+const ROOM_BOX: Point[] = [
+  [10, 10],
+  [990, 10],
+  [990, 990],
+  [10, 990],
+  [10, 10],
+];
 const SIDES: Side[] = ["top", "right", "bottom", "left"];
 /** The room's least width or height when a side of a box-shaped wall is pushed, in thousandths of the room. */
 const BOX_MIN = 100;
@@ -114,6 +125,24 @@ export function FloorPlanScreen({ role, go }: { role: string; go: (path: string)
       </Body>
     </>
   );
+}
+
+/** Draws the room once when a site has nothing yet, so the page opens on a room with its corners to pull. */
+function AutoRoom({ siteId, change, pick }: { siteId: string; change: Change; pick: (id: string) => void }) {
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void change(async () => {
+      const made = await api<{ id?: string }>("/kitchen/floor/walls", {
+        method: "POST",
+        body: { siteId, room: "dining", points: ROOM_BOX },
+      });
+      if (made.id) pick(made.id);
+      return null;
+    });
+  }, [siteId, change, pick]);
+  return null;
 }
 
 function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
@@ -190,6 +219,30 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
       await api(`/kitchen/floor/${what.kind}/${what.id}`, { method: "PATCH", body: what.kind === "zones" ? { area: points } : { points } });
       return said;
     });
+  /** A click on the wall that shows its points puts a new point there, to drag; a click on another wall picks it. */
+  function wallClick(w: Wall, e: MouseEvent<SVGPolylineElement>) {
+    const box = room.current?.getBoundingClientRect();
+    const showing = wallId === w.id || (!wallId && !selected && !itemId && !zoneId && wallsNow.current[0]?.id === w.id);
+    if (!canWrite || !showing || !box || box.width === 0 || w.points.length >= 24) return pick({ wall: w.id });
+    const x = clamp(Math.round(((e.clientX - box.left) / box.width) * 1000), 0, 1000);
+    const y = clamp(Math.round(((e.clientY - box.top) / box.height) * 1000), 0, 1000);
+    let best = 0;
+    let near = Infinity;
+    for (let i = 0; i < w.points.length - 1; i++) {
+      const [ax, ay] = w.points[i]!;
+      const [bx, by] = w.points[i + 1]!;
+      const len = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+      const k = clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / len, 0, 1);
+      const d = Math.hypot(x - (ax + k * (bx - ax)), y - (ay + k * (by - ay)));
+      if (d < near) {
+        near = d;
+        best = i;
+      }
+    }
+    const next: Point[] = [...w.points.slice(0, best + 1), [x, y], ...w.points.slice(best + 1)];
+    pick({ wall: w.id });
+    void reshape({ kind: "walls", id: w.id }, next, t("floor.pointAdded"));
+  }
   function anchorDown(e: PointerEvent<HTMLButtonElement>, id: string, index: number, at: Point) {
     setAnchor(index);
     if (!canWrite) return;
@@ -386,7 +439,16 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
         wallsNow.current = plan.walls;
         const zoneName = (id: string | null) => plan.zones.find((z) => z.id === id)?.name ?? "";
         const table = plan.tables.find((x) => x.id === selected) ?? null;
-        const wall = plan.walls.find((x) => x.id === wallId) ?? null;
+        /** The room itself: the first closed wall. With nothing else picked, its corners show, so the room can be pulled into shape at once. */
+        const roomWall =
+          plan.walls.find(
+            (w) =>
+              w.points.length > 3 &&
+              w.points[0]![0] === w.points[w.points.length - 1]![0] &&
+              w.points[0]![1] === w.points[w.points.length - 1]![1],
+          ) ?? null;
+        const nothingPicked = !selected && !itemId && !zoneId && !wallId;
+        const wall = plan.walls.find((x) => x.id === wallId) ?? (nothingPicked ? roomWall : null);
         const item = plan.items.find((x) => x.id === itemId) ?? null;
         const zone = plan.zones.find((x) => x.id === zoneId) ?? null;
         /** The points of what is being reshaped, with the one being dragged where it is now. */
@@ -413,241 +475,284 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
             ) : null}
             {canWrite ? null : <p className="fc-line__sub">{t("floor.readOnly")}</p>}
             {plan.tables.length === 0 ? <p>{t("floor.empty")}</p> : null}
-            {canWrite ? (
-              <Actions>
-                <Button
-                  onClick={() => {
-                    // One tap: the next free number, the seats of the table in hand (or the last one, or 4), in the same zone.
-                    const names = new Set(plan.tables.map((x) => x.name.toLowerCase()));
-                    let n = plan.tables.length + 1;
-                    while (names.has(String(n))) n++;
-                    const like = table ?? plan.tables[plan.tables.length - 1];
-                    void change(async () => {
-                      const made = await api<{ id: string }>("/kitchen/floor/tables", {
-                        method: "POST",
-                        body: {
-                          siteId: site.id,
-                          name: String(n),
-                          seats: like?.seats ?? 4,
-                          ...(like?.zoneId ? { zoneId: like.zoneId } : {}),
-                        },
-                      });
-                      pick({ table: made.id });
-                      return t("floor.quickAdded", { name: String(n) });
-                    });
-                  }}
-                >
-                  {t("floor.addTable")}
-                </Button>
-                {plan.walls.length === 0 ? (
+            {canWrite && plan.walls.length === 0 && plan.tables.length === 0 && plan.items.length === 0 ? (
+              <AutoRoom siteId={site.id} change={change} pick={(id) => pick({ wall: id })} />
+            ) : null}
+            <div className="bo-floor-stage">
+              {canWrite ? (
+                <aside className="bo-palette" aria-label={t("floor.palette")}>
                   <Button
-                    variant="secondary"
+                    onClick={() => {
+                      // One tap: the next free number, the seats of the table in hand (or the last one, or 4), in the same zone.
+                      const names = new Set(plan.tables.map((x) => x.name.toLowerCase()));
+                      let n = plan.tables.length + 1;
+                      while (names.has(String(n))) n++;
+                      const like = table ?? plan.tables[plan.tables.length - 1];
+                      void change(async () => {
+                        const made = await api<{ id: string }>("/kitchen/floor/tables", {
+                          method: "POST",
+                          body: {
+                            siteId: site.id,
+                            name: String(n),
+                            seats: like?.seats ?? 4,
+                            ...(like?.zoneId ? { zoneId: like.zoneId } : {}),
+                          },
+                        });
+                        pick({ table: made.id });
+                        return t("floor.quickAdded", { name: String(n) });
+                      });
+                    }}
+                  >
+                    {t("floor.addTable")}
+                  </Button>
+                  {plan.walls.length === 0 ? (
+                    <Button
+                      variant="secondary"
+                      onClick={() =>
+                        void change(async () => {
+                          const made = await api<{ id: string }>("/kitchen/floor/walls", {
+                            method: "POST",
+                            body: {
+                              siteId: site.id,
+                              room: "dining",
+                              points: [...ROOM_BOX],
+                            },
+                          });
+                          pick({ wall: made.id });
+                          return t("floor.roomDrawn");
+                        })
+                      }
+                    >
+                      {t("floor.drawRoom")}
+                    </Button>
+                  ) : null}
+                  {PALETTE.map((kind) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      className="fc-chip bo-palette__item"
+                      aria-label={t("floor.paletteAdd", { name: itemName(kind) })}
+                      onClick={() =>
+                        void change(async () => {
+                          const made = await api<{ id?: string }>("/kitchen/floor/items", {
+                            method: "POST",
+                            body: { siteId: site.id, room: "dining", kind },
+                          });
+                          if (made.id) pick({ item: made.id });
+                          return t("floor.itemAdded", { name: itemName(kind) });
+                        })
+                      }
+                    >
+                      {itemName(kind)}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="fc-chip bo-palette__item"
                     onClick={() =>
                       void change(async () => {
-                        const made = await api<{ id: string }>("/kitchen/floor/walls", {
+                        const y = clamp(300 + plan.walls.length * 60, 0, 1000);
+                        const made = await api<{ id?: string }>("/kitchen/floor/walls", {
                           method: "POST",
                           body: {
                             siteId: site.id,
                             room: "dining",
                             points: [
-                              [150, 150],
-                              [850, 150],
-                              [850, 850],
-                              [150, 850],
-                              [150, 150],
+                              [200, y],
+                              [800, y],
                             ],
                           },
                         });
-                        pick({ wall: made.id });
-                        return t("floor.roomDrawn");
+                        if (made.id) pick({ wall: made.id });
+                        return t("floor.wallAdded");
                       })
                     }
                   >
-                    {t("floor.drawRoom")}
-                  </Button>
-                ) : null}
-              </Actions>
-            ) : null}
-            <div ref={room} className="bo-floor" role="group" aria-label={t("floor.plan", { site: site.name })}>
-              <svg className="bo-floor__svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
-                {plan.zones.map((z) =>
-                  z.area ? (
-                    <polygon
-                      key={z.id}
-                      className={`bo-floor__zone${zoneId === z.id ? " bo-floor__zone--selected" : ""}`}
-                      points={asPoints(live(z.id, z.area))}
+                    {t("floor.paletteWall")}
+                  </button>
+                </aside>
+              ) : null}
+              <div ref={room} className="bo-floor" role="group" aria-label={t("floor.plan", { site: site.name })}>
+                <svg className="bo-floor__svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+                  {plan.zones.map((z) =>
+                    z.area ? (
+                      <polygon
+                        key={z.id}
+                        className={`bo-floor__zone${zoneId === z.id ? " bo-floor__zone--selected" : ""}`}
+                        points={asPoints(live(z.id, z.area))}
+                      />
+                    ) : null,
+                  )}
+                  {plan.walls.map((w) => (
+                    <polyline
+                      key={`${w.id}-hit`}
+                      className="bo-floor__wall-hit"
+                      points={asPoints(live(w.id, w.points))}
+                      strokeWidth={Math.max(w.thickness, 36)}
+                      onClick={(e) => wallClick(w, e)}
                     />
-                  ) : null,
-                )}
-                {plan.walls.map((w) => (
-                  <polyline
-                    key={`${w.id}-hit`}
-                    className="bo-floor__wall-hit"
-                    points={asPoints(live(w.id, w.points))}
-                    strokeWidth={Math.max(w.thickness, 36)}
-                    onClick={() => pick({ wall: w.id })}
-                  />
-                ))}
-                {plan.walls.map((w) => (
-                  <polyline
-                    key={w.id}
-                    className={`bo-floor__wall${wallId === w.id ? " bo-floor__wall--selected" : ""}`}
-                    points={asPoints(live(w.id, w.points))}
-                    strokeWidth={w.thickness}
-                    onClick={() => pick({ wall: w.id })}
-                  />
-                ))}
-                {plan.tables.map((x) => {
-                  if (!x.points) return null;
-                  const by = drag?.id === x.id ? { dx: drag.x - x.x, dy: drag.y - x.y } : { dx: 0, dy: 0 };
+                  ))}
+                  {plan.walls.map((w) => (
+                    <polyline
+                      key={w.id}
+                      className={`bo-floor__wall${wallId === w.id ? " bo-floor__wall--selected" : ""}`}
+                      points={asPoints(live(w.id, w.points))}
+                      strokeWidth={w.thickness}
+                      onClick={(e) => wallClick(w, e)}
+                    />
+                  ))}
+                  {plan.tables.map((x) => {
+                    if (!x.points) return null;
+                    const by = drag?.id === x.id ? { dx: drag.x - x.x, dy: drag.y - x.y } : { dx: 0, dy: 0 };
+                    return (
+                      <polygon
+                        key={x.id}
+                        className={`bo-floor__shape${selected === x.id ? " bo-floor__shape--selected" : ""}`}
+                        points={asPoints(live(x.id, x.points).map((p): Point => [p[0] + by.dx, p[1] + by.dy]))}
+                      />
+                    );
+                  })}
+                </svg>
+                {plan.items.map((x) => {
+                  const at = drag?.id === x.id ? drag : x;
                   return (
-                    <polygon
+                    <button
                       key={x.id}
-                      className={`bo-floor__shape${selected === x.id ? " bo-floor__shape--selected" : ""}`}
-                      points={asPoints(live(x.id, x.points).map((p): Point => [p[0] + by.dx, p[1] + by.dy]))}
+                      type="button"
+                      className={`bo-floor__item bo-floor__item--${x.kind}`}
+                      aria-pressed={itemId === x.id}
+                      aria-label={itemName(x.kind)}
+                      style={{
+                        left: `${at.x / 10}%`,
+                        top: `${at.y / 10}%`,
+                        width: `${x.w / 10}%`,
+                        height: `${x.h / 10}%`,
+                        transform: `rotate(${x.rotation}deg)`,
+                      }}
+                      onClick={() => pick({ item: x.id })}
+                      onPointerDown={(e) => down(e, x, () => pick({ item: x.id }))}
+                      onPointerMove={(e) => dragging(e, x)}
+                      onPointerUp={() => up(x, moveItem)}
+                      onPointerCancel={() => {
+                        grab.current = null;
+                        setDrag(null);
+                      }}
+                      onKeyDown={(e) => keys(e, x, moveItem)}
+                      data-floor-id={x.id}
+                      onBlur={(e) => {
+                        if (e.relatedTarget) refocus.current = null;
+                      }}
                     />
                   );
                 })}
-              </svg>
-              {plan.items.map((x) => {
-                const at = drag?.id === x.id ? drag : x;
-                return (
+                {plan.tables.map((x) => {
+                  const at = drag?.id === x.id ? drag : x;
+                  const big = size?.id === x.id ? size : x;
+                  return (
+                    <button
+                      key={x.id}
+                      type="button"
+                      className={`bo-floor__table bo-floor__table--${x.shape}${x.points ? " bo-floor__table--shaped" : ""}`}
+                      aria-pressed={selected === x.id}
+                      aria-label={
+                        x.zoneId
+                          ? t("floor.tableLabelZone", { name: x.name, seats: x.seats, zone: zoneName(x.zoneId) })
+                          : t("floor.tableLabel", { name: x.name, seats: x.seats })
+                      }
+                      style={{ left: `${at.x / 10}%`, top: `${at.y / 10}%`, width: `${big.w / 10}%`, height: `${big.h / 10}%` }}
+                      onClick={() => pick({ table: x.id })}
+                      onPointerDown={(e) => down(e, x, () => pick({ table: x.id }))}
+                      onPointerMove={(e) => dragging(e, x)}
+                      onPointerUp={() => up(x, move)}
+                      onPointerCancel={() => {
+                        grab.current = null;
+                        setDrag(null);
+                      }}
+                      onKeyDown={(e) => keys(e, x, move)}
+                      data-floor-id={x.id}
+                      onBlur={(e) => {
+                        if (e.relatedTarget) refocus.current = null;
+                      }}
+                    >
+                      <span className="bo-floor__name">{x.name}</span>
+                      <span className="bo-floor__seats">{x.seats}</span>
+                    </button>
+                  );
+                })}
+                {table && canWrite && !table.points ? (
                   <button
-                    key={x.id}
                     type="button"
-                    className={`bo-floor__item bo-floor__item--${x.kind}`}
-                    aria-pressed={itemId === x.id}
-                    aria-label={itemName(x.kind)}
+                    className="bo-floor__resize"
+                    aria-label={t("floor.resizeHandle", { name: table.name })}
+                    data-floor-id={`size-${table.id}`}
                     style={{
-                      left: `${at.x / 10}%`,
-                      top: `${at.y / 10}%`,
-                      width: `${x.w / 10}%`,
-                      height: `${x.h / 10}%`,
-                      transform: `rotate(${x.rotation}deg)`,
+                      left: `${(drag?.id === table.id ? drag.x : table.x) / 10 + (size?.id === table.id ? size.w : table.w) / 10}%`,
+                      top: `${(drag?.id === table.id ? drag.y : table.y) / 10 + (size?.id === table.id ? size.h : table.h) / 10}%`,
                     }}
-                    onClick={() => pick({ item: x.id })}
-                    onPointerDown={(e) => down(e, x, () => pick({ item: x.id }))}
-                    onPointerMove={(e) => dragging(e, x)}
-                    onPointerUp={() => up(x, moveItem)}
+                    onPointerDown={(e) => sizeDown(e, table)}
+                    onPointerMove={(e) => sizeMove(e, table)}
+                    onPointerUp={() => sizeUp(table)}
                     onPointerCancel={() => {
-                      grab.current = null;
-                      setDrag(null);
+                      sizing.current = null;
+                      setSize(null);
                     }}
-                    onKeyDown={(e) => keys(e, x, moveItem)}
-                    data-floor-id={x.id}
+                    onKeyDown={(e) => sizeKeys(e, table)}
                     onBlur={(e) => {
                       if (e.relatedTarget) refocus.current = null;
                     }}
                   />
-                );
-              })}
-              {plan.tables.map((x) => {
-                const at = drag?.id === x.id ? drag : x;
-                const big = size?.id === x.id ? size : x;
-                return (
-                  <button
-                    key={x.id}
-                    type="button"
-                    className={`bo-floor__table bo-floor__table--${x.shape}${x.points ? " bo-floor__table--shaped" : ""}`}
-                    aria-pressed={selected === x.id}
-                    aria-label={
-                      x.zoneId
-                        ? t("floor.tableLabelZone", { name: x.name, seats: x.seats, zone: zoneName(x.zoneId) })
-                        : t("floor.tableLabel", { name: x.name, seats: x.seats })
-                    }
-                    style={{ left: `${at.x / 10}%`, top: `${at.y / 10}%`, width: `${big.w / 10}%`, height: `${big.h / 10}%` }}
-                    onClick={() => pick({ table: x.id })}
-                    onPointerDown={(e) => down(e, x, () => pick({ table: x.id }))}
-                    onPointerMove={(e) => dragging(e, x)}
-                    onPointerUp={() => up(x, move)}
-                    onPointerCancel={() => {
-                      grab.current = null;
-                      setDrag(null);
-                    }}
-                    onKeyDown={(e) => keys(e, x, move)}
-                    data-floor-id={x.id}
-                    onBlur={(e) => {
-                      if (e.relatedTarget) refocus.current = null;
-                    }}
-                  >
-                    <span className="bo-floor__name">{x.name}</span>
-                    <span className="bo-floor__seats">{x.seats}</span>
-                  </button>
-                );
-              })}
-              {table && canWrite && !table.points ? (
-                <button
-                  type="button"
-                  className="bo-floor__resize"
-                  aria-label={t("floor.resizeHandle", { name: table.name })}
-                  data-floor-id={`size-${table.id}`}
-                  style={{
-                    left: `${(drag?.id === table.id ? drag.x : table.x) / 10 + (size?.id === table.id ? size.w : table.w) / 10}%`,
-                    top: `${(drag?.id === table.id ? drag.y : table.y) / 10 + (size?.id === table.id ? size.h : table.h) / 10}%`,
-                  }}
-                  onPointerDown={(e) => sizeDown(e, table)}
-                  onPointerMove={(e) => sizeMove(e, table)}
-                  onPointerUp={() => sizeUp(table)}
-                  onPointerCancel={() => {
-                    sizing.current = null;
-                    setSize(null);
-                  }}
-                  onKeyDown={(e) => sizeKeys(e, table)}
-                  onBlur={(e) => {
-                    if (e.relatedTarget) refocus.current = null;
-                  }}
-                />
-              ) : null}
-              {wall && canWrite && boxOf(wall.points)
-                ? SIDES.map((side) => {
-                    const b = boxOf(live(wall.id, wall.points))!;
-                    const base = boxOf(wall.points)!;
-                    const x = side === "left" ? b.x0 : side === "right" ? b.x1 : (b.x0 + b.x1) / 2;
-                    const y = side === "top" ? b.y0 : side === "bottom" ? b.y1 : (b.y0 + b.y1) / 2;
-                    return (
+                ) : null}
+                {wall && canWrite && boxOf(wall.points)
+                  ? SIDES.map((side) => {
+                      const b = boxOf(live(wall.id, wall.points))!;
+                      const base = boxOf(wall.points)!;
+                      const x = side === "left" ? b.x0 : side === "right" ? b.x1 : (b.x0 + b.x1) / 2;
+                      const y = side === "top" ? b.y0 : side === "bottom" ? b.y1 : (b.y0 + b.y1) / 2;
+                      return (
+                        <button
+                          key={side}
+                          type="button"
+                          className={`bo-floor__edge bo-floor__edge--${side}`}
+                          aria-label={t(`floor.edge_${side}`)}
+                          data-floor-id={`edge-${wall.id}-${side}`}
+                          style={{ left: `${x / 10}%`, top: `${y / 10}%` }}
+                          onPointerDown={(e) => edgeDown(e, base, side)}
+                          onPointerMove={(e) => edgeMove(e, wall.id, side)}
+                          onPointerUp={() => edgeUp(wall.id, base)}
+                          onPointerCancel={() => {
+                            edging.current = null;
+                            setEdge(null);
+                          }}
+                          onKeyDown={(e) => edgeKeys(e, wall.id, base, side)}
+                          onBlur={(e) => {
+                            if (e.relatedTarget) refocus.current = null;
+                          }}
+                        />
+                      );
+                    })
+                  : null}
+                {shaping
+                  ? live(shaping.what.id, shaping.points).map((p, i) => (
                       <button
-                        key={side}
+                        key={i}
                         type="button"
-                        className={`bo-floor__edge bo-floor__edge--${side}`}
-                        aria-label={t(`floor.edge_${side}`)}
-                        data-floor-id={`edge-${wall.id}-${side}`}
-                        style={{ left: `${x / 10}%`, top: `${y / 10}%` }}
-                        onPointerDown={(e) => edgeDown(e, base, side)}
-                        onPointerMove={(e) => edgeMove(e, wall.id, side)}
-                        onPointerUp={() => edgeUp(wall.id, base)}
+                        className="bo-floor__anchor"
+                        aria-pressed={anchor === i}
+                        aria-label={shaping.label(i + 1)}
+                        style={{ left: `${p[0] / 10}%`, top: `${p[1] / 10}%` }}
+                        onClick={() => setAnchor(i)}
+                        onPointerDown={(e) => anchorDown(e, shaping.what.id, i, shaping.points[i]!)}
+                        onPointerMove={(e) => anchorMove(e, shaping.what.id, i)}
+                        onPointerUp={() => anchorUp(shaping.what, shaping.points, i, t("floor.reshaped"))}
                         onPointerCancel={() => {
-                          edging.current = null;
-                          setEdge(null);
+                          pulled.current = null;
+                          setPull(null);
                         }}
-                        onKeyDown={(e) => edgeKeys(e, wall.id, base, side)}
-                        onBlur={(e) => {
-                          if (e.relatedTarget) refocus.current = null;
-                        }}
+                        onKeyDown={(e) => anchorKeys(e, shaping.what, shaping.points, i, t("floor.reshaped"))}
                       />
-                    );
-                  })
-                : null}
-              {shaping
-                ? live(shaping.what.id, shaping.points).map((p, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      className="bo-floor__anchor"
-                      aria-pressed={anchor === i}
-                      aria-label={shaping.label(i + 1)}
-                      style={{ left: `${p[0] / 10}%`, top: `${p[1] / 10}%` }}
-                      onClick={() => setAnchor(i)}
-                      onPointerDown={(e) => anchorDown(e, shaping.what.id, i, shaping.points[i]!)}
-                      onPointerMove={(e) => anchorMove(e, shaping.what.id, i)}
-                      onPointerUp={() => anchorUp(shaping.what, shaping.points, i, t("floor.reshaped"))}
-                      onPointerCancel={() => {
-                        pulled.current = null;
-                        setPull(null);
-                      }}
-                      onKeyDown={(e) => anchorKeys(e, shaping.what, shaping.points, i, t("floor.reshaped"))}
-                    />
-                  ))
-                : null}
+                    ))
+                  : null}
+              </div>
             </div>
             <p className="fc-line__sub">{t("floor.summary", { count: plan.tables.length, seats: plan.seats })}</p>
 

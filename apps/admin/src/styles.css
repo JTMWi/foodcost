@@ -376,6 +376,27 @@ body {
   background: var(--fc-field);
   touch-action: none;
 }
+.bo-floor-stage {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.bo-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-content: flex-start;
+}
+@media (min-width: 900px) {
+  .bo-floor-stage {
+    grid-template-columns: 160px minmax(0, 720px);
+    align-items: start;
+  }
+  .bo-palette {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+}
 .bo-floor__table {
   position: absolute;
   display: flex;
