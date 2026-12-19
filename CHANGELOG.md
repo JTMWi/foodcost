@@ -7,6 +7,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - **Missing prices are named:** a recipe marked "Price missing" now says how many lines lack a price in the list, and its page names each line and why (no price, units that don't match, no quantity), instead of only saying that some lines are marked in a closed list.
 
+## Next: where an ingredient is used
+
+- **Used in:** the ingredient's page now lists every route from it to what you sell, one whole route per line, for example `Cilantro → Chipotle dip → Snacks - nachos`. Each name opens that recipe or dish. A recipe no dish uses yet is a row of its own. Five rows show at first, the rest sit behind "N more". Cooks see the recipes; dishes show for whoever may read the menu. No prices anywhere in it.
+
 ## Next: the timesheets authority is enforced
 
 - **Approving hours stays in your team:** when someone has people reporting to them, they can approve the worked hours only of those they hold the "timesheets" authority over (a main manager holds it; an extra manager only when it is ticked), at any level below them. Anyone else's week is refused with a plain sentence and goes to someone with wider rights: an owner or admin, or a person with nobody reporting to them, is not narrowed. Reading timesheets and every other action are unchanged.

@@ -814,7 +814,7 @@ body {
 }
 
 .fc-scale {
-  margin-block: var(--fc-space-3, 12px);
+  margin-block: 12px;
 }
 
 /* A dish's food cost against its target, in the Menu list */
@@ -849,4 +849,16 @@ body {
 /* How a dish is served: the words as they were typed, line breaks kept. */
 .fc-served {
   white-space: pre-line;
+}
+
+/* Used in: one whole route per line; a long one wraps rather than scrolls. */
+.fc-route-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.fc-route-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--fc-rule);
+  overflow-wrap: anywhere;
 }
