@@ -1198,6 +1198,8 @@ export interface IngredientsTable {
   allergens_proposed_at: number | null;
   /** How many days it keeps, when someone said: only used to suggest what to add to an order. */
   shelf_life_days: number | null;
+  /** The usual share (1 to 100) of what is bought that can be used; a recipe line without a yield of its own takes it. Null: not said. */
+  yield_percent: number | null;
   /** JSON per 100 g: kcal, fat, sat, carb, sugar, fiber, protein, salt, plus g per ml / per piece. */
   nutrition: string | null;
   /**

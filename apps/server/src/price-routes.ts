@@ -12,6 +12,7 @@ import {
   updateVendor,
   type IngredientInput,
   proposeNone,
+  usedIn,
   turnDownProposal,
 } from "@foodcost/kitchen";
 import { memberNames } from "@foodcost/auth";
@@ -46,6 +47,12 @@ export function priceRoutes(app: Hono<Env>, k: Kit) {
           : i,
       ),
     );
+  });
+  // Where an ingredient is used: routes through recipes to dishes. No prices; dishes only for whoever reads the menu.
+  app.get("/ingredients/:id/used-in", async (c) => {
+    if (!allowed(c, "recipe", "read")) return refuse(c);
+    const withDishes = allowed(c, "menu", "read");
+    return c.json(await run(c, (s) => usedIn(s, c.req.param("id"), { withDishes })));
   });
   app.post("/ingredients", async (c) => {
     // Whoever may write recipes may add an ingredient by name (a cook who finds one missing). Without the right to

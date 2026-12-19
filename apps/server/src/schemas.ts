@@ -58,6 +58,7 @@ const ingredient = obj({
   allergenRecheckDone: flag,
   nutrition,
   shelfLifeDays: num,
+  yieldPercent: num,
   kind: str,
 });
 const recipeLine = obj({ ingredientId: str, groupId: str, subRecipeId: str, qty: num, unit: str, yieldPercent: num, note: str });

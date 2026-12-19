@@ -1,0 +1,8 @@
+{
+  "usedIn.title": "Utilisé dans",
+  "usedIn.route": "Parcours : {{route}}",
+  "usedIn.more_one": "{{count}} de plus",
+  "usedIn.more_other": "{{count}} de plus",
+  "usedIn.fewer": "En afficher moins",
+  "usedIn.cut": "Seuls les {{count}} premiers sont affichés."
+}

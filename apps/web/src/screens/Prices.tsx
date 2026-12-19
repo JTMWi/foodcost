@@ -24,6 +24,7 @@ import { NutritionLookup } from "./Nutrition.tsx";
 import type { Suggestion } from "./AllergenSuggestions.tsx";
 import { IngredientBarcodes } from "./Barcodes.tsx";
 import { OtherPacks } from "./OtherPacks.tsx";
+import { UsedInBlock } from "./UsedIn.tsx";
 import { PriceAlertNotice, PriceHistoryBlock } from "./PriceHistory.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
 import {
@@ -50,6 +51,7 @@ export interface Ingredient {
   category: string | null;
   groupId: string | null;
   shelfLifeDays?: number | null;
+  yieldPercent?: number | null;
   /** "supply": counted in stock, never in recipes (cleaning products, packaging). */
   kind: "food" | "supply";
   vendorId?: string | null;
@@ -247,6 +249,7 @@ function IngredientFormBody({
   const [vendors, setVendors] = useState<{ id: string; name: string }[]>([]);
   const [groupId, setGroupId] = useState(i?.groupId ?? "");
   const [shelfLife, setShelfLife] = useState(i?.shelfLifeDays != null ? String(i.shelfLifeDays) : "");
+  const [usualYield, setUsualYield] = useState(i?.yieldPercent != null ? String(i.yieldPercent) : "");
   const [groups, setGroups] = useState<{ id: string; name: string }[]>([]);
   const [checked, setChecked] = useState<"no" | "yes">(i?.allergens ? "yes" : "no");
   const [contains, setContains] = useState<Allergen[]>(i?.allergens?.contains ?? []);
@@ -292,10 +295,13 @@ function IngredientFormBody({
     if (source && Object.keys(nutrition).length) nutrition.source = source;
     const keeps = shelfLife.trim() === "" ? null : Number(shelfLife);
     if (keeps != null && (!Number.isInteger(keeps) || keeps < 1 || keeps > 3650)) errs.shelfLifeDays = t("prices.keepsForError");
+    const usual = usualYield.trim() === "" ? null : parseNumber(usualYield);
+    if (usualYield.trim() !== "" && (usual == null || !(usual > 0 && usual <= 100))) errs.yieldPercent = t("prices.usualYieldError");
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
     const body = {
+      yieldPercent: usual,
       name,
       category: category || null,
       vendorId: vendorId || null,
@@ -365,6 +371,14 @@ function IngredientFormBody({
               hint={t("prices.sameProductHint")}
             />
           ) : null}
+          <TextField
+            label={t("prices.usualYield")}
+            value={usualYield}
+            onChange={setUsualYield}
+            error={errors.yieldPercent}
+            hint={t("prices.usualYieldHint")}
+            inputMode="decimal"
+          />
           <TextField
             label={t("prices.keepsFor")}
             value={shelfLife}
@@ -558,6 +572,7 @@ function IngredientFormBody({
           />
         ) : null}
         {id ? <IngredientBarcodes ingredientId={id} /> : null}
+        {id ? <UsedInBlock id={id} name={i?.name ?? name} go={go} /> : null}
         {id ? <PriceHistoryBlock id={id} currency={currency} /> : null}
         {id && name && editsPrices(role) ? (
           <DeleteButton

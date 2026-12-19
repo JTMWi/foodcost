@@ -80,5 +80,8 @@
   "prices.sameProductHint": "Choisis un produit que tu achètes aussi chez un autre fournisseur : les deux sont alors comparés sous Comparer les fournisseurs.",
   "prices.keepsFor": "Se conserve, en jours (facultatif)",
   "prices.keepsForHint": "Combien de temps il se conserve non ouvert. Ce qui se conserve un mois ou plus est suggéré quand une commande est juste en dessous du montant de livraison gratuite du fournisseur.",
-  "prices.keepsForError": "Indique un nombre entier de jours de 1 à 3650, ou laisse vide."
+  "prices.keepsForError": "Indique un nombre entier de jours de 1 à 3650, ou laisse vide.",
+  "prices.usualYield": "Rendement habituel, % (facultatif)",
+  "prices.usualYieldHint": "La part de ce que vous achetez qui reste utilisable après épluchage ou parage, par exemple 80 pour les carottes. Les recettes qui utilisent cet ingrédient le reprennent, sauf si une ligne donne son propre rendement.",
+  "prices.usualYieldError": "Indiquez un pourcentage de 1 à 100, ou laissez vide."
 }

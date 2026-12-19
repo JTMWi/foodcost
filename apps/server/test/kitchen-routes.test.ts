@@ -643,6 +643,14 @@ describe("audit scenarios", () => {
     expect((await call(`/ingredients/${salt}/price-history`, cook)).status).toBe(403);
   });
 
+  it("lists where an ingredient is used, with dishes only for whoever reads the menu", async () => {
+    const r = await call("/recipes", owner, "POST", { name: "Brine", servings: 1, lines: [{ ingredientId: salt, qty: 20, unit: "g" }] });
+    expect(r.status).toBe(201);
+    const used = await (await call(`/ingredients/${salt}/used-in`, owner)).json();
+    expect(used.routes.map((x: { steps: { name: string }[] }) => x.steps.map((s) => s.name))).toContainEqual(["Brine"]);
+    expect((await call(`/ingredients/${salt}/used-in`, cook)).status).toBe(200);
+  });
+
   it("sums price changes per supplier for people who read reports, never for cooks", async () => {
     expect((await call("/reports/suppliers/prices", cook)).status).toBe(403);
     expect((await call("/reports/suppliers/prices?period=7", owner)).status).toBe(400);
