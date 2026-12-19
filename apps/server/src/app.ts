@@ -32,6 +32,7 @@ import { screenMenuRoutes } from "./screen-menu-routes.ts";
 import { screenOrdersRoutes } from "./screen-orders-routes.ts";
 import { screenRecipeRoutes } from "./screen-recipe-routes.ts";
 import { clientIp, proxyWatcher, withClientIp } from "./client-ip.ts";
+import { quotePageRoutes } from "./quote-page-routes.ts";
 import type { AppVersion } from "./version.ts";
 import { passwordConfirmations, securityLog, sessionGuard, type SessionVars } from "./session.ts";
 import type { BlockList } from "node:net";
@@ -320,6 +321,8 @@ export function createApp({
       "X-Robots-Tag": "noindex",
     });
   });
+
+  quotePageRoutes(app, { db, startApp, trustedProxies });
 
   app.get("/api/me", async (c) => {
     const headers = c.req.raw.headers;

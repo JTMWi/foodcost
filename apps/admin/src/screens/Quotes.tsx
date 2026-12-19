@@ -1,5 +1,18 @@
 import { useState, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, RecordGate, ScreenHeader, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
+import {
+  Actions,
+  Body,
+  Button,
+  copyText,
+  Line,
+  Notice,
+  RecordGate,
+  ScreenHeader,
+  SelectField,
+  TextField,
+  textsOf,
+  useRecord,
+} from "@foodcost/ui";
 import { api, may } from "../api.ts";
 import en from "../locales/en/quotes.json";
 
@@ -104,6 +117,7 @@ export function QuotesScreen({ role, go }: { role: string; go: (path: string) =>
         {open === null ? (
           <>
             <p className="fc-line__sub">{t("quotes.intro")}</p>
+            {canWrite ? <SellerForm /> : null}
             <RecordGate record={list}>
               {(rows) => (
                 <>
@@ -411,6 +425,7 @@ function Form({
           <Button type="submit">{t("quotes.save")}</Button>
         </Actions>
       ) : null}
+      {q && canSend && q.version > 0 && q.status !== "withdrawn" ? <CustomerLink quoteId={q.id} /> : null}
       {q && canSend ? (
         <Actions>
           {q.status === "draft" || q.status === "sent" ? (
@@ -479,5 +494,126 @@ function Form({
         </Actions>
       ) : null}
     </form>
+  );
+}
+
+interface Seller {
+  name: string;
+  address: string;
+  vatNumber: string;
+  email: string;
+  phone: string;
+  footer: string;
+}
+
+/** Who makes the offer: typed once, copied into each version when it is sent, and shown on the customer's page. */
+function SellerForm() {
+  const seller = useRecord<Seller>(() => api<Seller>("/kitchen/quotes/seller"), "quote-seller");
+  return <RecordGate record={seller}>{(s) => <SellerFields start={s!} />}</RecordGate>;
+}
+function SellerFields({ start }: { start: Seller }) {
+  const [v, setV] = useState(start);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const field = (k: keyof Seller, label: string) => <TextField label={label} value={v[k]} onChange={(x) => setV({ ...v, [k]: x })} />;
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setMessage(null);
+    try {
+      setV(await api<Seller>("/kitchen/quotes/seller", { method: "PUT", body: v }));
+      setMessage(t("quotes.sellerSaved"));
+    } catch (err) {
+      setError(said(err));
+    }
+  }
+  return (
+    <form onSubmit={(e) => void save(e)}>
+      <h2>{t("quotes.sellerTitle")}</h2>
+      <p className="fc-line__sub">{t("quotes.sellerHint")}</p>
+      {message ? <Notice tone="info">{message}</Notice> : null}
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
+      {field("name", t("quotes.sellerName"))}
+      {field("address", t("quotes.sellerAddress"))}
+      {field("vatNumber", t("quotes.sellerVat"))}
+      {field("email", t("quotes.sellerEmail"))}
+      {field("phone", t("quotes.sellerPhone"))}
+      {field("footer", t("quotes.sellerFooter"))}
+      <Actions>
+        <Button type="submit" variant="secondary">
+          {t("quotes.sellerSave")}
+        </Button>
+      </Actions>
+    </form>
+  );
+}
+
+/** The customer's address for a quote that was sent: made here, shown once, never read back. */
+function CustomerLink({ quoteId }: { quoteId: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [exists, setExists] = useState<boolean | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const known = useRecord<{ exists: boolean }>(() => api<{ exists: boolean }>(`/kitchen/quotes/${quoteId}/link`), `quote-link-${quoteId}`);
+  return (
+    <RecordGate record={known}>
+      {(k) => {
+        const has = exists ?? k!.exists;
+        return (
+          <>
+            <h3>{t("quotes.linkTitle")}</h3>
+            <p className="fc-line__sub">{has ? t("quotes.linkHas") : t("quotes.linkNone")}</p>
+            {error ? (
+              <Notice tone="error" toast>
+                {error}
+              </Notice>
+            ) : null}
+            {message ? <Notice tone="info">{message}</Notice> : null}
+            {url ? <Line label={t("quotes.linkAddress")} value={url} /> : null}
+            <Actions>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setError(null);
+                  setMessage(null);
+                  api<{ path: string }>(`/kitchen/quotes/${quoteId}/link`, { method: "POST" }).then(
+                    async (r) => {
+                      const full = `${window.location.origin}${r.path}`;
+                      setUrl(full);
+                      setExists(true);
+                      setMessage((await copyText(full)) ? t("quotes.linkCopied") : t("quotes.linkMade"));
+                    },
+                    (e: unknown) => setError(said(e)),
+                  );
+                }}
+              >
+                {has ? t("quotes.linkNew") : t("quotes.linkMake")}
+              </Button>
+              {has ? (
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    api(`/kitchen/quotes/${quoteId}/link`, { method: "DELETE" }).then(
+                      () => {
+                        setUrl(null);
+                        setExists(false);
+                        setMessage(t("quotes.linkRemoved"));
+                      },
+                      (e: unknown) => setError(said(e)),
+                    )
+                  }
+                >
+                  {t("quotes.linkRemove")}
+                </Button>
+              ) : null}
+            </Actions>
+          </>
+        );
+      }}
+    </RecordGate>
   );
 }

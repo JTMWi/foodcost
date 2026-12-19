@@ -437,12 +437,24 @@ export async function listQuotes(scope: CompanyScope, opts: { today: string; sta
   return out;
 }
 
+/** What a version keeps of who made the offer: the seller details as typed when it was sent. */
+export type SellerCopy = { name: string | null } & Partial<Record<"address" | "vatNumber" | "email" | "phone" | "footer", string>>;
+
 /** What the customer sees of a version: the words, the lines and the totals, and nothing about costs. Its keys are tested. */
-export function snapshotOf(q: Quote, seller: { name: string | null }): Record<string, unknown> {
+export function snapshotOf(q: Quote, seller: SellerCopy): Record<string, unknown> {
   return {
     number: q.number,
     version: q.version,
-    seller: seller.name,
+    seller: seller.name
+      ? {
+          name: seller.name,
+          address: seller.address ?? "",
+          vatNumber: seller.vatNumber ?? "",
+          email: seller.email ?? "",
+          phone: seller.phone ?? "",
+          footer: seller.footer ?? "",
+        }
+      : null,
     language: q.language,
     audience: q.audience,
     service: q.service,
@@ -470,7 +482,7 @@ export async function sendQuote(
   scope: CompanyScope,
   id: string,
   by: { userId: string | null },
-  seller: { name: string | null },
+  seller: SellerCopy,
   today: string,
   now = Date.now(),
 ): Promise<{ version: number; hash: string }> {
@@ -549,6 +561,7 @@ export async function deleteQuote(scope: CompanyScope, id: string): Promise<void
   const row = await loadRow(scope, id);
   if (row.status !== "draft" || (await latestVersion(scope, id)))
     throw new InputError("A quote that was sent is kept. Withdraw it instead.");
+  await scope.deleteFrom("quote_links").where("quote_id", "=", id).execute();
   await scope.deleteFrom("quote_lines").where("quote_id", "=", id).execute();
   await scope.deleteFrom("quotes").where("id", "=", id).execute();
 }

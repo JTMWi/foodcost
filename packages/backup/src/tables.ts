@@ -707,6 +707,7 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   quote_lines: "see quote_contacts",
   quote_versions: "see quote_contacts: what was sent must come back whole and unchanged, which needs a restore of its own",
   quote_answers: "see quote_contacts",
+  quote_links: "see quote_contacts; the address holds only a hash and a restore makes no address, the owner makes a new one",
   changes:
     "the change history stays with the server, except what it says about ingredients (their prices over time), which has its own list in the file; a restore is recorded as one change of its own",
   invoices: "invoice files can be large and are kept only as a record; the prices they set are in the backup",
@@ -769,6 +770,7 @@ export const SETTING_PART: Record<string, Part | "base"> = {
   "tasks.departments": "tasks",
   "menus.logo": "menu",
   "books.seller": "books",
+  "quotes.seller": "base",
   "texts.overrides": "base",
 };
 /** The settings that go into a backup: an allow list. */
