@@ -686,6 +686,32 @@ export interface QuoteLinksTable {
   created_at: number;
 }
 
+/** A gift card of the business's own till: only a hash of its code is kept (contract 0.8.0). */
+export interface GiftCardsTable {
+  id: string;
+  company_id: string;
+  code_hash: string;
+  last4: string;
+  site_id: string | null;
+  expires_at: number | null;
+  voided_at: number | null;
+  note: string | null;
+  created_by: string | null;
+  created_at: number;
+}
+/** Money on a gift card: `issued` and `refunded` are positive, `redeemed` negative; the balance is their sum. */
+export interface GiftCardMovesTable {
+  id: string;
+  company_id: string;
+  card_id: string;
+  kind: string;
+  amount_cents: number;
+  site_id: string | null;
+  event_id: string | null;
+  note: string | null;
+  at: number;
+}
+
 /** Someone the business sends invoices to (ADR 0035, phase 3). */
 export interface LedgerCustomersTable {
   id: string;
@@ -1821,6 +1847,8 @@ export interface Database {
   quote_versions: QuoteVersionsTable;
   quote_answers: QuoteAnswersTable;
   quote_links: QuoteLinksTable;
+  gift_cards: GiftCardsTable;
+  gift_card_moves: GiftCardMovesTable;
   ledger_customers: LedgerCustomersTable;
   ledger_sales: LedgerSalesTable;
   ledger_sale_receipts: LedgerSaleReceiptsTable;

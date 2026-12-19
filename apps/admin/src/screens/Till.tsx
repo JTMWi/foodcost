@@ -12,6 +12,7 @@ import {
   textsOf,
   useRecord,
   dateLocale,
+  copyText,
 } from "@foodcost/ui";
 import { api, ApiError, confirmPassword, may } from "../api.ts";
 import en from "../locales/en/till.json";
@@ -75,6 +76,7 @@ export function TillScreen({ role, go }: { role: string; go: (path: string) => v
               {may(role, "device", "read") ? (
                 <Hubs sites={loaded!} canWrite={may(role, "device", "write")} seesNumbers={may(role, "hr", "read")} />
               ) : null}
+              {may(role, "device", "read") ? <GiftCards sites={loaded!} canWrite={may(role, "device", "write")} /> : null}
               {may(role, "device", "read") ? <Display sites={loaded!} canWrite={may(role, "device", "write")} /> : null}
               {menu ? <Departments onSaved={() => setChanged((n) => n + 1)} key={`d${changed}`} /> : null}
               {menu ? <Dishes onSaved={() => setChanged((n) => n + 1)} stamp={changed} /> : null}
@@ -101,6 +103,166 @@ interface DisplayChoice {
 const tabName = (tab: TabName) => (tab === "order" ? t("till.tab.order") : tab === "tables" ? t("till.tab.tables") : t("till.tab.tickets"));
 
 /** How one site's till screen looks: how Training is shown, a layout preset and the order of the working tabs. Managers only. */
+interface GiftCard {
+  id: string;
+  last4: string;
+  balanceCents: number;
+  issuedCents: number;
+  expiresAt: number | null;
+  note: string | null;
+  state: "usable" | "empty" | "voided" | "expired" | "overdrawn";
+}
+const giftState = (state: GiftCard["state"]) =>
+  state === "usable"
+    ? t("till.giftState.usable")
+    : state === "empty"
+      ? t("till.giftState.empty")
+      : state === "voided"
+        ? t("till.giftState.voided")
+        : state === "expired"
+          ? t("till.giftState.expired")
+          : t("till.giftState.overdrawn");
+const euros = (cents: number) => (cents / 100).toFixed(2);
+/** What a person typed ("12.50", "12,5") as whole cents, or null when it is not an amount. */
+const centsOf = (text: string): number | null => {
+  const v = text.trim().replace(",", ".");
+  return /^\d+(\.\d{1,2})?$/.test(v) ? Math.round(Number(v) * 100) : null;
+};
+
+/** Gift cards (till contract 0.8.0): made here, spent at the till. The code is shown once, in the answer to making it. */
+function GiftCards({ sites, canWrite }: { sites: Site[]; canWrite: boolean }) {
+  const [reload, setReload] = useState(0);
+  const record = useRecord<{ cards: GiftCard[] }>(() => api<{ cards: GiftCard[] }>("/kitchen/tills/gift-cards"), `till-gifts-${reload}`);
+  const [amount, setAmount] = useState("");
+  const [lastDay, setLastDay] = useState("");
+  const [note, setNote] = useState("");
+  const [siteId, setSiteId] = useState(sites[0]?.id ?? "");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [code, setCode] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<string | null>(null);
+
+  async function make(e: FormEvent) {
+    e.preventDefault();
+    setProblem(null);
+    setMessage(null);
+    const cents = centsOf(amount);
+    if (cents === null) return setProblem(t("till.giftBadAmount"));
+    try {
+      const end = lastDay ? new Date(`${lastDay}T23:59:59`).getTime() : null;
+      const made = await api<{ code: string }>("/kitchen/tills/gift-cards", {
+        method: "POST",
+        body: { amountCents: cents, siteId, expiresAt: end, note },
+      });
+      setCode(made.code);
+      setAmount("");
+      setLastDay("");
+      setNote("");
+      setReload((n) => n + 1);
+    } catch (err) {
+      setProblem(said(err));
+    }
+  }
+  async function cancel(card: GiftCard) {
+    setProblem(null);
+    setMessage(null);
+    try {
+      const { recent } = await api<{ recent: boolean }>("/kitchen/confirm-password");
+      if (!recent && !(await confirmPassword())) return;
+      await api(`/kitchen/tills/gift-cards/${card.id}/void`, { method: "POST", body: {} });
+      setMessage(t("till.giftCancelled", { last4: card.last4 }));
+      setCancelling(null);
+      setReload((n) => n + 1);
+    } catch (err) {
+      setProblem(said(err));
+    }
+  }
+  return (
+    <section aria-labelledby="till-gifts">
+      <h2 className="fc-h2" id="till-gifts">
+        {t("till.giftTitle")}
+      </h2>
+      <p className="fc-line__sub">{t("till.giftIntro")}</p>
+      {message ? <Notice tone="info">{message}</Notice> : null}
+      {code ? (
+        <Notice tone="info">
+          {t("till.giftMade", { code })}{" "}
+          <Button
+            variant="secondary"
+            onClick={() => void copyText(code).then((ok) => setMessage(ok ? t("till.giftCopied") : t("till.giftCopyFailed")))}
+          >
+            {t("till.giftCopy")}
+          </Button>
+        </Notice>
+      ) : null}
+      <RecordGate record={record}>
+        {(loaded) => (
+          <>
+            {loaded!.cards.length === 0 ? <p className="fc-line__sub">{t("till.giftNone")}</p> : null}
+            {loaded!.cards.map((c) => (
+              <div key={c.id}>
+                <Line
+                  label={t("till.giftRow", { last4: c.last4, left: euros(Math.max(0, c.balanceCents)), start: euros(c.issuedCents) })}
+                  sub={[c.expiresAt ? t("till.giftUntil", { day: day(c.expiresAt) }) : "", c.note ?? ""].filter(Boolean).join(" · ")}
+                  value={giftState(c.state)}
+                />
+                {canWrite && c.state !== "voided" && cancelling === c.id ? (
+                  <>
+                    <p className="fc-line__sub">{t("till.giftCancelHint")}</p>
+                    <Actions>
+                      <Button onClick={() => void cancel(c)}>{t("till.giftCancelSure", { last4: c.last4 })}</Button>
+                      <Button variant="secondary" onClick={() => setCancelling(null)}>
+                        {t("till.cancel")}
+                      </Button>
+                    </Actions>
+                  </>
+                ) : canWrite && c.state !== "voided" ? (
+                  <Actions>
+                    <Button variant="secondary" onClick={() => setCancelling(c.id)} label={t("till.giftCancelNamed", { last4: c.last4 })}>
+                      {t("till.giftCancel")}
+                    </Button>
+                  </Actions>
+                ) : null}
+              </div>
+            ))}
+            {canWrite ? (
+              <form onSubmit={(e) => void make(e)}>
+                <TextField
+                  label={t("till.giftAmount")}
+                  hint={t("till.giftAmountHint")}
+                  value={amount}
+                  onChange={setAmount}
+                  required
+                  error={problem ?? undefined}
+                />
+                <TextField
+                  label={t("till.giftLastDay")}
+                  hint={t("till.giftLastDayHint")}
+                  type="date"
+                  value={lastDay}
+                  onChange={setLastDay}
+                />
+                {sites.length > 1 ? (
+                  <SelectField
+                    label={t("till.giftSite")}
+                    value={siteId}
+                    onChange={setSiteId}
+                    options={sites.map((s) => ({ value: s.id, label: s.name }))}
+                  />
+                ) : null}
+                <TextField label={t("till.giftNote")} hint={t("till.giftNoteHint")} value={note} onChange={setNote} />
+                <Actions>
+                  <Button type="submit">{t("till.giftMake")}</Button>
+                </Actions>
+              </form>
+            ) : null}
+          </>
+        )}
+      </RecordGate>
+    </section>
+  );
+}
+
 function Display({ sites, canWrite }: { sites: Site[]; canWrite: boolean }) {
   const [siteId, setSiteId] = useState(sites[0]?.id ?? "");
   const record = useRecord<{ display: DisplayChoice }>(

@@ -37,10 +37,41 @@ const base = {
     body: { display: { trainingDisplay: "band", layout: { preset: "standard", tabs: ["order", "tables", "tickets"] } } },
   },
   "PUT /kitchen/tills/display": { body: { display: {} } },
+  "GET /kitchen/tills/gift-cards": {
+    body: {
+      mayChange: true,
+      cards: [
+        { id: "g1", last4: "7K3Q", balanceCents: 4000, issuedCents: 5000, expiresAt: null, note: "Birthday", state: "usable" },
+        { id: "g2", last4: "AB2C", balanceCents: 0, issuedCents: 2500, expiresAt: null, note: null, state: "empty" },
+      ],
+    },
+  },
 };
 const all = () => rememberAccess("owner", ["device.read", "device.write", "menu.write"]);
 
 describe("the Till screen", () => {
+  it("lists gift cards with what is left, makes one with the amount in cents and shows its code once", async () => {
+    all();
+    const server = fakeServer({
+      ...base,
+      "POST /kitchen/tills/gift-cards": { status: 201, body: { id: "g3", code: "ABCD-EFGH-JKLM", last4: "JKLM" } },
+    });
+    render(<TillScreen role="owner" go={() => {}} />);
+    expect(await screen.findByText("Card ending 7K3Q: 40.00 left of 50.00")).toBeTruthy();
+    expect(screen.getByText("Can be used")).toBeTruthy();
+    expect(screen.getByText("Nothing left")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: "twenty" } });
+    fireEvent.click(screen.getByRole("button", { name: "Make the card" }));
+    expect(await screen.findByText("Type an amount like 25 or 25.50.")).toBeTruthy();
+    expect(server.sent("/kitchen/tills/gift-cards").filter((c) => c.method === "POST")).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: "25,5" } });
+    fireEvent.change(screen.getByLabelText(/^Note/), { target: { value: "For Ann" } });
+    fireEvent.click(screen.getByRole("button", { name: "Make the card" }));
+    expect(await screen.findByText(/Its code is ABCD-EFGH-JKLM/)).toBeTruthy();
+    const post = server.sent("/kitchen/tills/gift-cards").find((c) => c.method === "POST");
+    expect(post?.body).toMatchObject({ amountCents: 2550, note: "For Ann", expiresAt: null });
+  });
+
   it("sets how Training shows, the layout and the order of the tabs for a site", async () => {
     all();
     const server = fakeServer(base);
