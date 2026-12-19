@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: quotes for customers
+
+- Back office, Quotes (an optional part, off until switched on under Apps; needs food costing): make an offer for a group, event or catering from the menu's dishes and free lines, with the total worked out per VAT rate (private customers with VAT, businesses without), an optional deposit, a version kept each time it is sent, and the customer's answer recorded by hand. Food cost and margin show only with the cost right. A quote moves no stock and books nothing. New switches "quote read/write/send" (owner, admin, manager). Migration 0085 (`quotes`, `quote_lines`, `quote_versions`, `quote_answers`, `quote_contacts`). Not yet: the customer's own page, backup of quotes, invoices (ADR 0038).
+
 ## Next: a shelf order for each stock place
 
 - Stock, counting: the items of a place can be put in the order you walk past them ("Set the shelf order of ..." on a stocktake), and counting follows that order from then on. Saved per place (migration 0084, `stock_levels.shelf_pos`); items not placed come after, as before. Anyone who counts stock may set it. It is a layout choice: no stock moves and it is not in the change history.

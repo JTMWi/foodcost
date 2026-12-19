@@ -63,7 +63,9 @@ for (const target of TARGETS) {
 
     beforeAll(async () => {
       ({ db, close } = await world(target));
-      contactId = (await a((s) => addContact(s, { name: "Eva Peeters", business: "Peeters BV", vatNumber: "be 0123.456.789", language: "fr" }, NOW))).id;
+      contactId = (
+        await a((s) => addContact(s, { name: "Eva Peeters", business: "Peeters BV", vatNumber: "be 0123.456.789", language: "fr" }, NOW))
+      ).id;
     });
     afterAll(async () => close());
 
@@ -99,33 +101,59 @@ for (const target of TARGETS) {
 
     it("writes only the lines that changed", async () => {
       const before = await a((s) => getQuote(s, quoteId, { withCosts: true, today: TODAY }));
-      const lines = before.lines.map((l) => ({ id: l.id, kind: l.kind, heading: l.heading, menuItemId: l.menuItemId, name: l.name, qty: l.qty, unitCents: l.unitCents, vatPercent: l.vatPercent, note: l.note }));
+      const lines = before.lines.map((l) => ({
+        id: l.id,
+        kind: l.kind,
+        heading: l.heading,
+        menuItemId: l.menuItemId,
+        name: l.name,
+        qty: l.qty,
+        unitCents: l.unitCents,
+        vatPercent: l.vatPercent,
+        note: l.note,
+      }));
       lines[1]!.qty = 3;
       await a((s) => saveQuote(s, input({ lines }), BY, dishes, quoteId, NOW + 5000));
       const after = await a((s) => getQuote(s, quoteId, { withCosts: true, today: TODAY }));
       expect(after.lines.map((l) => l.id)).toEqual(before.lines.map((l) => l.id));
       expect(after.lines[1]!.qty).toBe(3);
       expect(after.totals.totalCents).toBe(48000 + 18000 - 2000);
-      await a((s) => saveQuote(s, input({ lines: lines.slice(0, 2).map((l, i) => (i === 1 ? { ...l, qty: 2 } : l)) }), BY, dishes, quoteId, NOW + 6000));
+      await a((s) =>
+        saveQuote(s, input({ lines: lines.slice(0, 2).map((l, i) => (i === 1 ? { ...l, qty: 2 } : l)) }), BY, dishes, quoteId, NOW + 6000),
+      );
       expect((await a((s) => getQuote(s, quoteId, { withCosts: false, today: TODAY }))).lines).toHaveLength(2);
     });
 
     it("refuses what is not a sound quote", async () => {
       expect(await refused(a((s) => saveQuote(s, input({ lines: "none" }), BY, dishes, undefined, NOW)))).toBe("Add at least one line.");
-      expect(await refused(a((s) => saveQuote(s, input({ lines: [{ kind: "free", name: "x", qty: 1, unitCents: -5, vatPercent: 6 }] }), BY, dishes, undefined, NOW)))).toBe("Only a discount can be below zero.");
-      expect(await refused(a((s) => saveQuote(s, input({ lines: [{ kind: "dish", menuItemId: "gone", qty: 1 }] }), BY, dishes, undefined, NOW)))).toBe("That dish is not on the menu any more.");
+      expect(
+        await refused(
+          a((s) =>
+            saveQuote(s, input({ lines: [{ kind: "free", name: "x", qty: 1, unitCents: -5, vatPercent: 6 }] }), BY, dishes, undefined, NOW),
+          ),
+        ),
+      ).toBe("Only a discount can be below zero.");
+      expect(
+        await refused(a((s) => saveQuote(s, input({ lines: [{ kind: "dish", menuItemId: "gone", qty: 1 }] }), BY, dishes, undefined, NOW))),
+      ).toBe("That dish is not on the menu any more.");
       expect(await refused(a((s) => saveQuote(s, input({ siteId: "b-site" }), BY, dishes, undefined, NOW)))).toBe("Choose the site.");
-      expect(await refused(a((s) => saveQuote(s, input({ contactId: "nobody" }), BY, dishes, undefined, NOW)))).toBe("That contact is gone.");
+      expect(await refused(a((s) => saveQuote(s, input({ contactId: "nobody" }), BY, dishes, undefined, NOW)))).toBe(
+        "That contact is gone.",
+      );
     });
 
     it("sends versions that never change, and says when nothing changed", async () => {
       const day = "2026-12-19";
       const bare = await a((s) => saveQuote(s, input({ validUntil: null, lines: [] }), BY, dishes, undefined, NOW));
-      expect(await refused(a((s) => sendQuote(s, bare, BY, { name: "Trattoria" }, day, NOW)))).toBe("Add at least one line before sending.");
+      expect(await refused(a((s) => sendQuote(s, bare, BY, { name: "Trattoria" }, day, NOW)))).toBe(
+        "Add at least one line before sending.",
+      );
       await a((s) => saveQuote(s, input({ validUntil: null }), BY, dishes, bare, NOW));
       expect(await refused(a((s) => sendQuote(s, bare, BY, { name: "Trattoria" }, day, NOW)))).toBe("Choose how long the offer is open.");
       await a((s) => saveQuote(s, input({ validUntil: "2026-12-01" }), BY, dishes, bare, NOW));
-      expect(await refused(a((s) => sendQuote(s, bare, BY, { name: "Trattoria" }, day, NOW)))).toBe("The last day of the offer has passed. Choose a later day.");
+      expect(await refused(a((s) => sendQuote(s, bare, BY, { name: "Trattoria" }, day, NOW)))).toBe(
+        "The last day of the offer has passed. Choose a later day.",
+      );
 
       const v1 = await a((s) => sendQuote(s, quoteId, BY, { name: "Trattoria" }, day, NOW + 10_000));
       expect(v1.version).toBe(1);
@@ -133,10 +161,27 @@ for (const target of TARGETS) {
       const row = await a((s) => s.selectFrom("quote_versions").selectAll().where("quote_id", "=", quoteId).executeTakeFirstOrThrow());
       const snap = JSON.parse(row.snapshot) as Record<string, unknown>;
       // What the customer sees: no cost anywhere, and the keys are only these.
-      expect(Object.keys(snap).sort()).toEqual(["audience", "contact", "deposit", "event", "language", "lines", "note", "number", "seller", "service", "title", "totals", "validUntil", "version"]);
+      expect(Object.keys(snap).sort()).toEqual([
+        "audience",
+        "contact",
+        "deposit",
+        "event",
+        "language",
+        "lines",
+        "note",
+        "number",
+        "seller",
+        "service",
+        "title",
+        "totals",
+        "validUntil",
+        "version",
+      ]);
       expect(row.snapshot).not.toMatch(/cost/i);
       expect(snap.version).toBe(1);
-      expect(await refused(a((s) => sendQuote(s, quoteId, BY, { name: "Trattoria" }, day, NOW + 20_000)))).toBe("Nothing changed since version 1 was sent.");
+      expect(await refused(a((s) => sendQuote(s, quoteId, BY, { name: "Trattoria" }, day, NOW + 20_000)))).toBe(
+        "Nothing changed since version 1 was sent.",
+      );
 
       // A sent version is locked by the database itself.
       const attempts: ((s: CompanyScope) => Promise<unknown>)[] = [
@@ -159,16 +204,33 @@ for (const target of TARGETS) {
     it("records the answer once, refuses a late yes, and shows an ended offer as expired", async () => {
       expect((await a((s) => getQuote(s, quoteId, { withCosts: false, today: "2027-01-02" }))).status).toBe("expired");
       expect((await a((s) => listQuotes(s, { today: "2027-01-02", status: "expired" }))).map((q) => q.id)).toEqual([quoteId]);
-      expect(await refused(a((s) => answerQuote(s, quoteId, { answer: "accepted", name: "Eva" }, { userId: "u1", source: "staff" }, "2027-01-02", NOW)))).toBe(
-        "This offer ended on 2026-12-31. Choose a later day and send it again.",
+      expect(
+        await refused(
+          a((s) => answerQuote(s, quoteId, { answer: "accepted", name: "Eva" }, { userId: "u1", source: "staff" }, "2027-01-02", NOW)),
+        ),
+      ).toBe("This offer ended on 2026-12-31. Choose a later day and send it again.");
+      expect(
+        await refused(a((s) => answerQuote(s, quoteId, { answer: "accepted" }, { userId: "u1", source: "staff" }, "2026-12-20", NOW))),
+      ).toBe("Whose yes is this? Type the name.");
+      await a((s) =>
+        answerQuote(
+          s,
+          quoteId,
+          { answer: "accepted", name: "Eva Peeters", message: "Thank you" },
+          { userId: "u1", source: "staff" },
+          "2026-12-20",
+          NOW + 50_000,
+        ),
       );
-      expect(await refused(a((s) => answerQuote(s, quoteId, { answer: "accepted" }, { userId: "u1", source: "staff" }, "2026-12-20", NOW)))).toBe("Whose yes is this? Type the name.");
-      await a((s) => answerQuote(s, quoteId, { answer: "accepted", name: "Eva Peeters", message: "Thank you" }, { userId: "u1", source: "staff" }, "2026-12-20", NOW + 50_000));
       const done = await a((s) => getQuote(s, quoteId, { withCosts: false, today: "2026-12-20" }));
       expect(done.status).toBe("accepted");
       expect(done.answer).toMatchObject({ answer: "accepted", name: "Eva Peeters", source: "staff" });
-      expect(await refused(a((s) => answerQuote(s, quoteId, { answer: "declined" }, { userId: "u1", source: "staff" }, "2026-12-20", NOW)))).toBe("Only a quote that was sent can be answered.");
-      expect(await refused(a((s) => saveQuote(s, input(), BY, dishes, quoteId, NOW)))).toBe("This quote was answered or closed. Make a copy to change it.");
+      expect(
+        await refused(a((s) => answerQuote(s, quoteId, { answer: "declined" }, { userId: "u1", source: "staff" }, "2026-12-20", NOW))),
+      ).toBe("Only a quote that was sent can be answered.");
+      expect(await refused(a((s) => saveQuote(s, input(), BY, dishes, quoteId, NOW)))).toBe(
+        "This quote was answered or closed. Make a copy to change it.",
+      );
     });
 
     it("lets a never-sent draft go, keeps what was sent, and copies into a new draft", async () => {
@@ -186,7 +248,9 @@ for (const target of TARGETS) {
       await a((s) => sendQuote(s, copy, BY, { name: "Trattoria" }, TODAY, NOW + 80_000));
       await a((s) => withdrawQuote(s, copy));
       expect((await a((s) => getQuote(s, copy, { withCosts: false, today: TODAY }))).status).toBe("withdrawn");
-      const gone = await a((s) => answerQuote(s, copy, { answer: "declined" }, { userId: "u1", source: "staff" }, TODAY, NOW)).catch((e: unknown) => e);
+      const gone = await a((s) => answerQuote(s, copy, { answer: "declined" }, { userId: "u1", source: "staff" }, TODAY, NOW)).catch(
+        (e: unknown) => e,
+      );
       expect(gone).toBeInstanceOf(InputError);
     });
   });

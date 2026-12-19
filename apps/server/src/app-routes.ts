@@ -19,6 +19,8 @@ const STOCK = /^\/(stock|stocktakes)(\/|$)/;
 const TILL = /^\/(tills|menu-versions)(\/|$)/;
 /** The floor plan and reservations (ADR 0037). Stands on nothing, so it is closed or open whatever else is on. */
 const FLOOR = /^\/floor(\/|$)/;
+/** Quotes for customers (ADR 0038). They stand on food costing, which `APP_NEEDS` already says, so a quote is closed while it is off. */
+const QUOTES = /^\/(quotes|quote-contacts)(\/|$)/;
 /** Accounting (ADR 0035): the books. Stands on nothing, so it is closed or open whatever else is on. */
 const ACCOUNTING = /^\/books(\/|$)/;
 /** Starting a bill from an imported invoice joins accounting and food costing: it is there only while both are on. */
@@ -38,6 +40,7 @@ export function appsOfPath(path: string): (keyof CompanyApps)[] {
   const p = path.replace(/^\/api\/(kitchen|v1)(?=\/|$)/, "");
   if (SHARED.test(p)) return [];
   if (FLOOR.test(p)) return ["floor"];
+  if (QUOTES.test(p)) return ["quotes"];
   if (ACCOUNTING_FROM_TILL.test(p)) return ["accounting", "till"];
   if (ACCOUNTING_FROM_INVOICE.test(p)) return ["accounting", "kitchen"];
   if (ACCOUNTING.test(p)) return ["accounting"];
@@ -58,6 +61,7 @@ const OFF: Record<keyof CompanyApps, string> = {
   accounting: "Accounting is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   floor:
     "The floor plan and reservations are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
+  quotes: "Quotes are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
   inventory: "The Stock app is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   shifts: "Shift planning is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   tasks: "Tasks are switched off for this business. An owner or admin can switch them on in the back office, Apps.",

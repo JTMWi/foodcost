@@ -91,7 +91,12 @@ export const quotes = (kind: DbKind): Migration => ({
       .addColumn("sent_by", "text")
       .addColumn("sent_at", "bigint", (c) => c.notNull())
       .execute();
-    await db.schema.createIndex("quote_versions_number").on("quote_versions").columns(["company_id", "quote_id", "number"]).unique().execute();
+    await db.schema
+      .createIndex("quote_versions_number")
+      .on("quote_versions")
+      .columns(["company_id", "quote_id", "number"])
+      .unique()
+      .execute();
 
     await db.schema
       .createTable("quote_answers")

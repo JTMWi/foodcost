@@ -47,3 +47,5 @@ Number them in order and never rewrite an accepted one; supersede it with a new 
 What ADRs 0004 (Dimona declarations), 0006, 0010 and 0011 (tills) prepared in code is parked since 10 December 2026: the
 tables and packages stay, unused, and get no new code until the feature is being built. The decisions stand. See
 "Reserved, not in use yet" in `CLAUDE.md`. Staff and contracts left that list on 11 December 2026 (ADR 0017).
+
+See also [0038](0038-quotes.md): quotes for customers (optional part `quotes`, immutable versions, no sale).

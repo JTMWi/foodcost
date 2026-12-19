@@ -33,5 +33,6 @@
   "overview.app_shifts": "shift planning",
   "overview.app_tasks": "tasks",
   "overview.labourNone": "No sales for last week yet, so no share",
-  "overview.labourShare": "Last week, wages were {{share}} % of sales"
+  "overview.labourShare": "Last week, wages were {{share}} % of sales",
+  "overview.app_quotes": "quotes"
 }

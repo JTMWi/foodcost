@@ -46,6 +46,7 @@ describe("the tasks add-on", () => {
       screens: true,
       accounting: false,
       floor: false,
+      quotes: false,
       till: false,
     });
     // Off: nothing of it answers, for anyone, and says which switch it is.
@@ -72,6 +73,7 @@ describe("the tasks add-on", () => {
       screens: true,
       accounting: false,
       floor: false,
+      quotes: false,
       till: false,
     });
     expect((await call("/tasks/day?" + week, cook)).status).toBe(200);

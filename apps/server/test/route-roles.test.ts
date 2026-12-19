@@ -48,7 +48,7 @@ beforeAll(async () => {
     body: { name: "Bistro", slug: "bistro", country: "BE", currency: "EUR" },
   }))!.id;
   await call("/api/kitchen/confirm-password", owner, "POST", { password: PASSWORD });
-  expect((await call("/api/kitchen/apps", owner, "PUT", { shifts: true, tasks: true, accounting: true })).status).toBe(200);
+  expect((await call("/api/kitchen/apps", owner, "PUT", { shifts: true, tasks: true, accounting: true, quotes: true })).status).toBe(200);
   people.set("owner", owner);
   for (const role of ROLE_NAMES.filter((r) => r !== "owner")) {
     const made = await call("/api/kitchen/team/invitations", owner, "POST", { email: `${role}@example.com`, role });

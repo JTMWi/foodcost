@@ -46,11 +46,28 @@ export interface CompanyApps {
    * Stands on nothing, so it runs alone; links to the other parts appear when both are on. Off closes its routes; data stays.
    */
   floor: boolean;
+  /**
+   * Quotes for customers (ADR 0038): priced offers for groups, events and catering, from the menu and its costing. Stands on food
+   * costing. Off until an owner chooses it; off closes its routes. Data stays.
+   */
+  quotes: boolean;
 }
 /** What the install opens with, and so what a business that has not chosen uses. */
 export type StartApp = "kitchen" | "shifts";
 
-export const APP_NAMES = ["kitchen", "stock", "inventory", "shifts", "tasks", "dimona", "screens", "till", "accounting", "floor"] as const;
+export const APP_NAMES = [
+  "kitchen",
+  "stock",
+  "inventory",
+  "shifts",
+  "tasks",
+  "dimona",
+  "screens",
+  "till",
+  "accounting",
+  "floor",
+  "quotes",
+] as const;
 /**
  * What each part stands on. A part is on only while everything it needs is on: stock counts what food costing keeps, the
  * inventory app is a way to count stock, tasks hang on the roster, and a till sells the menu food costing holds.
@@ -67,6 +84,7 @@ export const APP_NEEDS: Record<keyof CompanyApps, readonly (keyof CompanyApps)[]
   till: ["kitchen"],
   accounting: [],
   floor: [],
+  quotes: ["kitchen"],
 };
 /**
  * The switches that existed before optional parts start on, so a business that never chose keeps everything it had.
@@ -85,6 +103,7 @@ export const appDefaults = (start: StartApp): CompanyApps =>
         till: false,
         accounting: false,
         floor: false,
+        quotes: false,
       }
     : {
         kitchen: true,
@@ -97,6 +116,7 @@ export const appDefaults = (start: StartApp): CompanyApps =>
         till: true,
         accounting: false,
         floor: true,
+        quotes: false,
       };
 
 /** What was chosen, with every part whose need is off switched off (needs of needs too). */

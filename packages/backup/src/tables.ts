@@ -701,6 +701,12 @@ export type BackupTable = keyof typeof COLUMNS;
 export const BACKUP_TABLES = Object.keys(COLUMNS) as BackupTable[];
 
 export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> = {
+  quote_contacts:
+    "quotes come into the business backup with the customer's page (ADR 0038, phase Q2), together with their rules for a restore; until then the nightly copy of the whole database holds them",
+  quotes: "see quote_contacts",
+  quote_lines: "see quote_contacts",
+  quote_versions: "see quote_contacts: what was sent must come back whole and unchanged, which needs a restore of its own",
+  quote_answers: "see quote_contacts",
   changes:
     "the change history stays with the server, except what it says about ingredients (their prices over time), which has its own list in the file; a restore is recorded as one change of its own",
   invoices: "invoice files can be large and are kept only as a record; the prices they set are in the backup",
@@ -752,6 +758,7 @@ export const SETTING_PART: Record<string, Part | "base"> = {
   "apps.till": "base",
   "apps.accounting": "base",
   "apps.floor": "base",
+  "apps.quotes": "base",
   "stock.wasteReasons": "stock",
   "roster.checksOff": "shifts",
   "labour.markups": "shifts",

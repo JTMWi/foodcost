@@ -356,7 +356,12 @@ async function build(scope: CompanyScope, r: QuoteRow, opts: { withCosts: boolea
     .orderBy("number", "desc")
     .execute();
   const last = versions[0];
-  const a = await scope.selectFrom("quote_answers").selectAll().where("quote_id", "=", r.id).orderBy("answered_at", "desc").executeTakeFirst();
+  const a = await scope
+    .selectFrom("quote_answers")
+    .selectAll()
+    .where("quote_id", "=", r.id)
+    .orderBy("answered_at", "desc")
+    .executeTakeFirst();
   const quote: Quote = {
     id: r.id,
     number: numberLabel(r.year, r.number),
@@ -470,7 +475,8 @@ export async function sendQuote(
   now = Date.now(),
 ): Promise<{ version: number; hash: string }> {
   const row = await loadRow(scope, id);
-  if (row.status !== "draft" && row.status !== "sent") throw new InputError("This quote was answered or closed. Make a copy to send a new one.");
+  if (row.status !== "draft" && row.status !== "sent")
+    throw new InputError("This quote was answered or closed. Make a copy to send a new one.");
   const q = await build(scope, row, { withCosts: false, today });
   if (q.lines.length === 0) throw new InputError("Add at least one line before sending.");
   if (q.totals.totalCents <= 0) throw new InputError("The total must be above zero before sending.");
@@ -541,7 +547,8 @@ export async function finishQuote(scope: CompanyScope, id: string): Promise<void
 /** A draft that was never sent can go; anything sent is kept. */
 export async function deleteQuote(scope: CompanyScope, id: string): Promise<void> {
   const row = await loadRow(scope, id);
-  if (row.status !== "draft" || (await latestVersion(scope, id))) throw new InputError("A quote that was sent is kept. Withdraw it instead.");
+  if (row.status !== "draft" || (await latestVersion(scope, id)))
+    throw new InputError("A quote that was sent is kept. Withdraw it instead.");
   await scope.deleteFrom("quote_lines").where("quote_id", "=", id).execute();
   await scope.deleteFrom("quotes").where("id", "=", id).execute();
 }

@@ -504,6 +504,9 @@ importers:
       '@foodcost/push':
         specifier: workspace:*
         version: link:../../packages/push
+      '@foodcost/quotes':
+        specifier: workspace:*
+        version: link:../../packages/quotes
       '@foodcost/roster':
         specifier: workspace:*
         version: link:../../packages/shifts

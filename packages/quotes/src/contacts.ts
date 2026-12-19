@@ -68,7 +68,8 @@ function clean(input: ContactInput) {
   let vat = text(input.vatNumber, 20, "vatNumber", "VAT number");
   if (vat) {
     vat = vat.replace(/[\s.]+/g, "").toUpperCase();
-    if (!/^[A-Z]{2}[A-Z0-9]{2,12}$/.test(vat)) throw new InputError("Write the VAT number with its country letters, like BE0123456789.", "vatNumber");
+    if (!/^[A-Z]{2}[A-Z0-9]{2,12}$/.test(vat))
+      throw new InputError("Write the VAT number with its country letters, like BE0123456789.", "vatNumber");
   }
   return {
     name,

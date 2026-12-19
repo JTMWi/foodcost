@@ -1,0 +1,33 @@
+# 0038 Quotes for customers
+
+Date: 2026-12-19 · Status: accepted (phase Q1, the core and the back office screen, built; the customer's page, backup, turning a quote into work and invoices come next)
+
+## Context
+John wants quotes for groups, events and catering, and later quote requests to suppliers. The plan doc "Customer and supplier
+quotes: plan" (19 December 2026) holds the phases (Q0 to Q4 for customers, R1 to R4 for suppliers) and the decisions Q1 to Q12.
+This record covers the customer side, phases Q0 and Q1.
+
+## Decision
+- **One optional part, `quotes`** (ADR 0034): `apps.quotes`, off until a business chooses it, needs food costing (`APP_NEEDS`).
+  Off closes `/quotes` and `/quote-contacts` (403 `appOff`); data stays. Supplier quote requests will be a second part, `requests`.
+- **Rights** `quote read`, `quote write`, `quote send` (owner, admin, manager; preset `handle_quotes`). Sending and recording the
+  customer's answer are their own switch, so a person can prepare quotes without sending them. Costs show only with `cost read`.
+- **A quote is an offer, never a sale.** It moves no stock, touches no till and no books, and is not a GKS event (ADR 0010, 0011).
+  Turning it into work is a later, separate button press (Q8), never automatic.
+- **Tables** (migration 0085): `quote_contacts`, `quotes` (numbered `Q<year>-<n>`), `quote_lines`, `quote_versions`, `quote_answers`.
+  Each send writes an immutable version (database triggers refuse update and delete) holding a customer-safe snapshot and its
+  SHA-256; the snapshot never has a cost (a test lists its keys). `expired` is worked out on read. Written with plain statements,
+  not through the change history: what was sent is kept in the versions.
+- **VAT is worked out once per rate on the sum of the lines.** A quote for a private person has prices with VAT, one for a business
+  has them without (the menu's prices follow the channel of the service: collected = takeaway, delivered = delivery, served = dine in).
+  The deposit is a percentage of the total, recorded on the quote (Q9: it will be invoiced as its own invoice, with the rest as a second).
+- **Not yet in the backup** (the five tables are in `NOT_BACKED_UP` with that reason): they join the business backup with the customer's
+  page in phase Q2. The nightly copy of the whole database holds them.
+- **Invoices (phase Q4), John, 19 December:** A first (an invoice for private customers, a CSV for companies), then B (a Peppol UBL
+  file) when the first company quote comes, C (an access point) only if companies are invoiced often. Business-to-business invoices
+  between Belgian VAT-registered companies must be Peppol invoices since 1 January 2026; this rests on non-official sources and goes to the
+  accountant and the certifier. The catering VAT rate is also unconfirmed: the rate is typed per line, never fixed in code.
+
+## Consequences
+- A new link between quotes and another part gets a case in `optional-parts.test.ts`, and `part-combinations.test.ts` already probes `/quotes`.
+- The seller's own details on the quote (name, address, VAT number) come with the customer's page; until then a quote carries none.
