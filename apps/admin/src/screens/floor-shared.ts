@@ -25,6 +25,8 @@ export interface FloorTable {
   combinable: boolean;
   points: Point[] | null;
   color?: string | null;
+  /** Where each chair stands, as fractions of the table's box; null = spread round the table. */
+  chairs?: [number, number][] | null;
 }
 export interface Wall {
   id: string;
@@ -159,4 +161,56 @@ export function inside(x: number, y: number, polygon: readonly Point[]): boolean
     if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) yes = !yes;
   }
   return yes;
+}
+
+/** The side of a chair in thousandths of the room: it follows the size of its table. */
+export const chairSize = (t: Pick<FloorTable, "w" | "h">) => clamp(Math.round(Math.min(t.w, t.h) * 0.3), 18, 60);
+
+/** `n` chairs spread evenly round a table of this box, just outside it (fractions of the box, as stored). */
+export function autoChairs(n: number, shape: Shape, w: number, h: number): [number, number][] {
+  const d = chairSize({ w, h }) * 0.65;
+  const out: [number, number][] = [];
+  if (n <= 0 || w <= 0 || h <= 0) return out;
+  if (shape === "round") {
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (2 * Math.PI * i) / n;
+      out.push([0.5 + Math.cos(a) * (0.5 + d / w), 0.5 + Math.sin(a) * (0.5 + d / h)]);
+    }
+  } else {
+    // Along the outline of the box grown by d, from the middle of the top side, clockwise.
+    const W = w + 2 * d;
+    const H = h + 2 * d;
+    const total = 2 * (W + H);
+    for (let i = 0; i < n; i++) {
+      let s = (W / 2 + (total * i) / n) % total;
+      let px: number;
+      let py: number;
+      if (s < W) [px, py] = [s, 0];
+      else if ((s -= W) < H) [px, py] = [W, s];
+      else if ((s -= H) < W) [px, py] = [W - s, H];
+      else [px, py] = [0, H - (s - W)];
+      out.push([(px - d) / w, (py - d) / h]);
+    }
+  }
+  return out.map(([x, y]) => [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000]);
+}
+
+/** The chairs a table has: the ones placed by hand, or the ones the plan spreads. */
+export const chairsOf = (t: Pick<FloorTable, "shape" | "w" | "h" | "seats" | "chairs">): [number, number][] =>
+  t.chairs && t.chairs.length === t.seats ? t.chairs : autoChairs(t.seats, t.shape, t.w, t.h);
+
+/** Where one more chair goes: the free place, among those the plan would spread for one more, farthest from the chairs there are. */
+export function nextChair(t: Pick<FloorTable, "shape" | "w" | "h" | "seats" | "chairs">): [number, number] {
+  const have = chairsOf(t);
+  const spots = autoChairs(have.length + 1, t.shape, t.w, t.h);
+  let best = spots[0]!;
+  let far = -1;
+  for (const s of spots) {
+    const near = Math.min(...have.map((c) => Math.hypot((c[0] - s[0]) * t.w, (c[1] - s[1]) * t.h)), Infinity);
+    if (near > far) {
+      far = near;
+      best = s;
+    }
+  }
+  return best;
 }

@@ -84,6 +84,8 @@ export interface FloorTable {
   points: Point[] | null;
   /** `#rrggbb`, or null for the look's own colour. */
   color: string | null;
+  /** Where each chair stands, as fractions of the table's box; null = the plan spreads them round the table. */
+  chairs: [number, number][] | null;
 }
 export type Point = [number, number];
 /** A wall or a division: a line through two or more points, `thickness` in thousandths of the room. Not bookable. */
@@ -224,6 +226,7 @@ export async function listPlan(scope: CompanyScope, siteId?: string | null, room
       combinable: t.combinable === 1,
       points: t.points == null ? null : readPoints(t.points, 3),
       color: t.color ?? null,
+      chairs: readChairs(t.chairs),
     })),
     items: items.flatMap((i) =>
       i.kind in ITEM_KINDS
@@ -363,6 +366,8 @@ export interface TableInput {
   h?: unknown;
   combinable?: unknown;
   color?: unknown;
+  /** One `[x, y]` per seat, or null to let the plan spread them. */
+  chairs?: unknown;
   /** The corners, or null to go back to the plain box. */
   points?: unknown;
 }
@@ -379,6 +384,7 @@ interface Checked {
   h?: number;
   combinable?: number;
   color?: string | null;
+  chairs?: string | null;
   points?: string | null;
 }
 
@@ -431,6 +437,8 @@ async function check(
   }
   if (input.combinable !== undefined) out.combinable = input.combinable === false || input.combinable === 0 ? 0 : 1;
   if (input.color !== undefined) out.color = colourOf(input.color);
+  if (input.chairs !== undefined)
+    out.chairs = input.chairs === null ? null : JSON.stringify(chairsOf(input.chairs, out.seats ?? now.seats));
   for (const k of ["x", "y", "w", "h"] as const) {
     if (input[k] === undefined) continue;
     const small = k === "w" || k === "h" ? SIZE_MIN : 0;
@@ -457,6 +465,30 @@ async function check(
   if (x + w > ROOM) throw new InputError("Place the table inside the room.", "x");
   if (y + h > ROOM) throw new InputError("Place the table inside the room.", "y");
   return out;
+}
+
+const CHAIRS_MAX = 200;
+/** One `[x, y]` per seat, each a fraction of the table's box from -1 to 2, kept to three decimals; anything else is refused. */
+function chairsOf(raw: unknown, seats: number): [number, number][] {
+  const bad = new InputError("Give each seat a place beside the table.", "chairs");
+  if (!Array.isArray(raw) || raw.length !== seats || raw.length > CHAIRS_MAX) throw bad;
+  return raw.map((p): [number, number] => {
+    if (!Array.isArray(p) || p.length !== 2) throw bad;
+    const [x, y] = p as unknown[];
+    if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) throw bad;
+    if (x < -1 || x > 2 || y < -1 || y > 2) throw bad;
+    return [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000];
+  });
+}
+/** What is stored, read back; null when there is none or it does not read. */
+function readChairs(stored: string | null): [number, number][] | null {
+  if (stored == null) return null;
+  try {
+    const list: unknown = JSON.parse(stored);
+    return Array.isArray(list) ? chairsOf(list, list.length) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** A colour as a colour picker gives it, `#rrggbb` (capitals and `#rgb` are made plain); null or an empty text clears it. */
@@ -522,6 +554,7 @@ export async function addTable(scope: CompanyScope, ctx: ChangeContext, input: T
       h: c.h!,
       combinable: c.combinable ?? 1,
       color: c.color ?? null,
+      chairs: c.chairs ?? null,
       points: c.points ?? null,
       sort_order: order,
       archived_at: null,
@@ -545,6 +578,8 @@ export async function updateTable(scope: CompanyScope, ctx: ChangeContext, id: s
     h: Number(row.h),
     id,
   });
+  // A new number of seats without new places for the chairs lets the plan spread them again.
+  if (c.seats !== undefined && c.seats !== Number(row.seats) && c.chairs === undefined && row.chairs != null) c.chairs = null;
   // A table with corners that is moved or resized takes its corners along, in proportion to its box.
   const old = row.points == null ? null : readPoints(row.points, 3);
   if (old && c.points === undefined && (c.x !== undefined || c.y !== undefined || c.w !== undefined || c.h !== undefined)) {

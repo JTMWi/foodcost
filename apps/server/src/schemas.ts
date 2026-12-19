@@ -208,6 +208,7 @@ export const BODY = {
     h: any,
     combinable: any,
     color: any,
+    chairs: any,
     points: any,
   }),
   "PATCH /floor/tables/:id": obj({
@@ -222,6 +223,7 @@ export const BODY = {
     h: any,
     combinable: any,
     color: any,
+    chairs: any,
     points: any,
   }),
   "POST /floor/walls": obj({ siteId: any, room: any, points: any, thickness: any }),

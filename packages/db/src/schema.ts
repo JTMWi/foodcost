@@ -147,6 +147,8 @@ export interface FloorTablesTable {
   points: string | null;
   /** `#rrggbb`, or null for the look's own colour. */
   color: string | null;
+  /** JSON list of `[x, y]` per seat, fractions of the table's box; null = spread round the table by the plan. */
+  chairs: string | null;
   sort_order: Generated<number>;
   archived_at: number | null;
 }

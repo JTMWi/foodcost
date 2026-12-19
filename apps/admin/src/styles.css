@@ -420,6 +420,36 @@ body {
   height: 44px;
   padding: 0;
 }
+.bo-floor__chair {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--fc-ink);
+  border-radius: 30%;
+  background: var(--chair, var(--fc-field));
+  pointer-events: none;
+}
+.bo-floor__chair--pick {
+  padding: 0;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  z-index: 1;
+}
+.bo-floor__chair--pick::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+.bo-floor__chair--pick:focus-visible {
+  outline: 3px solid var(--fc-header);
+  outline-offset: 2px;
+}
+.bo-chairs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
 .bo-floor__table {
   position: absolute;
   display: flex;
