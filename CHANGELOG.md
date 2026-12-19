@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: look-alike ingredient names
+
+- Phone app, Prices, Look-alikes: lists ingredients whose names use the same words (case, accents, plurals, order and small words ignored), so a name written twice can be found and one archived. Ingredients already grouped together and supplies are left out. Nothing is merged or changed from there.
+
 ## Next: narrower pages on a desktop
 
 - **Rows you can follow:** on a wide screen, lists and detail pages in the phone app (recipe lines, Prices, and so on) stop at 840 px instead of 1280 px, so a name and its price are not a screen apart. Phones are unchanged.

@@ -20,6 +20,7 @@ const t = textsOf("web", en);
  * The four tabs, sign-in and the recipe and price forms stay in the first file.
  */
 const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
+const LookAlikes = later(() => import("./screens/LookAlikes.tsx").then((m) => m.LookAlikes));
 const QuickFind = later(() => import("./screens/QuickFind.tsx").then((m) => m.QuickFind));
 const StockUse = later(() => import("./screens/StockUse.tsx").then((m) => m.StockUse));
 const Reset = later(() => import("./screens/Reset.tsx").then((m) => m.Reset));
@@ -290,6 +291,8 @@ export function App() {
       screen = <SupplierComparison currency={currency} role={role} go={go} />;
     } else if (section === "prices" && id === "invoice-readers") {
       screen = <InvoiceReaderSettings go={go} />;
+    } else if (section === "prices" && id === "similar") {
+      screen = <LookAlikes go={go} />;
     } else if (section === "prices" && id === "changes") {
       screen = <PriceChanges currency={currency} go={go} />;
     } else if (section === "prices") {

@@ -1,0 +1,9 @@
+{
+  "lookAlikes.lookAlikes": "Gelijkaardige namen",
+  "lookAlikes.loading": "Laden…",
+  "lookAlikes.groups_one": "{{count}} naam om na te kijken",
+  "lookAlikes.groups_other": "{{count}} namen om na te kijken",
+  "lookAlikes.back": "Terug naar prijzen",
+  "lookAlikes.explain": "Ingrediënten waarvan de namen dezelfde woorden gebruiken, zoals \"Gepelde tomaten\" en \"Tomaat, gepeld\". Zijn twee ingrediënten hetzelfde, hou er dan één: open het andere en archiveer het, nadat je de recepten ervan hebt verplaatst. Ingrediënten die je al groepeerde, staan hier niet.",
+  "lookAlikes.none": "Geen namen lijken op elkaar."
+}
