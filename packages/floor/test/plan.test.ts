@@ -59,6 +59,44 @@ for (const target of TARGETS) {
       await a((s) => removeItem(s, BY, item));
     });
 
+    it("keeps where each chair stands, one per seat, and spreads them again when the seats change", async () => {
+      const t = await a((s) =>
+        addTable(s, BY, {
+          siteId: "a-site",
+          name: "Chairs",
+          seats: 2,
+          chairs: [
+            [0.12345, -0.2],
+            [0.5, 1.2],
+          ],
+        }),
+      );
+      let plan = await a((s) => listPlan(s, "a-site"));
+      expect(plan.tables.find((x) => x.id === t)!.chairs).toEqual([
+        [0.123, -0.2],
+        [0.5, 1.2],
+      ]);
+      expect((await refused(a((s) => updateTable(s, BY, t, { chairs: [[0, 0]] })))).field).toBe("chairs");
+      expect(
+        (
+          await refused(
+            a((s) =>
+              updateTable(s, BY, t, {
+                chairs: [
+                  [0, 0],
+                  [5, 0],
+                ],
+              }),
+            ),
+          )
+        ).field,
+      ).toBe("chairs");
+      await a((s) => updateTable(s, BY, t, { seats: 3 }));
+      plan = await a((s) => listPlan(s, "a-site"));
+      expect(plan.tables.find((x) => x.id === t)!.chairs).toBeNull();
+      await a((s) => removeTable(s, BY, t));
+    });
+
     it("adds zones and tables, and puts a table without a place on a free spot", async () => {
       ids.terrace = await a((s) => addZone(s, BY, { siteId: "a-site", name: "  Terrace " }));
       ids.room = await a((s) => addZone(s, BY, { siteId: "a-site", name: "Main room" }));

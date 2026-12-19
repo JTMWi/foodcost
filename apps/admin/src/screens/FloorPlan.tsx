@@ -1,4 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
 import { Actions, Body, Button, Line, Notice, RecordGate, ScreenHeader, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
 import { api, may } from "../api.ts";
 import en from "../locales/en/floor.json";
@@ -7,7 +16,10 @@ const t = textsOf("admin", en);
 
 import {
   asPoints,
+  chairSize,
+  chairsOf,
   clamp,
+  nextChair,
   cornersOf,
   itemName,
   said,
@@ -166,6 +178,9 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
   /** A side of a box-shaped wall being pushed: the wall, the side and where it is now. */
   const [edge, setEdge] = useState<{ id: string; side: Side; v: number } | null>(null);
   const edging = useRef<{ px: number; py: number; v: number; moved: boolean } | null>(null);
+  /** A chair being dragged: its table, which chair and where it is now (fractions of the table's box). */
+  const [chairPull, setChairPull] = useState<{ id: string; index: number; fx: number; fy: number } | null>(null);
+  const chairGrab = useRef<{ px: number; py: number; fx: number; fy: number; moved: boolean } | null>(null);
   const sizing = useRef<{ px: number; py: number; w: number; h: number; moved: boolean } | null>(null);
   /** The walls as last read, for a door or window to settle on. */
   const wallsNow = useRef<Wall[]>([]);
@@ -339,6 +354,59 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
       refocus.current = `edge-${wallId}-${side}`;
       void reshape({ kind: "walls", id: wallId }, boxPoints(moved), t("floor.roomResized"));
     }
+  }
+  const saveChairs = (table: FloorTable, chairs: [number, number][]) =>
+    change(async () => {
+      await api(`/kitchen/floor/tables/${table.id}`, { method: "PATCH", body: { chairs } });
+      return t("floor.chairMoved", { name: table.name });
+    });
+  function chairDown(e: PointerEvent<HTMLButtonElement>, at: [number, number]) {
+    if (!canWrite) return;
+    chairGrab.current = { px: e.clientX, py: e.clientY, fx: at[0], fy: at[1], moved: false };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  }
+  function chairMove(e: PointerEvent<HTMLButtonElement>, table: FloorTable, index: number) {
+    const g = chairGrab.current;
+    const box = room.current?.getBoundingClientRect();
+    if (!g || !box || box.width === 0 || box.height === 0 || table.w === 0 || table.h === 0) return;
+    if (!g.moved && Math.hypot(e.clientX - g.px, e.clientY - g.py) < 4) return;
+    g.moved = true;
+    // The pointer moves a fraction of the room; the chair keeps its place as a fraction of the table.
+    setChairPull({
+      id: table.id,
+      index,
+      fx: clamp(g.fx + (((e.clientX - g.px) / box.width) * 1000) / table.w, -1, 2),
+      fy: clamp(g.fy + (((e.clientY - g.py) / box.height) * 1000) / table.h, -1, 2),
+    });
+  }
+  function chairUp(table: FloorTable, index: number) {
+    const g = chairGrab.current;
+    chairGrab.current = null;
+    const at = chairPull;
+    setChairPull(null);
+    if (g?.moved && at && at.id === table.id && at.index === index)
+      void saveChairs(
+        table,
+        chairsOf(table).map((c, i): [number, number] => (i === index ? [at.fx, at.fy] : c)),
+      );
+  }
+  function chairKeys(e: KeyboardEvent<HTMLButtonElement>, table: FloorTable, index: number) {
+    if (!canWrite) return;
+    const step = e.shiftKey ? 0.25 : 0.05;
+    const by: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
+    const d = by[e.key];
+    if (!d) return;
+    e.preventDefault();
+    refocus.current = `chair-${table.id}-${index}`;
+    void saveChairs(
+      table,
+      chairsOf(table).map((c, i): [number, number] => (i === index ? [clamp(c[0] + d[0], -1, 2), clamp(c[1] + d[1], -1, 2)] : c)),
+    );
   }
   const resize = (table: Box, w: number, h: number) =>
     change(async () => {
@@ -687,6 +755,45 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                     </button>
                   );
                 })}
+                {plan.tables.map((x) => {
+                  const at = drag?.id === x.id ? drag : x;
+                  const big = size?.id === x.id ? size : x;
+                  const s = chairSize(big);
+                  const mine = selected === x.id && canWrite;
+                  return chairsOf(x).map((c, i) => {
+                    const now = chairPull?.id === x.id && chairPull.index === i ? ([chairPull.fx, chairPull.fy] as [number, number]) : c;
+                    const place = {
+                      left: `${(at.x + now[0] * big.w - s / 2) / 10}%`,
+                      top: `${(at.y + now[1] * big.h - s / 2) / 10}%`,
+                      width: `${s / 10}%`,
+                      height: `${s / 10}%`,
+                      ...(x.color ? { "--chair": x.color } : {}),
+                    } as CSSProperties;
+                    return mine ? (
+                      <button
+                        key={`${x.id}-chair-${i}`}
+                        type="button"
+                        className="bo-floor__chair bo-floor__chair--pick"
+                        aria-label={t("floor.chairLabel", { n: i + 1, name: x.name })}
+                        data-floor-id={`chair-${x.id}-${i}`}
+                        style={place}
+                        onPointerDown={(e) => chairDown(e, c)}
+                        onPointerMove={(e) => chairMove(e, x, i)}
+                        onPointerUp={() => chairUp(x, i)}
+                        onPointerCancel={() => {
+                          chairGrab.current = null;
+                          setChairPull(null);
+                        }}
+                        onKeyDown={(e) => chairKeys(e, x, i)}
+                        onBlur={(e) => {
+                          if (e.relatedTarget) refocus.current = null;
+                        }}
+                      />
+                    ) : (
+                      <span key={`${x.id}-chair-${i}`} className="bo-floor__chair" style={place} aria-hidden="true" />
+                    );
+                  });
+                })}
                 {table && canWrite && !table.points ? (
                   <button
                     type="button"
@@ -721,7 +828,15 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                           key={side}
                           type="button"
                           className={`bo-floor__edge bo-floor__edge--${side}`}
-                          aria-label={t(`floor.edge_${side}`)}
+                          aria-label={
+                            side === "top"
+                              ? t("floor.edge_top")
+                              : side === "right"
+                                ? t("floor.edge_right")
+                                : side === "bottom"
+                                  ? t("floor.edge_bottom")
+                                  : t("floor.edge_left")
+                          }
                           data-floor-id={`edge-${wall.id}-${side}`}
                           style={{ left: `${x / 10}%`, top: `${y / 10}%` }}
                           onPointerDown={(e) => edgeDown(e, base, side)}
@@ -914,6 +1029,42 @@ function TableForm({
           })
         }
       />
+      <div className="bo-chairs" role="group" aria-label={t("floor.chairs")}>
+        <span>{t("floor.chairsCount", { count: table.seats })}</span>
+        <Button
+          variant="secondary"
+          onClick={() =>
+            void change(async () => {
+              const have = chairsOf(table);
+              await api(`/kitchen/floor/tables/${table.id}`, {
+                method: "PATCH",
+                body: { seats: table.seats - 1, chairs: have.slice(0, -1) },
+              });
+              return t("floor.chairRemoved", { name: table.name });
+            })
+          }
+          disabled={table.seats <= 1}
+          label={t("floor.chairRemove")}
+        >
+          −
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() =>
+            void change(async () => {
+              await api(`/kitchen/floor/tables/${table.id}`, {
+                method: "PATCH",
+                body: { seats: table.seats + 1, chairs: [...chairsOf(table), nextChair(table)] },
+              });
+              return t("floor.chairAdded", { name: table.name });
+            })
+          }
+          disabled={table.seats >= 200}
+          label={t("floor.chairAdd")}
+        >
+          +
+        </Button>
+      </div>
       <ColourField
         label={t("floor.colour")}
         value={table.color ?? null}

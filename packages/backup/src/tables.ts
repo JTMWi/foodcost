@@ -51,6 +51,7 @@ export const COLUMNS = {
     combinable: true,
     points: true,
     color: true,
+    chairs: true,
     sort_order: true,
     archived_at: true,
   }),

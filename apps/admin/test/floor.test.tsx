@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { rememberAccess } from "@foodcost/ui";
+import { autoChairs, nextChair } from "../src/screens/floor-shared.ts";
 import { FloorPlanScreen } from "../src/screens/FloorPlan.tsx";
 import { fakeServer } from "./server.ts";
 
@@ -213,6 +214,43 @@ describe("the floor plan screen", () => {
     fireEvent.change(await screen.findByLabelText("Colour"), { target: { value: "#ff0000" } });
     await waitFor(() => expect(server.sent("/kitchen/floor/tables/t1")).toHaveLength(1));
     expect(server.sent("/kitchen/floor/tables/t1")[0]!.body).toEqual({ color: "#ff0000" });
+  });
+
+  it("spreads chairs round a table, and adds one with the plus, sending the seats and where every chair stands", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const server = fakeServer({ ...base, "PATCH /kitchen/floor/tables/t1": { body: { ok: true } } });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "T1, 2 seats, Terrace" }));
+    expect(await screen.findAllByRole("button", { name: /^Chair \d of T1$/ })).toHaveLength(2);
+    fireEvent.click(await screen.findByRole("button", { name: "Add a chair" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/tables/t1")).toHaveLength(1));
+    const body = server.sent("/kitchen/floor/tables/t1")[0]!.body as { seats: number; chairs: number[][] };
+    expect(body.seats).toBe(3);
+    expect(body.chairs).toHaveLength(3);
+  });
+
+  it("works out chair places: round and square tables, all outside the box, and one more goes where there is room", () => {
+    const round = autoChairs(4, "round", 130, 130);
+    // Top, right, bottom and left, centred on the table and outside it.
+    expect(round.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10])).toEqual([
+      [0.5, -0.2],
+      [1.2, 0.5],
+      [0.5, 1.2],
+      [-0.2, 0.5],
+    ]);
+    for (const [x, y] of autoChairs(6, "rect", 190, 110)) expect(x < 0 || x > 1 || y < 0 || y > 1).toBe(true);
+    const table = {
+      shape: "square" as const,
+      w: 130,
+      h: 130,
+      seats: 2,
+      chairs: [
+        [0.5, -0.2],
+        [0.5, 1.2],
+      ] as [number, number][],
+    };
+    const more = nextChair(table);
+    expect(Math.abs(more[0] - 0.5) > 0.3 || Math.abs(more[1] - 0.5) < 0.4).toBe(true);
   });
 
   it("takes a table off the plan after a second tap", async () => {
