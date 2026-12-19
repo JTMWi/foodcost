@@ -96,5 +96,7 @@
   "recipes.readyServings_other": "{{count}} porties",
   "recipes.readyExact": "{{amount}} precies. Porties worden naar beneden afgerond op hele.",
   "recipes.ingredients_one": "{{count}} ingrediënt",
-  "recipes.ingredients_other": "{{count}} ingrediënten"
+  "recipes.ingredients_other": "{{count}} ingrediënten",
+  "recipes.yieldFromIngredient": "Rendement {{yieldPercent}}% (van het ingrediënt)",
+  "recipes.yieldUsesIngredient": "Leeg gelaten gebruikt deze regel het rendement van het ingrediënt: {{yieldPercent}}%. Vul een getal in om hier een ander te gebruiken."
 }

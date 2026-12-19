@@ -97,6 +97,29 @@ describe("recipe form", () => {
     expect(line(1).getByText("Enter a quantity.")).toBeTruthy();
   });
 
+  it("says an empty yield uses the ingredient's own, and sends no yield of its own then", async () => {
+    const server = fakeServer({
+      ...lists,
+      "GET /kitchen/ingredients": {
+        body: [...ingredients.slice(0, 1), { id: "onion", name: "Onion", category: null, archived: false, yieldPercent: 80 }],
+      },
+      "POST /kitchen/recipes": { status: 201, body: { id: "new1" } },
+    });
+    await openEditor(null);
+    fill(screen.getByLabelText("Name"), "Rings");
+    fill(screen.getByLabelText("Servings"), "2");
+    choose(line(1).getByLabelText("Ingredient or recipe"), "Onion");
+    fill(line(1).getByLabelText("Quantity"), "2");
+    expect(
+      line(1).getByText("Left empty, this line uses the ingredient's yield of 80%. Type a number to use another one here."),
+    ).toBeTruthy();
+    save();
+    await waitFor(() => expect(server.sent("/kitchen/recipes").some((c) => c.method === "POST")).toBe(true));
+    expect(server.sent("/kitchen/recipes").find((c) => c.method === "POST")!.body).toMatchObject({
+      lines: [{ ingredientId: "onion", yieldPercent: null }],
+    });
+  });
+
   it("sends ingredients, a recipe by servings and a recipe by amount, and opens the saved recipe", async () => {
     const server = fakeServer({ ...lists, "POST /kitchen/recipes": { status: 201, body: { id: "new1" } } });
     const go = await openEditor(null);
