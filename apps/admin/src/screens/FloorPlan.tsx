@@ -48,6 +48,37 @@ interface Shaping {
  * The floor plan of a site (ADR 0037): zones and tables with their seats, and where each table stands. A table is moved by dragging it,
  * or by selecting it and using the arrow keys; the form under the plan changes the rest. Whoever may change the floor writes; others read.
  */
+type Side = "top" | "right" | "bottom" | "left";
+const SIDES: Side[] = ["top", "right", "bottom", "left"];
+/** The room's least width or height when a side of a box-shaped wall is pushed, in thousandths of the room. */
+const BOX_MIN = 100;
+/** The four sides of a wall drawn as a box (five points, closed, straight), or null for any other shape. */
+function boxOf(pts: Point[]): { x0: number; y0: number; x1: number; y1: number } | null {
+  if (pts.length !== 5) return null;
+  const [a, b, c, d, e] = pts as [Point, Point, Point, Point, Point];
+  if (a[0] !== e[0] || a[1] !== e[1] || a[1] !== b[1] || b[0] !== c[0] || c[1] !== d[1] || d[0] !== a[0]) return null;
+  return { x0: a[0], y0: a[1], x1: c[0], y1: c[1] };
+}
+const boxPoints = (b: { x0: number; y0: number; x1: number; y1: number }): Point[] => [
+  [b.x0, b.y0],
+  [b.x1, b.y0],
+  [b.x1, b.y1],
+  [b.x0, b.y1],
+  [b.x0, b.y0],
+];
+/** The box with one side moved to `v`, kept at least BOX_MIN across. */
+function pushSide(b: { x0: number; y0: number; x1: number; y1: number }, side: Side, v: number) {
+  const n = { ...b };
+  if (side === "top") n.y0 = clamp(v, 0, b.y1 - BOX_MIN);
+  if (side === "bottom") n.y1 = clamp(v, b.y0 + BOX_MIN, 1000);
+  if (side === "left") n.x0 = clamp(v, 0, b.x1 - BOX_MIN);
+  if (side === "right") n.x1 = clamp(v, b.x0 + BOX_MIN, 1000);
+  return n;
+}
+
+/** The smallest a table is dragged to, in thousandths of the room. */
+const RESIZE_MIN = 40;
+
 export function FloorPlanScreen({ role, go }: { role: string; go: (path: string) => void }) {
   const sites = useRecord<Site[]>(() => api<Site[]>("/kitchen/sites"), "floor-sites");
   const [chosen, setChosen] = useState<string | null>(null);
@@ -100,6 +131,12 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
   const [pull, setPull] = useState<{ id: string; index: number; x: number; y: number } | null>(null);
   const pulled = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
   const room = useRef<HTMLDivElement>(null);
+  /** A table being resized by its corner handle: whose it is and its size now. */
+  const [size, setSize] = useState<{ id: string; w: number; h: number } | null>(null);
+  /** A side of a box-shaped wall being pushed: the wall, the side and where it is now. */
+  const [edge, setEdge] = useState<{ id: string; side: Side; v: number } | null>(null);
+  const edging = useRef<{ px: number; py: number; v: number; moved: boolean } | null>(null);
+  const sizing = useRef<{ px: number; py: number; w: number; h: number; moved: boolean } | null>(null);
   /** The walls as last read, for a door or window to settle on. */
   const wallsNow = useRef<Wall[]>([]);
   /** Where a drag began: the pointer and the table's place then, so a click that moves nothing only selects. */
@@ -207,6 +244,96 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
       );
   }
 
+  const sideValue = (b: { x0: number; y0: number; x1: number; y1: number }, side: Side) =>
+    side === "top" ? b.y0 : side === "bottom" ? b.y1 : side === "left" ? b.x0 : b.x1;
+  function edgeDown(e: PointerEvent<HTMLButtonElement>, b: { x0: number; y0: number; x1: number; y1: number }, side: Side) {
+    if (!canWrite) return;
+    edging.current = { px: e.clientX, py: e.clientY, v: sideValue(b, side), moved: false };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  }
+  function edgeMove(e: PointerEvent<HTMLButtonElement>, id: string, side: Side) {
+    const g = edging.current;
+    const box = room.current?.getBoundingClientRect();
+    if (!g || !box || box.width === 0 || box.height === 0) return;
+    if (!g.moved && Math.hypot(e.clientX - g.px, e.clientY - g.py) < 4) return;
+    g.moved = true;
+    const horizontal = side === "top" || side === "bottom";
+    const by = horizontal ? ((e.clientY - g.py) / box.height) * 1000 : ((e.clientX - g.px) / box.width) * 1000;
+    setEdge({ id, side, v: Math.round(g.v + by) });
+  }
+  function edgeUp(wallId: string, b: { x0: number; y0: number; x1: number; y1: number }) {
+    const g = edging.current;
+    edging.current = null;
+    const at = edge;
+    setEdge(null);
+    if (g?.moved && at && at.id === wallId)
+      void reshape({ kind: "walls", id: wallId }, boxPoints(pushSide(b, at.side, at.v)), t("floor.roomResized"));
+  }
+  function edgeKeys(
+    e: KeyboardEvent<HTMLButtonElement>,
+    wallId: string,
+    b: { x0: number; y0: number; x1: number; y1: number },
+    side: Side,
+  ) {
+    if (!canWrite) return;
+    const step = e.shiftKey ? 50 : 10;
+    const d = { ArrowLeft: -step, ArrowUp: -step, ArrowRight: step, ArrowDown: step }[e.key as "ArrowLeft"];
+    if (d === undefined) return;
+    e.preventDefault();
+    const moved = pushSide(b, side, sideValue(b, side) + d);
+    if (sideValue(moved, side) !== sideValue(b, side)) {
+      refocus.current = `edge-${wallId}-${side}`;
+      void reshape({ kind: "walls", id: wallId }, boxPoints(moved), t("floor.roomResized"));
+    }
+  }
+  const resize = (table: Box, w: number, h: number) =>
+    change(async () => {
+      await api(`/kitchen/floor/tables/${table.id}`, { method: "PATCH", body: { w, h } });
+      return t("floor.resized", { name: (table as FloorTable).name });
+    });
+  const fit = (table: Box, w: number, h: number) => ({
+    w: clamp(Math.round(w), RESIZE_MIN, 1000 - table.x),
+    h: clamp(Math.round(h), RESIZE_MIN, 1000 - table.y),
+  });
+  function sizeDown(e: PointerEvent<HTMLButtonElement>, table: Box) {
+    if (!canWrite) return;
+    sizing.current = { px: e.clientX, py: e.clientY, w: table.w, h: table.h, moved: false };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  }
+  function sizeMove(e: PointerEvent<HTMLButtonElement>, table: Box) {
+    const g = sizing.current;
+    const box = room.current?.getBoundingClientRect();
+    if (!g || !box || box.width === 0 || box.height === 0) return;
+    if (!g.moved && Math.hypot(e.clientX - g.px, e.clientY - g.py) < 4) return;
+    g.moved = true;
+    setSize({ id: table.id, ...fit(table, g.w + ((e.clientX - g.px) / box.width) * 1000, g.h + ((e.clientY - g.py) / box.height) * 1000) });
+  }
+  function sizeUp(table: Box) {
+    const g = sizing.current;
+    sizing.current = null;
+    const at = size;
+    setSize(null);
+    if (g?.moved && at && at.id === table.id && (at.w !== table.w || at.h !== table.h)) void resize(table, at.w, at.h);
+  }
+  function sizeKeys(e: KeyboardEvent<HTMLButtonElement>, table: Box) {
+    if (!canWrite) return;
+    const step = e.shiftKey ? 50 : 10;
+    const by: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
+    const d = by[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const next = fit(table, table.w + d[0], table.h + d[1]);
+    if (next.w !== table.w || next.h !== table.h) {
+      refocus.current = `size-${table.id}`;
+      void resize(table, next.w, next.h);
+    }
+  }
+
   function down(e: PointerEvent<HTMLButtonElement>, table: Box, select: () => void) {
     select();
     if (!canWrite) return;
@@ -263,8 +390,11 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
         const item = plan.items.find((x) => x.id === itemId) ?? null;
         const zone = plan.zones.find((x) => x.id === zoneId) ?? null;
         /** The points of what is being reshaped, with the one being dragged where it is now. */
-        const live = (id: string, pts: Point[]): Point[] =>
-          pull?.id === id ? pts.map((p, i) => (i === pull.index ? [pull.x, pull.y] : p)) : pts;
+        const live = (id: string, pts: Point[]): Point[] => {
+          const b = edge?.id === id ? boxOf(pts) : null;
+          if (b && edge) return boxPoints(pushSide(b, edge.side, edge.v));
+          return pull?.id === id ? pts.map((p, i) => (i === pull.index ? [pull.x, pull.y] : p)) : pts;
+        };
         const shaping: { what: Shaping; points: Point[]; label: (n: number) => string } | null =
           table?.points && canWrite
             ? { what: { kind: "tables", id: table.id }, points: table.points, label: (n) => t("floor.corner", { n, name: table.name }) }
@@ -283,6 +413,61 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
             ) : null}
             {canWrite ? null : <p className="fc-line__sub">{t("floor.readOnly")}</p>}
             {plan.tables.length === 0 ? <p>{t("floor.empty")}</p> : null}
+            {canWrite ? (
+              <Actions>
+                <Button
+                  onClick={() => {
+                    // One tap: the next free number, the seats of the table in hand (or the last one, or 4), in the same zone.
+                    const names = new Set(plan.tables.map((x) => x.name.toLowerCase()));
+                    let n = plan.tables.length + 1;
+                    while (names.has(String(n))) n++;
+                    const like = table ?? plan.tables[plan.tables.length - 1];
+                    void change(async () => {
+                      const made = await api<{ id: string }>("/kitchen/floor/tables", {
+                        method: "POST",
+                        body: {
+                          siteId: site.id,
+                          name: String(n),
+                          seats: like?.seats ?? 4,
+                          ...(like?.zoneId ? { zoneId: like.zoneId } : {}),
+                        },
+                      });
+                      pick({ table: made.id });
+                      return t("floor.quickAdded", { name: String(n) });
+                    });
+                  }}
+                >
+                  {t("floor.addTable")}
+                </Button>
+                {plan.walls.length === 0 ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() =>
+                      void change(async () => {
+                        const made = await api<{ id: string }>("/kitchen/floor/walls", {
+                          method: "POST",
+                          body: {
+                            siteId: site.id,
+                            room: "dining",
+                            points: [
+                              [150, 150],
+                              [850, 150],
+                              [850, 850],
+                              [150, 850],
+                              [150, 150],
+                            ],
+                          },
+                        });
+                        pick({ wall: made.id });
+                        return t("floor.roomDrawn");
+                      })
+                    }
+                  >
+                    {t("floor.drawRoom")}
+                  </Button>
+                ) : null}
+              </Actions>
+            ) : null}
             <div ref={room} className="bo-floor" role="group" aria-label={t("floor.plan", { site: site.name })}>
               <svg className="bo-floor__svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
                 {plan.zones.map((z) =>
@@ -294,6 +479,15 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                     />
                   ) : null,
                 )}
+                {plan.walls.map((w) => (
+                  <polyline
+                    key={`${w.id}-hit`}
+                    className="bo-floor__wall-hit"
+                    points={asPoints(live(w.id, w.points))}
+                    strokeWidth={Math.max(w.thickness, 36)}
+                    onClick={() => pick({ wall: w.id })}
+                  />
+                ))}
                 {plan.walls.map((w) => (
                   <polyline
                     key={w.id}
@@ -349,6 +543,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
               })}
               {plan.tables.map((x) => {
                 const at = drag?.id === x.id ? drag : x;
+                const big = size?.id === x.id ? size : x;
                 return (
                   <button
                     key={x.id}
@@ -360,7 +555,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                         ? t("floor.tableLabelZone", { name: x.name, seats: x.seats, zone: zoneName(x.zoneId) })
                         : t("floor.tableLabel", { name: x.name, seats: x.seats })
                     }
-                    style={{ left: `${at.x / 10}%`, top: `${at.y / 10}%`, width: `${x.w / 10}%`, height: `${x.h / 10}%` }}
+                    style={{ left: `${at.x / 10}%`, top: `${at.y / 10}%`, width: `${big.w / 10}%`, height: `${big.h / 10}%` }}
                     onClick={() => pick({ table: x.id })}
                     onPointerDown={(e) => down(e, x, () => pick({ table: x.id }))}
                     onPointerMove={(e) => dragging(e, x)}
@@ -380,6 +575,58 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                   </button>
                 );
               })}
+              {table && canWrite && !table.points ? (
+                <button
+                  type="button"
+                  className="bo-floor__resize"
+                  aria-label={t("floor.resizeHandle", { name: table.name })}
+                  data-floor-id={`size-${table.id}`}
+                  style={{
+                    left: `${(drag?.id === table.id ? drag.x : table.x) / 10 + (size?.id === table.id ? size.w : table.w) / 10}%`,
+                    top: `${(drag?.id === table.id ? drag.y : table.y) / 10 + (size?.id === table.id ? size.h : table.h) / 10}%`,
+                  }}
+                  onPointerDown={(e) => sizeDown(e, table)}
+                  onPointerMove={(e) => sizeMove(e, table)}
+                  onPointerUp={() => sizeUp(table)}
+                  onPointerCancel={() => {
+                    sizing.current = null;
+                    setSize(null);
+                  }}
+                  onKeyDown={(e) => sizeKeys(e, table)}
+                  onBlur={(e) => {
+                    if (e.relatedTarget) refocus.current = null;
+                  }}
+                />
+              ) : null}
+              {wall && canWrite && boxOf(wall.points)
+                ? SIDES.map((side) => {
+                    const b = boxOf(live(wall.id, wall.points))!;
+                    const base = boxOf(wall.points)!;
+                    const x = side === "left" ? b.x0 : side === "right" ? b.x1 : (b.x0 + b.x1) / 2;
+                    const y = side === "top" ? b.y0 : side === "bottom" ? b.y1 : (b.y0 + b.y1) / 2;
+                    return (
+                      <button
+                        key={side}
+                        type="button"
+                        className={`bo-floor__edge bo-floor__edge--${side}`}
+                        aria-label={t(`floor.edge_${side}`)}
+                        data-floor-id={`edge-${wall.id}-${side}`}
+                        style={{ left: `${x / 10}%`, top: `${y / 10}%` }}
+                        onPointerDown={(e) => edgeDown(e, base, side)}
+                        onPointerMove={(e) => edgeMove(e, wall.id, side)}
+                        onPointerUp={() => edgeUp(wall.id, base)}
+                        onPointerCancel={() => {
+                          edging.current = null;
+                          setEdge(null);
+                        }}
+                        onKeyDown={(e) => edgeKeys(e, wall.id, base, side)}
+                        onBlur={(e) => {
+                          if (e.relatedTarget) refocus.current = null;
+                        }}
+                      />
+                    );
+                  })
+                : null}
               {shaping
                 ? live(shaping.what.id, shaping.points).map((p, i) => (
                     <button
@@ -698,7 +945,7 @@ function NewTable({ siteId, zones, change }: { siteId: string; zones: Zone[]; ch
   const on = (field: string) => (error?.field === field ? error.text : null);
   return (
     <form onSubmit={(e) => void add(e)}>
-      <h2>{t("floor.addTable")}</h2>
+      <h2>{t("floor.addTableNamed")}</h2>
       {error && !["name", "seats", "zoneId"].includes(error.field) ? (
         <Notice tone="error" toast>
           {error.text}
@@ -724,7 +971,9 @@ function NewTable({ siteId, zones, change }: { siteId: string; zones: Zone[]; ch
         />
       ) : null}
       <Actions>
-        <Button type="submit">{t("floor.add")}</Button>
+        <Button type="submit" variant="secondary">
+          {t("floor.add")}
+        </Button>
       </Actions>
     </form>
   );

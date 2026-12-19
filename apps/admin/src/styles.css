@@ -408,6 +408,46 @@ body {
   pointer-events: stroke;
   cursor: pointer;
 }
+.bo-floor__wall-hit {
+  fill: none;
+  stroke: transparent;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.bo-floor__edge {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  border: 0;
+  touch-action: none;
+  z-index: 2;
+}
+.bo-floor__edge--top,
+.bo-floor__edge--bottom {
+  cursor: ns-resize;
+}
+.bo-floor__edge--left,
+.bo-floor__edge--right {
+  cursor: ew-resize;
+}
+.bo-floor__edge::before {
+  content: "";
+  display: block;
+  width: 28px;
+  height: 10px;
+  margin: auto;
+  background: var(--fc-field);
+  border: 3px solid var(--fc-ink);
+  border-radius: 5px;
+}
+.bo-floor__edge--left::before,
+.bo-floor__edge--right::before {
+  width: 10px;
+  height: 28px;
+}
 .bo-floor__wall--selected {
   stroke: var(--fc-header);
 }
@@ -522,6 +562,28 @@ body {
 }
 .bo-floor__anchor[aria-pressed="true"]::before {
   background: var(--fc-header);
+}
+.bo-floor__resize {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  border: 0;
+  cursor: nwse-resize;
+  touch-action: none;
+  z-index: 2;
+}
+.bo-floor__resize::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: auto;
+  background: var(--fc-field);
+  border: 3px solid var(--fc-ink);
+  border-radius: 3px;
 }
 .bo-floor__table--round {
   border-radius: 50%;
