@@ -3,7 +3,7 @@ import { textsOf, dateLocale } from "@foodcost/ui";
 import { ask } from "../api.ts";
 import { useAnswer } from "./poll.ts";
 import { OrderHistory } from "./OrderHistory.tsx";
-import { minutesOf, othersOf, ownLeft, stateOf, type OrderStatus } from "./timer.ts";
+import { minutesOf, othersOf, ownLeft, stateOf, waitingSince, type OrderStatus } from "./timer.ts";
 import en from "../locales/en/tickets.json";
 
 const t = textsOf("screen", en);
@@ -45,6 +45,9 @@ export interface Ticket {
   at: number;
   /** For an order that was parked: when it is wanted. */
   readyAt?: number | null;
+  /** When a parked order turned into a normal one, and when someone let it go early. */
+  showsAt?: number | null;
+  releasedAt?: number | null;
   lines: TicketLine[];
 }
 interface Answer {
@@ -129,7 +132,7 @@ function Tickets({ look }: { look: OrderLook }) {
   const [show, setShow] = useState<"all" | OrderStatus>("all");
   const now = useServerNow(data?.now);
   const counts: Record<OrderStatus, number> = { new: 0, cooking: 0, ready: 0 };
-  for (const o of data?.orders ?? []) counts[stateOf(o.at, o.lines, now).status]++;
+  for (const o of data?.orders ?? []) counts[stateOf(waitingSince(o), o.lines, now).status]++;
 
   async function showServing(orderId: string, lineId: string) {
     if (serving?.lineId === lineId) return setServing(null);
@@ -172,22 +175,33 @@ function Tickets({ look }: { look: OrderLook }) {
           </button>
           {STATUSES.map((status) => (
             <button key={status} type="button" className="sc-tab" aria-pressed={show === status} onClick={() => setShow(status)}>
-              {statusWords(status)} <span className={`sc-count sc-count--${status}`}>{counts[status]}</span>
+              {statusWords(status)}{" "}
+              <span className={`sc-count${status === "new" && counts.new > 0 ? " sc-count--new" : ""}`}>{counts[status]}</span>
             </button>
           ))}
         </div>
       ) : null}
+      {show !== "all" && show !== "new" && counts.new > 0 ? (
+        <p className="sc-alert" role="status">
+          <span>{t("tickets.newWaiting", { count: counts.new })}</span>
+          <button type="button" className="sc-button" onClick={() => setShow("new")}>
+            {t("tickets.showNew")}
+          </button>
+        </p>
+      ) : null}
       {data && data.orders.length > 0 && show !== "all" && counts[show] === 0 ? <p className="sc-small">{t("tickets.noneHere")}</p> : null}
       <div className="sc-tickets">
         {data?.orders
-          .filter((o) => show === "all" || stateOf(o.at, o.lines, now).status === show || editing?.id === o.id || telling === o.id)
+          .filter(
+            (o) => show === "all" || stateOf(waitingSince(o), o.lines, now).status === show || editing?.id === o.id || telling === o.id,
+          )
           .map((o) => {
             const own = o.lines.filter((l) => l.own);
             const waiting = own.filter((l) => !l.doneAt && !l.outAt);
             const fresh = waiting.some((l) => !l.acceptedAt);
             const accepted = Math.min(...own.filter((l) => l.acceptedAt).map((l) => l.acceptedAt!));
             const others = othersOf(o.lines, now);
-            const state = stateOf(o.at, o.lines, now);
+            const state = stateOf(waitingSince(o), o.lines, now);
             const draft = editing?.id === o.id ? editing.draft : null;
             const tell = telling === o.id;
             const set = (d: Draft) => setEditing({ id: o.id, draft: d });
@@ -203,7 +217,11 @@ function Tickets({ look }: { look: OrderLook }) {
                 </div>
                 <p className="sc-chips">
                   <span className={`sc-chip sc-chip--${state.status}`}>{statusWords(state.status)}</span>
-                  {o.kind ? <span className="sc-chip">{o.kind === "takeout" ? t("tickets.takeout") : t("tickets.dineIn")}</span> : null}
+                  {o.kind ? (
+                    <span className={`sc-chip sc-chip--${o.kind}`}>
+                      {o.kind === "takeout" ? t("tickets.takeout") : t("tickets.dineIn")}
+                    </span>
+                  ) : null}
                 </p>
                 <p className="sc-small">
                   {t("tickets.booked", { time: time(o.at) })}

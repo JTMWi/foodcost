@@ -614,10 +614,11 @@ body {
   font-weight: 700;
   white-space: nowrap;
 }
+/* Text on a filled pill is the paper colour: it is dark on the light red and green of the dark look and light on the dark ones of the light look. */
 .sc-age--late {
   background: var(--fc-bad);
   border-color: var(--fc-bad);
-  color: #fff;
+  color: var(--fc-paper);
 }
 .sc-chips {
   display: flex;
@@ -629,7 +630,12 @@ body {
   border-radius: 999px;
   padding: 0.05rem 0.7rem;
   font-weight: 700;
-  font-size: 0.9em;
+}
+/* Takeout is the exception on a floor of dine-in orders, so it is the filled one. */
+.sc-chip--takeout {
+  background: var(--fc-ink);
+  border-color: var(--fc-ink);
+  color: var(--fc-paper);
 }
 .sc-guests {
   margin-inline-start: auto;
@@ -646,14 +652,16 @@ body {
 .sc-chip--ready {
   background: var(--fc-good);
   border-color: var(--fc-good);
-  color: #fff;
+  color: var(--fc-paper);
 }
 /* What the person who booked said about the whole order ("no mushrooms"): set apart so it is not missed. */
 .sc-note {
-  border: 2px dashed var(--fc-attention);
+  border: 2px dashed var(--fc-ink);
+  border-inline-start: 0.5rem solid var(--fc-attention);
   border-radius: 0.4rem;
   padding: 0.4rem 0.6rem;
-  font-style: italic;
+  font-weight: 700;
+  font-size: 1.1em;
 }
 /* Filter tabs over the orders, each with how many orders it holds. */
 .sc-filter {
@@ -686,6 +694,12 @@ body {
   font-weight: 700;
   font-size: 0.9em;
   border: 1px solid currentColor;
+}
+/* The count of new orders is loud while another tab hides them. */
+.sc-count--new {
+  background: var(--fc-attention);
+  border-color: var(--fc-attention);
+  color: var(--fc-on-attention);
 }
 .sc-ticket--parked {
   border-style: dotted;

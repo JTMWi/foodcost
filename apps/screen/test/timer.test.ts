@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { othersOf, ownLeft, stateOf, type TimedLine } from "../src/modes/timer.ts";
+import { othersOf, ownLeft, stateOf, waitingSince, type TimedLine } from "../src/modes/timer.ts";
 
 /* The line for the other stations and its timer, worked out by hand. Times are minutes after the order was booked. */
 const min = (n: number) => n * 60_000;
@@ -91,5 +91,16 @@ describe("the state of an order card", () => {
     const plain = line("Bread", { own: true });
     expect(stateOf(0, [plain], min(20)).overdue).toBe(false);
     expect(stateOf(0, [plain], min(21)).overdue).toBe(true);
+  });
+});
+
+describe("when an order starts counting", () => {
+  it("is when it was booked, or later for an order that was parked and has turned into a normal one", () => {
+    expect(waitingSince({ at: 100 })).toBe(100);
+    expect(waitingSince({ at: 100, showsAt: null, releasedAt: null })).toBe(100);
+    // Booked at 100 for a day ahead, shown from 5000: its minutes count from 5000.
+    expect(waitingSince({ at: 100, showsAt: 5000 })).toBe(5000);
+    // Let go early at 3000, before its showing time was reached: counts from then.
+    expect(waitingSince({ at: 100, showsAt: 9000, releasedAt: 9500 })).toBe(9500);
   });
 });

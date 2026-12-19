@@ -119,6 +119,26 @@ describe("a kitchen display", () => {
     expect(container.querySelector(".sc-note")?.textContent).toBe("No mushrooms");
   });
 
+  it("says so when new orders wait behind another tab, and counts a parked order from when it turned normal", async () => {
+    const now = Date.now();
+    // Booked two days ago for today: its minutes count from when it showed up (2 minutes ago), so it is not late.
+    const parked = { ...ticket("o2", "Table 9", "Steak", "accepted"), at: now - 2 * 24 * 3_600_000, showsAt: now - 120_000, readyAt: now };
+    fakeServer({
+      "GET /config": config({ shows: "orders" }),
+      "GET /tickets": tickets([ticket("o1", "Table 4", "Penne"), parked]),
+    });
+    const { container } = render(<App />);
+    expect(await screen.findByText("1 × Steak")).toBeTruthy();
+    expect(container.querySelectorAll(".sc-age--late")).toHaveLength(0);
+    expect(container.querySelector(".sc-count--new")?.textContent).toBe("1");
+    expect(screen.queryByText("1 new order is waiting.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cooking 1" }));
+    expect(screen.getByText("1 new order is waiting.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show new orders" }));
+    expect(screen.getByText("1 × Penne")).toBeTruthy();
+    expect(screen.queryByText("1 new order is waiting.")).toBeNull();
+  });
+
   it("names dine in or takeout and the number of guests when the booker said", async () => {
     fakeServer({
       "GET /config": config({ shows: "orders" }),

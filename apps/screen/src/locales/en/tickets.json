@@ -92,5 +92,8 @@
   "tickets.guests_one": "{{count}} guest",
   "tickets.guests_other": "{{count}} guests",
   "tickets.takeout": "Takeout",
-  "tickets.dineIn": "Dine in"
+  "tickets.dineIn": "Dine in",
+  "tickets.newWaiting_one": "{{count}} new order is waiting.",
+  "tickets.newWaiting_other": "{{count}} new orders are waiting.",
+  "tickets.showNew": "Show new orders"
 }

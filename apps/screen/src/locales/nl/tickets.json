@@ -87,5 +87,8 @@
   "tickets.guests_one": "{{count}} gast",
   "tickets.guests_other": "{{count}} gasten",
   "tickets.takeout": "Meenemen",
-  "tickets.dineIn": "Ter plaatse"
+  "tickets.dineIn": "Ter plaatse",
+  "tickets.newWaiting_one": "{{count}} nieuwe bestelling wacht.",
+  "tickets.newWaiting_other": "{{count}} nieuwe bestellingen wachten.",
+  "tickets.showNew": "Nieuwe bestellingen tonen"
 }

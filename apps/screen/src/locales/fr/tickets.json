@@ -87,5 +87,8 @@
   "tickets.guests_one": "{{count}} convive",
   "tickets.guests_other": "{{count}} convives",
   "tickets.takeout": "À emporter",
-  "tickets.dineIn": "Sur place"
+  "tickets.dineIn": "Sur place",
+  "tickets.newWaiting_one": "{{count}} nouvelle commande attend.",
+  "tickets.newWaiting_other": "{{count}} nouvelles commandes attendent.",
+  "tickets.showNew": "Afficher les nouvelles commandes"
 }
