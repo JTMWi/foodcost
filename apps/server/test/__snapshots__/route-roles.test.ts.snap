@@ -121,6 +121,7 @@ GET /import/settings: owner admin manager
 GET /ingredients: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /ingredients/:id/allergen-suggestions: owner admin manager
 GET /ingredients/:id/price-history: owner admin manager viewer
+GET /ingredients/:id/used-in: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /invoices: owner admin manager
 GET /invoices/:id: owner admin manager
 GET /invoices/:id/file: owner admin manager

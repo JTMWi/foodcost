@@ -69,6 +69,7 @@ export {
 } from "./stations.ts";
 export { ADDONS_MAX, readAddons, setDishAddons, type Addon } from "./addons.ts";
 export { DEFAULT_COURSES, getCourses, PLATE_MINUTES_MAX, setCategoryCourse, setCourses, setDishService, type Course } from "./courses.ts";
+export { usedIn, ROUTES_MAX, type UsedIn, type UsedRoute, type UsedStep } from "./used-in.ts";
 export { prepCard, recipeTree, type PrepCard, type PrepLine, type PrepStep } from "./prep-card.ts";
 export {
   getAlertPercent,

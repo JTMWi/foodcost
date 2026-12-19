@@ -24,6 +24,7 @@ import { NutritionLookup } from "./Nutrition.tsx";
 import type { Suggestion } from "./AllergenSuggestions.tsx";
 import { IngredientBarcodes } from "./Barcodes.tsx";
 import { OtherPacks } from "./OtherPacks.tsx";
+import { UsedInBlock } from "./UsedIn.tsx";
 import { PriceAlertNotice, PriceHistoryBlock } from "./PriceHistory.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
 import {
@@ -558,6 +559,7 @@ function IngredientFormBody({
           />
         ) : null}
         {id ? <IngredientBarcodes ingredientId={id} /> : null}
+        {id ? <UsedInBlock id={id} name={i?.name ?? name} go={go} /> : null}
         {id ? <PriceHistoryBlock id={id} currency={currency} /> : null}
         {id && name && editsPrices(role) ? (
           <DeleteButton

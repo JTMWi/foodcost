@@ -1,0 +1,8 @@
+{
+  "usedIn.title": "Gebruikt in",
+  "usedIn.route": "Route: {{route}}",
+  "usedIn.more_one": "{{count}} meer",
+  "usedIn.more_other": "{{count}} meer",
+  "usedIn.fewer": "Minder tonen",
+  "usedIn.cut": "Alleen de eerste {{count}} worden getoond."
+}
