@@ -99,5 +99,7 @@
   "recipes.readyServings_other": "{{count}} servings",
   "recipes.readyExact": "{{amount}} exactly. Servings are rounded down to whole ones.",
   "recipes.ingredients_one": "{{count}} ingredient",
-  "recipes.ingredients_other": "{{count}} ingredients"
+  "recipes.ingredients_other": "{{count}} ingredients",
+  "recipes.yieldFromIngredient": "Yield {{yieldPercent}}% (from the ingredient)",
+  "recipes.yieldUsesIngredient": "Left empty, this line uses the ingredient's yield of {{yieldPercent}}%. Type a number to use another one here."
 }

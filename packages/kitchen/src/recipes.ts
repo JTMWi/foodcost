@@ -343,7 +343,10 @@ export interface RecipeView {
     name: string;
     qty: number;
     unit: string;
+    /** The line's own yield; null when it has none (then the ingredient's usual yield, if any, is used). */
     yieldPercent: number | null;
+    /** The ingredient's usual yield, which a line with no yield of its own takes. Null: the ingredient has none, or the line is a recipe. */
+    usualYieldPercent: number | null;
     note: string | null;
     /** Left out for roles that may not see costs. */
     costCents?: number | null;
@@ -390,6 +393,7 @@ export async function getRecipe(scope: CompanyScope, id: string, opts: { withCos
       qty: l.qty,
       unit: l.unit,
       yieldPercent: l.yield_percent,
+      usualYieldPercent: l.sub_recipe_id ? null : book.usualYield((l.ingredient_id ?? l.group_id)!),
       note: l.note,
     })),
     labels: recipeLabels(book, id, { detail }),

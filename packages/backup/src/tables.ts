@@ -130,6 +130,7 @@ export const COLUMNS = {
     allergens_proposed_by: true,
     allergens_proposed_at: true,
     shelf_life_days: true,
+    yield_percent: true,
     nutrition: true,
     kind: true,
     archived_at: true,
