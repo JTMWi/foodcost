@@ -30,9 +30,14 @@ export type CostProblem =
 
 export type CostResult = { cents: number; problem?: undefined } | { cents: null; problem: CostProblem };
 
+/** A price of 0 is a price (water, a free garnish); only a missing or invalid one means "not priced". */
+function hasPrice(pack: Pack): boolean {
+  return typeof pack.priceCents === "number" && Number.isFinite(pack.priceCents) && pack.priceCents >= 0;
+}
+
 /** Price per kg, per litre or per piece, in cents. Null when the pack is incomplete. */
 export function unitPrice(pack: Pack): { cents: number; per: "kg" | "l" | "each" } | null {
-  if (!pack.priceCents || !pack.packQty || !isUnit(pack.packUnit)) return null;
+  if (!hasPrice(pack) || !pack.packQty || !isUnit(pack.packUnit)) return null;
   const u = UNITS[pack.packUnit];
   const perBase = pack.priceCents / (pack.packQty * u.factor);
   return u.kind === "count" ? { cents: perBase, per: "each" } : { cents: perBase * 1000, per: u.kind === "weight" ? "kg" : "l" };
@@ -40,7 +45,7 @@ export function unitPrice(pack: Pack): { cents: number; per: "kg" | "l" | "each"
 
 /** Cost of `qty` `unit` taken from `pack`. */
 export function packCost(qty: number, unit: Unit | string, pack: Pack): CostResult {
-  if (!qty || !pack.priceCents || !pack.packQty || !isUnit(pack.packUnit)) return { cents: null, problem: "no_price" };
+  if (!qty || !hasPrice(pack) || !pack.packQty || !isUnit(pack.packUnit)) return { cents: null, problem: "no_price" };
   if (!isUnit(unit)) return { cents: null, problem: "unknown_unit" };
   const a = UNITS[unit];
   const b = UNITS[pack.packUnit];
