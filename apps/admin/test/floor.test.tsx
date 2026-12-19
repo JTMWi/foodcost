@@ -170,6 +170,23 @@ describe("the floor plan screen", () => {
     });
   });
 
+  it("opens an empty site on a room with its corners, and a palette that adds a bench with one tap", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const empty = { zones: [], tables: [], walls: [], items: [], seats: 0 };
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/floor": { body: empty },
+      "POST /kitchen/floor/walls": { status: 201, body: { id: "w9" } },
+      "POST /kitchen/floor/items": { status: 201, body: { id: "i9" } },
+    });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    await waitFor(() => expect(server.sent("/kitchen/floor/walls")).toHaveLength(1));
+    expect((server.sent("/kitchen/floor/walls")[0]!.body as { points: unknown[] }).points).toHaveLength(5);
+    fireEvent.click(await screen.findByRole("button", { name: "Add Bench" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/items")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/items")[0]!.body).toEqual({ siteId: "s1", room: "dining", kind: "bench" });
+  });
+
   it("takes a table off the plan after a second tap", async () => {
     rememberAccess("owner", ["floor.read", "floor.write"]);
     const server = fakeServer({ ...base, "DELETE /kitchen/floor/tables/t1": { body: { ok: true } } });

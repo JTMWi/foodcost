@@ -852,7 +852,8 @@ test.describe("floor plan", () => {
     expect((await shaped()).tables.find((t) => t.name === "12")!.points).toHaveLength(5);
     await owner.getByRole("button", { name: "Add a wall" }).click();
     await expect(owner.getByText("A wall is added.")).toBeVisible();
-    expect((await shaped()).walls).toHaveLength(1);
+    // The room (drawn when the plan was empty) and the wall just added.
+    expect((await shaped()).walls).toHaveLength(2);
 
     // Furniture: add a bench, then give the zone an outline and put table T1 in it.
     await owner.getByLabel("Add furniture").selectOption("bench");
