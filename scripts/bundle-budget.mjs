@@ -20,7 +20,8 @@ const BUDGETS = [
   // 2026-12-18: shifts 106 and screen 95 (each 0.2 kB over): the kitchen map words in packages/ui/src/locales/en.json are in every app.
   // 144 kB on 2026-12-18: the "Show the kitchen plan" button and its lazy import on the Stock screen (about 0.3 kB) tipped it over.
   // 143 kB on 2026-12-17: it stood at 142.0 and the translated names of allergens, waste reasons and departments (about 0.6 kB with their words) tipped it over.
-  { app: "apps/web", kB: 144 },
+  // 145 kB on 2026-12-19: the Ctrl K key listener and the lazy find box (about 1 kB) tipped it over 144.
+  { app: "apps/web", kB: 145 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   // 112 kB on 2026-12-17: it stood at 111.0 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
   // 113 kB on 2026-12-18: the walk order of a stocktake (about 0.4 kB) tipped it over 112.
