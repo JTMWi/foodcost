@@ -62,6 +62,8 @@ export interface Item {
   h: number;
   /** Degrees, 0 to 359. */
   rotation: number;
+  /** `#rrggbb`, or null for the look's own colour. */
+  color: string | null;
 }
 export interface FloorTable {
   id: string;
@@ -80,6 +82,8 @@ export interface FloorTable {
   combinable: boolean;
   /** The corners when the table was reshaped (3 or more, thousandths of the room); null = the plain box or ellipse. */
   points: Point[] | null;
+  /** `#rrggbb`, or null for the look's own colour. */
+  color: string | null;
 }
 export type Point = [number, number];
 /** A wall or a division: a line through two or more points, `thickness` in thousandths of the room. Not bookable. */
@@ -219,6 +223,7 @@ export async function listPlan(scope: CompanyScope, siteId?: string | null, room
       h: Number(t.h),
       combinable: t.combinable === 1,
       points: t.points == null ? null : readPoints(t.points, 3),
+      color: t.color ?? null,
     })),
     items: items.flatMap((i) =>
       i.kind in ITEM_KINDS
@@ -232,6 +237,7 @@ export async function listPlan(scope: CompanyScope, siteId?: string | null, room
               w: Number(i.w),
               h: Number(i.h),
               rotation: Number(i.rotation),
+              color: i.color ?? null,
             },
           ]
         : [],
@@ -356,6 +362,7 @@ export interface TableInput {
   w?: unknown;
   h?: unknown;
   combinable?: unknown;
+  color?: unknown;
   /** The corners, or null to go back to the plain box. */
   points?: unknown;
 }
@@ -371,6 +378,7 @@ interface Checked {
   w?: number;
   h?: number;
   combinable?: number;
+  color?: string | null;
   points?: string | null;
 }
 
@@ -422,6 +430,7 @@ async function check(
     out.shape = input.shape as Shape;
   }
   if (input.combinable !== undefined) out.combinable = input.combinable === false || input.combinable === 0 ? 0 : 1;
+  if (input.color !== undefined) out.color = colourOf(input.color);
   for (const k of ["x", "y", "w", "h"] as const) {
     if (input[k] === undefined) continue;
     const small = k === "w" || k === "h" ? SIZE_MIN : 0;
@@ -448,6 +457,17 @@ async function check(
   if (x + w > ROOM) throw new InputError("Place the table inside the room.", "x");
   if (y + h > ROOM) throw new InputError("Place the table inside the room.", "y");
   return out;
+}
+
+/** A colour as a colour picker gives it, `#rrggbb` (capitals and `#rgb` are made plain); null or an empty text clears it. */
+function colourOf(raw: unknown): string | null {
+  if (raw === null || raw === "") return null;
+  if (typeof raw === "string") {
+    const t = raw.trim().toLowerCase();
+    if (/^#[0-9a-f]{6}$/.test(t)) return t;
+    if (/^#[0-9a-f]{3}$/.test(t)) return `#${t[1]}${t[1]}${t[2]}${t[2]}${t[3]}${t[3]}`;
+  }
+  throw new InputError("Choose a colour from the picker.", "color");
 }
 
 const clampRoom = (n: number) => Math.max(0, Math.min(ROOM, n));
@@ -501,6 +521,7 @@ export async function addTable(scope: CompanyScope, ctx: ChangeContext, input: T
       w: c.w!,
       h: c.h!,
       combinable: c.combinable ?? 1,
+      color: c.color ?? null,
       points: c.points ?? null,
       sort_order: order,
       archived_at: null,
@@ -622,11 +643,13 @@ export interface ItemInput {
   w?: unknown;
   h?: unknown;
   rotation?: unknown;
+  color?: unknown;
 }
 
 /** What was sent about a piece of furniture, checked; `now` is what it has now (or its starting size). */
 function checkItem(input: ItemInput, now: { x: number; y: number; w: number; h: number }) {
-  const out: { x?: number; y?: number; w?: number; h?: number; rotation?: number } = {};
+  const out: { x?: number; y?: number; w?: number; h?: number; rotation?: number; color?: string | null } = {};
+  if (input.color !== undefined) out.color = colourOf(input.color);
   for (const k of ["x", "y"] as const)
     if (input[k] !== undefined) out[k] = whole(input[k], 0, ROOM, "Place the furniture inside the room.", k);
   for (const k of ["w", "h"] as const)
@@ -664,6 +687,7 @@ export async function addItem(scope: CompanyScope, ctx: ChangeContext, input: It
       w: c.w ?? size.w,
       h: c.h ?? size.h,
       rotation: c.rotation ?? 0,
+      color: c.color ?? null,
       sort_order: count + 1,
       archived_at: null,
     },

@@ -44,6 +44,21 @@ for (const target of TARGETS) {
     }, 60_000);
     afterAll(async () => close());
 
+    it("keeps a colour for a table and a piece of furniture as #rrggbb, and refuses anything else", async () => {
+      const t = await a((s) => addTable(s, BY, { siteId: "a-site", name: "Colour", seats: 2, color: "#FF8800" }));
+      const item = await a((s) => addItem(s, BY, { siteId: "a-site", kind: "plant", color: "#0a0" }));
+      let plan = await a((s) => listPlan(s, "a-site"));
+      expect(plan.tables.find((x) => x.id === t)!.color).toBe("#ff8800");
+      expect(plan.items.find((x) => x.id === item)!.color).toBe("#00aa00");
+      expect((await refused(a((s) => updateTable(s, BY, t, { color: "red" })))).field).toBe("color");
+      expect((await refused(a((s) => updateItem(s, BY, item, { color: "url(x)" })))).field).toBe("color");
+      await a((s) => updateTable(s, BY, t, { color: null }));
+      plan = await a((s) => listPlan(s, "a-site"));
+      expect(plan.tables.find((x) => x.id === t)!.color).toBeNull();
+      await a((s) => removeTable(s, BY, t));
+      await a((s) => removeItem(s, BY, item));
+    });
+
     it("adds zones and tables, and puts a table without a place on a free spot", async () => {
       ids.terrace = await a((s) => addZone(s, BY, { siteId: "a-site", name: "  Terrace " }));
       ids.room = await a((s) => addZone(s, BY, { siteId: "a-site", name: "Main room" }));

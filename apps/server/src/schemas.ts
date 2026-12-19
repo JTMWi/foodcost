@@ -193,8 +193,8 @@ export const BODY = {
   "PUT /floor/zones/:id/tables": obj({ tableIds: any }),
   "POST /floor/marks": obj({ siteId: any, stationId: any, locationId: any, x: any, y: any, w: any, h: any, rotation: any }),
   "PATCH /floor/marks/:id": obj({ x: any, y: any, w: any, h: any, rotation: any }),
-  "POST /floor/items": obj({ siteId: any, room: any, kind: any, x: any, y: any, w: any, h: any, rotation: any }),
-  "PATCH /floor/items/:id": obj({ x: any, y: any, w: any, h: any, rotation: any }),
+  "POST /floor/items": obj({ siteId: any, room: any, kind: any, x: any, y: any, w: any, h: any, rotation: any, color: any }),
+  "PATCH /floor/items/:id": obj({ x: any, y: any, w: any, h: any, rotation: any, color: any }),
   "POST /floor/tables": obj({
     siteId: any,
     zoneId: any,
@@ -207,6 +207,7 @@ export const BODY = {
     w: any,
     h: any,
     combinable: any,
+    color: any,
     points: any,
   }),
   "PATCH /floor/tables/:id": obj({
@@ -220,6 +221,7 @@ export const BODY = {
     w: any,
     h: any,
     combinable: any,
+    color: any,
     points: any,
   }),
   "POST /floor/walls": obj({ siteId: any, room: any, points: any, thickness: any }),

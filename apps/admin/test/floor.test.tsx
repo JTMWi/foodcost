@@ -205,6 +205,16 @@ describe("the floor plan screen", () => {
     expect(server.sent("/kitchen/floor/walls")).toHaveLength(0);
   });
 
+  it("sets a colour on a selected table straight from the picker, without opening a form first", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const server = fakeServer({ ...base, "PATCH /kitchen/floor/tables/t1": { body: { ok: true } } });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "T1, 2 seats, Terrace" }));
+    fireEvent.change(await screen.findByLabelText("Colour"), { target: { value: "#ff0000" } });
+    await waitFor(() => expect(server.sent("/kitchen/floor/tables/t1")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/tables/t1")[0]!.body).toEqual({ color: "#ff0000" });
+  });
+
   it("takes a table off the plan after a second tap", async () => {
     rememberAccess("owner", ["floor.read", "floor.write"]);
     const server = fakeServer({ ...base, "DELETE /kitchen/floor/tables/t1": { body: { ok: true } } });

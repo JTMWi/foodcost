@@ -145,6 +145,8 @@ export interface FloorTablesTable {
   combinable: Generated<number>;
   /** JSON `[[x, y], ...]` in thousandths of the room when the table was reshaped by its corners; null = box or ellipse. */
   points: string | null;
+  /** `#rrggbb`, or null for the look's own colour. */
+  color: string | null;
   sort_order: Generated<number>;
   archived_at: number | null;
 }
@@ -160,6 +162,8 @@ export interface FloorItemsTable {
   w: Generated<number>;
   h: Generated<number>;
   rotation: Generated<number>;
+  /** `#rrggbb`, or null for the look's own colour. */
+  color: string | null;
   /** "dining" (the default) or "kitchen": which plan of the site it is on. */
   room: Generated<string>;
   sort_order: Generated<number>;
