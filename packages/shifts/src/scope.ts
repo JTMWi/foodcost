@@ -51,6 +51,17 @@ export async function myTeamIds(scope: CompanyScope, userId: string): Promise<st
   return me ? reportsOf(scope, me.id) : [];
 }
 
+/**
+ * Whose timesheets a person may approve through the manager links (ADR 0036): the people who report to them, through every
+ * level, by the links that carry the `timesheets` authority. Null when nobody reports to them at all: no hierarchy is set up
+ * around them, so nothing narrows what their switch allows.
+ */
+export async function timesheetTeamOf(scope: CompanyScope, userId: string): Promise<string[] | null> {
+  const me = await scope.selectFrom("staff").select("id").where("user_id", "=", userId).executeTakeFirst();
+  if (!me || (await reportsOf(scope, me.id)).length === 0) return null;
+  return reportsOf(scope, me.id, "timesheets");
+}
+
 /** A reach with the holder's team filled in, when the reach has one: the person is found from their login. */
 export async function withTeam(scope: CompanyScope, reach: Reach, userId: string): Promise<Reach> {
   if (reach.all || !reach.team) return reach;

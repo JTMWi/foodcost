@@ -25,6 +25,7 @@ import {
   setPin,
   setRemark,
   myTeamIds,
+  timesheetTeamOf,
   staffOfUser,
   timesheetOf,
   timesheetsOfWeek,
@@ -289,6 +290,12 @@ export function clockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp, trustedP
     const input = await body<{ week?: unknown }>(c);
     const userId = c.get("member").userId;
     const mayApproveOwn = allowed(c, "roster", "override");
+    const staffId = c.req.param("staffId");
+    // Someone with people under them approves only those their links give the timesheets authority over; a planner for everyone, or a person with no team, is not narrowed.
+    if (!mayApproveOwn) {
+      const team = await run(c, (s) => timesheetTeamOf(s, userId));
+      if (team && !team.includes(staffId)) return c.json({ error: "You can only approve the hours of the people in your team." }, 403);
+    }
     const sheet = await run(c, async (s) => {
       const mine = await staffOfUser(s, userId);
       return approveWeek(
