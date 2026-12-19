@@ -830,6 +830,8 @@ test.describe("floor plan", () => {
     await owner.getByRole("button", { name: "Reshape by its corners" }).click();
     await expect(owner.getByText("The corners show on the plan.")).toBeVisible();
     const corner = owner.getByRole("button", { name: "Corner 3 of 12" });
+    // The plan has a row of buttons above it, so on a phone the corner may be below the fold: the mouse only reaches what is on screen.
+    await corner.scrollIntoViewIfNeeded();
     const spot = (await corner.boundingBox())!;
     const roomBox = (await owner.getByRole("group", { name: /^Floor plan of/ }).boundingBox())!;
     await owner.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2);
