@@ -1112,6 +1112,8 @@ export interface VendorsTable {
   company_id: string;
   name: string;
   contact: string | null;
+  /** Where the supplier takes orders (the rep or the order desk); an order is mailed only to this address. */
+  order_email: string | null;
   notes: string | null;
   /** Days from order to delivery, when the supplier says (order-by dates for planned production). */
   lead_time_days: number | null;

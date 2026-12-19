@@ -94,6 +94,7 @@ export const COLUMNS = {
     id: true,
     name: true,
     contact: true,
+    order_email: true,
     notes: true,
     lead_time_days: true,
     min_order_cents: true,

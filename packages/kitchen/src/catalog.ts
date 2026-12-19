@@ -116,6 +116,15 @@ const optionalText = (v: unknown, max = 120) => {
   return s ? s.slice(0, max) : null;
 };
 
+/** An address for orders: one plain address, no name, no list, no line breaks (it goes into a mail header). */
+export function cleanOrderEmail(v: unknown): string | null {
+  const s = v == null ? "" : String(v).trim();
+  if (!s) return null;
+  if (s.length > 200 || !/^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]+$/.test(s))
+    throw new InputError("Type one email address, for example orders@supplier.com, or leave it empty.", "orderEmail");
+  return s;
+}
+
 /** Group and ingredient names share one namespace, so a recipe line naming either is never ambiguous. */
 async function assertNameFree(scope: CompanyScope, name: string, except?: string) {
   const key = nameKey(name);
@@ -270,7 +279,13 @@ export function conditionsOf(v: {
 export async function createVendor(
   scope: CompanyScope,
   ctx: ChangeContext,
-  input: { name: string; contact?: string | null; notes?: string | null; leadTimeDays?: number | null } & Partial<VendorConditions>,
+  input: {
+    name: string;
+    contact?: string | null;
+    orderEmail?: string | null;
+    notes?: string | null;
+    leadTimeDays?: number | null;
+  } & Partial<VendorConditions>,
 ) {
   const id = crypto.randomUUID();
   const name = cleanName(input.name);
@@ -282,6 +297,7 @@ export async function createVendor(
       id,
       name,
       contact: optionalText(input.contact, 500),
+      order_email: cleanOrderEmail(input.orderEmail),
       notes: optionalText(input.notes, 2000),
       lead_time_days: cleanLeadTime(input.leadTimeDays),
       min_order_cents: null,
@@ -308,6 +324,7 @@ export async function updateVendor(
   input: {
     name?: string;
     contact?: string | null;
+    orderEmail?: string | null;
     notes?: string | null;
     leadTimeDays?: number | null;
     archived?: boolean;
@@ -318,12 +335,14 @@ export async function updateVendor(
   const patch: {
     name?: string;
     contact?: string | null;
+    order_email?: string | null;
     notes?: string | null;
     lead_time_days?: number | null;
     archived_at?: number | null;
   } & ReturnType<typeof conditionColumns> = conditionColumns(input);
   if (input.name !== undefined) patch.name = cleanName(input.name);
   if (input.contact !== undefined) patch.contact = optionalText(input.contact, 500);
+  if (input.orderEmail !== undefined) patch.order_email = cleanOrderEmail(input.orderEmail);
   if (input.notes !== undefined) patch.notes = optionalText(input.notes, 2000);
   if (input.leadTimeDays !== undefined) patch.lead_time_days = cleanLeadTime(input.leadTimeDays);
   if (input.archived !== undefined) patch.archived_at = input.archived ? (v.archived_at ?? ctx.now ?? Date.now()) : null;
@@ -334,6 +353,8 @@ export interface VendorListItem {
   id: string;
   name: string;
   contact: string | null;
+  /** Where orders are mailed; null = none typed. */
+  orderEmail: string | null;
   notes: string | null;
   leadTimeDays: number | null;
   conditions: VendorConditions;
@@ -359,6 +380,7 @@ export async function listVendors(scope: CompanyScope, opts: { includeArchived?:
       id: v.id,
       name: v.name,
       contact: v.contact,
+      orderEmail: v.order_email,
       notes: v.notes,
       leadTimeDays: v.lead_time_days,
       conditions: conditionsOf(v),

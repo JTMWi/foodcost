@@ -368,8 +368,8 @@ export const BODY = {
 
   "POST /ingredients": ingredient,
   "PATCH /ingredients/:id": ingredient,
-  "POST /vendors": obj({ name: str, contact: str, notes: str, leadTimeDays: num, ...conditions }),
-  "PATCH /vendors/:id": obj({ name: str, contact: str, notes: str, leadTimeDays: num, archived: flag, ...conditions }),
+  "POST /vendors": obj({ name: str, contact: str, orderEmail: str, notes: str, leadTimeDays: num, ...conditions }),
+  "PATCH /vendors/:id": obj({ name: str, contact: str, orderEmail: str, notes: str, leadTimeDays: num, archived: flag, ...conditions }),
   "POST /groups": obj({ name: str, ingredientIds: strings }),
   "PUT /price-alerts/threshold": obj({ percent: num }),
 

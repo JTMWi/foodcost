@@ -59,5 +59,7 @@
   "vendors.deliversOn": "Livre le {{days}}",
   "vendors.orderBy": "Commander avant : {{when}}",
   "vendors.payWithin_one": "Payer sous {{count}} jour",
-  "vendors.payWithin_other": "Payer sous {{count}} jours"
+  "vendors.payWithin_other": "Payer sous {{count}} jours",
+  "vendors.orderEmailOptional": "E-mail pour les commandes (facultatif)",
+  "vendors.orderEmailHint": "L'adresse de votre commercial ou du service commandes. Les commandes pourront alors être envoyées par e-mail depuis l'écran des commandes."
 }

@@ -16,6 +16,7 @@ describe("the vendor form", () => {
     expect(server.sent("/kitchen/vendors")[0]!.body).toEqual({
       name: "Dairy",
       contact: null,
+      orderEmail: null,
       notes: null,
       leadTimeDays: null,
       minOrderCents: null,
@@ -44,6 +45,7 @@ describe("the vendor form", () => {
     expect(server.sent("/kitchen/vendors")[0]!.body).toEqual({
       name: "Dairy",
       contact: null,
+      orderEmail: null,
       notes: null,
       leadTimeDays: 3,
       minOrderCents: null,

@@ -59,5 +59,7 @@
   "vendors.deliversOn": "Levert op {{days}}",
   "vendors.orderBy": "Bestellen uiterlijk: {{when}}",
   "vendors.payWithin_one": "Betalen binnen {{count}} dag",
-  "vendors.payWithin_other": "Betalen binnen {{count}} dagen"
+  "vendors.payWithin_other": "Betalen binnen {{count}} dagen",
+  "vendors.orderEmailOptional": "E-mailadres voor bestellingen (optioneel)",
+  "vendors.orderEmailHint": "Het adres van je vertegenwoordiger of de bestelafdeling. Bestellingen kunnen dan vanuit het bestelscherm gemaild worden."
 }

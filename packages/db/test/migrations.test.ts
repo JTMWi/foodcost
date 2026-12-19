@@ -145,6 +145,7 @@ describe("pendingMigrations", () => {
         "0078-announcement-audience",
         "0079-floor-colours",
         "0080-floor-chairs",
+        "0081-vendor-order-email",
       ],
       isNew: false,
       unknown: [],
@@ -366,6 +367,7 @@ for (const target of TARGETS) {
             "order_days_before",
             "order_by_minute",
             "payment_days",
+            "order_email",
           ])
           .where("company_id", "=", "up")
           .execute(),
@@ -383,6 +385,8 @@ for (const target of TARGETS) {
           order_days_before: null,
           order_by_minute: null,
           payment_days: null,
+          // 0081: no order address until one is typed.
+          order_email: null,
         },
       ]);
       // 0056: no paper of a supplier is kept before anyone keeps one.

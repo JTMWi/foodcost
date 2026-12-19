@@ -192,6 +192,7 @@ for (const target of TARGETS) {
             id: ids.vendor,
             name: "Metro",
             contact: null,
+            orderEmail: null,
             notes: null,
             leadTimeDays: null,
             // Nothing is assumed about a supplier whose terms nobody typed.
