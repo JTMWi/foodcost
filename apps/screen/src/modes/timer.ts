@@ -69,6 +69,13 @@ export interface OrderState {
 }
 
 /**
+ * The moment an order's minutes start counting: when it was booked, but an order that was parked counts from the moment it turned into
+ * a normal one (its showing time, or when someone let it go), so a dish booked days ahead is not "late" the minute it appears.
+ */
+export const waitingSince = (o: { at: number; showsAt?: number | null; releasedAt?: number | null }): number =>
+  Math.max(o.at, o.showsAt ?? 0, o.releasedAt ?? 0);
+
+/**
  * The chip and the age pill of one order card. "New": nothing of this display's is accepted yet. "Cooking": accepted, something still
  * to do. "Ready": every dish of this display's is done (or out of stock). Overdue: not ready, and open longer than the longest of this
  * display's dishes needs to plate (counted from the booking, so a late accept shows), or longer than the fallback when none has minutes.
