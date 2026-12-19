@@ -149,6 +149,7 @@ describe("pendingMigrations", () => {
         "0082-ingredient-yield",
         "0083-task-repeats",
         "0084-shelf-order",
+        "0085-order-kind",
       ],
       isNew: false,
       unknown: [],

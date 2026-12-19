@@ -3,6 +3,7 @@ import { textsOf, dateLocale } from "@foodcost/ui";
 import type { Config } from "../api.ts";
 import { alarm, soundReady, unlockSound } from "./alarm.ts";
 import { useAnswer, useClock } from "./poll.ts";
+import { ModeToggle } from "./ModeToggle.tsx";
 import en from "../locales/en/kitchen.json";
 
 const t = textsOf("screen", en);
@@ -84,6 +85,7 @@ export function Kitchen({ config }: { config: Config }) {
     <main className={fresh > 0 && flash ? "sc sc--flash" : "sc"}>
       <header className="sc-head">
         <h1>{config.siteName || config.name}</h1>
+        <ModeToggle />
         <span className="sc-time">{now.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" })}</span>
       </header>
       {shows === "both" ? (

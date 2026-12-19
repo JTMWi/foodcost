@@ -6,5 +6,7 @@
   "kitchen.newOrders_other": "{{count}} new orders came in.",
   "kitchen.showOrders": "Show orders",
   "kitchen.tapForSound": "Tap the screen once so the alarm can sound when an order comes in.",
-  "kitchen.loading": "Loading…"
+  "kitchen.loading": "Loading…",
+  "kitchen.lightLook": "Light look",
+  "kitchen.darkLook": "Dark look"
 }

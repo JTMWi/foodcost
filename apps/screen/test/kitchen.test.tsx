@@ -1,7 +1,15 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { App } from "../src/App.tsx";
+import { AppearanceProvider } from "@foodcost/ui";
+import { App as Screen } from "../src/App.tsx";
 import { fakeServer } from "./server.ts";
+
+/** The screen app as main.tsx draws it: inside the look provider. */
+const App = () => (
+  <AppearanceProvider initial={{ mode: "dark" }}>
+    <Screen />
+  </AppearanceProvider>
+);
 
 /*
  * The kitchen display set to orders, tasks or both: what each shows, a task opened, ticked and finished, and what a new order does
@@ -109,6 +117,56 @@ describe("a kitchen display", () => {
     expect(container.querySelectorAll(".sc-age--late")).toHaveLength(1);
     expect(screen.getByText("30 min, late")).toBeTruthy();
     expect(container.querySelector(".sc-note")?.textContent).toBe("No mushrooms");
+  });
+
+  it("names dine in or takeout and the number of guests when the booker said", async () => {
+    fakeServer({
+      "GET /config": config({ shows: "orders" }),
+      "GET /tickets": tickets([{ ...ticket("o1", "T8", "Penne"), kind: "takeout", guests: 4 }, ticket("o2", "T9", "Steak")]),
+    });
+    const { container } = render(<App />);
+    expect(await screen.findByText("1 × Steak")).toBeTruthy();
+    expect(screen.getByText("Takeout")).toBeTruthy();
+    expect(screen.getByText("4 guests")).toBeTruthy();
+    expect(container.querySelectorAll(".sc-guests")).toHaveLength(1);
+  });
+
+  it("switches between its light and dark look and remembers the choice on the tablet", async () => {
+    localStorage.removeItem("fc.screen.mode");
+    fakeServer({ "GET /config": config({ shows: "orders" }), "GET /tickets": tickets([ticket("o1", "Table 4", "Penne")]) });
+    render(<App />);
+    expect(await screen.findByText("1 × Penne")).toBeTruthy();
+    expect(document.documentElement.dataset.fcMode).toBe("dark");
+    fireEvent.click(screen.getByRole("button", { name: "Light look" }));
+    expect(document.documentElement.dataset.fcMode).toBe("light");
+    expect(localStorage.getItem("fc.screen.mode")).toBe("light");
+    fireEvent.click(screen.getByRole("button", { name: "Dark look" }));
+    expect(document.documentElement.dataset.fcMode).toBe("dark");
+    expect(localStorage.getItem("fc.screen.mode")).toBe("dark");
+  });
+
+  it("has filter tabs with counts, and a tab shows only the orders in its group", async () => {
+    fakeServer({
+      "GET /config": config({ shows: "orders" }),
+      "GET /tickets": tickets([
+        ticket("o1", "Table 4", "Penne"),
+        ticket("o2", "Table 9", "Steak", "accepted"),
+        ticket("o3", "Table 2", "Soup"),
+      ]),
+    });
+    render(<App />);
+    expect(await screen.findByText("1 × Steak")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "All 3" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "New 2" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cooking 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ready 0" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cooking 1" }));
+    expect(screen.getByText("1 × Steak")).toBeTruthy();
+    expect(screen.queryByText("1 × Penne")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ready 0" }));
+    expect(screen.getByText("No orders in this group.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "All 3" }));
+    expect(screen.getByText("1 × Penne")).toBeTruthy();
   });
 
   it("accepts an order with a tap, marks a dish done, then everything that is left, and shows what other stations make", async () => {

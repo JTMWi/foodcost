@@ -80,5 +80,12 @@
   "tickets.age_one": "{{count}} min",
   "tickets.age_other": "{{count}} min",
   "tickets.ageLate_one": "{{count}} min, en retard",
-  "tickets.ageLate_other": "{{count}} min, en retard"
+  "tickets.ageLate_other": "{{count}} min, en retard",
+  "tickets.filter": "Afficher les commandes",
+  "tickets.tabAll": "Toutes",
+  "tickets.noneHere": "Aucune commande dans ce groupe.",
+  "tickets.guests_one": "{{count}} convive",
+  "tickets.guests_other": "{{count}} convives",
+  "tickets.takeout": "À emporter",
+  "tickets.dineIn": "Sur place"
 }

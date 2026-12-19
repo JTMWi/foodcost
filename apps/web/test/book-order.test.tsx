@@ -71,6 +71,31 @@ describe("booking an order for the kitchen", () => {
     expect(document.body.textContent).not.toMatch(/€|price/i);
   });
 
+  it("sends dine in or takeout and the number of guests only when they are given", async () => {
+    rememberAccess("floor", ["order.read", "order.book"]);
+    const server = fakeServer({
+      "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
+      "GET /kitchen/orders/menu": { body: menu },
+      "GET /kitchen/orders/open": { body: { orders: [] } },
+      "POST /kitchen/orders": { status: 201, body: { id: "o1" } },
+    });
+    render(<BookOrder role="floor" go={() => {}} />);
+    await screen.findByText("Tiramisu is sold out");
+    fireEvent.change(screen.getByLabelText(/^Table or name/), { target: { value: "T8" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add Penne" }));
+    fireEvent.change(screen.getByLabelText(/^Dine in or takeout/), { target: { value: "takeout" } });
+    fireEvent.change(screen.getByLabelText(/^Number of guests/), { target: { value: "4" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send to the kitchen" }));
+    await screen.findByText("The order for T8 is with the kitchen.");
+    expect(server.sent("/kitchen/orders").find((c) => c.method === "POST")!.body).toEqual({
+      siteId: "s1",
+      label: "T8",
+      kind: "takeout",
+      guests: 4,
+      lines: [{ menuItemId: "m1", qty: 1 }],
+    });
+  });
+
   it("keeps the order when the server refuses it, and says why", async () => {
     rememberAccess("floor", ["order.book"]);
     const server = fakeServer({
