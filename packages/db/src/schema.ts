@@ -590,6 +590,93 @@ export interface LedgerSupplierDetailsTable {
   updated_at: number;
 }
 
+/** Someone a quote is made for (ADR 0038). Its own table so quotes work without Accounting. */
+export interface QuoteContactsTable {
+  id: string;
+  company_id: string;
+  name: string;
+  /** The company they speak for, when there is one. */
+  business: string | null;
+  vat_number: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  language: Generated<"nl" | "fr" | "en">;
+  archived_at: number | null;
+  created_at: number;
+}
+/** A priced offer (ADR 0038). `private` shows prices with VAT in them, `business` without. `sale_id` and `plan_ids` are plain data. */
+export interface QuotesTable {
+  id: string;
+  company_id: string;
+  year: number;
+  number: number;
+  site_id: string;
+  contact_id: string;
+  status: "draft" | "sent" | "accepted" | "declined" | "withdrawn" | "done";
+  language: "nl" | "fr" | "en";
+  audience: "private" | "business";
+  service: "collected" | "delivered" | "served";
+  title: string | null;
+  /** The day of the event (ISO date) and the minute of the day it starts. */
+  event_day: string | null;
+  event_minute: number | null;
+  guests: number | null;
+  event_address: string | null;
+  /** The last day the offer can be accepted (ISO date). */
+  valid_until: string | null;
+  note: string | null;
+  /** A share of the total asked in advance, 1 to 100; null = none. */
+  deposit_percent: number | null;
+  sale_id: string | null;
+  /** JSON list of production plan ids made from it. */
+  plan_ids: string | null;
+  paid_at_till: Generated<number>;
+  created_by: string | null;
+  created_at: number;
+  updated_at: number;
+}
+/** One line of a quote. `unit_cents` carries VAT when the quote's audience is `private`. `cost_cents` is staff-only. */
+export interface QuoteLinesTable {
+  id: string;
+  company_id: string;
+  quote_id: string;
+  position: number;
+  heading: string | null;
+  kind: "dish" | "free" | "fee" | "discount";
+  menu_item_id: string | null;
+  name: string;
+  qty: number;
+  unit_cents: number;
+  vat_percent: number;
+  cost_cents: number | null;
+  note: string | null;
+}
+/** What was sent: the customer's view of the quote at that moment. Written once; the database refuses any change. */
+export interface QuoteVersionsTable {
+  id: string;
+  company_id: string;
+  quote_id: string;
+  number: number;
+  snapshot: string;
+  hash: string;
+  sent_by: string | null;
+  sent_at: number;
+}
+/** The answer to one version. */
+export interface QuoteAnswersTable {
+  id: string;
+  company_id: string;
+  quote_id: string;
+  version_id: string;
+  answer: "accepted" | "declined";
+  source: "staff" | "link";
+  name: string;
+  message: string | null;
+  recorded_by: string | null;
+  answered_at: number;
+}
+
 /** Someone the business sends invoices to (ADR 0035, phase 3). */
 export interface LedgerCustomersTable {
   id: string;
@@ -1715,6 +1802,11 @@ export interface Database {
   ledger_bills: LedgerBillsTable;
   ledger_bill_payments: LedgerBillPaymentsTable;
   ledger_supplier_details: LedgerSupplierDetailsTable;
+  quote_contacts: QuoteContactsTable;
+  quotes: QuotesTable;
+  quote_lines: QuoteLinesTable;
+  quote_versions: QuoteVersionsTable;
+  quote_answers: QuoteAnswersTable;
   ledger_customers: LedgerCustomersTable;
   ledger_sales: LedgerSalesTable;
   ledger_sale_receipts: LedgerSaleReceiptsTable;
