@@ -23,6 +23,7 @@ nothing from the rest of the repository, and a test keeps it that way.
 | `trainingDisplay` and `layout` in `TillSettings` (optional), `manager` in `TillStaff` members (optional)            | Foodcost to till           | 0.6.0 |
 | event `cash.counted` (optional: the drawer was counted at close, with the difference)                               | till to Foodcost           | 0.7.0 |
 | `giftCard` on a `voucher` payment of `sale.closed`, and `POST /giftcards/check` (what is left on a gift card)       | both ways                  | 0.8.0 |
+| `timedPrices` on a menu product (optional: a price that holds on certain days and hours), `timedPriceAt`            | Foodcost to till           | 0.9.0 |
 | `readyAt` in `order.sent` (optional), the event `order.released`, `parkedUntil` in `KitchenState` orders (optional) | Till to Foodcost, and back | 0.5.0 |
 
 Still to come: breaks on the clock, money in and out, and the day's totals for checking against Foodcost's figures.

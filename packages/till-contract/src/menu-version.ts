@@ -49,6 +49,27 @@ export interface MenuPrice {
   priceCents: number;
   vatCode: VatCode;
 }
+/**
+ * A price that holds on certain days and hours instead of the usual one (a happy hour), contract 0.9.0. It lives in the version, so it is
+ * as unchangeable as the rest of it: a new or changed timed price is a new menu version. The VAT code is the base price's, so a till
+ * never has to wonder about VAT when the hour strikes.
+ */
+export interface TimedPrice {
+  /** Unique within the product. */
+  id: string;
+  /** What people call it, shown beside the price ("Happy hour"). */
+  label: string;
+  channel: SalesChannel;
+  /** ISO weekdays: 1 Monday to 7 Sunday. */
+  days: number[];
+  /** Minutes from midnight on the site's wall clock. It holds from `fromMinute` up to, but not including, `untilMinute`. */
+  fromMinute: number;
+  /** After `fromMinute`, at most 1440. A price over midnight is two timed prices. */
+  untilMinute: number;
+  /** VAT included, like `MenuPrice.priceCents`. */
+  priceCents: number;
+  vatCode: VatCode;
+}
 export interface MenuProduct {
   /** Foodcost's id of the dish; sales and orders name it. */
   id: string;
@@ -78,6 +99,8 @@ export interface MenuProduct {
   };
   /** At least one; at most one per channel. */
   prices: MenuPrice[];
+  /** Optional (0.9.0). Prices that replace the usual one at certain hours; never for a product whose price is typed. */
+  timedPrices?: TimedPrice[];
 }
 
 /**
@@ -174,6 +197,25 @@ export const menuVersionSchema: Schema = {
             required: ["known", "contains", "mayContain"],
             properties: { known: { type: "boolean" }, contains: allergenList, mayContain: allergenList },
           },
+          timedPrices: {
+            type: "array",
+            maxItems: 20,
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["id", "label", "channel", "days", "fromMinute", "untilMinute", "priceCents", "vatCode"],
+              properties: {
+                id: text(64),
+                label: text(60),
+                channel: { type: "string", enum: SALES_CHANNELS },
+                days: { type: "array", minItems: 1, maxItems: 7, items: { type: "integer", minimum: 1, maximum: 7 } },
+                fromMinute: { type: "integer", minimum: 0, maximum: 1439 },
+                untilMinute: { type: "integer", minimum: 1, maximum: 1440 },
+                priceCents: { type: "integer", minimum: 0 },
+                vatCode: { type: "string", enum: VAT_CODES },
+              },
+            },
+          },
           prices: {
             type: "array",
             minItems: 1,
@@ -232,6 +274,27 @@ export function menuVersionFaults(v: MenuVersion): string[] {
       `Product ${p.code}: the price for`,
       p.prices.map((x) => x.channel),
     );
+    const timed = p.timedPrices ?? [];
+    twice(
+      `Product ${p.code}: the timed price`,
+      timed.map((x) => x.id),
+    );
+    if (timed.length && p.openPrice) out.push(`Product ${p.code} has a typed price, so it can have no timed price`);
+    for (const [i, x] of timed.entries()) {
+      const base = p.prices.find((b) => b.channel === x.channel);
+      if (!base) out.push(`Product ${p.code}: the timed price "${x.label}" is for a channel the product has no price for`);
+      else if (base.vatCode !== x.vatCode)
+        out.push(`Product ${p.code}: the timed price "${x.label}" has another VAT code than the usual price`);
+      if (x.untilMinute <= x.fromMinute) out.push(`Product ${p.code}: the timed price "${x.label}" ends before it starts`);
+      for (const y of timed.slice(i + 1))
+        if (
+          y.channel === x.channel &&
+          x.days.some((d) => y.days.includes(d)) &&
+          x.fromMinute < y.untilMinute &&
+          y.fromMinute < x.untilMinute
+        )
+          out.push(`Product ${p.code}: the timed prices "${x.label}" and "${y.label}" hold at the same time`);
+    }
   }
   return out;
 }

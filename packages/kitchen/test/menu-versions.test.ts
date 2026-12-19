@@ -14,6 +14,8 @@ import {
   saveMenuItem,
   setDishService,
   setDishStation,
+  listTimedPrices,
+  setTimedPrices,
 } from "../src/index.ts";
 
 let n = 0;
@@ -215,6 +217,77 @@ for (const target of TARGETS) {
       await expect(withCompany(db, "b", (s) => publishMenuVersion(s, "site-b", BE))).rejects.toThrow("There are no dishes to publish.");
       expect(await withCompany(db, "b", (s) => listMenuVersions(s, "site-a"))).toEqual([]);
       expect(await withCompany(db, "b", (s) => getMenuVersion(s, "site-a", 1))).toBeNull();
+    });
+
+    it("timed prices: only the next version carries them, the published ones stay as they were, and the same menu is the same version", async () => {
+      const before = (await a((s) => getMenuVersion(s, "site-a", "latest")))!;
+      const happy = {
+        label: "Happy hour",
+        channel: "dine_in" as const,
+        days: [1, 2, 3, 4, 5],
+        from: "17:00",
+        until: "19:00",
+        priceCents: 300,
+      };
+      const saved = await a((s) => setTimedPrices(s, ids.water!, [happy]));
+      expect(saved).toMatchObject([
+        { dishName: "Water", label: "Happy hour", days: [1, 2, 3, 4, 5], from: "17:00", until: "19:00", priceCents: 300 },
+      ]);
+      // Nothing changed for a till yet.
+      expect((await a((s) => getMenuVersion(s, "site-a", "latest")))!.snapshot).toBe(before.snapshot);
+      const out = await a((s) => publishMenuVersion(s, "site-a", { ...BE, now: 9000 }));
+      expect(out.isNew).toBe(true);
+      expect(out.version.number).toBe(before.info.number + 1);
+      const v = JSON.parse((await a((s) => getMenuVersion(s, "site-a", "latest")))!.snapshot) as MenuVersion;
+      expect(problems(menuVersionSchema, v)).toEqual([]);
+      expect(menuVersionFaults(v)).toEqual([]);
+      // The VAT code is the usual price's (21 % is A); a product without timed prices has no such field.
+      expect(v.products.find((p) => p.code === "20001")!.timedPrices).toEqual([
+        {
+          id: saved[0]!.id,
+          label: "Happy hour",
+          channel: "dine_in",
+          days: [1, 2, 3, 4, 5],
+          fromMinute: 1020,
+          untilMinute: 1140,
+          priceCents: 300,
+          vatCode: "A",
+        },
+      ]);
+      expect(v.products.find((p) => p.code === "10006")).not.toHaveProperty("timedPrices");
+      expect((await a((s) => getMenuVersion(s, "site-a", before.info.number)))!.snapshot).toBe(before.snapshot);
+      expect((await a((s) => publishMenuVersion(s, "site-a", { ...BE, now: 9100 }))).isNew).toBe(false);
+      // Saved with its own id and nothing different, it is not touched; a changed price is the next version.
+      await a((s) => setTimedPrices(s, ids.water!, [{ ...happy, id: saved[0]!.id }]));
+      expect((await a((s) => publishMenuVersion(s, "site-a", { ...BE, now: 9200 }))).isNew).toBe(false);
+      await a((s) => setTimedPrices(s, ids.water!, [{ ...happy, id: saved[0]!.id, priceCents: 350 }]));
+      expect((await a((s) => publishMenuVersion(s, "site-a", { ...BE, now: 9300 }))).isNew).toBe(true);
+      // A price kept without VAT goes over with it, like the usual one: 300 + 21 % = 363.
+      await a((s) => setTimedPrices(s, ids.water!, [{ ...happy, id: saved[0]!.id }]));
+      const gross = await a((s) => draftMenuVersion(s, "site-a", { ...BE, pricesIncludeTax: false }));
+      expect(gross.body.products.find((p) => p.code === "20001")!.timedPrices![0]!.priceCents).toBe(363);
+    });
+
+    it("timed prices: refuses what makes no sense, and a dish of another business", async () => {
+      const ok = { label: "Late", channel: "dine_in" as const, days: [5], from: "22:00", until: "24:00", priceCents: 200 };
+      const refuse = (items: unknown, dish = ids.water!) => a((s) => setTimedPrices(s, dish, items));
+      await expect(refuse([{ ...ok, label: " " }])).rejects.toThrow(/name/);
+      await expect(refuse([{ ...ok, channel: "takeaway" }])).rejects.toThrow(/no usual price/);
+      await expect(refuse([{ ...ok, days: [] }])).rejects.toThrow(/days/);
+      await expect(refuse([{ ...ok, days: [8] }])).rejects.toThrow(/days/);
+      await expect(refuse([{ ...ok, from: "25:00" }])).rejects.toThrow(/times/);
+      await expect(refuse([{ ...ok, from: "19:00", until: "18:00" }])).rejects.toThrow(/end after/);
+      await expect(refuse([{ ...ok, priceCents: -1 }])).rejects.toThrow(/amount/);
+      await expect(refuse([{ ...ok, priceCents: 2.5 }])).rejects.toThrow(/amount/);
+      await expect(refuse([ok, { ...ok, label: "Also", from: "23:00", until: "24:00" }])).rejects.toThrow(/same time/);
+      await expect(refuse([ok], ids.special!)).rejects.toThrow(/typed at the till/);
+      await expect(refuse("no")).rejects.toThrow(/list/);
+      await expect(refuse([ok], "nope")).rejects.toThrow(/not here/);
+      await expect(withCompany(db, "b", (s) => setTimedPrices(s, ids.water!, [ok]))).rejects.toThrow(/not here/);
+      // The one it had is still there, and an empty list takes it away.
+      expect(await a((s) => listTimedPrices(s))).toHaveLength(1);
+      expect(await a((s) => setTimedPrices(s, ids.water!, []))).toEqual([]);
+      expect(await a((s) => listTimedPrices(s))).toEqual([]);
     });
   });
 }

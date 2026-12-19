@@ -6,6 +6,7 @@ import {
   Line,
   Notice,
   RecordGate,
+  ToggleChips,
   ScreenHeader,
   SelectField,
   TextField,
@@ -80,6 +81,7 @@ export function TillScreen({ role, go }: { role: string; go: (path: string) => v
               {may(role, "device", "read") ? <Display sites={loaded!} canWrite={may(role, "device", "write")} /> : null}
               {menu ? <Departments onSaved={() => setChanged((n) => n + 1)} key={`d${changed}`} /> : null}
               {menu ? <Dishes onSaved={() => setChanged((n) => n + 1)} stamp={changed} /> : null}
+              {menu ? <TimedPrices stamp={changed} /> : null}
               {menu ? <Publish sites={loaded!} stamp={changed} /> : null}
             </>
           )}
@@ -599,6 +601,191 @@ function Dishes({ onSaved, stamp }: { onSaved: () => void; stamp: number }) {
             }}
           />
         )}
+      </RecordGate>
+    </section>
+  );
+}
+
+interface TimedRow {
+  id: string;
+  menuItemId: string;
+  dishName: string;
+  label: string;
+  channel: "dine_in" | "takeaway" | "delivery";
+  days: number[];
+  from: string;
+  until: string;
+  priceCents: number;
+}
+const dayName = (d: number) =>
+  [t("till.day.1"), t("till.day.2"), t("till.day.3"), t("till.day.4"), t("till.day.5"), t("till.day.6"), t("till.day.7")][d - 1] ?? "";
+const channelName = (c: TimedRow["channel"]) =>
+  c === "dine_in" ? t("till.channel.dine_in") : c === "takeaway" ? t("till.channel.takeaway") : t("till.channel.delivery");
+
+/** A price that holds on certain days and hours (contract 0.9.0). It only reaches a till through the next published menu version. */
+function TimedPrices({ stamp }: { stamp: number }) {
+  const [reload, setReload] = useState(0);
+  const record = useRecord<{ prices: TimedRow[] }>(
+    () => api<{ prices: TimedRow[] }>("/kitchen/tills/timed-prices"),
+    `till-timed-${stamp}-${reload}`,
+  );
+  const dishes = useRecord<Products>(() => api<Products>("/kitchen/tills/products"), `till-timed-dishes-${stamp}`);
+  const [dish, setDish] = useState("");
+  const [label, setLabel] = useState("");
+  const [days, setDays] = useState<string[]>(["1", "2", "3", "4", "5"]);
+  const [from, setFrom] = useState("17:00");
+  const [until, setUntil] = useState("19:00");
+  const [channel, setChannel] = useState<TimedRow["channel"]>("dine_in");
+  const [price, setPrice] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  /** What a dish has now, as the list the server wants back (with ids, so what did not change is left alone). */
+  const send = (all: TimedRow[], item: string, extra: Record<string, unknown>[]) =>
+    api(`/kitchen/tills/products/${item}/timed-prices`, {
+      method: "PUT",
+      body: {
+        prices: [
+          ...all
+            .filter((r) => r.menuItemId === item)
+            .map((r) => ({
+              id: r.id,
+              label: r.label,
+              channel: r.channel,
+              days: r.days,
+              from: r.from,
+              until: r.until,
+              priceCents: r.priceCents,
+            })),
+          ...extra,
+        ],
+      },
+    });
+  async function add(e: FormEvent, all: TimedRow[], item: string) {
+    e.preventDefault();
+    setProblem(null);
+    setMessage(null);
+    const cents = centsOf(price);
+    if (!item) return setProblem(t("till.timedPickDish"));
+    if (cents === null) return setProblem(t("till.timedBadPrice"));
+    try {
+      await send(all, item, [{ label, channel, days: days.map(Number), from, until, priceCents: cents }]);
+      setMessage(t("till.timedSaved", { label: label.trim() }));
+      setLabel("");
+      setPrice("");
+      setReload((n) => n + 1);
+    } catch (err) {
+      setProblem(said(err));
+    }
+  }
+  async function remove(all: TimedRow[], row: TimedRow) {
+    setProblem(null);
+    setMessage(null);
+    try {
+      await api(`/kitchen/tills/products/${row.menuItemId}/timed-prices`, {
+        method: "PUT",
+        body: {
+          prices: all
+            .filter((r) => r.menuItemId === row.menuItemId && r.id !== row.id)
+            .map((r) => ({
+              id: r.id,
+              label: r.label,
+              channel: r.channel,
+              days: r.days,
+              from: r.from,
+              until: r.until,
+              priceCents: r.priceCents,
+            })),
+        },
+      });
+      setMessage(t("till.timedRemoved", { label: row.label }));
+      setReload((n) => n + 1);
+    } catch (err) {
+      setProblem(said(err));
+    }
+  }
+  return (
+    <section aria-labelledby="till-timed">
+      <h2 className="fc-h2" id="till-timed">
+        {t("till.timedTitle")}
+      </h2>
+      <p className="fc-line__sub">{t("till.timedIntro")}</p>
+      {message ? <Notice tone="info">{message}</Notice> : null}
+      <RecordGate record={record}>
+        {(loaded) => {
+          const all = loaded!.prices;
+          return (
+            <>
+              {all.length === 0 ? <p className="fc-line__sub">{t("till.timedNone")}</p> : null}
+              {all.map((r) => (
+                <div key={r.id}>
+                  <Line
+                    label={t("till.timedRow", { dish: r.dishName, label: r.label })}
+                    sub={t("till.timedRowSub", {
+                      days: r.days.map(dayName).join(", "),
+                      from: r.from,
+                      until: r.until,
+                      channel: channelName(r.channel),
+                    })}
+                    value={euros(r.priceCents)}
+                  />
+                  <Actions>
+                    <Button
+                      variant="secondary"
+                      onClick={() => void remove(all, r)}
+                      label={t("till.timedRemoveNamed", { label: r.label, dish: r.dishName })}
+                    >
+                      {t("till.timedRemove")}
+                    </Button>
+                  </Actions>
+                </div>
+              ))}
+              <RecordGate record={dishes}>
+                {(known) => {
+                  const options = known!.dishes.filter((d) => d.productCode).map((d) => ({ value: d.id, label: d.name }));
+                  const item = options.some((o) => o.value === dish) ? dish : (options[0]?.value ?? "");
+                  return (
+                    <form onSubmit={(e) => void add(e, all, item)}>
+                      <SelectField label={t("till.timedDish")} value={item} onChange={setDish} options={options} />
+                      <TextField label={t("till.timedLabel")} hint={t("till.timedLabelHint")} value={label} onChange={setLabel} required />
+                      <ToggleChips
+                        label={t("till.timedDays")}
+                        options={[1, 2, 3, 4, 5, 6, 7].map((d) => ({ value: String(d), label: dayName(d) }))}
+                        value={days}
+                        onChange={setDays}
+                      />
+                      <TextField label={t("till.timedFrom")} type="time" value={from} onChange={setFrom} required />
+                      <TextField
+                        label={t("till.timedUntil")}
+                        hint={t("till.timedUntilHint")}
+                        type="time"
+                        value={until}
+                        onChange={setUntil}
+                        required
+                      />
+                      <SelectField
+                        label={t("till.timedChannel")}
+                        value={channel}
+                        onChange={(v) => setChannel(v as TimedRow["channel"])}
+                        options={(["dine_in", "takeaway", "delivery"] as const).map((c) => ({ value: c, label: channelName(c) }))}
+                      />
+                      <TextField
+                        label={t("till.timedPrice")}
+                        hint={t("till.timedPriceHint")}
+                        value={price}
+                        onChange={setPrice}
+                        required
+                        error={problem ?? undefined}
+                      />
+                      <Actions>
+                        <Button type="submit">{t("till.timedAdd")}</Button>
+                      </Actions>
+                    </form>
+                  );
+                }}
+              </RecordGate>
+            </>
+          );
+        }}
       </RecordGate>
     </section>
   );

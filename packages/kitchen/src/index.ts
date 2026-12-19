@@ -144,4 +144,5 @@ export {
   TRAINING_DISPLAYS,
   type TillDisplay,
 } from "./till-display.ts";
+export { listTimedPrices, setTimedPrices, type TimedPriceInput, type TimedPriceRow } from "./timed-prices.ts";
 export { listDepartments, saveDepartments, setTillFields, tillDishes, type Department, type TillDish } from "./till-fields.ts";
