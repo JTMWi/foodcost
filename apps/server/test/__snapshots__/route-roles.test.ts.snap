@@ -336,6 +336,7 @@ POST /import/mealie/test: owner admin manager
 POST /import/preview: owner admin manager
 POST /ingredients: owner admin manager cook kitchen_help chef
 POST /ingredients/:id/allergen-proposal: owner admin manager cook kitchen_help chef
+POST /ingredients/merge: owner admin manager
 POST /invoices/apply: owner admin manager
 POST /invoices/preview: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /invoices/settings/test: owner admin

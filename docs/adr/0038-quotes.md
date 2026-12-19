@@ -14,7 +14,7 @@ This record covers the customer side, phases Q0 and Q1.
   customer's answer are their own switch, so a person can prepare quotes without sending them. Costs show only with `cost read`.
 - **A quote is an offer, never a sale.** It moves no stock, touches no till and no books, and is not a GKS event (ADR 0010, 0011).
   Turning it into work is a later, separate button press (Q8), never automatic.
-- **Tables** (migration 0085): `quote_contacts`, `quotes` (numbered `Q<year>-<n>`), `quote_lines`, `quote_versions`, `quote_answers`.
+- **Tables** (migration 0086): `quote_contacts`, `quotes` (numbered `Q<year>-<n>`), `quote_lines`, `quote_versions`, `quote_answers`.
   Each send writes an immutable version (database triggers refuse update and delete) holding a customer-safe snapshot and its
   SHA-256; the snapshot never has a cost (a test lists its keys). `expired` is worked out on read. Written with plain statements,
   not through the change history: what was sent is kept in the versions.

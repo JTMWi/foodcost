@@ -143,6 +143,8 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
   const [wantedError, setWantedError] = useState<string | null>(null);
   const [label, setLabel] = useState("");
   const [note, setNote] = useState("");
+  const [kind, setKind] = useState("");
+  const [guests, setGuests] = useState("");
   const [lines, setLines] = useState<Chosen[]>([]);
   const [labelError, setLabelError] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: "info" | "error"; text: string } | null>(null);
@@ -206,6 +208,8 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
           label: label.trim(),
           ...(readyAt ? { readyAt } : {}),
           ...(note.trim() ? { note: note.trim() } : {}),
+          ...(kind ? { kind } : {}),
+          ...(Number(guests) >= 1 ? { guests: Math.floor(Number(guests)) } : {}),
           lines: lines.map((l) => ({
             menuItemId: l.menuItemId,
             qty: l.qty,
@@ -224,6 +228,8 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
       setWantedDay("");
       setLabel("");
       setNote("");
+      setKind("");
+      setGuests("");
       setLines([]);
       setReload((n) => n + 1);
     } catch (err) {
@@ -251,6 +257,17 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
                 error={labelError}
                 required
               />
+              <SelectField
+                label={t("bookOrder.kind")}
+                value={kind}
+                onChange={setKind}
+                options={[
+                  { value: "", label: t("bookOrder.kindNone") },
+                  { value: "dine_in", label: t("bookOrder.kindDineIn") },
+                  { value: "takeout", label: t("bookOrder.kindTakeout") },
+                ]}
+              />
+              <TextField label={t("bookOrder.guests")} type="number" value={guests} onChange={setGuests} />
               <TextField label={t("bookOrder.wantedDay")} type="date" value={wantedDay} onChange={setWantedDay} />
               <TextField
                 label={t("bookOrder.wanted")}

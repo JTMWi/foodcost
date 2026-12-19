@@ -58,6 +58,9 @@ export interface Ticket {
   at: number;
   /** When it is wanted, if it was booked ahead; null = for now. */
   readyAt: number | null;
+  /** "dine_in" or "takeout" when the booker said, and how many guests; null = not said. */
+  kind: OrderKind | null;
+  guests: number | null;
   /** When someone let it go before its time; null = not released. */
   releasedAt: number | null;
   /** True while it waits for its time: displays list it as upcoming, and it can't be accepted or done. */
@@ -86,6 +89,23 @@ export function parkedUntil(
 export const PARK_AHEAD_MS = 366 * 24 * 3_600_000;
 /** How far ahead a kitchen display lists parked orders ("Coming up"): the next day. Later ones wait on the phone's list. */
 export const DISPLAY_AHEAD_MS = 24 * 3_600_000;
+
+export const ORDER_KINDS = ["dine_in", "takeout"] as const;
+export type OrderKind = (typeof ORDER_KINDS)[number];
+export const GUESTS_MAX = 99;
+/** The kind of an order, checked: null when none was given. */
+function cleanKind(raw: unknown): OrderKind | null {
+  if (raw == null || raw === "") return null;
+  if (typeof raw !== "string" || !(ORDER_KINDS as readonly string[]).includes(raw)) throw new InputError("Say dine in or takeout.", "kind");
+  return raw as OrderKind;
+}
+/** The number of guests, checked: null when none was given. */
+function cleanGuests(raw: unknown): number | null {
+  if (raw == null || raw === "") return null;
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1 || raw > GUESTS_MAX)
+    throw new InputError(`Say how many guests, from 1 to ${GUESTS_MAX}.`, "guests");
+  return raw;
+}
 
 const LINES_MAX = 60;
 const text = (raw: unknown, max: number): string | null => {
@@ -120,6 +140,8 @@ export async function bookOrder(
     siteId: unknown;
     label: unknown;
     note?: unknown;
+    kind?: unknown;
+    guests?: unknown;
     lines: unknown;
     userId: string | null;
     now?: number;
@@ -180,6 +202,8 @@ export async function bookOrder(
       site_id: site.id,
       label,
       note: text(input.note, 200),
+      kind: cleanKind(input.kind),
+      guests: cleanGuests(input.guests),
       created_by: input.userId,
       created_at: now,
       closed_at: null,
@@ -226,7 +250,7 @@ async function tickets(
 ): Promise<Ticket[]> {
   let q = scope
     .selectFrom("kitchen_orders")
-    .select(["id", "label", "note", "created_at", "ready_at", "released_at"])
+    .select(["id", "label", "note", "kind", "guests", "created_at", "ready_at", "released_at"])
     .where("site_id", "=", siteId);
   q = which === "open" ? q.where("closed_at", "is", null) : q.where("id", "=", which.id);
   if (readyBefore != null) q = q.where((eb) => eb.or([eb("ready_at", "is", null), eb("ready_at", "<=", readyBefore)]));
@@ -276,6 +300,8 @@ async function tickets(
       note: o.note,
       at: Number(o.created_at),
       readyAt,
+      kind: o.kind === "dine_in" || o.kind === "takeout" ? o.kind : null,
+      guests: o.guests,
       releasedAt,
       parked,
       showsAt,

@@ -185,7 +185,7 @@ export const BODY = {
   "PATCH /screens/:id": obj({ name: any, mode: any, config: any }),
   "POST /screens/:id/orders": obj({ on: any, stationId: any }),
   "PUT /screens/:id/spot": obj({ x: any, y: any }),
-  "POST /orders": obj({ siteId: any, label: any, note: any, lines: any, readyAt: any }),
+  "POST /orders": obj({ siteId: any, label: any, note: any, kind: any, guests: any, lines: any, readyAt: any }),
   "PUT /orders/:id/ready-at": obj({ readyAt: any }),
   "POST /menu-versions": obj({ siteId: any }),
   "POST /tills": obj({ code: any, siteId: any, name: any }),
@@ -421,6 +421,7 @@ export const BODY = {
   "PUT /tasks/repeats/:id": repeatRule,
   "POST /vendors": obj({ name: str, contact: str, orderEmail: str, notes: str, leadTimeDays: num, ...conditions }),
   "PATCH /vendors/:id": obj({ name: str, contact: str, orderEmail: str, notes: str, leadTimeDays: num, archived: flag, ...conditions }),
+  "POST /ingredients/merge": obj({ keepId: str, removeId: str, preview: flag }),
   "POST /groups": obj({ name: str, ingredientIds: strings }),
   "PUT /price-alerts/threshold": obj({ percent: num }),
 

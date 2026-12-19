@@ -1598,6 +1598,10 @@ export interface KitchenOrdersTable {
   released_at: number | null;
   /** The login (or screen id) that released it. */
   released_by: string | null;
+  /** "dine_in" or "takeout"; null = not said. */
+  kind: string | null;
+  /** How many people it is for; null = not said. */
+  guests: number | null;
 }
 
 /** One dish of a kitchen order, as it was when booked: a later change of the dish does not change an order under way. */

@@ -5,7 +5,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 ## Next: quotes for customers
 
-- Back office, Quotes (an optional part, off until switched on under Apps; needs food costing): make an offer for a group, event or catering from the menu's dishes and free lines, with the total worked out per VAT rate (private customers with VAT, businesses without), an optional deposit, a version kept each time it is sent, and the customer's answer recorded by hand. Food cost and margin show only with the cost right. A quote moves no stock and books nothing. New switches "quote read/write/send" (owner, admin, manager). Migration 0085 (`quotes`, `quote_lines`, `quote_versions`, `quote_answers`, `quote_contacts`). Not yet: the customer's own page, backup of quotes, invoices (ADR 0038).
+- Back office, Quotes (an optional part, off until switched on under Apps; needs food costing): make an offer for a group, event or catering from the menu's dishes and free lines, with the total worked out per VAT rate (private customers with VAT, businesses without), an optional deposit, a version kept each time it is sent, and the customer's answer recorded by hand. Food cost and margin show only with the cost right. A quote moves no stock and books nothing. New switches "quote read/write/send" (owner, admin, manager). Migration 0086 (`quotes`, `quote_lines`, `quote_versions`, `quote_answers`, `quote_contacts`). Not yet: the customer's own page, backup of quotes, invoices (ADR 0038).
+
+## Next: merge duplicate ingredients
+
+- Phone app, Prices, Look-alikes: next to each look-alike there is "Merge into ...". A look shows what would move (recipe lines, dish parts and add-ons, stock count places with their counts, barcodes, remembered invoice wordings, extra pack sizes, order lines); after a confirmation all of it names the kept ingredient and the other one is archived (its price history stays). It is one save, so it can be undone from the Undo bar or under Changes. Refused when both are counted at the same site, for supplies against food, and for made-recipe stock rows. Needs `price write` and `recipe write`. `POST /api/kitchen/ingredients/merge`; no migration, nothing new in the backup file (it holds the same tables).
 
 ## Next: a shelf order for each stock place
 
