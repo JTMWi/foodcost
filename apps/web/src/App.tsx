@@ -292,7 +292,7 @@ export function App() {
     } else if (section === "prices" && id === "invoice-readers") {
       screen = <InvoiceReaderSettings go={go} />;
     } else if (section === "prices" && id === "similar") {
-      screen = <LookAlikes go={go} />;
+      screen = <LookAlikes go={go} role={role} />;
     } else if (section === "prices" && id === "changes") {
       screen = <PriceChanges currency={currency} go={go} />;
     } else if (section === "prices") {
