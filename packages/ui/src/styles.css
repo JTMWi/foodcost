@@ -1020,7 +1020,7 @@ label.fc-button {
 
 /* ---------- Desk: the whole window on a monitor ----------
    For the people who run the business (an app says so with Screen's `desk`). From 1100 px the page is no longer a
-   phone-wide column: the tabs stand at the left, lists use the width, and forms stay a readable column. Phones and
+   phone-wide column: the tabs stand at the left, lists and detail pages stop at 840 px, and forms stay a readable column. Phones and
    staff see no difference. */
 @media (min-width: 1100px) {
   .fc-screen--desk {
@@ -1061,9 +1061,10 @@ label.fc-button {
     padding-left: 32px;
     padding-right: 32px;
   }
+  /* Lists and detail pages stop at a width a row can be followed across: a name and its price far apart are hard to read. */
   .fc-screen--desk .fc-body {
     width: 100%;
-    max-width: 1280px;
+    max-width: 840px;
     box-sizing: border-box;
     padding-left: 32px;
     padding-right: 32px;
