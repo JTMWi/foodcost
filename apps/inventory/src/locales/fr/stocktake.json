@@ -25,5 +25,13 @@
   "stocktake.loose": "{{unit}} en vrac",
   "stocktake.inAll": "{{total}} {{unit}} au total",
   "stocktake.saveCount": "Enregistrer le comptage",
-  "stocktake.in2": "{{name}} dans {{value}}"
+  "stocktake.in2": "{{name}} dans {{value}}",
+  "stocktake.setShelfOrder": "Régler l'ordre des étagères de {{place}}",
+  "stocktake.shelfOrderExplain": "Mettez les articles de {{place}} dans l'ordre où vous passez devant. Le comptage le suivra désormais.",
+  "stocktake.moveUp": "Monter {{name}}",
+  "stocktake.moveDown": "Descendre {{name}}",
+  "stocktake.saveShelfOrder": "Enregistrer l'ordre",
+  "stocktake.cancelShelfOrder": "Laisser l'ordre comme avant",
+  "stocktake.shelfOrderSaved": "L'ordre des étagères de {{place}} est enregistré.",
+  "stocktake.shelfOrderNeedsSignal": "L'ordre des étagères demande du réseau. Rien n'a été modifié."
 }

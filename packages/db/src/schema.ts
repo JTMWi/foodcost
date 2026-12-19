@@ -1669,6 +1669,8 @@ export interface StockLevelsTable {
   qty: number;
   counted_at: number | null;
   counted_by: string | null;
+  /** Where the item stands in the order this place is walked (0 first); null = not placed. */
+  shelf_pos: number | null;
 }
 
 export interface Database {

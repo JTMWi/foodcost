@@ -72,6 +72,8 @@ export interface StockItem {
   /** Made here from a recipe: the whole servings the total still is, rounded down. */
   servings?: number | null;
   levels: Record<string, number>;
+  /** Where the item stands in the order each place is walked (0 first); only where one was set. */
+  shelf?: Record<string, number>;
   total: number;
   low: boolean;
   countedAt: number | null;

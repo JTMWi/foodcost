@@ -148,6 +148,7 @@ describe("pendingMigrations", () => {
         "0081-vendor-order-email",
         "0082-ingredient-yield",
         "0083-task-repeats",
+        "0084-shelf-order",
       ],
       isNew: false,
       unknown: [],

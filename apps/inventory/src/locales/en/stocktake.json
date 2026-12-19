@@ -27,5 +27,13 @@
   "stocktake.saveCount": "Save count",
   "stocktake.in2": "{{name}} in {{value}}",
   "stocktake.walkOrder": "Count in walk order",
-  "stocktake.setUpOrder": "Count in the order they are set up"
+  "stocktake.setUpOrder": "Count in the order they are set up",
+  "stocktake.setShelfOrder": "Set the shelf order of {{place}}",
+  "stocktake.shelfOrderExplain": "Put the items of {{place}} in the order you walk past them. Counting follows it from now on.",
+  "stocktake.moveUp": "Move {{name}} up",
+  "stocktake.moveDown": "Move {{name}} down",
+  "stocktake.saveShelfOrder": "Save the shelf order",
+  "stocktake.cancelShelfOrder": "Leave the order as it was",
+  "stocktake.shelfOrderSaved": "The shelf order of {{place}} is saved.",
+  "stocktake.shelfOrderNeedsSignal": "The shelf order needs signal. Nothing was changed."
 }

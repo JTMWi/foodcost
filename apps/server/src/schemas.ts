@@ -397,6 +397,7 @@ export const BODY = {
 
   "POST /stock/locations": obj({ name: str, siteId: str }),
   "PATCH /stock/locations/:id": obj({ name: str }),
+  "PUT /stock/locations/:id/shelf-order": obj({ itemIds: list(z.string()) }),
   "POST /stock/items": obj({
     ingredientId: str,
     recipeId: str,
