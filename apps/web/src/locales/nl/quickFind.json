@@ -1,0 +1,10 @@
+{
+  "quickFind.findAndGo": "Zoeken en gaan",
+  "quickFind.typeAName": "Typ een recept, een ingrediënt of een scherm",
+  "quickFind.screen": "Scherm",
+  "quickFind.recipe": "Recept",
+  "quickFind.ingredient": "Ingrediënt",
+  "quickFind.nothingFound": "Niets met die naam.",
+  "quickFind.keysHint": "Pijl omlaag naar de lijst, Enter opent de eerste, Esc sluit.",
+  "quickFind.close": "Sluiten"
+}

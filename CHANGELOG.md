@@ -43,6 +43,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - Stock, Plans to make: a recipe kept ready-made that has an "order up to" amount and is below its minimum (or below par when no minimum is set) is listed under "Below par", with the whole servings that bring it back. One tap makes those plans for today. What open plans will already make counts as on the shelf, so a second tap makes none. Nothing moves stock.
 
+## Next: find and go
+
+- Phone app: Ctrl K (⌘ K on a Mac) opens a box that finds a recipe, an ingredient or a tab by a few letters, with or without accents, and opens it. The lists are asked for when the box first opens.
+
 ## Next: announcements and reports by team
 
 - **Announcements to a team:** whoever writes the roster and has people reporting to them can tell their own team (everyone under them, at any level) instead of everyone. Only that team reads it on My shifts and gets the phone notification, and it says "For a team". Someone who plans for everyone chooses between the two; anyone else may only tell their team and take away their own. Announcements stay one way: nobody answers, and nobody is counted as having read one. Older announcements are still for everyone. New migration 0078.

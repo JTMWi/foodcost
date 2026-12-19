@@ -1,0 +1,10 @@
+{
+  "quickFind.findAndGo": "Chercher et aller",
+  "quickFind.typeAName": "Tapez une recette, un ingrédient ou un écran",
+  "quickFind.screen": "Écran",
+  "quickFind.recipe": "Recette",
+  "quickFind.ingredient": "Ingrédient",
+  "quickFind.nothingFound": "Rien sous ce nom.",
+  "quickFind.keysHint": "Flèche bas vers la liste, Entrée ouvre le premier, Échap ferme.",
+  "quickFind.close": "Fermer"
+}
