@@ -413,11 +413,17 @@ export async function workedLabour(
 export async function weekLabour(
   scope: CompanyScope,
   day: string,
-  opts: { siteId: string; showSmall: boolean },
+  opts: {
+    siteId: string;
+    showSmall: boolean;
+    /** Only these people (a team): no open shifts, no limits and no sales share, which belong to the whole site. */ staffIds?:
+      readonly string[] | null;
+  },
 ): Promise<WeekLabour & { budget: BudgetStatus | null; sales: SalesStatus }> {
   const from = mondayOf(day);
   const to = addDays(from, 6);
-  const shifts = await shiftRows(scope, { from, to, siteId: opts.siteId });
+  const every = await shiftRows(scope, { from, to, siteId: opts.siteId });
+  const shifts = opts.staffIds ? every.filter((r) => r.staff_id !== null && opts.staffIds!.includes(r.staff_id)) : every;
   const ids = [...new Set(shifts.map((s) => s.staff_id).filter((x): x is string => x !== null))];
   const contracts: PricedContract[] = ids.length
     ? (
@@ -436,6 +442,12 @@ export async function weekLabour(
     : [];
   const markups = await getMarkups(scope);
   const week = labourCost(from, shifts, contracts, markups, opts.showSmall);
+  if (opts.staffIds)
+    return {
+      ...week,
+      budget: null,
+      sales: { cents: null, source: null, plannedPercent: null, worked: { cents: null, minutes: 0, approved: 0, percent: null } },
+    };
   // What was typed wins; without it, what the till closed that week.
   const typedSales = await getWeekSales(scope, opts.siteId, from);
   const salesCents = typedSales ?? (await tillSales(scope, opts.siteId, from));

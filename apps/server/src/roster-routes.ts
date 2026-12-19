@@ -36,6 +36,7 @@ import {
   dayOf,
   mayPlan,
   withTeam,
+  myTeamIds,
   type ShiftInput,
 } from "@foodcost/roster";
 import { ConflictError, InputError } from "@foodcost/db";
@@ -92,7 +93,9 @@ export function rosterRoutes(app: Hono<Env>, k: Kit) {
     const siteId = c.req.query("siteId");
     if (!siteId) throw new InputError("Choose a site.", "siteId");
     const showSmall = allowed(c, "hr", "read");
-    return c.json(await run(c, (s) => weekLabour(s, day, { siteId, showSmall })));
+    const userId = c.get("member").userId;
+    const team = c.req.query("team") === "1";
+    return c.json(await run(c, async (s) => weekLabour(s, day, { siteId, showSmall, staffIds: team ? await myTeamIds(s, userId) : null })));
   });
   /** The mark-ups per kind of contract, in percent. Reading needs `labour read`; typing them also `settings write`. */
   app.get("/roster/labour/markups", async (c) => {

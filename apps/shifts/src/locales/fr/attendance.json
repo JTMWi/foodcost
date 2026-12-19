@@ -12,5 +12,7 @@
   "attendance.late": "Tôt et tard comptent à partir de (minutes)",
   "attendance.saveLate": "Enregistrer",
   "attendance.lateSaved": "Enregistré.",
-  "attendance.back": "Retour"
+  "attendance.back": "Retour",
+  "attendance.onlyTeam": "Seulement mon équipe",
+  "attendance.everyone": "Afficher tout le monde"
 }

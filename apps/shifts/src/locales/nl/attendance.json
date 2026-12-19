@@ -12,5 +12,7 @@
   "attendance.late": "Vroeg en laat tellen vanaf (minuten)",
   "attendance.saveLate": "Bewaren",
   "attendance.lateSaved": "Bewaard.",
-  "attendance.back": "Terug"
+  "attendance.back": "Terug",
+  "attendance.onlyTeam": "Alleen mijn team",
+  "attendance.everyone": "Toon iedereen"
 }

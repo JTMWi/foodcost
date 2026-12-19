@@ -40,7 +40,7 @@ describe("announcements", () => {
     expect(posts()).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Yes, tell everyone now" }));
     expect(await screen.findByText("Everyone can read it on My shifts. 2 phones were notified.")).toBeTruthy();
-    expect(posts().map((c) => c.body)).toEqual([{ text: "Staff meal at 16:00.", until: "" }]);
+    expect(posts().map((c) => c.body)).toEqual([{ text: "Staff meal at 16:00.", until: "", audience: "everyone" }]);
     expect((screen.getByLabelText("What you want to tell everyone") as HTMLTextAreaElement).value).toBe("");
 
     fireEvent.click(screen.getByRole("button", { name: "Take away" }));

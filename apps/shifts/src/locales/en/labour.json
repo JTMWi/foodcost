@@ -43,5 +43,7 @@
   "labour.salesSave": "Save sales",
   "labour.salesSaved": "Sales saved.",
   "labour.export": "Download 12 weeks (CSV)",
-  "labour.exportSemicolon": "Download 12 weeks (CSV for Excel with a decimal comma)"
+  "labour.exportSemicolon": "Download 12 weeks (CSV for Excel with a decimal comma)",
+  "labour.team": "Your team this week: {{hours}}, about {{amount}} in wages.",
+  "labour.teamHoursOnly": "Your team this week: {{hours}}."
 }

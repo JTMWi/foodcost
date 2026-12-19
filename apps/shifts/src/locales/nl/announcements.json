@@ -23,5 +23,14 @@
   "announcements.notYours": "Alleen wie voor iedereen plant, kan een mededeling schrijven. Je kunt lezen wat getoond wordt.",
   "announcements.back": "Terug naar het rooster",
   "announcements.heading": "Van je manager",
-  "announcements.failed": "Dat lukte niet. Controleer de verbinding en probeer opnieuw."
+  "announcements.failed": "Dat lukte niet. Controleer de verbinding en probeer opnieuw.",
+  "announcements.introTeam": "Vertel de mensen die aan jou rapporteren iets, zoals een wijziging in de prepslijst. Het staat bovenaan hun Mijn shifts, en wie meldingen aan heeft krijgt er een op de telefoon. Hier kan niemand antwoorden.",
+  "announcements.audience": "Wie wil je het vertellen",
+  "announcements.everyone": "Iedereen van het personeel",
+  "announcements.myTeam": "Mijn team",
+  "announcements.postTeam": "Vertel het mijn team",
+  "announcements.postSureTeam": "Ja, vertel het nu aan mijn team",
+  "announcements.postedTeam_one": "Je team kan het lezen bij Mijn shifts. {{count}} telefoon kreeg een melding.",
+  "announcements.postedTeam_other": "Je team kan het lezen bij Mijn shifts. {{count}} telefoons kregen een melding.",
+  "announcements.forTeam": "Voor een team"
 }

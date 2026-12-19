@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Actions, Body, Button, Line, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
-import { api, changesPeople, problemOf } from "../api.ts";
+import { api, changesPeople, problemOf, type TeamView } from "../api.ts";
 import { addDays, isDay, mondayOf, today } from "../days.ts";
 import type { Attendance as Figures } from "../clocking.ts";
 import en from "../locales/en/attendance.json";
@@ -13,18 +13,29 @@ export function AttendanceScreen({ from, role, go }: { from: string; role: strin
   const [range, setRange] = useState({ from: start, to: addDays(start, 27) > today() ? today() : addDays(start, 27) });
   const [data, setData] = useState<{ lateMinutes: number; people: Figures[] } | null>(null);
   const [late, setLate] = useState("");
+  /** Whether the reader has people under them, and whether the list is cut to those. */
+  const [hasTeam, setHasTeam] = useState(false);
+  const [onlyTeam, setOnlyTeam] = useState(false);
+  useEffect(() => {
+    api<TeamView>("/kitchen/my/team").then(
+      (v) => setHasTeam(v.team.length > 0),
+      () => setHasTeam(false),
+    );
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const load = useCallback(async () => {
     try {
       setError(null);
-      const r = await api<{ lateMinutes: number; people: Figures[] }>(`/kitchen/attendance?from=${range.from}&to=${range.to}`);
+      const r = await api<{ lateMinutes: number; people: Figures[] }>(
+        `/kitchen/attendance?from=${range.from}&to=${range.to}${onlyTeam ? "&team=1" : ""}`,
+      );
       setData(r);
       setLate((kept) => kept || String(r.lateMinutes));
     } catch (e) {
       setError(problemOf(e).message);
     }
-  }, [range]);
+  }, [range, onlyTeam]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -56,6 +67,13 @@ export function AttendanceScreen({ from, role, go }: { from: string; role: strin
           onChange={(v) => isDay(v) && setRange({ ...range, from: v })}
         />
         <TextField label={t("attendance.to")} type="date" value={range.to} onChange={(v) => isDay(v) && setRange({ ...range, to: v })} />
+        {hasTeam ? (
+          <div className="fc-row">
+            <Button variant="secondary" aria-pressed={onlyTeam} onClick={() => setOnlyTeam(!onlyTeam)}>
+              {onlyTeam ? t("attendance.everyone") : t("attendance.onlyTeam")}
+            </Button>
+          </div>
+        ) : null}
         {data ? <p className="fc-muted">{t("attendance.hint", { minutes: data.lateMinutes })}</p> : <p>{t("attendance.loading")}</p>}
         {data?.people.length === 0 ? <p className="fc-muted">{t("attendance.nobody")}</p> : null}
         {data?.people.map((p) => (

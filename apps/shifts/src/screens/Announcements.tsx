@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, Notice, ScreenHeader, TextAreaField, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextAreaField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import { dateName } from "../days.ts";
 import { TwoTap } from "../form.tsx";
@@ -12,6 +12,8 @@ export interface Announcement {
   until: string | null;
   byName: string;
   at: number;
+  /** For the writer's team only. */
+  team?: boolean;
 }
 const dayOf = (at: number) => dateName(new Date(at).toISOString().slice(0, 10));
 const said = (e: unknown) => (e instanceof ApiError ? e.message : t("announcements.failed"));
@@ -35,7 +37,10 @@ export function AnnouncementList() {
       {list.map((a) => (
         <article key={a.id} className="sh-announce__one">
           <p>{a.text}</p>
-          <p className="fc-line__sub">{t("announcements.by", { name: a.byName, day: dayOf(a.at) })}</p>
+          <p className="fc-line__sub">
+            {t("announcements.by", { name: a.byName, day: dayOf(a.at) })}
+            {a.team ? ` · ${t("announcements.forTeam")}` : ""}
+          </p>
         </article>
       ))}
     </section>
@@ -44,15 +49,16 @@ export function AnnouncementList() {
 
 /** The planners' screen: write one, see what is shown, take one away. */
 export function Announcements({ go }: { go: (path: string) => void }) {
-  const [data, setData] = useState<{ announcements: Announcement[]; canWrite: boolean } | null>(null);
+  const [data, setData] = useState<{ announcements: Announcement[]; canWrite: boolean; canTeam?: boolean } | null>(null);
   const [text, setText] = useState("");
   const [until, setUntil] = useState("");
+  const [audience, setAudience] = useState<"everyone" | "team">("everyone");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
   const load = useCallback(
     () =>
-      api<{ announcements: Announcement[]; canWrite: boolean }>("/kitchen/announcements").then(setData, (e: unknown) =>
+      api<{ announcements: Announcement[]; canWrite: boolean; canTeam?: boolean }>("/kitchen/announcements").then(setData, (e: unknown) =>
         setError({ message: said(e) }),
       ),
     [],
@@ -66,10 +72,13 @@ export function Announcements({ go }: { go: (path: string) => void }) {
     setNote(null);
     setError(null);
     try {
-      const out = await api<{ told: number }>("/kitchen/announcements", { method: "POST", body: { text, until } });
+      const out = await api<{ told: number }>("/kitchen/announcements", {
+        method: "POST",
+        body: { text, until, audience: toTeam ? "team" : "everyone" },
+      });
       setText("");
       setUntil("");
-      setNote(t("announcements.posted", { count: out.told }));
+      setNote(t(toTeam ? "announcements.postedTeam" : "announcements.posted", { count: out.told }));
       await load();
     } catch (e) {
       setError({ message: said(e), field: e instanceof ApiError ? (e.field ?? undefined) : undefined });
@@ -88,6 +97,8 @@ export function Announcements({ go }: { go: (path: string) => void }) {
     }
     await load();
   }
+  // Someone who may only tell their team has no choice; someone who may do both picks.
+  const toTeam = data ? (data.canWrite ? audience === "team" && !!data.canTeam : !!data.canTeam) : false;
   const fieldError = (field: string) => (error?.field === field ? error.message : undefined);
 
   return (
@@ -106,9 +117,21 @@ export function Announcements({ go }: { go: (path: string) => void }) {
           )
         ) : (
           <>
-            {data.canWrite ? (
+            {data.canWrite || data.canTeam ? (
               <>
-                <p className="fc-muted">{t("announcements.intro")}</p>
+                <p className="fc-muted">{t(data.canWrite ? "announcements.intro" : "announcements.introTeam")}</p>
+                {data.canWrite && data.canTeam ? (
+                  <SelectField<"everyone" | "team">
+                    label={t("announcements.audience")}
+                    value={audience}
+                    onChange={setAudience}
+                    options={[
+                      { value: "everyone", label: t("announcements.everyone") },
+                      { value: "team", label: t("announcements.myTeam") },
+                    ]}
+                    error={fieldError("audience")}
+                  />
+                ) : null}
                 <TextAreaField
                   label={t("announcements.text")}
                   hint={t("announcements.textHint")}
@@ -127,8 +150,13 @@ export function Announcements({ go }: { go: (path: string) => void }) {
                 {busy ? (
                   <Button disabled>{t("announcements.posting")}</Button>
                 ) : (
-                  <TwoTap key={`${text}|${until}`} main again={t("announcements.postSure")} onConfirm={() => void post()}>
-                    {t("announcements.post")}
+                  <TwoTap
+                    key={`${text}|${until}|${toTeam}`}
+                    main
+                    again={t(toTeam ? "announcements.postSureTeam" : "announcements.postSure")}
+                    onConfirm={() => void post()}
+                  >
+                    {t(toTeam ? "announcements.postTeam" : "announcements.post")}
                   </TwoTap>
                 )}
               </>
@@ -144,8 +172,9 @@ export function Announcements({ go }: { go: (path: string) => void }) {
                   {t("announcements.by", { name: a.byName, day: dayOf(a.at) })}
                   {" · "}
                   {a.until ? t("announcements.untilDay", { day: dateName(a.until) }) : t("announcements.untilRemoved")}
+                  {a.team ? ` · ${t("announcements.forTeam")}` : ""}
                 </p>
-                {data.canWrite ? (
+                {data.canWrite || (a.team && data.canTeam) ? (
                   <TwoTap again={t("announcements.removeSure")} onConfirm={() => void remove(a.id)}>
                     {t("announcements.remove")}
                   </TwoTap>

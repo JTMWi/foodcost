@@ -12,5 +12,7 @@
   "attendance.late": "Early and late count from (minutes)",
   "attendance.saveLate": "Save",
   "attendance.lateSaved": "Saved.",
-  "attendance.back": "Back"
+  "attendance.back": "Back",
+  "attendance.onlyTeam": "Only my team",
+  "attendance.everyone": "Show everyone"
 }
