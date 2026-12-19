@@ -11,6 +11,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - **Email the order:** a supplier can have an email address for orders (the rep or the order desk, on the supplier's page). A draft order for that supplier then has a button "Email to <address>" on the stock app's order screen, where the server has a mail host. The order goes to that saved address only, never to one typed with the order, with the lines, the supplier's article numbers, your note and no prices; it is marked as sent by email and cannot be sent twice. Sharing, printing and downloading work as before. New migration 0081.
 
+## Next: a stock list built for a desk
+
+- **Everything in stock, at a glance:** the stock app's list opens with a line saying how many items there are, what they are worth (for whoever sees prices) and how many are to order, with two choices to show all or only what is to order. Each item also says how much to keep and what to order up to. At a desk, "/" goes to the search box, J and K move down and up the list and Enter opens an item; nothing changes while you are typing.
+
 ## Next: announcements and reports by team
 
 - **Announcements to a team:** whoever writes the roster and has people reporting to them can tell their own team (everyone under them, at any level) instead of everyone. Only that team reads it on My shifts and gets the phone notification, and it says "For a team". Someone who plans for everyone chooses between the two; anyone else may only tell their team and take away their own. Announcements stay one way: nobody answers, and nobody is counted as having read one. Older announcements are still for everyone. New migration 0078.

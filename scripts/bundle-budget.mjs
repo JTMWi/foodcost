@@ -24,7 +24,8 @@ const BUDGETS = [
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   // 112 kB on 2026-12-17: it stood at 111.0 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
   // 113 kB on 2026-12-18: the walk order of a stocktake (about 0.4 kB) tipped it over 112.
-  { app: "apps/inventory", kB: 113 },
+  // 114 kB on 2026-12-19: the desk keys, summary line and filter chips of the stock list (about 0.6 kB) tipped it over 113.
+  { app: "apps/inventory", kB: 114 },
   // 94 kB on 2026-12-11 with people, positions and sites; the roster will be fetched on first use when it comes.
   // 102 kB on 2026-12-13: the greeting and the clock, hours and counters on Home (the numbers themselves are fetched after the first screen).
   // 103 kB on 2026-12-14: it was at 101.96 and the switch that hides the Dimona list (about 40 bytes on Home and the roster) tipped it over.

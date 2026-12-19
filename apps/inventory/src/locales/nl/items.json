@@ -29,5 +29,16 @@
   "items.wholeServingsLeft_one": "{{count}} hele portie over",
   "items.wholeServingsLeft_other": "{{count}} hele porties over",
   "items.wholeServings": "Hele porties over",
-  "items.wholeServingsHint": "Naar beneden afgerond: een deel van een portie wordt niet geteld."
+  "items.wholeServingsHint": "Naar beneden afgerond: een deel van een portie wordt niet geteld.",
+  "items.summaryItems_one": "{{count}} artikel",
+  "items.summaryItems_other": "{{count}} artikelen",
+  "items.summaryValue": "{{value}} in stock",
+  "items.summaryLow_one": "{{count}} te bestellen",
+  "items.summaryLow_other": "{{count}} te bestellen",
+  "items.showWhich": "Welke artikelen tonen",
+  "items.chipAll": "Alle {{count}}",
+  "items.chipLow": "Te bestellen {{count}}",
+  "items.keysHint": "Toetsen: / zoekt, J en K verplaatsen, Enter opent.",
+  "items.keep": "houd {{amount}}",
+  "items.par": "bestel tot {{amount}}"
 }
