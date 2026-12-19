@@ -20,6 +20,7 @@ const t = textsOf("web", en);
  * The four tabs, sign-in and the recipe and price forms stay in the first file.
  */
 const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
+const QuickFind = later(() => import("./screens/QuickFind.tsx").then((m) => m.QuickFind));
 const StockUse = later(() => import("./screens/StockUse.tsx").then((m) => m.StockUse));
 const Reset = later(() => import("./screens/Reset.tsx").then((m) => m.Reset));
 const NewCompany = later(() => import("./screens/NewCompany.tsx").then((m) => m.NewCompany));
@@ -165,6 +166,18 @@ export function App() {
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  /** Find and go (Ctrl K or ⌘ K), drawn only once opened and only where the kitchen screens exist. */
+  const [finding, setFinding] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setFinding(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
   const go = useCallback((p: string) => {
     if (p === "shifts") window.location.assign(SHIFTS);
@@ -380,6 +393,11 @@ export function App() {
           <Suspense fallback={<Loading />}>{screen}</Suspense>
         </div>
         <PasswordPrompt />
+        {apps.kitchen && finding ? (
+          <Suspense fallback={null}>
+            <QuickFind tabs={NAV(apps, role).map((n) => ({ label: n.label, href: n.href }))} onClose={() => setFinding(false)} />
+          </Suspense>
+        ) : null}
         <UndoBar />
         <BottomNav
           items={NAV(apps, role)}
