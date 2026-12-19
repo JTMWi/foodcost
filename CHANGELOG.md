@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: where an ingredient is used
+
+- **Used in:** the ingredient's page now lists every route from it to what you sell, one whole route per line, for example `Cilantro → Chipotle dip → Snacks - nachos`. Each name opens that recipe or dish. A recipe no dish uses yet is a row of its own. Five rows show at first, the rest sit behind "N more". Cooks see the recipes; dishes show for whoever may read the menu. No prices anywhere in it.
+
 ## Next: buttons in a row sit level
 
 - **Cancel no longer sits lower than the button beside it** (Import an invoice, recipe and ingredient forms, Admin, Stock). This was fixed on 18 December (PR 272 and 273); a test now reads every style sheet and fails if a button gets a margin because of the one before it, and a browser test checks the real pages at desk width.
