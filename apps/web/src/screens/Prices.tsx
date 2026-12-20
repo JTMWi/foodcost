@@ -21,6 +21,8 @@ import {
 } from "@foodcost/ui";
 import { api, ApiError, confirmsAllergens, editsPrices, errorText, readsReports, seesCosts, seesPrices } from "../api.ts";
 import { NutritionLookup } from "./Nutrition.tsx";
+import { GapIcons } from "./Labels.tsx";
+import { BarcodeInput } from "./Scanner.tsx";
 import type { Suggestion } from "./AllergenSuggestions.tsx";
 import { IngredientBarcodes } from "./Barcodes.tsx";
 import { OtherPacks } from "./OtherPacks.tsx";
@@ -88,18 +90,30 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
   const [items, setItems] = useState<Ingredient[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<"all" | "missing">("all");
+  const [filter, setFilter] = useState<"all" | "missing" | "nutrition" | "allergens">("all");
   useEffect(() => {
     api<Ingredient[]>("/kitchen/ingredients").then(setItems, (e: Error) => setError(e.message));
   }, []);
   // Someone who gets no prices sees the names only: nothing is "missing" for them, and nothing is marked.
   const prices = seesPrices(role);
   const missing = prices ? (items?.filter((i) => i.pack?.priceCents == null).length ?? 0) : 0;
+  // What is still missing about an ingredient: food only (supplies go in no recipe), allergens only while the business has the display on.
+  const gapsOf = (i: Ingredient) => ({
+    nutrition: i.kind === "food" && !NUTRIENTS.some((k) => typeof i.nutrition?.[k] === "number"),
+    allergens: i.kind === "food" && i.allergenCheck !== undefined && i.allergens == null,
+  });
+  const noNutrition = items?.filter((i) => gapsOf(i).nutrition).length ?? 0;
+  const noAllergens = items?.filter((i) => gapsOf(i).allergens).length ?? 0;
+  const allergenDisplay = !!items?.some((i) => i.allergenCheck !== undefined);
   const shown = useMemo(
     () =>
       (items ?? [])
         .filter((i) => i.name.toLowerCase().includes(q.trim().toLowerCase()))
-        .filter((i) => filter === "all" || i.pack?.priceCents == null),
+        .filter((i) => {
+          if (filter === "all") return true;
+          if (filter === "missing") return i.pack?.priceCents == null;
+          return gapsOf(i)[filter];
+        }),
     [items, q, filter],
   );
   return (
@@ -131,7 +145,7 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
             </Button>
             {seesCosts(role) ? (
               <Button variant="secondary" onClick={() => go("prices/changes")}>
-                {t("prices.priceChanges")}
+                {t("prices.viewPriceChanges")}
               </Button>
             ) : null}
             {seesCosts(role) && seesPrices(role) && readsReports(role) ? (
@@ -150,25 +164,28 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
         ) : null}
         {seesCosts(role) ? <PriceAlertNotice go={go} /> : null}
         <TextField label={t("prices.findAnIngredient")} type="search" value={q} onChange={setQ} />
-        {prices ? (
-          <FilterChips
-            label={t("prices.show")}
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: "all", label: t("prices.all") },
-              { value: "missing", label: t("prices.noPrice", { missing }) },
-            ]}
-          />
-        ) : null}
+        <FilterChips
+          label={t("prices.show")}
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: t("prices.all") },
+            ...(prices ? [{ value: "missing" as const, label: t("prices.noPrice", { missing }) }] : []),
+            { value: "nutrition" as const, label: t("prices.noNutrition", { count: noNutrition }) },
+            ...(allergenDisplay ? [{ value: "allergens" as const, label: t("prices.allergensNotChecked", { count: noAllergens }) }] : []),
+          ]}
+        />
         <div className="fc-list--tight">
           {shown.map((i) => (
             <LinkLine
               key={i.id}
               href={`#prices/${i.id}`}
               onOpen={() => go(`prices/${i.id}`)}
-              {...(prices ? { status: i.pack?.priceCents == null ? ("attention" as const) : ("good" as const) } : {})}
-              label={<strong>{i.name}</strong>}
+              label={
+                <>
+                  <strong>{i.name}</strong> <GapIcons gaps={gapsOf(i)} />
+                </>
+              }
               sub={
                 [
                   i.kind === "supply" ? "supply" : null,
@@ -275,6 +292,34 @@ function IngredientFormBody({
   const [filled, setFilled] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  // A barcode typed or scanned on a new ingredient: saved with it, in one go (the ingredient is made through the barcode route).
+  const [newCode, setNewCode] = useState<string | null>(null);
+  const [looking, setLooking] = useState(false);
+
+  async function takeCode(code: string) {
+    setLooking(true);
+    setErrors((e) => ({ ...e, code: "" }));
+    try {
+      const found = await api<{ known: boolean; barcode?: { ingredient?: string }; product?: { name: string; category: string } | null }>(
+        `/kitchen/barcodes/lookup?code=${encodeURIComponent(code)}`,
+      );
+      if (found.known) {
+        setErrors((e) => ({ ...e, code: t("prices.barcodeAlreadyUsed", { ingredient: found.barcode?.ingredient ?? "" }) }));
+        return;
+      }
+      setNewCode(code);
+      // What a barcode service knows only fills what is still empty.
+      if (found.product) {
+        if (!name.trim() && found.product.name) setName(found.product.name);
+        if (!category.trim() && found.product.category) setCategory(found.product.category);
+      }
+    } catch {
+      // No lookup (a service is down, or the code is not one): the code is still kept and saved with the ingredient.
+      setNewCode(code);
+    } finally {
+      setLooking(false);
+    }
+  }
 
   useEffect(() => {
     api<{ id: string; name: string }[]>("/kitchen/vendors").then(setVendors, () => {});
@@ -320,6 +365,7 @@ function IngredientFormBody({
     };
     try {
       if (id) await api(`/kitchen/ingredients/${id}`, { method: "PATCH", body });
+      else if (newCode) await api("/kitchen/barcodes", { method: "POST", body: { code: newCode, create: body } });
       else await api("/kitchen/ingredients", { method: "POST", body });
       go("prices");
     } catch (err) {
@@ -329,7 +375,7 @@ function IngredientFormBody({
           ? "price"
           : field === "pack.qty"
             ? "qty"
-            : field === "name" || field === "kind" || field?.startsWith("nutrition.") || field?.startsWith("allergens")
+            : field === "name" || field === "kind" || field === "code" || field?.startsWith("nutrition.") || field?.startsWith("allergens")
               ? field
               : "form";
       setErrors({ [key]: err instanceof Error ? err.message : t("prices.somethingWentWrong") });
@@ -350,6 +396,19 @@ function IngredientFormBody({
             </Notice>
           ) : null}
           {id ? null : <p>{t("prices.onlyTheNameIsNeededPrice")}</p>}
+          {id || !editsPrices(role) ? null : newCode ? (
+            <>
+              <p>{t("prices.barcodeWillBeSaved", { code: newCode })}</p>
+              <Button variant="secondary" onClick={() => setNewCode(null)}>
+                {t("prices.removeTheBarcode")}
+              </Button>
+            </>
+          ) : (
+            <>
+              <BarcodeInput label={t("prices.barcodeOptional")} onCode={(c) => void takeCode(c)} busy={looking} />
+              {errors.code ? <Notice tone="error">{errors.code}</Notice> : null}
+            </>
+          )}
           <TextField label={t("prices.name")} value={name} onChange={setName} error={errors.name} required />
           <TextField
             label={t("prices.priceOfOnePack")}
