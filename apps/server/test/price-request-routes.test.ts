@@ -183,6 +183,68 @@ describe("the price request routes", () => {
     ).toBe(403);
   });
 
+  it("puts the quoted prices on the price list only after a preview, once, and can be undone", async () => {
+    const v = (await json(await i.call("/vendors", i.owner, "POST", { name: "Price Mill" }))).id as string;
+    const flour = (
+      await json(await i.call("/ingredients", i.owner, "POST", { name: "Durum flour", pack: { priceCents: 5000, qty: 25, unit: "kg" } }))
+    ).id as string;
+    const id = (
+      await json(
+        await i.call("/price-requests", i.owner, "POST", {
+          siteId,
+          title: "Use",
+          lines: [{ ingredientId: flour, qty: 50, unit: "kg" }],
+          vendorIds: [v],
+        }),
+      )
+    ).id as string;
+    const lineId = (await json(await i.call(`/price-requests/${id}`, i.owner))).lines[0].id as string;
+    const use = (body: unknown, who = i.owner) => i.call(`/price-requests/${id}/use-prices`, who, "POST", body);
+    // Not before it is out, and not before there is a priced answer.
+    expect((await use({ dryRun: true })).status).toBe(400);
+    await i.call(`/price-requests/${id}/send`, i.owner, "POST", { vendorIds: [v], how: "print" });
+    expect((await use({ dryRun: true })).status).toBe(400);
+    await i.call(`/price-requests/${id}/answers/${v}`, i.owner, "PUT", {
+      lines: [{ lineId, packQty: 25, packUnit: "kg", packPriceCents: 4000 }],
+    });
+    const price = async () =>
+      (await json<{ id: string; pack: { priceCents: number } }[]>(await i.call("/ingredients", i.owner))).find((x) => x.id === flour)!.pack
+        .priceCents;
+    const preview = await json(await use({ dryRun: true }));
+    expect(preview).toMatchObject({ dryRun: true, summary: { ingredients: 1 } });
+    expect(await price()).toBe(5000);
+    expect((await use({}, i.chef)).status).toBe(403);
+    const done = await use({});
+    expect(done.status, await done.clone().text()).toBe(200);
+    expect(await price()).toBe(4000);
+    // A second press is refused unless it is asked for again.
+    expect((await use({})).status).toBe(409);
+    expect((await use({ again: true })).status).toBe(200);
+  });
+
+  it("refuses draft orders made twice unless asked again", async () => {
+    const v = (await json(await i.call("/vendors", i.owner, "POST", { name: "Twice Mill" }))).id as string;
+    const f = (await json(await i.call("/ingredients", i.owner, "POST", { name: "Barley flour" }))).id as string;
+    const id = (
+      await json(
+        await i.call("/price-requests", i.owner, "POST", {
+          siteId,
+          title: "Twice",
+          lines: [{ ingredientId: f, qty: 50, unit: "kg" }],
+          vendorIds: [v],
+        }),
+      )
+    ).id as string;
+    const lineId = (await json(await i.call(`/price-requests/${id}`, i.owner))).lines[0].id as string;
+    await i.call(`/price-requests/${id}/send`, i.owner, "POST", { vendorIds: [v], how: "print" });
+    await i.call(`/price-requests/${id}/answers/${v}`, i.owner, "PUT", {
+      lines: [{ lineId, packQty: 25, packUnit: "kg", packPriceCents: 4000 }],
+    });
+    expect((await i.call(`/price-requests/${id}/orders`, i.owner, "POST", {})).status).toBe(201);
+    expect((await i.call(`/price-requests/${id}/orders`, i.owner, "POST", {})).status).toBe(409);
+    expect((await i.call(`/price-requests/${id}/orders`, i.owner, "POST", { again: true })).status).toBe(201);
+  });
+
   it("is for managers and owners only", async () => {
     expect((await i.call("/price-requests", i.manager)).status).toBe(200);
     for (const who of [i.cook, i.chef, i.help, i.viewer]) {
