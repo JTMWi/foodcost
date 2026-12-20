@@ -23,6 +23,7 @@ import type { Company } from "../App.tsx";
 import { packsAndLoose, plural, qty } from "../format.ts";
 import { cached, keep } from "../offline.ts";
 import { scanAmount } from "../pack-scan.ts";
+import { readScaleLabel, type ScaleLabelFormat } from "@foodcost/till-contract";
 import { cachedStock, keepStock, useSite } from "../site.ts";
 import { SitePicker } from "../SitePicker.tsx";
 import en from "../locales/en/movement.json";
@@ -56,6 +57,7 @@ export function Movement({
   const site = useSite(company);
   const [stock, setStock] = useState<StockView | null>(() => cachedStock(company.id, site.siteId));
   const [barcodes, setBarcodes] = useState<Barcode[]>(() => cached(company.id, "barcodes") ?? []);
+  const [labels, setLabels] = useState<ScaleLabelFormat | null>(() => cached(company.id, "scaleLabels") ?? null);
   const [reasons, setReasons] = useState<string[]>(() => cached(company.id, "wasteReasons") ?? []);
   const [item, setItem] = useState(itemId ?? "");
   const [from, setFrom] = useState("");
@@ -88,6 +90,14 @@ export function Movement({
         },
         () => {},
       );
+    api<{ enabled: boolean; valueDigits: 4 | 5 }>("/kitchen/barcodes/scale-labels").then(
+      (l) => {
+        const format = l.enabled ? { valueDigits: l.valueDigits } : null;
+        setLabels(format);
+        keep(company.id, "scaleLabels", format);
+      },
+      () => {},
+    );
     api<Barcode[]>("/kitchen/barcodes").then(
       (b) => {
         const slim = b.map(({ code, ingredientId, ingredient, packQty, packUnit }) => ({
@@ -129,12 +139,14 @@ export function Movement({
   const amount = Math.round(((hasPacks ? packs * it!.packSize! : 0) + loose) * 10_000) / 10_000;
 
   function scanned(code: string) {
-    const hit = barcodes.find((b) => core(b.code) === core(code));
+    // A label from the business's label scale: its product part names the ingredient, the rest is the weight in grams.
+    const label = labels && !barcodes.some((b) => core(b.code) === core(code)) ? readScaleLabel(code, labels) : null;
+    const hit = barcodes.find((b) => core(b.code) === core(label ? label.key : code));
     const found = hit ? stock!.items.find((i) => i.ingredientId === hit.ingredientId) : undefined;
     if (!found)
       return setError(hit ? t("movement.isnTCountedAtThisSite", { ingredient: hit.ingredient }) : t("movement.noItemHasBarcode", { code }));
     // A code that knows its pack adds one such pack each time it is scanned; the same item scanned again adds another.
-    const one = scanAmount(hit?.packQty, hit?.packUnit, found.unit);
+    const one = label ? scanAmount(label.grams, "g", found.unit) : scanAmount(hit?.packQty, hit?.packUnit, found.unit);
     if (one != null) {
       if (item === found.id) addScanned(found, one);
       else {

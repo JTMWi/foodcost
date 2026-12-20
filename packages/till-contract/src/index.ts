@@ -28,6 +28,7 @@ export {
 } from "./menu-version.ts";
 export { tillSettingsSchema, type TillLayout, type TillSettings } from "./settings.ts";
 export { tillStaffSchema, type TillStaff, type TillStaffMember } from "./staff.ts";
+export { readScaleLabel, SCALE_VALUE_DIGITS, type ScaleLabel, type ScaleLabelFormat } from "./scale-label.ts";
 export { localMoment, timedPriceAt } from "./timed-price.ts";
 export { giftCardBalanceSchema, sampleGiftCardBalance, type GiftCardBalance } from "./gift-card.ts";
 export { kitchenStateSchema, LINE_STATES, type KitchenOrderState, type KitchenState, type LineState } from "./kitchen-state.ts";

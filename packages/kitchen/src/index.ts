@@ -126,6 +126,7 @@ export {
   updateBarcode,
   type BarcodeView,
 } from "./barcodes.ts";
+export { getScaleLabels, labelOf, setScaleLabels, SCALE_LABELS_OFF, type ScaleLabelSetting } from "./scale-labels.ts";
 export { priceChangeImpact, withPacks, type Delta, type Impact, type PriceChangeIn } from "./impact.ts";
 export {
   getAllergenDisplay,

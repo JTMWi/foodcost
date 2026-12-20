@@ -15,8 +15,11 @@ import {
   createIngredient,
   deleteBarcode,
   findBarcode,
+  getScaleLabels,
   InputError,
+  labelOf,
   listBarcodes,
+  setScaleLabels,
   updateBarcode,
   type IngredientInput,
 } from "@foodcost/kitchen";
@@ -91,13 +94,30 @@ export function barcodeRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h: 
   app.get("/barcodes/lookup", async (c) => {
     if (!scans(c)) return h.refuse(c);
     const code = cleanCode(c.req.query("code"));
-    const { known, services } = await run(c, async (s) => ({
-      known: await findBarcode(s, code),
-      services: await barcodeServices(s, sealer),
-    }));
-    if (known) return c.json({ code, known: true, barcode: known });
+    const { known, services, label } = await run(c, async (s) => {
+      const exact = await findBarcode(s, code);
+      // A label from the business's own scale: the product part names the ingredient, the rest is the weight.
+      const parsed = exact ? null : labelOf(await getScaleLabels(s), code);
+      return {
+        known: exact ?? (parsed ? await findBarcode(s, parsed.key) : null),
+        label: exact ? null : parsed,
+        services: await barcodeServices(s, sealer),
+      };
+    });
+    if (known) return c.json({ code, known: true, barcode: known, ...(label ? { grams: label.grams } : {}) });
     const r = await lookupBarcode(services, code, { companyId: c.get("member").companyId });
     return c.json({ known: false, ...r });
+  });
+
+  /** How the business's label scale writes its codes (ADR 0041); anyone who scans may read it, `settings write` changes it. */
+  app.get("/barcodes/scale-labels", async (c) => {
+    if (!scans(c)) return h.refuse(c);
+    return c.json({ ...(await run(c, getScaleLabels)), editable: h.allowed(c, "settings", "write") });
+  });
+  app.put("/barcodes/scale-labels", async (c) => {
+    if (!h.allowed(c, "settings", "write")) return h.refuse(c);
+    const input = await h.body<{ enabled?: boolean; valueDigits?: number }>(c);
+    return c.json({ ...(await run(c, (s) => setScaleLabels(s, input))), editable: true });
   });
 
   app.get("/barcodes/services", async (c) => {

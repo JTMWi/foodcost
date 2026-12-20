@@ -896,6 +896,7 @@
   "The total must be above zero before sending.": "The total must be above zero before sending.",
   "The two passphrases are not the same.": "The two passphrases are not the same.",
   "The upload didn't say how large it is. Try again from the app.": "The upload didn't say how large it is. Try again from the app.",
+  "The weight is 4 or 5 digits long on the label.": "The weight is 4 or 5 digits long on the label.",
   "The year cannot end before it starts.": "The year cannot end before it starts.",
   "The {{label}} can have at most {{max}} characters.": "The {{label}} can have at most {{max}} characters.",
   "There are more people listed than parts of the recipe.": "There are more people listed than parts of the recipe.",

@@ -93,5 +93,13 @@
   "barcodes.moreThanTheStockSaidCount": "{{qty}} {{unit}} more than the stock said: count it soon.",
   "barcodes.andKnowsTheTestCode": "{{name}} answered in {{ms}} ms and knows the test code ({{product}}).",
   "barcodes.butDoesnTKnowTheTest": "{{name}} answered in {{ms}} ms, but doesn't know the test code.",
-  "barcodes.optional": "API key (optional)"
+  "barcodes.optional": "API key (optional)",
+  "barcodes.labelScale": "Label scale",
+  "barcodes.labelScaleHelp": "A scale that prints labels puts the product and its weight in the barcode. Save the first digits of that code (everything before the weight) as a barcode on the product, and a scan then adds the weight on the label. Only labels with the weight in grams are read.",
+  "barcodes.readLabelCodes": "Read label codes",
+  "barcodes.weightDigits": "Weight on the label",
+  "barcodes.digitsOfGrams_one": "{{count}} digit, in grams",
+  "barcodes.digitsOfGrams_other": "{{count}} digits, in grams",
+  "barcodes.saveLabelScale": "Save label scale",
+  "barcodes.labelScaleSaved": "Label scale saved."
 }

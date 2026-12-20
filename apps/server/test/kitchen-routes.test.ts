@@ -398,6 +398,35 @@ describe("kitchen API", () => {
     });
     expect((await call(`/barcodes/${code.id}`, owner, "DELETE")).status).toBe(200);
   });
+  it("reads a label scale's code: the product part names the ingredient, the rest is grams", async () => {
+    const withCheck = (body12: string) => {
+      let sum = 0;
+      for (let i = 0; i < 12; i++) sum += Number(body12[i]) * (i % 2 ? 3 : 1);
+      return body12 + String((10 - (sum % 10)) % 10);
+    };
+    const label = withCheck("212345601250");
+    expect(await (await call("/barcodes/scale-labels", owner)).json()).toMatchObject({ enabled: false, valueDigits: 5, editable: true });
+    const made = await (await call("/barcodes", owner, "POST", { create: { name: "Label cheese" }, code: "2123456" })).json();
+    // Off: the label is just an unknown code.
+    expect(await (await call(`/barcodes/lookup?code=${label}`, owner)).json()).toMatchObject({ known: false });
+    expect((await call("/barcodes/scale-labels", owner, "PUT", { enabled: true, valueDigits: 6 })).status).toBe(400);
+    expect((await call("/barcodes/scale-labels", cook, "PUT", { enabled: true, valueDigits: 5 })).status).toBe(403);
+    expect((await call("/barcodes/scale-labels", owner, "PUT", { enabled: true, valueDigits: 5 })).status).toBe(200);
+    expect(await (await call("/barcodes/scale-labels", cook)).json()).toMatchObject({ enabled: true, editable: false });
+    expect(await (await call(`/barcodes/lookup?code=${label}`, owner)).json()).toMatchObject({
+      known: true,
+      grams: 1250,
+      barcode: { ingredient: "Label cheese" },
+    });
+    // A wrong check digit is not a label.
+    expect(await (await call(`/barcodes/lookup?code=${label.slice(0, 12)}${(Number(label[12]) + 1) % 10}`, owner)).json()).toMatchObject({
+      known: false,
+    });
+    // Tidy up: switch off and remove the ingredient so other counts stay as they were.
+    await call("/barcodes/scale-labels", owner, "PUT", { enabled: false, valueDigits: 5 });
+    expect((await call(`/barcodes/${made.id}`, owner, "DELETE")).status).toBe(200);
+    expect((await call(`/ingredients/${made.ingredientId}`, owner, "DELETE")).status).toBe(200);
+  });
   it("imports invoices for price editors only, with a size limit and the file kept for download", async () => {
     const raw = (path: string, cookie: string, data: Uint8Array | string) =>
       app.request(`${BASE}/api/kitchen${path}`, {
