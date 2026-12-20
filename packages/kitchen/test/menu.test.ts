@@ -96,6 +96,7 @@ for (const target of TARGETS) {
       // Pizza base costs 30 cents a serving. Only an item whose single part is the recipe counts.
       const none = await withCompany(db, "a", (s) => listRecipes(s, { withCosts: true, pricesIncludeTax: true }));
       expect(none.find((r) => r.id === ids.base)!.foodCostPercent).toBeNull();
+      expect(none.find((r) => r.id === ids.base)!.foodCostWhy).toBe("no_dish");
       const dish = await withCompany(db, "a", (s) =>
         saveMenuItem(s, ctx(), {
           name: "Plain base",

@@ -43,6 +43,7 @@ interface RecipeSummary {
   perServingCents?: number | null;
   incompleteLines?: number;
   foodCostPercent?: number | null;
+  foodCostWhy?: "no_dish" | "no_price" | "mixed";
 }
 interface RecipeLineView {
   id: string;
@@ -75,6 +76,13 @@ interface RecipeView {
   totals?: { totalCents: number; incompleteLines: number; perServingCents: number | null };
   labels: LabelView;
 }
+
+const noFoodCost = (why: "no_dish" | "no_price" | "mixed"): string =>
+  why === "no_dish"
+    ? t("recipes.noFoodCost_no_dish")
+    : why === "no_price"
+      ? t("recipes.noFoodCost_no_price")
+      : t("recipes.noFoodCost_mixed");
 
 /** Why a line has no cost, in words that say what to change. */
 const whyMissing = (l: RecipeLineView): string => {
@@ -156,6 +164,8 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
                       <span className="fc-line__sub">
                         {t("recipes.foodCostPercent", { percent: numberFormatter({ maximumFractionDigits: 1 }).format(r.foodCostPercent) })}
                       </span>
+                    ) : r.foodCostWhy ? (
+                      <span className="fc-line__sub">{noFoodCost(r.foodCostWhy)}</span>
                     ) : null}
                   </>
                 )
