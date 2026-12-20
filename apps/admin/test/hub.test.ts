@@ -24,6 +24,12 @@ describe("what the back office offers", () => {
     expect(ids("owner", apps, true).at(-1)).toBe("data: backups, changes, supplierPrices, server");
   });
 
+  it("shows Price requests only where the part is on and food costing is on", () => {
+    expect(ids("owner", { ...apps, requests: true })).toContain("requests: requests");
+    expect(ids("owner").some((g) => g.startsWith("requests"))).toBe(false);
+    expect(ids("owner", { ...apps, kitchen: false, requests: true }).some((g) => g.startsWith("requests"))).toBe(false);
+  });
+
   it("shows Quotes only where the part is on and food costing is on", () => {
     expect(ids("owner", { ...apps, quotes: true })).toContain("quotes: quotes");
     expect(ids("owner").some((g) => g.startsWith("quotes"))).toBe(false);

@@ -747,3 +747,35 @@ body {
 .bo-draft__table {
   stroke-dasharray: 2 4;
 }
+
+/* A price request as a page for one supplier: printed (or saved as a PDF) it shows only the paper, never the menu or the buttons. */
+.bo-request {
+  max-width: 48rem;
+  padding: 1rem;
+  border: 1px solid var(--fc-line, currentColor);
+  background: #fff;
+  color: #000;
+}
+.bo-request__table {
+  width: 100%;
+  margin: 1rem 0;
+  border-collapse: collapse;
+}
+.bo-request__table td {
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid #ccc;
+  text-align: left;
+}
+@media print {
+  .bo-request,
+  .bo-request * {
+    visibility: visible;
+  }
+  .bo-request {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    max-width: none;
+    border: 0;
+  }
+}
