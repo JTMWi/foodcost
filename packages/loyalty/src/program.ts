@@ -1,7 +1,7 @@
 import { InputError, type CompanyScope } from "@foodcost/db";
 
 /*
- * The loyalty program of one business (ADR 0039): how a sale earns, whether stamps are on, when idle cards expire, which details a
+ * The loyalty program of one business (ADR 0040): how a sale earns, whether stamps are on, when idle cards expire, which details a
  * guest is asked for, and the list of rewards. Business settings only: nothing here is about a person.
  */
 export const MODES = ["off", "optional", "required"] as const;

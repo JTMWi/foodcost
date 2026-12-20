@@ -52,7 +52,12 @@ export interface CompanyApps {
    */
   quotes: boolean;
   /**
-   * Guest loyalty (ADR 0039): a card in the guest's phone that collects points or stamps. Stands on nothing, so it runs alone; links to the
+   * Price requests to suppliers (ADR 0039): one list of ingredients asked of several suppliers, and what they answer. Stands on food
+   * costing. Off until an owner chooses it; off closes its routes. Data stays.
+   */
+  requests: boolean;
+  /**
+   * Guest loyalty (ADR 0040): a card in the guest's phone that collects points or stamps. Stands on nothing, so it runs alone; links to the
    * till and the guest's page appear when both are on. On until switched off; off closes its routes. Data stays.
    */
   loyalty: boolean;
@@ -72,6 +77,7 @@ export const APP_NAMES = [
   "accounting",
   "floor",
   "quotes",
+  "requests",
   "loyalty",
 ] as const;
 /**
@@ -91,6 +97,7 @@ export const APP_NEEDS: Record<keyof CompanyApps, readonly (keyof CompanyApps)[]
   accounting: [],
   floor: [],
   quotes: ["kitchen"],
+  requests: ["kitchen"],
   loyalty: [],
 };
 /**
@@ -111,6 +118,7 @@ export const appDefaults = (start: StartApp): CompanyApps =>
         accounting: false,
         floor: false,
         quotes: false,
+        requests: false,
         loyalty: false,
       }
     : {
@@ -125,6 +133,7 @@ export const appDefaults = (start: StartApp): CompanyApps =>
         accounting: false,
         floor: true,
         quotes: false,
+        requests: false,
         loyalty: true,
       };
 

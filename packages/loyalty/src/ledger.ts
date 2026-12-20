@@ -3,7 +3,7 @@ import { closeGuest, consentsOf } from "./guests.ts";
 import { getProgram, listRewards, type Program, type Reward } from "./program.ts";
 
 /*
- * The ledger of points and stamps (ADR 0039). Every change is a line that is only ever added; the balance is their sum. A line holds the
+ * The ledger of points and stamps (ADR 0040). Every change is a line that is only ever added; the balance is their sum. A line holds the
  * sale's id and its day, never what was bought. A sale earns once (a resend changes nothing), a stamp is given once a day, a refund takes
  * back what the sale earned, and a hand correction needs a note and a person.
  */

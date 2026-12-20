@@ -3,7 +3,7 @@ import {
   createRow,
   deleteRow,
   updateRow,
-  UNIT_COLUMNS,
+  ALL_UNIT_COLUMNS,
   unitsAllowed,
   type ChangeContext,
   type CompanyScope,
@@ -268,6 +268,9 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   quote_lines: { quote_id: "quotes", menu_item_id: "menu_items" },
   quote_versions: { quote_id: "quotes" },
   quote_answers: { quote_id: "quotes", version_id: "quote_versions" },
+  price_requests: { site_id: "sites" },
+  price_request_lines: { request_id: "price_requests", ingredient_id: "ingredients" },
+  price_request_suppliers: { request_id: "price_requests", vendor_id: "vendors" },
   purchase_orders: { site_id: "sites", vendor_id: "vendors" },
   purchase_order_lines: { order_id: "purchase_orders", ingredient_id: "ingredients" },
   employment_contracts: { staff_id: "staff", site_id: "sites" },
@@ -319,6 +322,9 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   quote_lines: ["quote_id"],
   quote_versions: ["quote_id"],
   quote_answers: ["quote_id", "version_id"],
+  price_requests: ["site_id"],
+  price_request_lines: ["request_id"],
+  price_request_suppliers: ["request_id", "vendor_id"],
   purchase_orders: ["site_id"],
   purchase_order_lines: ["order_id", "ingredient_id"],
   employment_contracts: ["staff_id"],
@@ -353,6 +359,9 @@ const SAME_BUSINESS_ONLY: BackupTable[] = [
   "quote_lines",
   "quote_versions",
   "quote_answers",
+  "price_requests",
+  "price_request_lines",
+  "price_request_suppliers",
   "purchase_orders",
   "purchase_order_lines",
   "shift_series",
@@ -787,7 +796,7 @@ export interface Analysis {
  * may hold one: say which row, instead of a database error half-way through.
  */
 function refuseUnknownUnits(b: Bundle) {
-  for (const col of UNIT_COLUMNS) {
+  for (const col of ALL_UNIT_COLUMNS) {
     const allowed = unitsAllowed(col);
     for (const row of b.tables[col.table as BackupTable] ?? []) {
       const unit = row[col.column];
@@ -927,6 +936,8 @@ export interface RestoreResult {
   plans: number;
   /** Quotes that were gone and are back (with their lines, sent versions and answers). */
   quotes?: number;
+  /** Price requests to suppliers that were gone and are back (with their lines and suppliers). */
+  requests?: number;
   /** Kept papers of suppliers that were gone and are back. */
   papers?: number;
   /** Posted and draft entries of the books that came back (the books were empty here). */
@@ -1406,6 +1417,28 @@ export async function applyBackup(
       continue;
     await q.insertInto("quote_answers", r).execute();
   }
+  // Price requests: only into their own business, only what is gone. A line whose ingredient is gone keeps its words; a supplier that is gone is left out.
+  const requestsBack = new Set<string>();
+  for (const r of p.bak.price_requests) {
+    if (present.get("price_requests")!.has(String(r.id)) || !has("sites", r.site_id)) continue;
+    await q.insertInto("price_requests", r).execute();
+    present.get("price_requests")!.add(String(r.id));
+    requestsBack.add(String(r.id));
+    result.requests = (result.requests ?? 0) + 1;
+  }
+  for (const r of p.bak.price_request_lines) {
+    if (!requestsBack.has(String(r.request_id)) || present.get("price_request_lines")!.has(String(r.id))) continue;
+    await q.insertInto("price_request_lines", { ...r, ingredient_id: has("ingredients", r.ingredient_id) }).execute();
+  }
+  for (const r of p.bak.price_request_suppliers) {
+    if (
+      !requestsBack.has(String(r.request_id)) ||
+      !has("vendors", r.vendor_id) ||
+      present.get("price_request_suppliers")!.has(String(r.id))
+    )
+      continue;
+    await q.insertInto("price_request_suppliers", r).execute();
+  }
   // The books: only into the business they came from and only while its books hold nothing but the starting chart. A posted
   // entry can never be written again, so there is no merging: either the books are empty here and come back whole, or they stay as
   // they are. Written with plain statements, not in the change history (Undo leaves them; the safety copy holds them).
@@ -1483,6 +1516,7 @@ export async function applyBackup(
     !result.plans &&
     !result.papers &&
     !result.quotes &&
+    !result.requests &&
     !result.books &&
     !result.priceChanges &&
     !result.kept

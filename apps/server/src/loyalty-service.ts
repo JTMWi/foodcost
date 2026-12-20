@@ -3,7 +3,7 @@ import { withCompany, type Db } from "@foodcost/db";
 import { expireIdle } from "@foodcost/loyalty";
 
 /**
- * The scheduled look at loyalty cards (ADR 0039): a card with no visit for the months the business chose loses its points and closes,
+ * The scheduled look at loyalty cards (ADR 0040): a card with no visit for the months the business chose loses its points and closes,
  * and what the guest gave is blanked. Every six hours, for each business that has loyalty on; each business is its own transaction.
  * The first run is fifteen minutes after the start, so a restart loop does not hurry it.
  */

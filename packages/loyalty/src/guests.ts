@@ -3,7 +3,7 @@ import { InputError, type CompanyScope, type Sealer } from "@foodcost/db";
 import { getProgram, type Mode } from "./program.ts";
 
 /*
- * Guests and their cards (ADR 0039). A guest gives only what the program asks for (a first name, an email, a birth date: each off, optional
+ * Guests and their cards (ADR 0040). A guest gives only what the program asks for (a first name, an email, a birth date: each off, optional
  * or required), all of it sealed. The card is a random code (no link, nothing about the guest in it) and the guest's own page is opened
  * with a key of which only a hash is kept. What a guest agreed to is a log that is only ever added to; withdrawing "points" closes the
  * card and blanks the details, and the ledger keeps only the guest's number.

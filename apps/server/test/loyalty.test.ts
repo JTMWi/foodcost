@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { expireAllIdle } from "../src/loyalty-service.ts";
 import { cleanUp, install, type Install } from "./shift-install.ts";
 
-/* Guest loyalty (ADR 0039, phase 1): its own switch and rights, one read route, and a purpose limit kept by the shape of the code. */
+/* Guest loyalty (ADR 0040, phase 1): its own switch and rights, one read route, and a purpose limit kept by the shape of the code. */
 let i: Install;
 beforeAll(async () => {
   i = await install();

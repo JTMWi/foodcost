@@ -82,5 +82,8 @@
   "app.textsHint": "Every word the apps show, in each language. Change one and it shows at once.",
   "app.group_quotes": "Quotes",
   "app.quotes": "Quotes",
-  "app.quotesHint": "Offers for groups, events and catering: make, send and record the answer."
+  "app.quotesHint": "Offers for groups, events and catering: make, send and record the answer.",
+  "app.group_requests": "Price requests",
+  "app.requests": "Price requests",
+  "app.requestsHint": "Ask several suppliers for their prices on one list of ingredients, and keep track of who answered."
 }

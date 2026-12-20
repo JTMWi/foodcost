@@ -47,6 +47,7 @@ describe("the tasks add-on", () => {
       accounting: false,
       floor: false,
       quotes: false,
+      requests: false,
       loyalty: false,
       till: false,
     });
@@ -75,6 +76,7 @@ describe("the tasks add-on", () => {
       accounting: false,
       floor: false,
       quotes: false,
+      requests: false,
       loyalty: false,
       till: false,
     });

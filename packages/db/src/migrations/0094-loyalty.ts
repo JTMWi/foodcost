@@ -4,7 +4,7 @@ import type { DbKind } from "../connect.ts";
 import { enableCompanyIsolation, makeAppendOnly } from "./isolation.ts";
 
 /**
- * Guest loyalty (ADR 0039, phase 1). One program per business (`loyalty_programs`), a reward list, and the guests: `loyalty_guests` holds
+ * Guest loyalty (ADR 0040, phase 1). One program per business (`loyalty_programs`), a reward list, and the guests: `loyalty_guests` holds
  * the few things a guest chose to give (first name, email, birth date, all sealed), `loyalty_cards` the random code of the card in a phone
  * and only a hash of the key of the guest's own page, `loyalty_consents` what the guest agreed to (append-only), and `loyalty_ledger` every
  * change of points and stamps (append-only; the balance is the sum). The ledger holds a sale's id and never what was bought.

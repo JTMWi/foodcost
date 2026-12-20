@@ -1,0 +1,81 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { appsOfPath } from "../src/app-routes.ts";
+import { cleanUp, install, type Install } from "./shift-install.ts";
+
+/* Price requests over the routes (ADR 0039, phase R1): a switch of their own on food costing, rights of their own, and a page that names one supplier only. */
+let i: Install;
+let siteId = "";
+const json = async <T = Record<string, any>>(r: Response) => (await r.json()) as T; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+beforeAll(async () => {
+  i = await install();
+  siteId = (await json<{ id: string }[]>(await i.call("/sites", i.owner)))[0]!.id;
+}, 60_000);
+afterAll(async () => {
+  await i.db.close();
+  cleanUp();
+});
+
+describe("the price request routes", () => {
+  it("belong to the requests switch, which stands on food costing", async () => {
+    for (const p of ["/price-requests", "/price-requests/x/send"]) expect(appsOfPath(p), p).toEqual(["requests"]);
+    const off = await i.call("/price-requests", i.owner);
+    expect(off.status).toBe(403);
+    expect((await json(off)).appOff).toBe("requests");
+    expect((await i.call("/apps", i.owner, "PUT", { requests: true })).status).toBe(200);
+    expect((await i.call("/price-requests", i.owner)).status).toBe(200);
+    expect((await i.call("/apps", i.owner, "PUT", { kitchen: false, shifts: true })).status).toBe(200);
+    expect((await i.call("/price-requests", i.owner)).status).toBe(403);
+    expect((await i.call("/apps", i.owner, "PUT", { kitchen: true })).status).toBe(200);
+    expect((await i.call("/price-requests", i.owner)).status).toBe(200);
+  });
+
+  it("makes a request, hands each supplier a page of its own, and follows the answers", async () => {
+    const v1 = (await json(await i.call("/vendors", i.owner, "POST", { name: "Bakery Supply", orderEmail: "orders@bakery.example" })))
+      .id as string;
+    const v2 = (await json(await i.call("/vendors", i.owner, "POST", { name: "Oil Co" }))).id as string;
+    const flour = (await json(await i.call("/ingredients", i.owner, "POST", { name: "Flour", vendorId: v1 }))).id as string;
+    const made = await i.call("/price-requests", i.owner, "POST", {
+      siteId,
+      title: "Winter order",
+      replyBy: "2099-01-05",
+      lines: [
+        { ingredientId: flour, qty: 50, unit: "kg" },
+        { name: "Olive oil", qty: 10, unit: "l", packNote: "5 l cans" },
+      ],
+      vendorIds: [v1, v2],
+    });
+    expect(made.status, await made.clone().text()).toBe(201);
+    const id = (await json(made)).id as string;
+    const got = await json(await i.call(`/price-requests/${id}`, i.owner));
+    expect(got).toMatchObject({ status: "draft" });
+    expect(got.lines[0]).toMatchObject({ name: "Flour", qty: 50, unit: "kg" });
+
+    const page = await json(await i.call(`/price-requests/${id}/page/${v1}?language=en`, i.owner));
+    expect(Object.keys(page).sort()).toEqual(
+      ["email", "from", "language", "lines", "neededBy", "note", "number", "replyBy", "subject", "text", "title", "to"].sort(),
+    );
+    expect(page.to.name).toBe("Bakery Supply");
+    expect(page.email).toBe("orders@bakery.example");
+    expect(page.text).not.toContain("Oil Co");
+
+    expect((await i.call(`/price-requests/${id}/send`, i.owner, "POST", { vendorIds: [v1], how: "mailto" })).status).toBe(200);
+    expect((await i.call(`/price-requests/${id}/suppliers/${v1}`, i.owner, "PUT", { status: "answered" })).status).toBe(200);
+    const after = await json(await i.call(`/price-requests/${id}`, i.owner));
+    expect(after.status).toBe("sent");
+    expect(after.suppliers.find((s: { vendorId: string }) => s.vendorId === v1).status).toBe("answered");
+    expect((await i.call(`/price-requests/${id}`, i.owner, "DELETE")).status).toBe(400);
+    const copy = await i.call(`/price-requests/${id}/copy`, i.owner, "POST");
+    expect(copy.status).toBe(201);
+    expect((await i.call(`/price-requests/${id}/close`, i.owner, "POST")).status).toBe(200);
+    expect((await json(await i.call("/price-requests?status=closed", i.owner))).map((r: { id: string }) => r.id)).toEqual([id]);
+  });
+
+  it("is for managers and owners only", async () => {
+    expect((await i.call("/price-requests", i.manager)).status).toBe(200);
+    for (const who of [i.cook, i.chef, i.help, i.viewer]) {
+      expect((await i.call("/price-requests", who)).status).toBe(403);
+      expect((await i.call("/price-requests", who, "POST", { siteId, title: "x" })).status).toBe(403);
+    }
+  });
+});

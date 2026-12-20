@@ -1234,6 +1234,7 @@ describe("inventory app API", () => {
       accounting: false,
       floor: true,
       quotes: false,
+      requests: false,
       loyalty: true,
       till: true,
     });
@@ -1250,6 +1251,7 @@ describe("inventory app API", () => {
       accounting: false,
       floor: true,
       quotes: false,
+      requests: false,
       loyalty: true,
       till: true,
     });
@@ -1264,6 +1266,7 @@ describe("inventory app API", () => {
       accounting: false,
       floor: true,
       quotes: false,
+      requests: false,
       loyalty: true,
       till: true,
     });

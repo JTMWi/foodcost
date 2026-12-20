@@ -3,9 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: price requests to suppliers
+
+- Back office, Price requests (off until you switch it on under Apps; needs food costing): write one list of ingredients, tick the suppliers to ask (the ingredients' own suppliers are ticked for you) and get a clean page for each supplier in Dutch, French or English. Print it, copy its words or open a mail to the supplier's order address; each of the three marks that supplier as asked. Then note who answered, declined or did not answer, and close the request. A page names only its own supplier and shows none of your prices. Nothing is sent by the app, no order is made and no price changes. Migration 0093; the three tables are in the backup (inventory part). Not yet: typing in and comparing the answers, reading a supplier's file, "use these prices" (ADR 0039).
 ## Next: guest loyalty, the core
 
-- A new optional part, Loyalty (Apps in the back office; on until switched off). So far only the core and one read route: a programme with points per euro, item or purchase or a stamp card, rewards, a consent log, guests with sealed details, a ledger without purchase content, an adjustment with a note, export and erase of one guest, and a scheduled look that closes cards idle for the months chosen (24 to start). Rights `loyalty read|write|redeem|adjust`. Migration 0093. Not yet: the guest's page, the screen to set it up, scanning at the till, wallets, the till link, promotions, the backup (ADR 0039).
+- A new optional part, Loyalty (Apps in the back office; on until switched off). So far only the core and one read route: a programme with points per euro, item or purchase or a stamp card, rewards, a consent log, guests with sealed details, a ledger without purchase content, an adjustment with a note, export and erase of one guest, and a scheduled look that closes cards idle for the months chosen (24 to start). Rights `loyalty read|write|redeem|adjust`. Migration 0094. Not yet: the guest's page, the screen to set it up, scanning at the till, wallets, the till link, promotions, the backup (ADR 0040).
 
 ## Next: invoices from an accepted quote
 
