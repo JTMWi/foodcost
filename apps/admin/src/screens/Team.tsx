@@ -51,6 +51,8 @@ interface Person {
   roles: string[];
   joinedAt: number;
   you: boolean;
+  /** The person record joined to this login (ADR 0043); null when there is none. */
+  person?: { id: string; name: string } | null;
 }
 interface Invitation {
   id: string;
@@ -75,6 +77,8 @@ interface InviteOptions {
 interface Team {
   /** The server has a mail host: invitations are mailed too. */
   mailOn?: boolean;
+  /** Shift planning is on, so a member without a person can be added as one. */
+  shiftsOn?: boolean;
   members: Person[];
   invitations: Invitation[];
   roles: { key: string; name: string | null; builtIn: boolean; canGive: boolean }[];
@@ -480,6 +484,24 @@ export function TeamScreen({ company, go, person }: { company: string; go: (path
               sub={t("team.since", { email: p.email, joinedAt: shortDate(p.joinedAt) })}
               value={namesOf(team, p.roles)}
             />
+            {team.shiftsOn && p.person === null ? (
+              <p className="fc-line__sub">
+                {t("team.noPerson")}{" "}
+                <Button
+                  variant="secondary"
+                  disabled={busy != null}
+                  onClick={() =>
+                    act(`person-${p.id}`, async () => {
+                      await api(`/kitchen/team/members/${p.id}/person`, { method: "POST" });
+                      setNote(t("team.personAdded", { name: p.name }));
+                      await load();
+                    })
+                  }
+                >
+                  {busy === `person-${p.id}` ? t("team.saving") : t("team.addAsPerson", { name: p.name })}
+                </Button>
+              </p>
+            ) : null}
             {p.you ? null : open === p.id ? (
               <div className="team-panel">
                 <ToggleChips

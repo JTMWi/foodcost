@@ -83,5 +83,8 @@
   "team.theirManagerHintMe": "You, unless you pick someone else.",
   "team.theirManagerHintNone": "Nobody yet. You can set it later on their page.",
   "team.managerMe": "Me",
-  "team.managerNobody": "Nobody yet"
+  "team.managerNobody": "Nobody yet",
+  "team.noPerson": "Not in the list of people yet, so they can't be put on the roster.",
+  "team.addAsPerson": "Add {{name}} as a person",
+  "team.personAdded": "{{name}} is now in the list of people."
 }

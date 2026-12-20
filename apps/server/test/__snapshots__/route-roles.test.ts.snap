@@ -482,6 +482,7 @@ POST /tasks/recipes/:id/plan: owner admin manager
 POST /tasks/repeats: owner admin manager
 POST /team/invitations: owner admin manager
 POST /team/invitations/:id/resend: owner admin
+POST /team/members/:id/person: owner admin
 POST /team/members/:id/reset-link: owner admin
 POST /team/members/:id/reset-password: owner admin
 POST /tills: owner admin manager

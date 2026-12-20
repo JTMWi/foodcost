@@ -1,6 +1,6 @@
 # 0043: An invitation that makes the person
 
-Status: accepted (20 Dec 2026, phases 1 to 3 of the plan "Invite that creates the person, and the onboarding form"; phase 4 not built)
+Status: accepted (20 Dec 2026, phases 1 to 4 of the plan "Invite that creates the person, and the onboarding form")
 
 ## Context
 
@@ -18,6 +18,10 @@ A login (who signs in) and a person (who works here, with positions, shifts and 
 - Phase 2, own details: `GET`/`PUT /my/details` (`apps/server/src/my-details-routes.ts`, any role, `APP_ONLY`, shift planning on). "Me" is the person the login is linked to, never an id from the request. John's rule: a signed-in person sees their own national number, bank account and address with no extra password step (the GKS 2.0 documents ask for a till login and the INSZ of till users, nothing about viewing one's own data). It uses the same cleaners, sealing and contexts as the `hr` routes, so what a person saves is what Dimona and the till read. `PUT` changes only the fields it names (empty takes one away), checks all of them before writing any, and is refused with a plain sentence when the server has no seal key. Every look and save is a security-log line (`my_details.read`, `my_details.changed`) naming the fields and never a value; a login may save 10 times and look 60 times a minute (`429` after). A test reads the security log, the change history and the events for every value saved.
 
 - Phase 3, the "About you" page: `#welcome` in the phone app (`apps/web/src/screens/Welcome.tsx`, also reachable from You, About you, and from the Home nudge). It reads and saves through `/my/details`, sends only what changed, and every field is optional. Home (apps with shift planning on) shows a short nudge with a link while any of the three details is missing; the nudge sends nothing and is the only reminder (D7). Shifty's People list and person page say "Details: done / 2 of 3 / not yet" and, on the person page, which of the three are given, from `GET /people/details-status` (`staff read`; yes or no per person, never a value). The company setting `people.detailsRequired` (off until chosen; `PUT /people/details-required`, `settings write`, a switch in the People list for owners and admins) only takes the "Later" button away: no screen, roster, clock or sign-in is closed by missing details. The two `/people/details-*` routes are registered before `/people/:id`.
+
+## Phase 4: add a member as a person
+
+`POST /team/members/:id/person` (`settings write`, Team screen button "Add as a person") gives a login with no person one, through `personForLogin` in `packages/staff/src/invited.ts`: a live person without a login and with the same email is joined, otherwise a new person is made from the login's name and email. `GET /team` answers `shiftsOn` and each member's `person`. Resending the invitation mail was already built (`POST /team/invitations/:id/resend`, PR 286).
 
 ## Not built
 

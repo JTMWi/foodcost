@@ -5,6 +5,7 @@ export {
   linkInvitedLogin,
   peopleOfInvitations,
   peopleToInvite,
+  personForLogin,
   type InvitedPerson,
   type InvitePersonInput,
 } from "./invited.ts";

@@ -160,3 +160,27 @@ export async function linkInvitedLogin(
   await updateRow(scope, ctx, "staff", open.staffId, { user_id: login.userId }, `Person ${open.name}`);
   return open.staffId;
 }
+
+/**
+ * Gives a login that has no person one (ADR 0043, phase 4): the people who joined before invitations carried a person, or while shift
+ * planning was off. A live person without a login and with the same email address is joined to it; otherwise a new person is made from
+ * the login's name and email. Throws `InputError` when the login already has a person.
+ */
+export async function personForLogin(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  login: { userId: string; name: string; email: string },
+  opts: { today: string; now?: number },
+): Promise<InvitedPerson> {
+  const rows = await scope.selectFrom("staff").select(["id", "display_name", "email", "user_id", "archived_at"]).execute();
+  const mine = rows.find((r) => r.user_id === login.userId);
+  if (mine) throw new InputError(`${mine.display_name} is already a person in the list.`);
+  const match = rows.find((r) => r.archived_at == null && r.user_id == null && same(r.email, login.email));
+  if (match) {
+    await updateRow(scope, ctx, "staff", match.id, { user_id: login.userId }, `Person ${match.display_name}`);
+    return { id: match.id, name: match.display_name, created: false };
+  }
+  const name = login.name.trim().slice(0, 100) || nameFromEmail(login.email);
+  const id = await addPerson(scope, ctx, { name, userId: login.userId, email: login.email }, opts);
+  return { id, name, created: true };
+}

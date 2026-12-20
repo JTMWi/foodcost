@@ -83,5 +83,8 @@
   "team.theirManagerHintMe": "Jij, tenzij je iemand anders kiest.",
   "team.theirManagerHintNone": "Nog niemand. Je kunt het later instellen op hun pagina.",
   "team.managerMe": "Ik",
-  "team.managerNobody": "Nog niemand"
+  "team.managerNobody": "Nog niemand",
+  "team.noPerson": "Staat nog niet in de lijst met mensen, dus kan niet op het rooster.",
+  "team.addAsPerson": "Voeg {{name}} toe als persoon",
+  "team.personAdded": "{{name}} staat nu in de lijst met mensen."
 }
