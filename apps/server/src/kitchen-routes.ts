@@ -213,6 +213,8 @@ export function kitchenRoutes(
   screensRoutes(app, kit);
   slideRoutes(app, kit);
   menuBuildRoutes(app, kit);
+  // Before the people routes: `/people/details-status` must not be read as a person's id.
+  myDetailsRoutes(app, kit, opts.sealer ?? null);
   peopleRoutes(app, kit);
   rosterRoutes(app, kit);
   leaveRoutes(app, kit);
@@ -235,7 +237,6 @@ export function kitchenRoutes(
   taskRecipeRoutes(app, kit, opts.startApp ?? "kitchen");
   checkRoutes(app, kit, opts.sealer ?? null);
   documentRoutes(app, kit, opts.sealer ?? null);
-  myDetailsRoutes(app, kit, opts.sealer ?? null);
   serverRoutes(app, kit, opts.serverSettings);
   roleRoutes(app, kit);
   teamRoutes(

@@ -18,6 +18,7 @@ import {
   api,
   arrangesPeople,
   changesPeople,
+  changesSettings,
   correctsClock,
   plansRoster,
   problemOf,
@@ -56,12 +57,45 @@ function contractLine(c: Contract): string {
     : t("people.kindFrom", { kind, from: day(c.startsOn) });
 }
 
+/** Who has given which sealed detail, yes or no (ADR 0043, phase 3). A failure only leaves the status out. */
+interface DetailsRow {
+  id: string;
+  nationalNumber: boolean;
+  iban: boolean;
+  address: boolean;
+}
+interface DetailsAnswer {
+  required: boolean;
+  canSeal: boolean;
+  people: DetailsRow[];
+}
+function useDetailsStatus() {
+  const [status, setStatus] = useState<DetailsAnswer | null>(null);
+  useEffect(() => {
+    api<DetailsAnswer>("/kitchen/people/details-status").then(setStatus, () => setStatus(null));
+  }, []);
+  return [status, setStatus] as const;
+}
+/** "Details: done", "Details: 2 of 3" or "Details: not yet"; nothing where the server can't keep them. */
+const detailsLine = (r: DetailsRow | undefined, canSeal: boolean) => {
+  if (!r || !canSeal) return null;
+  const given = Number(r.nationalNumber) + Number(r.iban) + Number(r.address);
+  return given === 3 ? t("people.detailsDone") : given === 0 ? t("people.detailsNotYet") : t("people.detailsSome", { given });
+};
+
 export function PeopleList({ company, go }: { company: Company; go: (path: string) => void }) {
   const [people, setPeople] = useState<Person[] | null>(null);
   const [positions, setPositions] = useState<Position[]>([]);
   const [archived, setArchived] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const edits = changesPeople(company.role);
+  const [status, setStatus] = useDetailsStatus();
+  const [settingError, setSettingError] = useState<string | null>(null);
+  const setRequired = (required: boolean) =>
+    api<{ required: boolean }>("/kitchen/people/details-required", { method: "PUT", body: { required } }).then(
+      (r) => setStatus((s) => (s ? { ...s, required: r.required } : s)),
+      (e: Error) => setSettingError(e.message),
+    );
 
   const load = useCallback(
     () =>
@@ -109,7 +143,14 @@ export function PeopleList({ company, go }: { company: Company; go: (path: strin
             {people.length === 0 ? <p>{edits ? t("people.nobodyYetAddThePeopleWho") : t("people.nobodyYet")}</p> : null}
             {people.map((p) => {
               const jobs = p.positionIds.map((id) => nameOf.get(id) ?? "").filter(Boolean);
-              const sub = p.archived ? t("people.archived") : jobs.length > 0 ? jobs.join(", ") : t("people.noPositionYet");
+              const base = p.archived ? t("people.archived") : jobs.length > 0 ? jobs.join(", ") : t("people.noPositionYet");
+              const details = p.archived
+                ? null
+                : detailsLine(
+                    status?.people.find((r) => r.id === p.id),
+                    status?.canSeal ?? false,
+                  );
+              const sub = details ? `${base} · ${details}` : base;
               // The contract is only in the answer for those who may see HR data.
               const value = p.contract ? kindNames()[p.contract.kind] : p.contract === null ? t("people.noContract") : (p.phone ?? "");
               return edits ? (
@@ -119,9 +160,32 @@ export function PeopleList({ company, go }: { company: Company; go: (path: strin
               );
             })}
             <Check label={t("people.showArchivedPeople")} checked={archived} onChange={setArchived} />
+            {status?.canSeal && changesSettings(company.role) ? (
+              <>
+                <h2 className="fc-h2">{t("people.detailsSetting")}</h2>
+                <Check label={t("people.detailsRequired")} checked={status.required} onChange={(v) => void setRequired(v)} />
+                <p className="fc-muted">{t("people.detailsRequiredHint")}</p>
+                {settingError ? <Notice tone="error">{settingError}</Notice> : null}
+              </>
+            ) : null}
           </>
         )}
       </Body>
+    </>
+  );
+}
+
+/** What this person has given so far, field by field, never the values. */
+function PersonDetailsLine({ id }: { id: string }) {
+  const [status] = useDetailsStatus();
+  const row = status?.people.find((r) => r.id === id);
+  if (!status?.canSeal || !row) return null;
+  const mark = (ok: boolean) => (ok ? t("people.given") : t("people.notYet"));
+  return (
+    <>
+      <h2 className="fc-h2">{t("people.detailsHeading")}</h2>
+      <p>{t("people.detailsFields", { number: mark(row.nationalNumber), address: mark(row.address), iban: mark(row.iban) })}</p>
+      <p className="fc-muted">{t("people.detailsTheyTypeThem")}</p>
     </>
   );
 }
@@ -297,6 +361,7 @@ export function PersonForm({
                 </Button>
               </Actions>
             </form>
+            {person ? <PersonDetailsLine id={person.id} /> : null}
             {person && (changesPeople(role) || arrangesPeople(role)) ? (
               <Suspense fallback={null}>
                 <PersonManagers personId={person.id} />

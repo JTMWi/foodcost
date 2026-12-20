@@ -1,10 +1,13 @@
 import type { Context, Hono } from "hono";
 import { InputError, type CompanyScope, type Sealer } from "@foodcost/db";
 import {
+  detailsRequired,
+  detailsStatus,
   hasNationalNumber,
   hasPrivateDetails,
   nationalNumbers,
   privateDetails,
+  setDetailsRequired,
   setBankAccount,
   setHomeAddress,
   setNationalNumber,
@@ -28,7 +31,7 @@ const MOST_WRITES = 10;
 const MOST_READS = 60;
 
 export function myDetailsRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
-  const { run, body, log } = k;
+  const { run, body, log, allowed, refuse } = k;
   const seen = new Map<string, { at: number; n: number }>();
   /** True when this login asked too often in the last minute. Kept per login, so one person can't slow another. */
   const tooMany = (c: Context<Env>, kind: "read" | "write", most: number): boolean => {
@@ -59,6 +62,7 @@ export function myDetailsRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
       return {
         me: person,
         canSeal: sealer !== null,
+        required: await detailsRequired(s),
         has: { nationalNumber: has.nationalNumber, iban: has.iban, address: has.address },
         nationalNumber: number,
         iban: rest.iban,
@@ -66,7 +70,8 @@ export function myDetailsRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
       };
     });
     c.header("Cache-Control", "no-store");
-    if (!out) return c.json({ me: null, canSeal: sealer !== null, has: { nationalNumber: false, iban: false, address: false } });
+    if (!out)
+      return c.json({ me: null, canSeal: sealer !== null, required: false, has: { nationalNumber: false, iban: false, address: false } });
     await log(c, "my_details.read", { staffId: out.me.id });
     return c.json(out);
   });
@@ -89,5 +94,21 @@ export function myDetailsRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
     await log(c, "my_details.changed", { staffId, fields: fields.join(",") });
     c.header("Cache-Control", "no-store");
     return c.json({ ok: true });
+  });
+
+  // What the managers see: who has given which detail, yes or no, never a value (ADR 0043, phase 3). These two paths must be
+  // registered before `/people/:id`.
+  app.get("/people/details-status", async (c) => {
+    if (!allowed(c, "staff", "read")) return refuse(c);
+    return c.json(
+      await run(c, async (s) => ({ required: await detailsRequired(s), canSeal: sealer !== null, people: await detailsStatus(s) })),
+    );
+  });
+  app.put("/people/details-required", async (c) => {
+    if (!allowed(c, "settings", "write")) return refuse(c);
+    const input = await body<{ required?: unknown }>(c);
+    const required = await run(c, (s) => setDetailsRequired(s, input.required));
+    await log(c, "details_required.changed", { required });
+    return c.json({ required });
   });
 }

@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the About you page
+
+- A new page "About you" (You, About you, or the link on Home) where a person types their own national number, home address and bank account. Everything is optional and "Later" is always there. Home shows a short reminder while something is missing. In Shifty, People says "Details: done / 2 of 3 / not yet" next to each person and, on a person's page, which of the three they have given, never the values. Owners and admins can switch on "Ask everyone for their details" (People list): the page then has no "Later", and nothing else is blocked. In English, Dutch and French (ADR 0043).
+
 ## Next: your own details
 
 - A signed-in person can now save and see their own national number, bank account and home address through the app's routes (`/my/details`), whatever their role and without typing the password again. They are kept sealed, checked like the ones a manager with `hr` types, and every look or save is only noted in the security log by field name. The page people open for this comes next (ADR 0043).
