@@ -154,6 +154,7 @@ describe("pendingMigrations", () => {
         "0087-quote-links",
         "0088-gift-cards",
         "0089-timed-prices",
+        "0090-quote-work",
       ],
       isNew: false,
       unknown: [],

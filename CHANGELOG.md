@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: turn an accepted quote into work
+
+- Back office, Quotes: on a quote the customer accepted, "Turn into work" makes drafts for the kitchen by one press: a planned batch for each recipe its dishes use (on the day of the event), a parked kitchen order that waits for the event, and draft supplier orders for what the batches need, one per supplier. Nothing is sent or recorded as made or sold, and a second press makes nothing. Needs Stock on, and the rights to plan, order and write quotes. Migration 0090 (`quotes.work`). Not yet: invoices, asking suppliers for prices (ADR 0038).
+
 ## Next: quotes in the backup, on Home, and a push
 
 - Quotes (contacts, quotes, lines, the versions that were sent and the answers) are now in the business backup, with the menu part. A restore brings back only what is gone, only into its own business; sent versions come back whole. The customer's address is not backed up: make a new one. On Home, a block "Quotes" says how many wait for an answer and how many accepted ones are not finished (counts only; arrangeable like the others). Whoever may send quotes gets a push when a customer answers from the page ("A customer accepted a quote."): nothing about the customer or money; a tick box under Notifications. Not yet: turning an accepted quote into work, invoices (ADR 0038).

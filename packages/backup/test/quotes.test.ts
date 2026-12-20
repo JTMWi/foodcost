@@ -83,6 +83,7 @@ for (const target of TARGETS) {
             sale_id: null,
             plan_ids: null,
             paid_at_till: 0,
+            work: null,
             created_by: "u1",
             created_at: 1,
             updated_at: 2,
