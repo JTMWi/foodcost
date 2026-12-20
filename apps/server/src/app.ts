@@ -211,6 +211,7 @@ export function createApp({
               (path === "/invoices/preview" ||
                 path === "/books/bank/import" ||
                 path === "/books/wages/import" ||
+                /^\/price-requests\/[^/]+\/read\/[^/]+$/.test(path) ||
                 /^\/vendors\/[^/]+\/papers$/.test(path))
             ? invoiceLimit
             : method === "PUT" && path === "/backups/upload"

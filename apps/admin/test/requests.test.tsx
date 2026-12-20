@@ -110,6 +110,15 @@ describe("the price requests screen", () => {
         },
       },
       "PUT /kitchen/price-requests/r1/answers/v1": { body: { ok: true } },
+      "POST /kitchen/price-requests/r1/read/v1": {
+        body: {
+          proposals: [{ lineId: "l1", found: "Flour T55 25 kg", packQty: 25, packUnit: "kg", packPriceCents: 3150, assumed: false }],
+          missing: [],
+          unused: [],
+          deliveryCostCents: 1250,
+          warnings: [],
+        },
+      },
       "GET /kitchen/price-requests/r1/compare": {
         body: {
           lines: [
@@ -172,5 +181,69 @@ describe("the price requests screen", () => {
       terms: { deliveryCostCents: 1000 },
       lines: [{ lineId: "l1", available: true, packQty: 25, packUnit: "kg", packPriceCents: 3000 }],
     });
+  });
+
+  it("fills the answer from a quote file for the person to check, and marks those lines as read when saved", async () => {
+    rememberAccess("owner", ["request.read", "request.write", "stock.setup"]);
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/price-requests": {
+        body: [
+          {
+            id: "r1",
+            number: "PR2026-0001",
+            status: "sent",
+            title: "Winter",
+            replyBy: null,
+            lineCount: 1,
+            supplierCount: 1,
+            answeredCount: 0,
+          },
+        ],
+      },
+      "GET /kitchen/price-requests/r1": {
+        body: {
+          id: "r1",
+          number: "PR2026-0001",
+          status: "sent",
+          siteId: "s1",
+          title: "Winter",
+          neededBy: null,
+          replyBy: null,
+          note: null,
+          lines: [{ id: "l1", ingredientId: "i1", name: "Flour", qty: 100, unit: "kg", packNote: null }],
+          suppliers: [{ vendorId: "v1", name: "Bakery Supply", status: "sent", note: null, email: null }],
+        },
+      },
+      "GET /kitchen/price-requests/r1/answers/v1": {
+        body: {
+          terms: { deliveryCostCents: null, minOrderCents: null, freeDeliveryCents: null, daysToPay: null, validUntil: null },
+          lines: [],
+        },
+      },
+      "GET /kitchen/price-requests/r1/compare": { body: { lines: [], suppliers: [], bestSingle: null, bestMix: null, mixSavesCents: 0 } },
+      "PUT /kitchen/price-requests/r1/answers/v1": { body: { ok: true } },
+      "POST /kitchen/price-requests/r1/read/v1": {
+        body: {
+          proposals: [{ lineId: "l1", found: "Flour T55 25 kg", packQty: 25, packUnit: "kg", packPriceCents: 3150, assumed: false }],
+          missing: [],
+          unused: [],
+          deliveryCostCents: 1250,
+          warnings: [],
+        },
+      },
+    });
+    render(<RequestsScreen role="owner" />);
+    fireEvent.click(await screen.findByText("PR2026-0001 · Winter"));
+    fireEvent.click(await screen.findByRole("button", { name: "Type in the answer from Bakery Supply" }));
+    const file = new File(["Description;Price\nFlour T55 25 kg;31,50"], "quote.csv", { type: "text/csv" });
+    fireEvent.change(await screen.findByLabelText("Read a quote file"), { target: { files: [file] } });
+    expect(await screen.findByText("Found 1 of 1 lines. Check each one before you save.")).toBeTruthy();
+    expect((screen.getByLabelText("Flour: price of one pack (euros)") as HTMLInputElement).value).toBe("31.50");
+    expect((screen.getByLabelText("Delivery cost (euros)") as HTMLInputElement).value).toBe("12.50");
+    fireEvent.click(screen.getByRole("button", { name: "Save the answer" }));
+    await waitFor(() => expect(server.sent("/kitchen/price-requests/r1/answers/v1").some((c) => c.method === "PUT")).toBe(true));
+    const put = server.sent("/kitchen/price-requests/r1/answers/v1").find((c) => c.method === "PUT")!;
+    expect(put.body).toMatchObject({ lines: [{ lineId: "l1", packQty: 25, packPriceCents: 3150, source: "read" }] });
   });
 });

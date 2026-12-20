@@ -91,5 +91,14 @@
   "requests.mixSaves": "saves {{amount}} against the best single supplier",
   "requests.makeOrders": "Make draft orders from the cheapest mix",
   "requests.ordersMade": "Made {{count}} draft orders. Find them under Stock, Orders; nothing was sent.",
-  "requests.compareNote": "Totals are whole packs, and a line a supplier did not price is left out of its total. These answers change no price on your price list."
+  "requests.compareNote": "Totals are whole packs, and a line a supplier did not price is left out of its total. These answers change no price on your price list.",
+  "requests.readFile": "Read a quote file",
+  "requests.readHint": "Choose the supplier's quote (PDF, photo, CSV or Excel). Prices are filled in below for you to check; nothing is saved until you save the answer, and the file is kept under the supplier's papers.",
+  "requests.readNoServer": "Can't reach the server. Check the connection and try again.",
+  "requests.readFailed": "That file couldn't be read. Type the answer in by hand instead.",
+  "requests.readFound": "Found {{found}} of {{total}} lines. Check each one before you save.",
+  "requests.readLine": "{{name}}: read from \"{{found}}\".",
+  "requests.readLineAssumed": "{{name}}: read from \"{{found}}\", but the pack size isn't printed, so check it.",
+  "requests.readMissing": "{{name}}: not found in the file. Type it in if the supplier answered it.",
+  "requests.readUnused": "In the file but not asked for: {{name}}."
 }

@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: read a supplier's quote file
+
+- Back office, Price requests: on a supplier's answer form, "Read a quote file" takes the supplier's quote (PDF, photo, CSV or Excel), fills in the pack and price of each line it can match to your list by name, and fills the delivery cost from a transport line. You check every line before you save; nothing is saved by reading, and no price on your price list changes. The file is kept under the supplier's papers. Lines the file does not have, and lines in the file you did not ask for, are listed. Only made-up files were tried so far: check what it reads from a real quote (ADR 0039).
+
 ## Next: answers and comparison for price requests
 
 - Back office, Price requests: once a request is sent, type in what each supplier answered: its delivery cost, minimum order, the amount from which delivery is free, days to pay and how long its prices hold, and for each ingredient whether it is available, the pack size, the price of one pack, days to deliver and any alternative. The answers are set side by side with a price per kg, l or piece (only amounts of the same kind are compared), how far each is from your price list today, a total per supplier in whole packs with its delivery cost, the cheapest single supplier for everything and the cheapest mix. "Make draft orders" turns the cheapest mix into one draft order per supplier at the quoted pack and price, with the day the prices hold until in its note (needs Stock on and the right to set up stock); nothing is sent. No price on your price list changes. Migration 0095; the answers are in the backup. Not yet: links to the supplier statistics (price rise, reliability) and reading a supplier's file (ADR 0039).
