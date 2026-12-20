@@ -52,6 +52,46 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("who has given their personal details (ADR 0043, phase 3)", () => {
+  const status = (required = false) => ({
+    required,
+    canSeal: true,
+    people: [
+      { id: "p1", nationalNumber: true, iban: true, address: true },
+      { id: "p2", nationalNumber: false, iban: false, address: false },
+      { id: "p3", nationalNumber: true, iban: false, address: false },
+    ],
+  });
+  const list = { people: [person(), person({ id: "p2", name: "Cy" }), person({ id: "p3", name: "Di" })] };
+
+  it("says done, not yet or how many next to each person, and lets an owner ask everyone for them", async () => {
+    const server = fakeServer({
+      "GET /kitchen/people": { body: list },
+      "GET /kitchen/positions": { body: positions },
+      "GET /kitchen/people/details-status": { body: status() },
+      "PUT /kitchen/people/details-required": { body: { required: true } },
+    });
+    render(<PeopleList company={owner} go={() => {}} />);
+    expect(await screen.findByText(/Bartender · Details: done/)).toBeTruthy();
+    expect(screen.getByText(/Details: not yet/)).toBeTruthy();
+    expect(screen.getByText(/Details: 1 of 3/)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Ask everyone for their details"));
+    await waitFor(() => expect(server.sent("/kitchen/people/details-required").map((c) => c.body)).toEqual([{ required: true }]));
+  });
+
+  it("shows no status where the server can't keep the details, and no switch to a manager", async () => {
+    fakeServer({
+      "GET /kitchen/people": { body: list },
+      "GET /kitchen/positions": { body: positions },
+      "GET /kitchen/people/details-status": { body: { ...status(), canSeal: false } },
+    });
+    render(<PeopleList company={owner} go={() => {}} />);
+    expect(await screen.findByText("Cy")).toBeTruthy();
+    expect(screen.queryByText(/Details:/)).toBeNull();
+    expect(screen.queryByLabelText("Ask everyone for their details")).toBeNull();
+  });
+});
+
 describe("the list of people", () => {
   it("shows an owner each person's positions and kind of contract, as links", async () => {
     fakeServer({

@@ -42,5 +42,7 @@
   "account.notifications": "Notifications",
   "account.noticesOnThisPhone": "Get a notification on this phone when something needs your attention, also when the app is closed.",
   "account.loyalty": "Loyalty cards",
-  "account.loyaltyHint": "Scan a guest's card to credit a sale or give a reward."
+  "account.loyaltyHint": "Scan a guest's card to credit a sale or give a reward.",
+  "account.aboutYou": "About you",
+  "account.aboutYouHint": "Your national number, home address and bank account, for your employer's records. You type them yourself."
 }

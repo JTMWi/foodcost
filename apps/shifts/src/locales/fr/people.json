@@ -69,5 +69,16 @@
   "people.dimonaAll": "Liste Dimona pour tout le monde",
   "people.hourlyWageOptional": "Salaire horaire brut en euros (facultatif)",
   "people.hourlyWageHint": "Seuls les propriétaires et les admins voient ceci. Il n'apparaît dans aucune liste, aucun export ni aucun avis.",
-  "people.inviteThisPerson": "Inviter cette personne à se connecter"
+  "people.inviteThisPerson": "Inviter cette personne à se connecter",
+  "people.detailsDone": "Informations : complètes",
+  "people.detailsNotYet": "Informations : pas encore",
+  "people.detailsSome": "Informations : {{given}} sur 3",
+  "people.detailsSetting": "Informations personnelles",
+  "people.detailsRequired": "Demander ces informations à tout le monde",
+  "people.detailsRequiredHint": "Désactivé : chacun peut choisir Plus tard sur sa page À propos de toi. Activé : il n'y a pas de Plus tard. Dans les deux cas, rien d'autre n'est bloqué, et seule la personne saisit son numéro national, son adresse et son compte bancaire.",
+  "people.detailsHeading": "Informations personnelles",
+  "people.given": "données",
+  "people.notYet": "pas encore",
+  "people.detailsFields": "Numéro national : {{number}}. Adresse : {{address}}. Compte bancaire : {{iban}}.",
+  "people.detailsTheyTypeThem": "Ils les saisissent eux-mêmes sur leur page À propos de toi, après s'être connectés. Tu vois si elles sont données, jamais leur contenu."
 }

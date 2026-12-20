@@ -55,6 +55,25 @@ describe("Home", () => {
     expect(server.sent("/kitchen/my/home")[0]?.path).toBe("/kitchen/my/home?today=2026-12-14");
   });
 
+  it("nudges a person whose details are missing, and says nothing once they are all there", async () => {
+    const mine = (has: object) => ({ me: { id: "p1", name: "Ann" }, canSeal: true, required: false, has });
+    fakeServer({
+      "GET /kitchen/my/home": { body: answer },
+      "GET /kitchen/my/details": { body: mine({ nationalNumber: true, iban: false, address: true }) },
+    });
+    show(apps(true));
+    const link = await screen.findByRole("link", { name: "Fill in my details" });
+    expect(link.getAttribute("href")).toBe("#welcome");
+    cleanup();
+    fakeServer({
+      "GET /kitchen/my/home": { body: answer },
+      "GET /kitchen/my/details": { body: mine({ nationalNumber: true, iban: true, address: true }) },
+    });
+    show(apps(true));
+    expect(await screen.findByText("Next shift")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Fill in my details" })).toBeNull();
+  });
+
   it("shows a planner's counts with links, and nothing for a part that is empty", async () => {
     fakeServer({
       "GET /kitchen/my/home": { body: answer },

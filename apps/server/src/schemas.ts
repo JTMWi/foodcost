@@ -361,6 +361,7 @@ export const BODY = {
   "PUT /people/:id/bank-account": obj({ iban: any }),
   "PUT /people/:id/address": obj({ street: any, postalCode: any, city: any, country: any }),
   "PUT /my/details": obj({ nationalNumber: any, iban: any, address: any }),
+  "PUT /people/details-required": obj({ required: any }),
   "POST /roster/copy-week": days,
   "PUT /roster/needs": obj({ siteId: any, needs: any }),
   "POST /tasks/library": obj({ title: any, instructions: any, level: any, minutes: any, steps: any }),

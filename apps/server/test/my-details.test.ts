@@ -30,6 +30,7 @@ const json = async <T>(res: Response) => (await res.json()) as T;
 type Details = {
   me: { id: string } | null;
   canSeal: boolean;
+  required: boolean;
   has: { nationalNumber: boolean; iban: boolean; address: boolean };
   nationalNumber?: string | null;
   iban?: string | null;
@@ -154,6 +155,24 @@ describe("a person's own details (ADR 0043, phase 2)", () => {
       await db.kysely.selectFrom("events").selectAll().execute(),
     ]);
     for (const secret of [NUMBER, "85.07.30", IBAN, "Rue Haute", "5390 0754"]) expect(everything).not.toContain(secret);
+  });
+
+  it("show managers only who has given what, never a value, and let an owner ask for all of it", async () => {
+    const id = (await mine()).me!.id;
+    const seen = await json<{ required: boolean; people: { id: string; nationalNumber: boolean; iban: boolean; address: boolean }[] }>(
+      await call("/kitchen/people/details-status", owner),
+    );
+    expect(seen.required).toBe(false);
+    expect(seen.people.find((p) => p.id === id)).toEqual({ id, nationalNumber: true, iban: true, address: true });
+    expect(JSON.stringify(seen)).not.toContain(NUMBER);
+    // A cook may not read the list or change the setting.
+    expect((await call("/kitchen/people/details-status", sam)).status).toBe(403);
+    expect((await call("/kitchen/people/details-required", sam, "PUT", { required: true })).status).toBe(403);
+    expect((await call("/kitchen/people/details-required", owner, "PUT", { required: "yes" })).status).toBe(400);
+    expect(await json(await call("/kitchen/people/details-required", owner, "PUT", { required: true }))).toEqual({ required: true });
+    expect((await mine()).required).toBe(true);
+    await call("/kitchen/people/details-required", owner, "PUT", { required: false });
+    expect((await mine()).required).toBe(false);
   });
 
   it("slow a login that saves too often", async () => {

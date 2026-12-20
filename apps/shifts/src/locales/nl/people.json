@@ -69,5 +69,16 @@
   "people.dimonaAll": "Dimona-lijst voor iedereen",
   "people.hourlyWageOptional": "Bruto-uurloon in euro (optioneel)",
   "people.hourlyWageHint": "Alleen eigenaars en admins zien dit. Het komt in geen enkele lijst, export of melding.",
-  "people.inviteThisPerson": "Nodig deze persoon uit om in te loggen"
+  "people.inviteThisPerson": "Nodig deze persoon uit om in te loggen",
+  "people.detailsDone": "Gegevens: klaar",
+  "people.detailsNotYet": "Gegevens: nog niet",
+  "people.detailsSome": "Gegevens: {{given}} van 3",
+  "people.detailsSetting": "Persoonlijke gegevens",
+  "people.detailsRequired": "Vraag deze gegevens aan iedereen",
+  "people.detailsRequiredHint": "Uit: mensen kunnen op hun pagina Over jou voor Later kiezen. Aan: er is geen Later. In beide gevallen wordt niets anders geblokkeerd, en alleen de persoon zelf typt het rijksregisternummer, adres en de bankrekening.",
+  "people.detailsHeading": "Persoonlijke gegevens",
+  "people.given": "opgegeven",
+  "people.notYet": "nog niet",
+  "people.detailsFields": "Rijksregisternummer: {{number}}. Adres: {{address}}. Bankrekening: {{iban}}.",
+  "people.detailsTheyTypeThem": "Ze typen deze zelf in op hun pagina Over jou, nadat ze zijn aangemeld. Jij ziet of ze zijn opgegeven, nooit wat erin staat."
 }

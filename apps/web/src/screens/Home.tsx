@@ -15,6 +15,8 @@ import en from "../locales/en/home.json";
 
 const t = textsOf("web", en);
 // The numbers are drawn by code fetched only once there is something to draw (the first script has a size budget).
+// The reminder about personal details is its own small piece, fetched after Home is drawn (the first script has a size budget).
+const DetailsNudge = lazy(() => import("./DetailsNudge.tsx").then((m) => ({ default: m.DetailsNudge })));
 const HomeBlocks = lazy(() => import("@foodcost/ui/home").then((m) => ({ default: m.HomeBlocks })));
 
 /** The day on this phone, as the server wants it (YYYY-MM-DD). */
@@ -68,6 +70,11 @@ export function Home({ me, apps }: { me: Me & { activeCompany: NonNullable<Me["a
           <Notice tone="error" toast>
             {error}
           </Notice>
+        ) : null}
+        {apps.shifts ? (
+          <Suspense fallback={null}>
+            <DetailsNudge />
+          </Suspense>
         ) : null}
         {!apps.shifts && !kitchen ? <p className="fc-lead">{t("home.nothingYet")}</p> : null}
         {layout !== undefined && (data?.me || planner || kitchen) ? (

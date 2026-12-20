@@ -40,5 +40,7 @@
   "account.openBackOffice": "Back office openen",
   "account.frontOfHouse": "Zaal (geen prijzen)",
   "account.notifications": "Meldingen",
-  "account.noticesOnThisPhone": "Krijg een melding op deze telefoon als er iets je aandacht vraagt, ook als de app gesloten is."
+  "account.noticesOnThisPhone": "Krijg een melding op deze telefoon als er iets je aandacht vraagt, ook als de app gesloten is.",
+  "account.aboutYou": "Over jou",
+  "account.aboutYouHint": "Je rijksregisternummer, thuisadres en bankrekening voor het dossier van je werkgever. Je typt ze zelf in."
 }

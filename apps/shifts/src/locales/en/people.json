@@ -70,5 +70,16 @@
   "people.dimonaAll": "Dimona list for everyone",
   "people.hourlyWageOptional": "Gross hourly wage in euros (optional)",
   "people.hourlyWageHint": "Only owners and admins see this. It appears in no list, export or notice.",
-  "people.inviteThisPerson": "Invite this person to sign in"
+  "people.inviteThisPerson": "Invite this person to sign in",
+  "people.detailsDone": "Details: done",
+  "people.detailsNotYet": "Details: not yet",
+  "people.detailsSome": "Details: {{given}} of 3",
+  "people.detailsSetting": "Personal details",
+  "people.detailsRequired": "Ask everyone for their details",
+  "people.detailsRequiredHint": "Off: people can choose Later on their About you page. On: there is no Later. Nothing else is blocked either way, and only the person types their national number, address and bank account.",
+  "people.detailsHeading": "Personal details",
+  "people.given": "given",
+  "people.notYet": "not yet",
+  "people.detailsFields": "National number: {{number}}. Address: {{address}}. Bank account: {{iban}}.",
+  "people.detailsTheyTypeThem": "They type these themselves on their About you page, after they have signed in. You see whether they are given, never what they are."
 }
