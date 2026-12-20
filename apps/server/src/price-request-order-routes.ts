@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import { InputError } from "@foodcost/db";
+import { ConflictError, InputError } from "@foodcost/db";
 import { compareAnswers, getRequest } from "@foodcost/requests";
 import { createOrder } from "@foodcost/stock";
 import { type Env, type Kit } from "./route-kit.ts";
@@ -14,12 +14,16 @@ export function priceRequestOrderRoutes(app: Hono<Env>, k: Kit) {
   const { allowed, refuse, run, body } = k;
   app.post("/price-requests/:id/orders", async (c) => {
     if (!allowed(c, "request", "write") || !allowed(c, "stock", "setup")) return refuse(c);
-    const input = await body<{ picks?: unknown }>(c);
+    const input = await body<{ picks?: unknown; again?: unknown }>(c);
     const userId = c.get("member").userId;
     const id = c.req.param("id");
     return c.json(
       await run(c, async (s) => {
         const r = await getRequest(s, id);
+        if (r.ordersMadeAt != null && input.again !== true)
+          throw new ConflictError(
+            `Draft orders were already made from this request on ${new Date(r.ordersMadeAt).toISOString().slice(0, 10)}. Make them again only if you deleted them.`,
+          );
         const cmp = await compareAnswers(s, id);
         const given =
           input.picks && typeof input.picks === "object"
@@ -80,6 +84,7 @@ export function priceRequestOrderRoutes(app: Hono<Env>, k: Kit) {
               .execute();
           orders.push({ vendorId, orderId });
         }
+        await s.updateTable("price_requests").set({ orders_made_at: Date.now() }).where("id", "=", id).execute();
         return { orders, leftOut };
       }),
       201,

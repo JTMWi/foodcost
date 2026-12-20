@@ -100,5 +100,18 @@
   "requests.readLine": "{{name}}: read from \"{{found}}\".",
   "requests.readLineAssumed": "{{name}}: read from \"{{found}}\", but the pack size isn't printed, so check it.",
   "requests.readMissing": "{{name}}: not found in the file. Type it in if the supplier answered it.",
-  "requests.readUnused": "In the file but not asked for: {{name}}."
+  "requests.readUnused": "In the file but not asked for: {{name}}.",
+  "requests.ordersAgain": "Draft orders were already made from this request. Press the button again only if you deleted them.",
+  "requests.makeOrdersAgain": "Make draft orders again",
+  "requests.usePrices": "Use these prices",
+  "requests.useTitle": "Put the quoted prices on your price list",
+  "requests.useEffect_one": "This changes the price of {{count}} ingredient. Recipes: {{recipes}} affected, {{up}} dearer and {{down}} cheaper. Dishes affected: {{dishes}}. Nothing is saved until you press Use.",
+  "requests.useEffect_other": "This changes the price of {{count}} ingredients. Recipes: {{recipes}} affected, {{up}} dearer and {{down}} cheaper. Dishes affected: {{dishes}}. Nothing is saved until you press Use.",
+  "requests.useLeftOut": "Not on the price list, so left out: {{names}}.",
+  "requests.useSetSupplier": "Also make each cheapest supplier the supplier of its ingredient",
+  "requests.useApply": "Use these prices",
+  "requests.useCancel": "Cancel",
+  "requests.pricesUsed_one": "The price of {{count}} ingredient was updated. You can undo it under Changes.",
+  "requests.pricesUsed_other": "The prices of {{count}} ingredients were updated. You can undo them under Changes.",
+  "requests.pricesUsedBefore": "The prices from this request were used before. Using them again overwrites the price list with them."
 }

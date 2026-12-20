@@ -246,4 +246,74 @@ describe("the price requests screen", () => {
     const put = server.sent("/kitchen/price-requests/r1/answers/v1").find((c) => c.method === "PUT")!;
     expect(put.body).toMatchObject({ lines: [{ lineId: "l1", packQty: 25, packPriceCents: 3150, source: "read" }] });
   });
+
+  it("shows what the quoted prices would change before using them, and sends nothing in the preview", async () => {
+    rememberAccess("owner", ["request.read", "request.write", "price.write", "stock.setup"]);
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/price-requests": {
+        body: [
+          {
+            id: "r1",
+            number: "PR2026-0001",
+            status: "sent",
+            title: "Winter",
+            replyBy: null,
+            lineCount: 1,
+            supplierCount: 1,
+            answeredCount: 1,
+          },
+        ],
+      },
+      "GET /kitchen/price-requests/r1": {
+        body: {
+          id: "r1",
+          number: "PR2026-0001",
+          status: "sent",
+          siteId: "s1",
+          title: "Winter",
+          neededBy: null,
+          replyBy: null,
+          note: null,
+          lines: [{ id: "l1", ingredientId: "i1", name: "Flour", qty: 100, unit: "kg", packNote: null }],
+          suppliers: [{ vendorId: "v1", name: "Bakery Supply", status: "answered", note: null, email: null }],
+        },
+      },
+      "GET /kitchen/price-requests/r1/compare": {
+        body: {
+          lines: [],
+          suppliers: [
+            {
+              vendorId: "v1",
+              name: "Bakery Supply",
+              priced: 1,
+              goodsCents: 12000,
+              deliveryCents: 0,
+              totalCents: 12000,
+              complete: true,
+              belowMinimum: false,
+              freeDelivery: false,
+              terms: { daysToPay: null, validUntil: null },
+            },
+          ],
+          bestSingle: { vendorId: "v1", totalCents: 12000 },
+          bestMix: { picks: { l1: "v1" }, totalCents: 12000, deliveryCents: 0, suppliers: ["v1"], unpriced: [] },
+          mixSavesCents: 0,
+        },
+      },
+      "POST /kitchen/price-requests/r1/use-prices": {
+        body: { summary: { ingredients: 1, recipes: 2, menuItems: 3, recipesCostUp: 0, recipesCostDown: 2 }, leftOut: [], dryRun: true },
+      },
+    });
+    render(<RequestsScreen role="owner" />);
+    fireEvent.click(await screen.findByText("PR2026-0001 · Winter"));
+    fireEvent.click(await screen.findByRole("button", { name: "Use these prices" }));
+    expect(await screen.findByText(/changes the price of 1 ingredient\. Recipes: 2 affected, 0 dearer and 2 cheaper/)).toBeTruthy();
+    const first = server.sent("/kitchen/price-requests/r1/use-prices");
+    expect(first).toHaveLength(1);
+    expect(first[0]!.body).toMatchObject({ dryRun: true });
+    fireEvent.click(screen.getAllByRole("button", { name: "Use these prices" })[0]!);
+    await waitFor(() => expect(server.sent("/kitchen/price-requests/r1/use-prices")).toHaveLength(2));
+    expect(server.sent("/kitchen/price-requests/r1/use-prices")[1]!.body).toMatchObject({ setSupplier: false });
+  });
 });
