@@ -93,6 +93,11 @@ export interface RecipeListItem {
    * Null when no such dish has a price, or the recipe's cost is not complete.
    */
   foodCostPercent?: number | null;
+  /**
+   * Why there is no food cost % while the cost is complete: `no_dish` (no menu item sells this recipe alone), `no_price`
+   * (a dish that sells it alone has no price yet), `mixed` (it is only part of a dish with other parts).
+   */
+  foodCostWhy?: "no_dish" | "no_price" | "mixed";
 }
 
 export async function listRecipes(
@@ -116,8 +121,16 @@ export async function listRecipes(
   const dishes = await dishPrices(scope, book, opts.pricesIncludeTax ?? true);
   return rows.map((r) => {
     const t = recipeTotals(book, book.recipe(r.id)!);
-    const pct = t.incompleteLines === 0 && t.perServingCents != null ? foodCostPercentOf(t.perServingCents, dishes.get(r.id)) : null;
-    return { ...r, perServingCents: t.perServingCents, incompleteLines: t.incompleteLines, foodCostPercent: pct };
+    const pct = t.incompleteLines === 0 && t.perServingCents != null ? foodCostPercentOf(t.perServingCents, dishes.out.get(r.id)) : null;
+    const complete = t.incompleteLines === 0 && t.perServingCents != null;
+    const why = complete && pct == null ? (dishes.why.get(r.id) ?? "no_dish") : undefined;
+    return {
+      ...r,
+      perServingCents: t.perServingCents,
+      incompleteLines: t.incompleteLines,
+      foodCostPercent: pct,
+      ...(why ? { foodCostWhy: why } : {}),
+    };
   });
 }
 
@@ -142,7 +155,9 @@ async function dishPrices(scope: CompanyScope, book: KitchenBook, pricesIncludeT
   for (const p of parts) count.set(p.item, (count.get(p.item) ?? 0) + 1);
   const prices = await scope.selectFrom("menu_item_prices").select(["menu_item_id", "price_cents", "vat_percent"]).execute();
   const out = new Map<string, { netCents: number; servings: number }[]>();
+  const why = new Map<string, "no_price" | "mixed">();
   for (const p of parts) {
+    if (p.recipe && count.get(p.item) !== 1 && !why.has(p.recipe)) why.set(p.recipe, "mixed");
     if (!p.recipe || count.get(p.item) !== 1 || !(p.qty > 0)) continue;
     // Servings, or an amount of what the recipe makes turned into servings.
     const servings = partServings(book, { recipe_id: p.recipe, ingredient_id: null, qty: p.qty, unit: p.unit }).servings;
@@ -152,10 +167,13 @@ async function dishPrices(scope: CompanyScope, book: KitchenBook, pricesIncludeT
       .map((x) => ({ vat: x.vat_percent, net: pricesIncludeTax ? netFromGross(x.price_cents, x.vat_percent) : x.price_cents }))
       .filter((x) => x.net > 0)
       .sort((a, b) => b.vat - a.vat || a.net - b.net);
-    if (!mine[0]) continue;
+    if (!mine[0]) {
+      why.set(p.recipe, "no_price");
+      continue;
+    }
     out.set(p.recipe, [...(out.get(p.recipe) ?? []), { netCents: mine[0].net, servings }]);
   }
-  return out;
+  return { out, why };
 }
 
 function foodCostPercentOf(perServingCents: number, dishes: { netCents: number; servings: number }[] | undefined): number | null {
