@@ -232,6 +232,24 @@ describe("connection security", () => {
       "The mail host wants a user name and a password. Give the mail user name and the mail password.",
     );
   });
+  it("explains a host that switched off password sign-in (Microsoft), and never shows the password", () => {
+    const fake = "Fake-Pass-123!x";
+    const config = { host: "smtp-mail.outlook.com", port: 587, security: "starttls" as const, user: "me@hotmail.com" };
+    const refused = Object.assign(new Error("Invalid login: 535 5.7.139 Authentication unsuccessful, basic authentication is disabled."), {
+      code: "EAUTH",
+      responseCode: 535,
+      response: "535 5.7.139 Authentication unsuccessful, basic authentication is disabled. [AS4P195CA0030.EURP195.PROD.OUTLOOK.COM]",
+      command: "AUTH PLAIN",
+    });
+    const problem = explainMailError(refused, config);
+    expect(problem.reason).toContain("turned off sign-in with a password");
+    expect(problem.reason).toContain("app password");
+    expect(problem.detail).toContain("535");
+    expect(JSON.stringify(problem)).not.toContain(fake);
+    // An error that carries the password in its own text is not echoed by our sentence.
+    const odd = Object.assign(new Error("failed"), { code: "EAUTH", command: "AUTH PLAIN", password: fake });
+    expect(JSON.stringify(explainMailError(odd, config))).not.toContain(fake);
+  });
   it("says when nothing answers, and when the name is not found", async () => {
     const { smtp, config } = await host({});
     await smtp.close();

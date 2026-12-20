@@ -211,6 +211,12 @@ export function explainMailError(error: unknown, config: Pick<MailConfig, "host"
         : config.security === "tls" && config.port !== 465
           ? `${at} did not answer in time. This port may not start with TLS: choose STARTTLS, or use port 465.`
           : `${at} did not answer in time. Check the host and the port, and that a firewall lets this server send mail there.`;
+  else if (
+    is(
+      /5\.7\.139|5\.7\.30\b|5\.7\.57|basic authentication is disabled|SmtpClientAuthentication is disabled|basic auth(entication)? .*(disabled|not allowed)/i,
+    )
+  )
+    reason = `The mail host has turned off sign-in with a password for this account. This is common with Outlook.com, Hotmail and Microsoft 365: Microsoft no longer accepts a normal password over SMTP. Your options: (1) if the account offers it, make an app password in your Microsoft account's security settings (it needs two-step verification) and use that as the mail password; (2) use another mail provider that accepts a password or an app password; (3) send through a mail relay or SMTP service that accepts a user name and password. A Microsoft 365 administrator can also switch "Authenticated SMTP" back on for one mailbox.`;
   else if (code === "EAUTH")
     reason = config.user
       ? `The mail host refused the user name or the password. Check the mail user name and the mail password.`
