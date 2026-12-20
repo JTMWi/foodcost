@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: price requests to suppliers
+
+- Back office, Price requests (off until you switch it on under Apps; needs food costing): write one list of ingredients, tick the suppliers to ask (the ingredients' own suppliers are ticked for you) and get a clean page for each supplier in Dutch, French or English. Print it, copy its words or open a mail to the supplier's order address; each of the three marks that supplier as asked. Then note who answered, declined or did not answer, and close the request. A page names only its own supplier and shows none of your prices. Nothing is sent by the app, no order is made and no price changes. Migration 0093; the three tables are in the backup (inventory part). Not yet: typing in and comparing the answers, reading a supplier's file, "use these prices" (ADR 0039).
+
 ## Next: invoices from an accepted quote
 
 - Back office, Quotes: on a quote the customer accepted (private customers only for now), "Invoices" makes the deposit invoice, when a deposit was asked, and then the invoice for the rest, or one invoice for the whole price. Each is an ordinary invoice of the books (numbered, posted, on the list of what customers owe) with a line for each VAT rate of the quote. Needs Accounting on and the rights to write quotes and books. The books work VAT out from the net amount of each line, so the invoices can differ from the quote by a few cents; the screen says so. An invoice to a company has to be a Peppol file, which is not built yet. Migration 0092 (`quotes.deposit_sale_id`). Not yet: the Peppol file, asking suppliers for prices (ADR 0038).

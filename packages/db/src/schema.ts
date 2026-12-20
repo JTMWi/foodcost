@@ -605,6 +605,47 @@ export interface QuoteContactsTable {
   archived_at: number | null;
   created_at: number;
 }
+/** A list of ingredients sent to several suppliers for prices (ADR 0039). Ingredient and supplier ids are plain data. */
+export interface PriceRequestsTable {
+  id: string;
+  company_id: string;
+  year: number;
+  number: number;
+  site_id: string;
+  title: string;
+  status: "draft" | "sent" | "closed" | "cancelled";
+  /** The day the goods are needed (ISO date) and the day an answer is wanted by. */
+  needed_by: string | null;
+  reply_by: string | null;
+  note: string | null;
+  created_by: string | null;
+  created_at: number;
+  updated_at: number;
+}
+export interface PriceRequestLinesTable {
+  id: string;
+  company_id: string;
+  request_id: string;
+  position: number;
+  ingredient_id: string | null;
+  name: string;
+  qty: number;
+  unit: string;
+  pack_note: string | null;
+  note: string | null;
+}
+export interface PriceRequestSuppliersTable {
+  id: string;
+  company_id: string;
+  request_id: string;
+  vendor_id: string;
+  vendor_name: string;
+  status: "not_sent" | "sent" | "answered" | "declined" | "no_answer";
+  sent_at: number | null;
+  sent_how: "print" | "copied" | "mailto" | null;
+  note: string | null;
+}
+
 /** A priced offer (ADR 0038). `private` shows prices with VAT in them, `business` without. `sale_id` and `plan_ids` are plain data. */
 export interface QuotesTable {
   id: string;
@@ -1869,6 +1910,9 @@ export interface Database {
   quote_lines: QuoteLinesTable;
   quote_versions: QuoteVersionsTable;
   quote_answers: QuoteAnswersTable;
+  price_requests: PriceRequestsTable;
+  price_request_lines: PriceRequestLinesTable;
+  price_request_suppliers: PriceRequestSuppliersTable;
   quote_links: QuoteLinksTable;
   gift_cards: GiftCardsTable;
   gift_card_moves: GiftCardMovesTable;
