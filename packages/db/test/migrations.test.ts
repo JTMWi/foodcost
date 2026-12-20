@@ -154,7 +154,8 @@ describe("pendingMigrations", () => {
         "0087-quote-links",
         "0088-gift-cards",
         "0089-timed-prices",
-        "0090-quote-work",
+        "0090-barcode-packs",
+        "0091-quote-work",
       ],
       isNew: false,
       unknown: [],
@@ -261,6 +262,10 @@ for (const target of TARGETS) {
         .execute();
       await db.insertInto("vendors").values({ id: "v1", company_id: "up", name: "Mill", created_at: at }).execute();
       await db
+        .insertInto("barcodes")
+        .values({ id: "bc1", company_id: "up", code: "5410000000011", ingredient_id: "i1", label: null, internal: 0, created_at: at })
+        .execute();
+      await db
         .insertInto("recipes")
         .values({ id: "r1", company_id: "up", name: "Bread", servings: 8, steps: "Knead.", created_at: at, updated_at: at })
         .execute();
@@ -310,6 +315,11 @@ for (const target of TARGETS) {
         .execute();
 
       await migrateToLatest(admin);
+
+      // 0090: a code that was there says nothing about a pack or a supplier, so it stays on the ingredient's own pack.
+      expect(
+        await db.selectFrom("barcodes").select(["id", "code", "pack_id", "vendor_id"]).where("company_id", "=", "up").execute(),
+      ).toEqual([{ id: "bc1", code: "5410000000011", pack_id: null, vendor_id: null }]);
 
       // 0017 and 0018: the recipe is as it was, with nothing said about what it makes or its stock row.
       expect(

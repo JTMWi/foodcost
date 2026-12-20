@@ -137,8 +137,17 @@ export const COLUMNS = {
     created_at: true,
     updated_at: true,
   }),
-  barcodes: c<"barcodes">({ id: true, code: true, ingredient_id: true, label: true, internal: true, created_at: true }),
   ingredient_packs: c<"ingredient_packs">({ id: true, ingredient_id: true, qty: true, unit: true, price_cents: true, created_at: true }),
+  barcodes: c<"barcodes">({
+    id: true,
+    code: true,
+    ingredient_id: true,
+    label: true,
+    internal: true,
+    pack_id: true,
+    vendor_id: true,
+    created_at: true,
+  }),
   production_plans: c<"production_plans">({
     id: true,
     recipe_id: true,

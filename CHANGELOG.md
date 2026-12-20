@@ -5,7 +5,13 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 ## Next: turn an accepted quote into work
 
-- Back office, Quotes: on a quote the customer accepted, "Turn into work" makes drafts for the kitchen by one press: a planned batch for each recipe its dishes use (on the day of the event), a parked kitchen order that waits for the event, and draft supplier orders for what the batches need, one per supplier. Nothing is sent or recorded as made or sold, and a second press makes nothing. Needs Stock on, and the rights to plan, order and write quotes. Migration 0090 (`quotes.work`). Not yet: invoices, asking suppliers for prices (ADR 0038).
+- Back office, Quotes: on a quote the customer accepted, "Turn into work" makes drafts for the kitchen by one press: a planned batch for each recipe its dishes use (on the day of the event), a parked kitchen order that waits for the event, and draft supplier orders for what the batches need, one per supplier. Nothing is sent or recorded as made or sold, and a second press makes nothing. Needs Stock on, and the rights to plan, order and write quotes. Migration 0091 (`quotes.work`). Not yet: invoices, asking suppliers for prices (ADR 0038).
+
+## Next: a barcode knows its pack
+
+- A product can have several barcodes, and each can now say which pack size it is on (the first pack or one of the other sizes) and which supplier's label it is. Open an ingredient to set them. Codes with nothing said behave as before.
+- In the stock app, when you put a delivery in stock, each scan of a code that knows its pack adds one such pack (a 25 kg sack scanned twice is 50 kg). A code with no pack only picks the item, as before.
+- New in the database: two optional columns on barcodes (migration 0090). They are in the backup file. Dishes get no barcodes.
 
 ## Next: quotes in the backup, on Home, and a push
 

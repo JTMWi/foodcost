@@ -90,6 +90,7 @@ const good = (): Record<string, unknown> => ({
   "POST /stock/production/:id/finish": { record: false },
   "POST /packs": { ingredientId: ids.ingredient, qty: 5, unit: "kg", priceCents: 500 },
   "POST /barcodes": { ingredientId: ids.ingredient, code: "5412345000013" },
+  "PUT /barcodes/:id": { label: "Case" },
   "POST /import/commit": { drafts: [] },
   "POST /invoices/apply": { id: randomUUID(), lines: [] },
   "PUT /apps": { shifts: true },

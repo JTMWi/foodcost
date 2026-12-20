@@ -122,6 +122,9 @@ export interface Barcode {
   code: string;
   ingredientId: string;
   ingredient: string;
+  /** One scan stands for this much (the pack the code is on); absent in answers kept before codes knew their pack. */
+  packQty?: number | null;
+  packUnit?: string | null;
 }
 
 /** What /me said the person's roles allow (`rememberAccess`), else a guess from the role name; the server's can() decides. */

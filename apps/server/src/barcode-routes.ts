@@ -17,6 +17,7 @@ import {
   findBarcode,
   InputError,
   listBarcodes,
+  updateBarcode,
   type IngredientInput,
 } from "@foodcost/kitchen";
 
@@ -47,7 +48,14 @@ export function barcodeRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h: 
   /** Links a code (or a new in-store code) to an ingredient; `create` makes the ingredient first, from a looked-up product. */
   app.post("/barcodes", async (c) => {
     if (!h.allowed(c, "price", "write")) return h.refuse(c);
-    const input = await h.body<{ ingredientId?: string; code?: string | null; label?: string | null; create?: IngredientInput }>(c);
+    const input = await h.body<{
+      ingredientId?: string;
+      code?: string | null;
+      label?: string | null;
+      packId?: string | null;
+      vendorId?: string | null;
+      create?: IngredientInput;
+    }>(c);
     const ctx = h.changeContext(c);
     const out = await run(c, async (s) => {
       let ingredientId = input.ingredientId ?? "";
@@ -62,7 +70,13 @@ export function barcodeRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h: 
         ingredientId = await createIngredient(s, ctx, input.create);
       }
       if (!ingredientId) throw new InputError("Choose an ingredient.", "ingredientId");
-      return addBarcode(s, ctx, { ingredientId, code: input.code ?? null, label: input.label ?? null });
+      return addBarcode(s, ctx, {
+        ingredientId,
+        code: input.code ?? null,
+        label: input.label ?? null,
+        packId: input.packId,
+        vendorId: input.vendorId,
+      });
     });
     return c.json({ ...out.barcode, batchId: ctx.batchId }, out.created ? 201 : 200);
   });
@@ -104,5 +118,14 @@ export function barcodeRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h: 
     const id = c.req.param("id");
     const list = await run(c, (s) => barcodeServices(s, sealer, { ...input, id }));
     return c.json(await testBarcodeService(list.find((x) => x.id === id)!));
+  });
+  // After the services routes: `/barcodes/services` must not be read as a code's id.
+  /** Says which pack a code is on and whose it is (or changes its label). */
+  app.put("/barcodes/:id", async (c) => {
+    if (!h.allowed(c, "price", "write")) return h.refuse(c);
+    const input = await h.body<{ packId?: string | null; vendorId?: string | null; label?: string | null }>(c);
+    const ctx = h.changeContext(c);
+    const barcode = await run(c, (s) => updateBarcode(s, ctx, c.req.param("id"), input));
+    return c.json({ ...barcode, batchId: ctx.batchId });
   });
 }
