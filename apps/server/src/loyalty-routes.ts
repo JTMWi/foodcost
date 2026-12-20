@@ -16,6 +16,7 @@ import {
 } from "@foodcost/loyalty";
 import { InputError, type CompanyScope, type Sealer } from "@foodcost/db";
 import { type Env, type Kit } from "./route-kit.ts";
+import { getWalletSettings, saveWalletSettings } from "./loyalty-wallet.ts";
 
 /**
  * Guest loyalty (ADR 0040): the staff side. The program and its rewards are set by whoever has `loyalty write`; a card is read, credited,
@@ -51,6 +52,23 @@ export function loyaltyRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
   app.get("/loyalty/program", async (c) => {
     if (!allowed(c, "loyalty", "read")) return refuse(c);
     return c.json(await run(c, async (s) => ({ program: await getProgram(s), rewards: await listRewards(s) })));
+  });
+
+  /** Wallet cards (phase 3): the business's own Google Wallet details. The private key is written, never read back. */
+  app.get("/loyalty/wallet", async (c) => {
+    if (!allowed(c, "settings", "write")) return refuse(c);
+    return c.json(await run(c, (s) => getWalletSettings(s)));
+  });
+  app.put("/loyalty/wallet", async (c) => {
+    if (!allowed(c, "settings", "write")) return refuse(c);
+    const input = await body<Record<string, unknown>>(c);
+    if (input.privateKey !== undefined) {
+      const bad = passwordAgain(c);
+      if (bad) return bad;
+    }
+    const out = await run(c, (s) => saveWalletSettings(s, sealer, input));
+    await log(c, "loyalty.wallet_saved");
+    return c.json(out);
   });
 
   /** The page a poster or a till slip points guests at, and the picture of its QR code. */
