@@ -1614,6 +1614,21 @@ export interface MenuItemPricesTable {
   vat_code: VatCode | null;
 }
 
+/** A price that holds on some days and hours (a happy hour); only what the next menu version is made from. */
+export interface MenuTimedPricesTable {
+  id: string;
+  company_id: string;
+  menu_item_id: string;
+  label: string;
+  channel: SalesChannel;
+  /** ISO weekdays, comma separated: "5,6,7". */
+  days: string;
+  from_minute: number;
+  until_minute: number;
+  /** In the convention of the dish's own prices. */
+  price_cents: number;
+}
+
 /** Several dishes booked as one order for the kitchen, before a till sends orders (no prices). */
 export interface KitchenOrdersTable {
   id: string;
@@ -1849,6 +1864,7 @@ export interface Database {
   quote_links: QuoteLinksTable;
   gift_cards: GiftCardsTable;
   gift_card_moves: GiftCardMovesTable;
+  menu_timed_prices: MenuTimedPricesTable;
   ledger_customers: LedgerCustomersTable;
   ledger_sales: LedgerSalesTable;
   ledger_sale_receipts: LedgerSaleReceiptsTable;

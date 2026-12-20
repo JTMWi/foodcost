@@ -6,6 +6,7 @@ import {
   eventSchemas,
   fits,
   giftCardBalanceSchema,
+  timedPriceAt,
   sampleGiftCardBalance,
   kitchenStateSchema,
   menuVersionFaults,
@@ -255,6 +256,51 @@ describe("gift cards (0.8.0)", () => {
     expect(await client.giftCard("t", "ABCD-EFGH-JKLM")).toEqual(sampleGiftCardBalance);
     expect(calls[0]?.url).toBe("https://foodcost.test/api/till/v1/giftcards/check");
     expect(calls[0]?.body).toContain("ABCD-EFGH-JKLM");
+  });
+});
+
+describe("timed prices (0.9.0)", () => {
+  const water = sampleMenuVersion.products.find((p) => p.code === "20001")!;
+  // 2026-12-18 is a Friday: Brussels is one hour ahead of UTC, so 16:30 UTC is 17:30 there.
+  const at = (iso: string) => Date.parse(iso);
+  it("holds from the first minute up to, not including, the last, on its days, in its channel and on the site's clock", () => {
+    expect(menuVersionFaults(sampleMenuVersion)).toEqual([]);
+    expect(timedPriceAt(water, "dine_in", at("2026-12-18T16:30:00Z"), "Europe/Brussels")).toMatchObject({ id: "happy", priceCents: 300 });
+    expect(timedPriceAt(water, "dine_in", at("2026-12-18T15:59:00Z"), "Europe/Brussels")).toBeNull(); // 16:59
+    expect(timedPriceAt(water, "dine_in", at("2026-12-18T16:00:00Z"), "Europe/Brussels")).not.toBeNull(); // 17:00
+    expect(timedPriceAt(water, "dine_in", at("2026-12-18T17:59:00Z"), "Europe/Brussels")).not.toBeNull(); // 18:59
+    expect(timedPriceAt(water, "dine_in", at("2026-12-18T18:00:00Z"), "Europe/Brussels")).toBeNull(); // 19:00
+    expect(timedPriceAt(water, "dine_in", at("2026-12-17T16:30:00Z"), "Europe/Brussels")).toBeNull(); // Thursday
+    expect(timedPriceAt(water, "takeaway", at("2026-12-18T16:30:00Z"), "Europe/Brussels")).toBeNull();
+    // Summer time moves the same wall clock: 17:30 in July is 15:30 UTC.
+    expect(timedPriceAt(water, "dine_in", at("2026-07-17T15:30:00Z"), "Europe/Brussels")).not.toBeNull();
+    expect(timedPriceAt(water, "dine_in", at("2026-07-17T16:30:00Z"), "Europe/Brussels")).not.toBeNull(); // 18:30 summer time
+    expect(timedPriceAt(water, "dine_in", at("2026-07-17T17:30:00Z"), "Europe/Brussels")).toBeNull(); // 19:30
+  });
+
+  it("is schema-checked, and a version is refused when a timed price has no usual price, the wrong VAT, no time, or overlaps another", () => {
+    const withTimed = (timedPrices: NonNullable<typeof water.timedPrices>, open = false) => ({
+      ...sampleMenuVersion,
+      products: sampleMenuVersion.products.map((p) => (p.code === "20001" ? { ...p, openPrice: open, timedPrices } : p)),
+    });
+    const happy = water.timedPrices![0]!;
+    expect(problems(menuVersionSchema, withTimed([happy]))).toEqual([]);
+    expect(fits(menuVersionSchema, withTimed([{ ...happy, days: [8] }]))).toBe(false);
+    expect(fits(menuVersionSchema, withTimed([{ ...happy, fromMinute: 1500 }]))).toBe(false);
+    expect(menuVersionFaults(withTimed([{ ...happy, channel: "delivery" }]))).toEqual([
+      'Product 20001: the timed price "Happy hour" is for a channel the product has no price for',
+    ]);
+    expect(menuVersionFaults(withTimed([{ ...happy, vatCode: "B" }]))).toEqual([
+      'Product 20001: the timed price "Happy hour" has another VAT code than the usual price',
+    ]);
+    expect(menuVersionFaults(withTimed([{ ...happy, untilMinute: 1020 }]))).toEqual([
+      'Product 20001: the timed price "Happy hour" ends before it starts',
+    ]);
+    expect(menuVersionFaults(withTimed([happy, { ...happy, id: "late", label: "Late", fromMinute: 1100, untilMinute: 1200 }]))).toEqual([
+      'Product 20001: the timed prices "Happy hour" and "Late" hold at the same time',
+    ]);
+    expect(menuVersionFaults(withTimed([happy, { ...happy, id: "other", label: "Weekday", days: [1, 2] }]))).toEqual([]);
+    expect(menuVersionFaults(withTimed([happy], true))).toEqual(["Product 20001 has a typed price, so it can have no timed price"]);
   });
 });
 
