@@ -28,7 +28,7 @@
   "people.noLogin": "Pas d'identifiant",
   "people.login": "Identifiant de cette personne",
   "people.aLoginLetsThisPersonSee": "Choisis le compte avec lequel cette personne se connecte. Elle voit alors ses propres services sous Mes services, et peut demander des services ouverts et des jours de congé. Ton propre compte est aussi dans la liste : choisis-le quand cette personne, c'est toi. Sans identifiant, la personne peut quand même être planifiée.",
-  "people.loginNotInList": "Les comptes se lient d'eux-mêmes à la personne qui a la même adresse e-mail, une fois l'invitation acceptée. Si les adresses diffèrent, choisis le compte ici. Quelqu'un qui n'a pas de compte en reçoit un par invitation : invite son adresse e-mail dans le back office, Équipe.",
+  "people.loginNotInList": "Les comptes se lient d'eux-mêmes à la personne qui a la même adresse e-mail, une fois l'invitation acceptée. Si les adresses diffèrent, choisis le compte ici. Quelqu'un qui n'a pas de compte en reçoit un par invitation : une invitation faite d'ici garde cette personne, donc rien n'est à lier à la main.",
   "people.inviteUnderTeam": "Inviter quelqu'un sous Équipe",
   "people.addThisPerson": "Ajouter cette personne",
   "people.save": "Enregistrer",
@@ -68,5 +68,6 @@
   "people.dimonaLead": "Ce qu'il faut déclarer pour cette personne de il y a deux semaines à dans trois mois, et ce que tu as marqué comme déposé.",
   "people.dimonaAll": "Liste Dimona pour tout le monde",
   "people.hourlyWageOptional": "Salaire horaire brut en euros (facultatif)",
-  "people.hourlyWageHint": "Seuls les propriétaires et les admins voient ceci. Il n'apparaît dans aucune liste, aucun export ni aucun avis."
+  "people.hourlyWageHint": "Seuls les propriétaires et les admins voient ceci. Il n'apparaît dans aucune liste, aucun export ni aucun avis.",
+  "people.inviteThisPerson": "Inviter cette personne à se connecter"
 }

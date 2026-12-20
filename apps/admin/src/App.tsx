@@ -46,6 +46,7 @@ const NotificationsScreen = later(() => import("./screens/Notifications.tsx").th
 const TextsScreen = later(() => import("./screens/Texts.tsx").then((m) => m.TextsScreen));
 const TwoStepScreen = later(() => import("./screens/TwoStep.tsx").then((m) => m.TwoStepScreen));
 const TeamScreen = later(() => import("./screens/Team.tsx").then((m) => m.TeamScreen));
+const InviteScreen = later(() => import("./screens/Team.tsx").then((m) => m.InviteScreen));
 
 type Company = NonNullable<Me["activeCompany"]>;
 type State =
@@ -78,6 +79,7 @@ const words = () => ({
   } as Record<string, string>,
   entry: {
     team: [t("app.team"), t("app.teamHint")],
+    invite: [t("app.invite"), t("app.inviteHint")],
     roles: [t("app.roles"), t("app.rolesHint")],
     people: [t("app.people"), t("app.peopleHint")],
     positions: [t("app.positions"), t("app.positionsHint")],
@@ -213,7 +215,8 @@ export function App() {
     let screen;
     if (section === "home" || !allowed(section)) {
       screen = <Home company={company.name} groups={groups} apps={apps} />;
-    } else if (section === "team") screen = <TeamScreen company={company.name} go={go} />;
+    } else if (section === "team") screen = <TeamScreen company={company.name} go={go} person={id} />;
+    else if (section === "invite") screen = <InviteScreen company={company.name} person={id} />;
     else if (section === "roles") {
       screen = <RolesScreen company={company.name} go={go} canWrite={holdsOwner(company.role)} />;
     } else if (section === "business") {

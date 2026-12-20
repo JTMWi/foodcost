@@ -135,6 +135,17 @@ describe("a person", () => {
     expect(go).not.toHaveBeenCalled();
   });
 
+  it("invites a person who is already in the list from their own page, so the invitation keeps that person", async () => {
+    fakeServer({
+      "GET /kitchen/people/p1": { body: person({ email: "bo@example.com" }) },
+      "GET /kitchen/positions": { body: positions },
+      "GET /kitchen/people": { body: { people: [], logins: [] } },
+    });
+    render(<PersonForm id="p1" go={vi.fn()} />);
+    const link = await screen.findByRole("link", { name: "Invite this person to sign in" });
+    expect(link.getAttribute("href")).toBe("/admin/#team/p1");
+  });
+
   it("lists the contracts of someone an owner opens, with the one that runs now marked", async () => {
     const student: Contract = {
       ...fixed,

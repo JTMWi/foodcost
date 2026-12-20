@@ -572,6 +572,7 @@
   "Shift planning is switched off for this business.": "Shift planning is switched off for this business.",
   "Show each picture for {{SLIDE_SECONDS_MIN}} to {{SLIDE_SECONDS_MAX}} seconds.": "Show each picture for {{SLIDE_SECONDS_MIN}} to {{SLIDE_SECONDS_MAX}} seconds.",
   "Sign in first.": "Sign in first.",
+  "Some of those positions are outside the ones you plan for. Ask an owner.": "Some of those positions are outside the ones you plan for. Ask an owner.",
   "Someone already said yes to this offer, or it was taken back.": "Someone already said yes to this offer, or it was taken back.",
   "Something went wrong on our side. Try again; if it keeps happening, tell your admin.": "Something went wrong on our side. Try again; if it keeps happening, tell your admin.",
   "Split after a step from 1 to {{v1}}, not after the last one.": "Split after a step from 1 to {{v1}}, not after the last one.",

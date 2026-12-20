@@ -918,5 +918,6 @@
   "{{where}}: choose left, centre or right.": "{{where}} : choisis gauche, centre ou droite.",
   "{{where}}: choose price, name, sold-out mark, description, allergens, note or header.": "{{where}} : choisis prix, nom, marque d'épuisement, description, allergènes, note ou en-tête.",
   "{{where}}: type the words of the note, or remove the box.": "{{where}} : tape les mots de la note, ou supprime le cadre.",
-  "Choose 1 to 12 station names.": "Choisis 1 à 12 noms de postes."
+  "Choose 1 to 12 station names.": "Choisis 1 à 12 noms de postes.",
+  "Some of those positions are outside the ones you plan for. Ask an owner.": "Certains de ces postes sont en dehors de ceux que tu planifies. Demande à un propriétaire."
 }

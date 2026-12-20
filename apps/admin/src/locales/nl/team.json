@@ -68,5 +68,20 @@
   "team.mailUnknown": "Voor deze uitnodiging is geen mail genoteerd.",
   "team.mailSentShort": "Mail verstuurd op {{at}}",
   "team.mailFailedShort": "Mail niet verstuurd: {{reason}}",
-  "team.sendEmailAgain": "De mail opnieuw sturen"
+  "team.sendEmailAgain": "De mail opnieuw sturen",
+  "team.personMade": "{{name}} staat nu in de lijst met mensen. De rest van hun gegevens vullen ze zelf in nadat ze zijn toegetreden.",
+  "team.whoIsThis": "Wie is dit?",
+  "team.whoIsThisHint": "Kies iemand die al in de lijst met mensen staat, of laat het op een nieuw persoon staan.",
+  "team.aNewPerson": "Een nieuw persoon",
+  "team.theirName": "Hun naam (optioneel)",
+  "team.theirNameHint": "Zoals het team hen kent. Ze kunnen het zelf aanpassen nadat ze zijn toegetreden.",
+  "team.differentPerson": "Dezelfde naam als iemand in de lijst?",
+  "team.differentPersonYes": "Dit is een andere persoon",
+  "team.theirPhone": "Hun telefoon (optioneel)",
+  "team.theirPositions": "Functies (optioneel)",
+  "team.theirManager": "Hun manager",
+  "team.theirManagerHintMe": "Jij, tenzij je iemand anders kiest.",
+  "team.theirManagerHintNone": "Nog niemand. Je kunt het later instellen op hun pagina.",
+  "team.managerMe": "Ik",
+  "team.managerNobody": "Nog niemand"
 }

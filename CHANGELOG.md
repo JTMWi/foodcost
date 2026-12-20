@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: an invitation makes the person
+
+- Inviting someone now makes their person record with the invitation, so nobody links a login by hand. In the back office, Team, type their email and, if you like, their name, phone, positions and manager (you, unless you pick someone else), or pick someone who is already in the people list; Shifty's person page has an "Invite this person to sign in" button. When they join, they are joined to exactly that person. New switch "Invite people to join" (owners, admins and managers have it; a manager gets an "Invite someone" page in the back office). Private details such as a national number are not asked yet (ADR 0043).
+
 ## Next: logins link to people by email
 
 - A login is now linked to the person who has the same email address, with no choosing by hand: when someone joins by invitation and opens the app, and when a person is saved with the email of a login that is already in the business. It happens only when it is clear (the login has no person yet and exactly one person without a login has that address). The dropdown on the person page still works for the rest.

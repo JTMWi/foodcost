@@ -31,6 +31,8 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
  * `request` (ADR 0039): `read` sees price requests to suppliers and what they answered, `write` makes and sends them and types the answers.
  * Owners, admins and managers have both; a business gives them to others through a role of its own.
  * `loyalty` (ADR 0040): `read` sees the program, the guests' balances and the log; `write` sets the program and the rewards; `redeem` takes a reward at the till and credits a sale; `adjust` corrects a balance by hand, with a note. Owners, admins and managers have all four; a business gives `redeem` to others through a role of its own.
+ * `people` (ADR 0043): `invite` sends an invitation that also makes the person (name, email, phone, positions within one's own reach) without needing `settings write`
+ * or `hr`. Owners, admins and managers have it; a business gives it to others through a role of its own.
  * `roles` (read, write) is who sees and edits the roles themselves: owners write, admins read.
  * Shift planning (ADR 0017) adds three: `roster` (read everyone's shifts, plan them, publish, and override a
  * block with a reason), `task` (see and set tasks) and `clock` (clock in and out; correct someone's times).
@@ -63,6 +65,7 @@ export const statements = {
   quote: ["read", "write", "send"],
   request: ["read", "write"],
   loyalty: ["read", "write", "redeem", "adjust"],
+  people: ["invite"],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -91,6 +94,7 @@ const adminRights = {
   quote: ["read", "write", "send"],
   request: ["read", "write"],
   loyalty: ["read", "write", "redeem", "adjust"],
+  people: ["invite"],
 } as const;
 
 const kitchenStaff = {
@@ -137,6 +141,8 @@ export const roles = {
     quote: ["read", "write", "send"],
     request: ["read", "write"],
     loyalty: ["read", "write", "redeem", "adjust"],
+    people: ["invite"],
+    invitation: ["create", "cancel"],
   }),
   // Front of house (John, 2026-12-13): serves guests. Sees the menu, recipes (for allergens), stock and today's orders, marks a dish sent
   // back, clocks in. No prices, costs or stock counts.
