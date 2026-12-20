@@ -36,10 +36,12 @@ export interface KitchenData {
   orders: { waiting: number; drafts: number } | null;
   sold: { entries: number; dishes: number } | null;
   suppliers?: { raised: number; names: string[] } | null;
+  /** Quotes waiting for an answer and accepted ones; counts only. Null where there is nothing or the person may not read quotes. */
+  quotes?: { waiting: number; accepted: number; soon: number } | null;
   /** Suppliers to order from within a day: a draft waits or something of theirs runs low. */
   orderBy?: { vendorId: string; name: string; time: string | null; today: boolean; deliveryDay: string; draft: boolean }[] | null;
   /** The two parts that are empty both when there is nothing and when the person may not see them: which of them the person may see. */
-  may?: { sold: boolean; suppliers: boolean };
+  may?: { sold: boolean; suppliers: boolean; quotes?: boolean };
 }
 
 export function greeting(name: string | null | undefined, hour: number): string {

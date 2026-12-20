@@ -160,6 +160,29 @@ describe("GET /kitchen/home", () => {
     expect(text).not.toMatch(/price|cents|total|payment|percent/i);
   });
 
+  it("counts quotes only while the part is on, never with a price", async () => {
+    expect((await home()).quotes).toBeUndefined();
+    expect((await call("/kitchen/apps", owner, "PUT", { quotes: true })).status).toBeLessThan(300);
+    expect((await home()).quotes).toBeNull();
+    const contact = (await (await call("/kitchen/quote-contacts", owner, "POST", { name: "Ann" })).json()) as { id: string };
+    const made = await call("/kitchen/quotes", owner, "POST", {
+      contactId: contact.id,
+      siteId,
+      audience: "private",
+      service: "served",
+      validUntil: "2099-01-01",
+      lines: [{ kind: "free", name: "Buffet", qty: 10, unitCents: 2500, vatPercent: 12 }],
+    });
+    expect(made.status).toBeLessThan(300);
+    const id = ((await made.json()) as { id: string }).id;
+    const sent = await call(`/kitchen/quotes/${id}/send`, owner, "POST", {});
+    expect(sent.status).toBeLessThan(300);
+    const res = await call("/kitchen/home?hours=24&today=2026-12-20", owner);
+    const text = await res.text();
+    expect(JSON.parse(text).kitchen.quotes).toEqual({ waiting: 1, accepted: 0, soon: 0 });
+    expect(text).not.toMatch(/2500|cents|Ann/);
+  });
+
   it("answers null to someone who may open none of it, and needs a sign-in", async () => {
     expect((await call("/kitchen/home", "")).status).toBe(401);
   });

@@ -31,5 +31,6 @@
   "arrange.blockLowStock": "Running low",
   "arrange.blockOrders": "Orders",
   "arrange.blockSold": "Sold today",
-  "arrange.blockSupplierPrices": "Supplier prices"
+  "arrange.blockSupplierPrices": "Supplier prices",
+  "arrange.blockQuotes": "Quotes"
 }

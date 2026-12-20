@@ -41,7 +41,7 @@ export function Home({ me, apps }: { me: Me & { activeCompany: NonNullable<Me["a
     if (!apps.kitchen) return;
     // How many hours today has had on this phone, so "today" is the person's own day.
     const hours = Math.max(1, Math.ceil((Date.now() - new Date().setHours(0, 0, 0, 0)) / 3_600_000));
-    api<{ kitchen: KitchenData | null }>(`/kitchen/home?hours=${hours}`).then(
+    api<{ kitchen: KitchenData | null }>(`/kitchen/home?hours=${hours}&today=${localDay()}`).then(
       (r) => setKitchen(r.kitchen),
       () => setKitchen(null),
     );
@@ -86,6 +86,7 @@ export function Home({ me, apps }: { me: Me & { activeCompany: NonNullable<Me["a
                 orders: "/inventory/#orders",
                 sold: "#stock/orders",
                 suppliers: "#prices/supplier-prices",
+                quotes: "/admin/#quotes",
               }}
             />
           </Suspense>

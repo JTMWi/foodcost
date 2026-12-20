@@ -56,6 +56,7 @@ export const HOME_BLOCKS = [
   "orders",
   "sold",
   "supplier-prices",
+  "quotes",
 ] as const;
 export type HomeBlock = (typeof HOME_BLOCKS)[number];
 /** A person's Home: the blocks in their order (the ones they have placed), and the ones they do not want to see. */

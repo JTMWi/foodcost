@@ -37,6 +37,8 @@ export function blockName(id: HomeBlockId): string {
       return t("arrange.blockSold");
     case "supplier-prices":
       return t("arrange.blockSupplierPrices");
+    case "quotes":
+      return t("arrange.blockQuotes");
   }
 }
 

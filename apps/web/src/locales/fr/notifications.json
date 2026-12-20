@@ -25,6 +25,7 @@
   "notifications.backup": "Une sauvegarde de nuit qui a échoué",
   "notifications.orderdue": "Une commande qui doit partir aujourd'hui",
   "notifications.allergen": "Des ingrédients dont les allergènes demandent un second regard",
+  "notifications.quote": "Un client a répondu à un devis",
   "notifications.saved": "Enregistré.",
   "notifications.notSaved": "Impossible d'enregistrer. Réessaie."
 }

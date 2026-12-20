@@ -310,6 +310,7 @@ for (const target of TARGETS) {
         backup: true,
         orderdue: true,
         allergen: true,
+        quote: true,
         news: true,
       };
       expect(await a((s) => notifyChoices(s, "u-ann"))).toEqual({ push: all, mail: mailAll });

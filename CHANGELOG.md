@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: quotes in the backup, on Home, and a push
+
+- Quotes (contacts, quotes, lines, the versions that were sent and the answers) are now in the business backup, with the menu part. A restore brings back only what is gone, only into its own business; sent versions come back whole. The customer's address is not backed up: make a new one. On Home, a block "Quotes" says how many wait for an answer and how many accepted ones are not finished (counts only; arrangeable like the others). Whoever may send quotes gets a push when a customer answers from the page ("A customer accepted a quote."): nothing about the customer or money; a tick box under Notifications. Not yet: turning an accepted quote into work, invoices (ADR 0038).
+
 ## Next: the customer's page for a quote
 
 - Back office, Quotes: your business details (name, address, VAT number, a line under the quote) are typed once and a copy goes into each version when it is sent. For a sent quote you can make the customer's address (a long private link, shown once, a new one ends the old, or remove it): the customer reads the sent version in Dutch, French or English, and says yes or no with a plain form (no script, no sign-in; at most 30 asks a minute from one address). It never shows a cost. A yes or no from the page is recorded like one typed by staff. Migration 0087 (`quote_links`, only a hash of the secret). Not yet: backup of quotes, Home block, push (ADR 0038).

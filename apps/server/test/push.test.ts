@@ -11,7 +11,7 @@ import { APP_ONLY } from "../src/api-v1.ts";
 import { appOfPath } from "../src/app-routes.ts";
 import { behindTheDoor } from "../src/backoffice-routes.ts";
 import { pushSetup } from "../src/push-keys.ts";
-import { queueAllergenPushes, queueOrderDuePushes } from "../src/kitchen-pushes.ts";
+import { queueAllergenPushes, queueOrderDuePushes, queueQuoteAnswerPushes } from "../src/kitchen-pushes.ts";
 import { queueTimedPushes, sendDuePushes } from "../src/push-service.ts";
 import { parseSettings } from "../src/settings-file.ts";
 import { install, PASSWORD, type Install } from "./shift-install.ts";
@@ -153,6 +153,7 @@ describe("the push routes", () => {
       backup: true,
       orderdue: true,
       allergen: true,
+      quote: true,
       news: true,
     };
     // A cook is asked nothing as a planner, so that box is not offered; a manager plans the roster and gets it.
@@ -326,6 +327,20 @@ describe("the push routes", () => {
     expect(rows[0]!.body).toMatch(/^An order for the delivery of \w{3} \d+ \w{3} has to go out today\.$/);
     expect(JSON.stringify(rows)).not.toMatch(/Groothandel|Secret|Rice/);
     await withCompany(db, companyId, (s) => s.deleteFrom("push_outbox").where("kind", "=", "orderdue").execute());
+  });
+
+  it("tell the people who send quotes that a customer answered: yes or no, once, and nothing about the customer or the money", async () => {
+    const { userIds, db, companyId } = kitchen;
+    const at = Date.parse("2027-03-03T09:00:00Z");
+    const run = (answer: "accepted" | "declined") =>
+      withCompany(db, companyId, (s) => queueQuoteAnswerPushes(s, [userIds.owner!], "quote-1", answer, at));
+    expect(await run("accepted")).toBe(1);
+    expect(await run("accepted")).toBe(0);
+    const rows = await withCompany(db, companyId, (s) =>
+      s.selectFrom("push_outbox").select(["title", "body", "url"]).where("kind", "=", "quote").execute(),
+    );
+    expect(rows).toEqual([{ title: "Quote answered", body: "A customer accepted a quote.", url: "/admin/#quotes" }]);
+    await withCompany(db, companyId, (s) => s.deleteFrom("push_outbox").where("kind", "=", "quote").execute());
   });
 
   it("tell the people who confirm allergens how many ingredients need a second look: a count and nothing else", async () => {
