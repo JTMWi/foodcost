@@ -783,6 +783,11 @@ export type BackupTable = keyof typeof COLUMNS;
 export const BACKUP_TABLES = Object.keys(COLUMNS) as BackupTable[];
 
 export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> = {
+  loyalty_guests:
+    "guests' own data stays out of the business backup until a restore that can never bring back a guest who was erased is built (ADR 0039); the nightly copy of the whole database holds them, and the program's rules are in the backup as the setting loyalty.program",
+  loyalty_cards: "see loyalty_guests",
+  loyalty_consents: "see loyalty_guests",
+  loyalty_ledger: "see loyalty_guests",
   gift_cards:
     "money owed to guests: a restore of it needs its own care (a card must never come back with a balance it has already spent); until then it is in the server copy and the nightly database copy only",
   gift_card_moves: "see gift_cards",
@@ -841,6 +846,8 @@ export const SETTING_PART: Record<string, Part | "base"> = {
   "apps.accounting": "base",
   "apps.floor": "base",
   "apps.quotes": "base",
+  "apps.loyalty": "base",
+  "loyalty.program": "base",
   "stock.wasteReasons": "stock",
   "roster.checksOff": "shifts",
   "labour.markups": "shifts",

@@ -590,6 +590,54 @@ export interface LedgerSupplierDetailsTable {
   updated_at: number;
 }
 
+/**
+ * A guest who joined the loyalty program (ADR 0039). Read only by `@foodcost/loyalty`. The first name and email are sealed and optional; an
+ * erased guest keeps this row with both gone and `closed_at` set, so what was counted stays and names nobody.
+ */
+export interface LoyaltyGuestsTable {
+  id: string;
+  company_id: string;
+  first_name_sealed: string | null;
+  email_sealed: string | null;
+  joined_at: number;
+  last_activity_at: number;
+  closed_at: number | null;
+}
+/** A guest's card: the code in the QR (sealed, with a hash to find it by) and the hash of the key in the address of their own page. */
+export interface LoyaltyCardsTable {
+  id: string;
+  company_id: string;
+  guest_id: string;
+  code_hash: string;
+  code_sealed: string;
+  key_hash: string;
+  created_at: number;
+}
+/** What a guest agreed to or took back, kept as it happened: purpose `points` or `promotions`, with the version of the words they saw. */
+export interface LoyaltyConsentsTable {
+  id: string;
+  company_id: string;
+  guest_id: string;
+  purpose: "points" | "promotions";
+  given: number;
+  text_version: string;
+  how: string;
+  at: number;
+}
+/** Points earned and spent. Written once and never changed by any code; the balance is the sum of `units`. `ref` makes a resend a no-op. */
+export interface LoyaltyLedgerTable {
+  id: string;
+  company_id: string;
+  guest_id: string;
+  kind: "earn" | "redeem" | "expire" | "adjust" | "reverse";
+  units: number;
+  sale_id: string | null;
+  reward_id: string | null;
+  ref: string | null;
+  reason: string | null;
+  staff_id: string | null;
+  at: number;
+}
 /** Someone a quote is made for (ADR 0038). Its own table so quotes work without Accounting. */
 export interface QuoteContactsTable {
   id: string;
@@ -1870,6 +1918,10 @@ export interface Database {
   quote_versions: QuoteVersionsTable;
   quote_answers: QuoteAnswersTable;
   quote_links: QuoteLinksTable;
+  loyalty_guests: LoyaltyGuestsTable;
+  loyalty_cards: LoyaltyCardsTable;
+  loyalty_consents: LoyaltyConsentsTable;
+  loyalty_ledger: LoyaltyLedgerTable;
   gift_cards: GiftCardsTable;
   gift_card_moves: GiftCardMovesTable;
   menu_timed_prices: MenuTimedPricesTable;

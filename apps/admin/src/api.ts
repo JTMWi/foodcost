@@ -147,4 +147,6 @@ export interface Apps {
   floor?: boolean;
   /** Quotes for customers. Off until a business chooses it, so only `true` means on. */
   quotes?: boolean;
+  /** The guest loyalty card. Off until a business chooses it, so only `true` means on. */
+  loyalty?: boolean;
 }

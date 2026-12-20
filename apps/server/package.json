@@ -12,6 +12,7 @@
     "@foodcost/accounting": "workspace:*",
     "@foodcost/floor": "workspace:*",
     "@foodcost/quotes": "workspace:*",
+    "@foodcost/loyalty": "workspace:*",
     "@foodcost/auth": "workspace:*",
     "@foodcost/backup": "workspace:*",
     "@foodcost/db": "workspace:*",

@@ -177,6 +177,7 @@ export const BODY = {
     accounting: any,
     floor: any,
     quotes: any,
+    loyalty: any,
   }),
   "PUT /backoffice/two-step": obj({ twoStep: any }),
 
@@ -203,6 +204,7 @@ export const BODY = {
   "POST /quote-contacts": obj({ name: any, business: any, vatNumber: any, email: any, phone: any, address: any, language: any }),
   "PUT /quote-contacts/:id": obj({ name: any, business: any, vatNumber: any, email: any, phone: any, address: any, language: any }),
   "POST /quote-contacts/:id/archive": obj({ archived: any }),
+  "PUT /loyalty/program": obj({ mode: any, centsPerUnit: any, minSaleCents: any, rewards: any, accountIdleMonths: any, pointsExpireMonths: any }),
   "PUT /quotes/seller": obj({ name: any, address: any, vatNumber: any, email: any, phone: any, footer: any }),
   "POST /quotes": obj({
     contactId: any,

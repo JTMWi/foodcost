@@ -142,5 +142,10 @@
   "roles.switch_quoteRead": "See quotes",
   "roles.switch_quoteWrite": "Make and change quotes",
   "roles.switch_quoteSend": "Send quotes and record the customer's answer",
+  "roles.switch_loyaltyRead": "See the loyalty program and its figures",
+  "roles.switch_loyaltyWrite": "Set the rules and rewards of the loyalty program",
+  "roles.switch_loyaltyRedeem": "Scan a guest's card and give or spend points",
+  "roles.switch_loyaltyAdjust": "Correct a guest's points by hand, with a reason",
+  "roles.preset_scanLoyalty": "Can scan a guest's card and give or spend points",
   "roles.preset_handleQuotes": "Can make, send and answer quotes"
 }

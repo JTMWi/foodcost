@@ -24,6 +24,8 @@
   "apps.accountingHint": "Double-entry books with a chart of accounts, journals and financial years, in the back office under Books. Off until you switch it on. Turning it off hides the books and closes their routes; what was written stays.",
   "apps.screens": "Store screens",
   "apps.screensHint": "Paired screens: kitchen and prep displays, menus on screens, pictures and the clock kiosk. Turning it off closes them; each screen stays paired and says it is switched off.",
+  "apps.loyalty": "Guest loyalty card",
+  "apps.loyaltyHint": "Guests join with a QR code and collect points. What is kept about them is used only for points and promotions, nothing else. Off until you switch it on. Turning it off closes its routes; what was written stays.",
   "apps.quotes": "Quotes for customers",
   "apps.quotesHint": "Offers for groups, events and catering, with a total worked out per VAT rate. Off until you switch it on; needs food costing. A quote is never a sale: it moves no stock and books nothing. Turning it off hides it and closes its routes; what was written stays."
 }
