@@ -57,5 +57,20 @@
   "loyalty.rewardCostField": "Costs",
   "loyalty.rewardUnit": "Paid in",
   "loyalty.addReward": "Add the reward",
-  "loyalty.rewardsHint": "A reward is given at the till by hand until the till can apply it by itself."
+  "loyalty.rewardsHint": "A reward is given at the till by hand until the till can apply it by itself.",
+  "loyalty.walletTitle": "Google Wallet card",
+  "loyalty.walletHint": "Guests can add their card to Google Wallet. You hold the Google accounts: make an issuer in the Google Wallet console and a service account with a key, then fill in what Google shows. The card holds only the card code and your words, never a name or points. Until Google approves your issuer for live use, only test users you list there can save the card.",
+  "loyalty.walletIssuer": "Issuer ID",
+  "loyalty.walletEmail": "Service account email",
+  "loyalty.walletName": "Name on the card",
+  "loyalty.walletLogo": "Logo address",
+  "loyalty.walletLogoHint": "A square picture at an https address that anyone can open.",
+  "loyalty.walletColour": "Card colour",
+  "loyalty.walletKey": "Service account private key",
+  "loyalty.walletKeyReplace": "Replace the private key (saved, ends {{hint}})",
+  "loyalty.walletKeyHint": "Paste the whole private key from the key file, from BEGIN to END. It is stored sealed and never shown again. Saving a key asks for your password.",
+  "loyalty.walletSaved": "Wallet settings saved.",
+  "loyalty.walletReady": "Guests now see an Add to Google Wallet button on their card.",
+  "loyalty.walletNotReady": "Not finished: guests see no Add to Google Wallet button until every field and the key are filled in.",
+  "loyalty.walletRemoveKey": "Remove the key"
 }

@@ -138,6 +138,7 @@ GET /loyalty/card: owner admin manager
 GET /loyalty/guest: owner admin manager
 GET /loyalty/join-link: owner admin manager
 GET /loyalty/program: owner admin manager
+GET /loyalty/wallet: owner admin
 GET /mail/settings: owner admin
 GET /menu: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /menu-logo: owner admin manager viewer
@@ -506,6 +507,7 @@ PUT /invoices/settings: owner admin
 PUT /language: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /loyalty/program: owner admin manager
 PUT /loyalty/rewards/:id: owner admin manager
+PUT /loyalty/wallet: owner admin
 PUT /mail/settings: owner admin
 PUT /menu-logo: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /menu-schedules/:id: owner admin manager
