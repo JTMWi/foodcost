@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import {
   Actions,
   Body,
@@ -22,6 +22,8 @@ import { BarcodeInput, Ean13 } from "./Scanner.tsx";
 import en from "../locales/en/barcodes.json";
 
 const t = textsOf("web", en);
+// Its own chunk: the first script of the phone app is close to its size budget.
+const ScaleLabelsForm = lazy(() => import("./ScaleLabels.tsx").then((m) => ({ default: m.ScaleLabelsForm })));
 
 /** Barcodes on ingredients, scanning in the stock room, and the barcode services (ported from the old app). */
 interface Barcode {
@@ -803,6 +805,11 @@ export function BarcodeServicesForm({ go }: { go: (path: string) => void }) {
             </Actions>
           </form>
         )}
+        {editable ? (
+          <Suspense fallback={null}>
+            <ScaleLabelsForm />
+          </Suspense>
+        ) : null}
         <Actions>
           <Button variant="secondary" onClick={() => go("stock/scan")}>
             {t("barcodes.backToScanning")}

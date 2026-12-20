@@ -9,6 +9,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Phone app, Account, Loyalty cards: scan or type a card, credit what the guest paid, give a reward, or sign a guest up with their yes.
 - Back office, Loyalty: the program, the rewards and the join link. Guest data is still not in the backup file; the nightly copy of the whole database holds it.
 
+## Next: labels from a label scale
+
+- Back office, Stock, Barcode services: "Label scale" switches on reading the codes a label scale prints (an EAN-13 starting with 2 that holds the product and its weight in grams) and says how many digits the weight takes. Save the digits before the weight as a barcode on the product; scanning a label in the stock app's Movement then adds the weight on it, in the item's unit, and a lookup says how many grams. Only labels with the weight are read, not labels with the price; a scale connected live is not built (ADR 0041).
+
 ## Next: use the quoted prices
 
 - Back office, Price requests: "Use these prices" puts the pack and price each supplier quoted (the cheapest mix, as in the comparison) on your price list. It first shows how many ingredients, recipes and dishes it would change and changes nothing until you press Use; you can undo it under Changes. A second press is refused unless you confirm. "Make draft orders" has the same guard, so two sets of orders are not made by accident. Migration 0096.

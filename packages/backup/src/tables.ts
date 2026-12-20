@@ -910,6 +910,7 @@ export const SETTING_PART: Record<string, Part | "base"> = {
   "apps.requests": "base",
   "apps.loyalty": "base",
   "stock.wasteReasons": "stock",
+  "scale.labels": "inventory",
   "roster.checksOff": "shifts",
   "labour.markups": "shifts",
   "labour.budget": "shifts",

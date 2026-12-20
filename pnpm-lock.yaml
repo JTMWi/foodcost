@@ -258,6 +258,9 @@ importers:
 
   apps/inventory:
     dependencies:
+      '@foodcost/till-contract':
+        specifier: workspace:*
+        version: link:../../packages/till-contract
       '@foodcost/ui':
         specifier: workspace:*
         version: link:../../packages/ui
