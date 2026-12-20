@@ -191,6 +191,7 @@ GET /push/settings: owner admin
 GET /quote-contacts: owner admin manager
 GET /quotes: owner admin manager
 GET /quotes/:id: owner admin manager
+GET /quotes/:id/invoice: owner admin
 GET /quotes/:id/link: owner admin manager
 GET /quotes/:id/work: owner admin manager
 GET /quotes/seller: owner admin manager
@@ -389,6 +390,7 @@ POST /quotes: owner admin manager
 POST /quotes/:id/answer: owner admin manager
 POST /quotes/:id/copy: owner admin manager
 POST /quotes/:id/done: owner admin manager
+POST /quotes/:id/invoice: owner admin
 POST /quotes/:id/link: owner admin manager
 POST /quotes/:id/send: owner admin manager
 POST /quotes/:id/withdraw: owner admin manager

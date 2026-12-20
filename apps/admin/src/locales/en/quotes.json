@@ -95,5 +95,16 @@
   "quotes.workMake": "Turn into work",
   "quotes.workMadeParked": "A parked kitchen order waits for the event.",
   "quotes.workMadeNoParked": "No parked kitchen order was made.",
-  "quotes.workMade": "Made: planned batches {{plans}}, draft supplier orders {{orders}}."
+  "quotes.workMade": "Made: planned batches {{plans}}, draft supplier orders {{orders}}.",
+  "quotes.invoiceTitle": "Invoices",
+  "quotes.invoiceIntro": "Each invoice is an ordinary invoice in the books, numbered and put on the list of what customers owe. Nothing is sent: print it from the books.",
+  "quotes.invoiceDate": "Date of the invoice",
+  "quotes.invoiceDeposit": "Deposit invoice ({{percent}}%)",
+  "quotes.invoiceRest": "Invoice for the rest",
+  "quotes.invoiceWhole": "Invoice for the whole price",
+  "quotes.invoiceMakeDeposit": "Make the deposit invoice",
+  "quotes.invoiceMakeRest": "Make the invoice",
+  "quotes.invoiceMade": "Invoice {{number}} is made.",
+  "quotes.invoiceCompany": "An invoice to a company has to be a Peppol file, which is not built yet. Make this one by hand in the books for now.",
+  "quotes.invoiceDifference": "The invoices together differ from the quote by {{cents}} cent(s): the books work VAT out from the net amount of each line."
 }

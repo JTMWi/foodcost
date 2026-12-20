@@ -203,6 +203,7 @@ export const COLUMNS = {
     note: true,
     deposit_percent: true,
     sale_id: true,
+    deposit_sale_id: true,
     plan_ids: true,
     paid_at_till: true,
     work: true,

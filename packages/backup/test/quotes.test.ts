@@ -81,6 +81,7 @@ for (const target of TARGETS) {
             note: null,
             deposit_percent: 30,
             sale_id: null,
+            deposit_sale_id: null,
             plan_ids: null,
             paid_at_till: 0,
             work: null,

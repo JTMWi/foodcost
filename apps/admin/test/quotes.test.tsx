@@ -143,6 +143,9 @@ describe("the quotes screen", () => {
       },
       "GET /kitchen/quotes/q2": { body: full },
       "GET /kitchen/quotes/q2/link": { body: { exists: false, createdAt: null } },
+      "GET /kitchen/quotes/q2/invoice": {
+        body: { may: false, audience: "private", depositPercent: null, deposit: { made: null }, rest: { made: null }, differenceCents: 0 },
+      },
       "GET /kitchen/quotes/q2/work": () => ({
         body: {
           may: true,
@@ -166,5 +169,70 @@ describe("the quotes screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Turn into work" }));
     await waitFor(() => expect(server.sent("/kitchen/quotes/q2/work").some((c) => c.method === "POST")).toBe(true));
     expect(await screen.findByText(/Made: planned batches 1, draft supplier orders 1/)).toBeTruthy();
+  });
+
+  it("makes the deposit invoice first, then the one for the rest", async () => {
+    const full = {
+      id: "q3",
+      number: "Q2026-0003",
+      status: "accepted",
+      contact: { id: "c1", name: "Ann" },
+      siteId: "s1",
+      audience: "private",
+      service: "served",
+      title: null,
+      eventDay: "2027-01-10",
+      guests: 4,
+      note: null,
+      depositPercent: 30,
+      depositCents: 3000,
+      lines: [],
+      totals: { netCents: 0, vatCents: 0, totalCents: 10000 },
+      version: 1,
+      changedSinceSent: false,
+    };
+    let depositMade = false;
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/quotes": {
+        body: [
+          {
+            id: "q3",
+            number: "Q2026-0003",
+            status: "accepted",
+            contactName: "Ann",
+            title: null,
+            eventDay: "2027-01-10",
+            totalCents: 10000,
+          },
+        ],
+      },
+      "GET /kitchen/quotes/q3": { body: full },
+      "GET /kitchen/quotes/q3/link": { body: { exists: false, createdAt: null } },
+      "GET /kitchen/quotes/q3/work": {
+        body: { may: false, stockOn: false, done: false, eventDay: null, plans: [], notPlanned: [], parkedOrder: false, made: null },
+      },
+      "GET /kitchen/quotes/q3/invoice": () => ({
+        body: {
+          may: true,
+          audience: "private",
+          depositPercent: 30,
+          deposit: { totalCents: 3000, made: depositMade ? { id: "s1", number: "2027/0001", totalCents: 3000 } : null },
+          rest: { totalCents: 7000, made: null },
+          differenceCents: 0,
+        },
+      }),
+      "POST /kitchen/quotes/q3/invoice": () => {
+        depositMade = true;
+        return { body: { saleId: "s1", number: "2027/0001", totalCents: 3000, quoteTotalCents: 10000 } };
+      },
+    });
+    render(<QuotesScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Q2026-0003/ }));
+    expect(((await screen.findByRole("button", { name: "Make the invoice" })) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Make the deposit invoice" }));
+    await waitFor(() => expect(server.sent("/kitchen/quotes/q3/invoice").some((c) => c.method === "POST")).toBe(true));
+    expect(await screen.findByText("Invoice 2027/0001 is made.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Make the invoice" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
