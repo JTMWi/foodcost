@@ -117,6 +117,7 @@ interface Restored {
   papers?: number;
   quotes?: number;
   books?: number;
+  guests?: number;
   skipped: string[];
   batchId: string;
   safetyCopy: string;
@@ -144,6 +145,7 @@ const PART = (): Record<Part, string> => ({
   shifts: t("backups.partShifts"),
   tasks: t("backups.partTasks"),
   books: t("backups.partBooks"),
+  loyalty: t("backups.partLoyalty"),
 });
 const partNames = (parts: Part[]) => parts.map((p) => PART()[p] ?? p).join(", ");
 /** What a file on the list is: nightly, by hand, and for a backup of parts which ones. */
@@ -712,6 +714,7 @@ function RestoreReview({ cmp: opened, onDone, go }: { cmp: Comparison; onDone: (
                   done.papers ? t("backups.papersCameBack", { count: done.papers }) : "",
                   done.quotes ? t("backups.quotesCameBack", { count: done.quotes }) : "",
                   done.books ? t("backups.booksCameBack", { count: done.books }) : "",
+                  done.guests ? t("backups.guestsCameBack", { count: done.guests }) : "",
                   done.plans ? t("backups.plansCameBack", { count: done.plans }) : "",
                   done.parts?.length ? t("backups.onlyThesePartsRestored", { parts: partNames(done.parts) }) : "",
                 ]

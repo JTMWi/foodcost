@@ -40,7 +40,7 @@ const ctx = (): ChangeContext => ({ userId: "u1", source: "app", batchId: `p${++
 const company = { id: "a", name: "Business a", currency: "EUR", pricesIncludeTax: true };
 
 describe("the parts of a backup", () => {
-  it("brings along what a part needs, and calls all eight everything", () => {
+  it("brings along what a part needs, and calls all nine everything", () => {
     expect(cleanParts(undefined)).toBeNull();
     expect(cleanParts(null)).toBeNull();
     expect(cleanParts(["stock"])).toEqual(["inventory", "stock"]);
@@ -48,7 +48,7 @@ describe("the parts of a backup", () => {
     expect(cleanParts(["tasks"])).toEqual(["shifts", "tasks"]);
     expect(cleanParts(["shifts", "inventory"])).toEqual(["inventory", "shifts"]);
     expect(cleanParts([...PARTS])).toBeNull();
-    expect(cleanParts(["stock", "menu", "production", "tasks", "books"])).toBeNull();
+    expect(cleanParts(["stock", "menu", "production", "tasks", "books", "loyalty"])).toBeNull();
     expect(cleanParts(["stock", "menu", "production", "tasks"])).toEqual([
       "inventory",
       "stock",
