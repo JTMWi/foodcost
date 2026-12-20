@@ -7,6 +7,24 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - Back office, Books, Sales: an invoice page has "Download Peppol file" (also for credit notes). It writes the invoice as a Peppol BIS Billing 3.0 file (UBL 2.1) for you to hand to your Peppol access point; Foodcost sends nothing. The file is refused, with what to fix, when the seller or the customer lacks a Belgian VAT number or an address (street on the first line, postcode and town on the last), when a line has no VAT, or when the VAT per rate differs by a cent from the invoice. Company quotes can now be invoiced (deposit and rest) once the contact has a Belgian VAT number. The file was not yet checked with the official Peppol validation rules or an access point: try one invoice with yours before you rely on it (ADR 0035).
 
+## Next: loyalty card in Google Wallet
+
+- A guest can add their loyalty card to Google Wallet from their card page. The business sets it up under Loyalty (issuer ID, service account, logo, key); the key is stored sealed and never shown again. The card holds only the card code, never a name or points.
+
+## Next: loyalty guests in the backup
+
+- Backups can now hold the loyalty guests as a part of their own (Backups, parts: "Loyalty guests"), and so does a backup of everything. A restore brings back only guests that are gone here, with their points as they were; a guest who was erased here stays erased. A backup file made before an erase still holds that guest until you delete the file.
+
+## Next: loyalty cards at the till and for guests
+
+- A guest can join through a page the business prints as a QR, and keeps a card (a QR of a code) on their phone. Points are the only thing it is used for.
+- Phone app, Account, Loyalty cards: scan or type a card, credit what the guest paid, give a reward, or sign a guest up with their yes.
+- Back office, Loyalty: the program, the rewards and the join link. Guest data is still not in the backup file; the nightly copy of the whole database holds it.
+
+## Next: labels from a label scale
+
+- Back office, Stock, Barcode services: "Label scale" switches on reading the codes a label scale prints (an EAN-13 starting with 2 that holds the product and its weight in grams) and says how many digits the weight takes. Save the digits before the weight as a barcode on the product; scanning a label in the stock app's Movement then adds the weight on it, in the item's unit, and a lookup says how many grams. Only labels with the weight are read, not labels with the price; a scale connected live is not built (ADR 0041).
+
 ## Next: use the quoted prices
 
 - Back office, Price requests: "Use these prices" puts the pack and price each supplier quoted (the cheapest mix, as in the comparison) on your price list. It first shows how many ingredients, recipes and dishes it would change and changes nothing until you press Use; you can undo it under Changes. A second press is refused unless you confirm. "Make draft orders" has the same guard, so two sets of orders are not made by accident. Migration 0096.

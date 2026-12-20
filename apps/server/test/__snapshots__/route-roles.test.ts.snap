@@ -75,6 +75,7 @@ GET /backups/locations/:id/files: owner admin
 GET /backups/locations/:id/files/:name: owner admin
 GET /barcodes: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /barcodes/lookup: owner admin manager cook kitchen_help chef
+GET /barcodes/scale-labels: owner admin manager cook kitchen_help chef
 GET /barcodes/services: owner admin manager cook kitchen_help chef
 GET /books: owner admin
 GET /books/accounts: owner admin
@@ -134,7 +135,11 @@ GET /invoices/:id/file: owner admin manager
 GET /invoices/settings: owner admin manager
 GET /invoices/suppliers: owner admin manager
 GET /language: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /loyalty/card: owner admin manager
+GET /loyalty/guest: owner admin manager
+GET /loyalty/join-link: owner admin manager
 GET /loyalty/program: owner admin manager
+GET /loyalty/wallet: owner admin
 GET /mail/settings: owner admin
 GET /menu: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /menu-logo: owner admin manager viewer
@@ -357,6 +362,13 @@ POST /ingredients/merge: owner admin manager
 POST /invoices/apply: owner admin manager
 POST /invoices/preview: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /invoices/settings/test: owner admin
+POST /loyalty/adjust: owner admin manager
+POST /loyalty/card/replace: owner admin manager
+POST /loyalty/credit: owner admin manager
+POST /loyalty/guest/erase: owner admin manager
+POST /loyalty/guests: owner admin manager
+POST /loyalty/redeem: owner admin manager
+POST /loyalty/rewards: owner admin manager
 POST /mail/test: owner admin
 POST /menu: owner admin manager
 POST /menu-schedules: owner admin manager
@@ -480,6 +492,7 @@ PUT /backups/encryption: owner admin
 PUT /backups/keep: owner admin
 PUT /backups/upload: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /barcodes/:id: owner admin manager
+PUT /barcodes/scale-labels: owner admin
 PUT /barcodes/services: owner admin
 PUT /books/accounts/:id: owner admin
 PUT /books/customers/:id: owner admin
@@ -493,6 +506,9 @@ PUT /home-layout: owner admin manager front_of_house cook kitchen_help chef view
 PUT /import/settings: owner admin
 PUT /invoices/settings: owner admin
 PUT /language: owner admin manager front_of_house cook kitchen_help chef viewer
+PUT /loyalty/program: owner admin manager
+PUT /loyalty/rewards/:id: owner admin manager
+PUT /loyalty/wallet: owner admin
 PUT /mail/settings: owner admin
 PUT /menu-logo: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /menu-schedules/:id: owner admin manager

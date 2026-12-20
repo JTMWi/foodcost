@@ -13,8 +13,17 @@ import {
 import { IMAGE_MAX_BYTES, InputError, sniffImage } from "@foodcost/kitchen";
 import { cleanFilename, PAPER_KINDS, PAPER_MAX_BYTES, PAPERS_PER_SUPPLIER, sniffInvoice } from "@foodcost/importer";
 import type { Bundle, Row } from "./bundle.ts";
+import { restoreLoyalty } from "./loyalty-restore.ts";
 import { settingInParts, type Part } from "./parts.ts";
-import { BACKED_UP_SETTINGS, BACKUP_TABLES, COLUMNS, SCREEN_STATE, SEALED_STAFF_COLUMNS, type BackupTable } from "./tables.ts";
+import {
+  BACKED_UP_SETTINGS,
+  BACKUP_TABLES,
+  COLUMNS,
+  LOYALTY_TABLES,
+  SCREEN_STATE,
+  SEALED_STAFF_COLUMNS,
+  type BackupTable,
+} from "./tables.ts";
 
 /**
  * Comparing a backup with what is here, and restoring it whole or item by
@@ -395,6 +404,7 @@ const SAME_BUSINESS_ONLY: BackupTable[] = [
   "ledger_bank_lines",
   "ledger_cash_counts",
   "ledger_vat_returns",
+  ...LOYALTY_TABLES,
 ];
 
 interface Unit {
@@ -945,6 +955,8 @@ export interface RestoreResult {
   papers?: number;
   /** Posted and draft entries of the books that came back (the books were empty here). */
   books?: number;
+  /** Guests of the loyalty cards that had no row here and came back with their log and balance. */
+  guests?: number;
   skipped: string[];
   batchId: string;
 }
@@ -1513,6 +1525,13 @@ export async function applyBackup(
           for (const r of p.bak[t]) await q.insertInto(t, r).execute();
     }
   }
+  // Guest loyalty: its own rules, in loyalty-restore.ts. A guest that has a row here is never touched, so an erased one stays erased.
+  const loyalty = await restoreLoyalty(q, p.bak, p.cur, p.same, sealer, has as (t: "sites" | "menu_items", id: unknown) => unknown);
+  if (loyalty.guests) result.guests = loyalty.guests;
+  if (loyalty.unreadable)
+    result.skipped.push(
+      "Some guests came back without their name, email or birth date: this server's key cannot open what was kept. Their points are back.",
+    );
   for (const r of p.bak.events) {
     if (present.get("events")!.has(String(r.id))) continue;
     await q
@@ -1532,6 +1551,7 @@ export async function applyBackup(
     !result.quotes &&
     !result.requests &&
     !result.books &&
+    !result.guests &&
     !result.priceChanges &&
     !result.kept
   )

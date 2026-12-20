@@ -148,6 +148,8 @@ export const plansProduction = (role: string) =>
 /** Who may give tasks to people. */
 export const givesTasks = (role: string) => mayDo(role, "task", "write", () => editsPricesGuess(role));
 export const countsStock = (role: string) => stockOn() && mayDo(role, "stock", "count", () => role !== "viewer");
+export const takesLoyalty = (role: string) =>
+  mayDo(role, "loyalty", "redeem", () => role === "owner" || role === "admin" || role === "manager");
 export const seesOrders = (role: string) => mayDo(role, "order", "read", () => role !== "viewer");
 /** May book an order for the kitchen (a table or a name and its dishes, no prices). */
 export const booksOrders = (role: string) => mayDo(role, "order", "book", () => role !== "viewer");
@@ -176,6 +178,8 @@ export interface Apps {
   screens?: boolean;
   /** Our own till, an add-on of food costing. */
   till?: boolean;
+  /** Guest loyalty cards; not said = on. */
+  loyalty?: boolean;
 }
 
 /** Owners and admins run the business: their last tab is called "Admin", everyone else's "You". */

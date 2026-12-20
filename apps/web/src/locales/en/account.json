@@ -40,5 +40,7 @@
   "account.openBackOffice": "Open the back office",
   "account.frontOfHouse": "Front of house (no prices)",
   "account.notifications": "Notifications",
-  "account.noticesOnThisPhone": "Get a notification on this phone when something needs your attention, also when the app is closed."
+  "account.noticesOnThisPhone": "Get a notification on this phone when something needs your attention, also when the app is closed.",
+  "account.loyalty": "Loyalty cards",
+  "account.loyaltyHint": "Scan a guest's card to credit a sale or give a reward."
 }

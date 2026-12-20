@@ -398,6 +398,35 @@ describe("kitchen API", () => {
     });
     expect((await call(`/barcodes/${code.id}`, owner, "DELETE")).status).toBe(200);
   });
+  it("reads a label scale's code: the product part names the ingredient, the rest is grams", async () => {
+    const withCheck = (body12: string) => {
+      let sum = 0;
+      for (let i = 0; i < 12; i++) sum += Number(body12[i]) * (i % 2 ? 3 : 1);
+      return body12 + String((10 - (sum % 10)) % 10);
+    };
+    const label = withCheck("212345601250");
+    expect(await (await call("/barcodes/scale-labels", owner)).json()).toMatchObject({ enabled: false, valueDigits: 5, editable: true });
+    const made = await (await call("/barcodes", owner, "POST", { create: { name: "Label cheese" }, code: "2123456" })).json();
+    // Off: the label is just an unknown code.
+    expect(await (await call(`/barcodes/lookup?code=${label}`, owner)).json()).toMatchObject({ known: false });
+    expect((await call("/barcodes/scale-labels", owner, "PUT", { enabled: true, valueDigits: 6 })).status).toBe(400);
+    expect((await call("/barcodes/scale-labels", cook, "PUT", { enabled: true, valueDigits: 5 })).status).toBe(403);
+    expect((await call("/barcodes/scale-labels", owner, "PUT", { enabled: true, valueDigits: 5 })).status).toBe(200);
+    expect(await (await call("/barcodes/scale-labels", cook)).json()).toMatchObject({ enabled: true, editable: false });
+    expect(await (await call(`/barcodes/lookup?code=${label}`, owner)).json()).toMatchObject({
+      known: true,
+      grams: 1250,
+      barcode: { ingredient: "Label cheese" },
+    });
+    // A wrong check digit is not a label.
+    expect(await (await call(`/barcodes/lookup?code=${label.slice(0, 12)}${(Number(label[12]) + 1) % 10}`, owner)).json()).toMatchObject({
+      known: false,
+    });
+    // Tidy up: switch off and remove the ingredient so other counts stay as they were.
+    await call("/barcodes/scale-labels", owner, "PUT", { enabled: false, valueDigits: 5 });
+    expect((await call(`/barcodes/${made.id}`, owner, "DELETE")).status).toBe(200);
+    expect((await call(`/ingredients/${made.ingredientId}`, owner, "DELETE")).status).toBe(200);
+  });
   it("imports invoices for price editors only, with a size limit and the file kept for download", async () => {
     const raw = (path: string, cookie: string, data: Uint8Array | string) =>
       app.request(`${BASE}/api/kitchen${path}`, {
@@ -508,7 +537,17 @@ describe("kitchen API", () => {
 
   it("makes a backup of parts, with what they need, and refuses a part it does not know", async () => {
     const info = (await (await call("/backups", owner)).json()) as { parts: { id: string; needs: string[] }[] };
-    expect(info.parts.map((p) => p.id)).toEqual(["inventory", "stock", "recipes", "menu", "production", "shifts", "tasks", "books"]);
+    expect(info.parts.map((p) => p.id)).toEqual([
+      "inventory",
+      "stock",
+      "recipes",
+      "menu",
+      "production",
+      "shifts",
+      "tasks",
+      "books",
+      "loyalty",
+    ]);
     expect(info.parts.find((p) => p.id === "menu")!.needs).toEqual(["recipes", "inventory"]);
     expect((await call("/backups", cook, "POST", { parts: ["recipes"] })).status).toBe(403);
     for (const parts of [["accounts"], [], "recipes", [1]]) expect((await call("/backups", owner, "POST", { parts })).status).toBe(400);
@@ -520,8 +559,8 @@ describe("kitchen API", () => {
     // Compared like any backup: the answer says which parts the file holds.
     const cmp = (await (await call(`/backups/files/${file.name}/compare`, owner, "POST", {})).json()) as { info: { parts: string[] } };
     expect(cmp.info.parts).toEqual(["inventory", "recipes"]);
-    // All eight parts is a backup of everything.
-    const all = await call("/backups", owner, "POST", { parts: ["stock", "menu", "production", "tasks", "books"] });
+    // All nine parts is a backup of everything.
+    const all = await call("/backups", owner, "POST", { parts: ["stock", "menu", "production", "tasks", "books", "loyalty"] });
     const whole = (await all.json()) as { name: string; kind: string };
     expect(whole.kind).toBe("manual");
     expect((await call("/confirm-password", owner, "POST", { password: PASSWORD })).status).toBe(200);
@@ -856,7 +895,17 @@ describe("audit scenarios", () => {
     const cmp = await json<Cmp>(call(`/backups/files/${whole.name}/compare`, owner, "POST", {}));
     expect(cmp.info.parts).toBeNull();
     expect(cmp.chosen).toBeNull();
-    expect(cmp.choose.map((p) => p.id)).toEqual(["inventory", "stock", "recipes", "menu", "production", "shifts", "tasks", "books"]);
+    expect(cmp.choose.map((p) => p.id)).toEqual([
+      "inventory",
+      "stock",
+      "recipes",
+      "menu",
+      "production",
+      "shifts",
+      "tasks",
+      "books",
+      "loyalty",
+    ]);
     expect(cmp.onlyHere).toEqual({ ingredient: 1, recipe: 1 });
 
     for (const parts of [["accounts"], []])
@@ -883,7 +932,7 @@ describe("audit scenarios", () => {
     // All the parts there are is the whole file again.
     const again = await json<Cmp>(call(`/backups/files/${whole.name}/compare`, owner, "POST", {}));
     const all = await json<Cmp>(
-      call("/backups/restore/parts", owner, "POST", { id: again.id, parts: ["stock", "menu", "production", "tasks", "books"] }),
+      call("/backups/restore/parts", owner, "POST", { id: again.id, parts: ["stock", "menu", "production", "tasks", "books", "loyalty"] }),
     );
     expect(all.chosen).toBeNull();
     expect(all.onlyHere).toEqual({ recipe: 1 });

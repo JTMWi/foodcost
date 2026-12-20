@@ -258,7 +258,7 @@ export function kitchenRoutes(
   stationRoutes(app, kit);
   floorRoutes(app, kit, opts.sealer ?? null);
   quoteRoutes(app, kit);
-  loyaltyRoutes(app, kit);
+  loyaltyRoutes(app, kit, opts.sealer ?? null);
   quoteWorkRoutes(app, kit);
   quoteInvoiceRoutes(app, kit);
   priceRequestRoutes(app, kit);
