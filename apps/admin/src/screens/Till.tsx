@@ -30,6 +30,8 @@ interface Hub {
   siteId: string;
   lastSeenAt: number | null;
   nationalNumbers?: boolean;
+  /** False: the till said it is not a registered cash register. An older answer has no such field: registered. */
+  registered?: boolean;
 }
 interface Department {
   id?: string;
@@ -454,7 +456,8 @@ function Hubs({ sites, canWrite, seesNumbers }: { sites: Site[]; canWrite: boole
                     }
                     value=""
                   />
-                  {canWrite && seesNumbers ? (
+                  {h.registered === false ? <p className="fc-line__sub">{t("till.notRegistered")}</p> : null}
+                  {canWrite && seesNumbers && h.registered !== false ? (
                     <>
                       <p className="fc-line__sub">{h.nationalNumbers ? t("till.numbersOn") : t("till.numbersOff")}</p>
                       <p className="fc-line__sub">{t("till.numbersHint")}</p>

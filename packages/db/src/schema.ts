@@ -1391,6 +1391,8 @@ export interface DevicePairingsTable {
   device_id: string | null;
   /** The token made at the claim, until the screen collects it once; then null. */
   token: string | null;
+  /** A till hub says whether it is a registered cash register: 1 yes, 0 no (a site with no duty to use one). Null for a screen. */
+  till_registered: number | null;
 }
 
 /**

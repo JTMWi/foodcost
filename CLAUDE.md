@@ -236,7 +236,7 @@ its code is in git history. Tests that compared against it now compare against r
   No function or route changes or deletes a published version.
   The hub of our own till (contract 0.2.0): enrolled like a screen but with its own routes. The hub asks for a code (`POST /api/till/v1/pair`),
   someone types it in the back office (`POST /kitchen/tills`, `till-routes.ts`, `device write`; `claimTill` in `packages/auth/src/devices.ts`
-  makes a device of kind `pos`, one live hub per site, and sets the site's `fiscal_mode` to `own_till`; never at an `external_till` site), and the
+  makes a device of kind `pos`, one live hub per site, and sets the site's `fiscal_mode` to `own_till`; never at an `external_till` site. Contract 0.10.0: a hub that asks for its code with `registered: false` (`startPairing`'s `registered` option, `device_pairings.till_registered`, migration 0099) is enrolled without changing the site's mode, gets `registered: false` in `TillSettings` and never any national number; it is refused at an `own_till` site), and the
   hub collects its token once in the answer of `/pair/poll`. `listScreens` leaves `pos` devices out and `DELETE /screens/:id` removes screens only;
   a hub is removed with `DELETE /tills/:id` (password again). `apps/server/src/till-v1-routes.ts` (mounted in `app.ts`, Bearer token of a `pos`
   device only, closed while food costing is off): `GET /site` (`TillSettings`), `GET /menu/:number|latest` (the published bytes, ETag = their
