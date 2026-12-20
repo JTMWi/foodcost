@@ -28,7 +28,7 @@
   "people.noLogin": "Pas d'identifiant",
   "people.login": "Identifiant de cette personne",
   "people.aLoginLetsThisPersonSee": "Choisis le compte avec lequel cette personne se connecte. Elle voit alors ses propres services sous Mes services, et peut demander des services ouverts et des jours de congé. Ton propre compte est aussi dans la liste : choisis-le quand cette personne, c'est toi. Sans identifiant, la personne peut quand même être planifiée.",
-  "people.loginNotInList": "La liste contient les comptes de cette entreprise qui ne sont pas encore liés à quelqu'un. Quelqu'un qui n'a pas de compte en reçoit un par invitation : invite son adresse e-mail dans le back office, Équipe, et une fois qu'elle a accepté, reviens ici et choisis-la.",
+  "people.loginNotInList": "Les comptes se lient d'eux-mêmes à la personne qui a la même adresse e-mail, une fois l'invitation acceptée. Si les adresses diffèrent, choisis le compte ici. Quelqu'un qui n'a pas de compte en reçoit un par invitation : invite son adresse e-mail dans le back office, Équipe.",
   "people.inviteUnderTeam": "Inviter quelqu'un sous Équipe",
   "people.addThisPerson": "Ajouter cette personne",
   "people.save": "Enregistrer",

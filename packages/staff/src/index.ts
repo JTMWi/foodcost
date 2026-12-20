@@ -45,6 +45,7 @@ export {
   correctContract,
   currentContract,
   getPerson,
+  linkLoginByEmail,
   listPeople,
   removeContract,
   updatePerson,

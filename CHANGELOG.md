@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: logins link to people by email
+
+- A login is now linked to the person who has the same email address, with no choosing by hand: when someone joins by invitation and opens the app, and when a person is saved with the email of a login that is already in the business. It happens only when it is clear (the login has no person yet and exactly one person without a login has that address). The dropdown on the person page still works for the rest.
+
 ## Next: orders from guests
 
 - New optional part "Orders from guests (online)" (back office, Apps; needs food costing and stock). Each site gets an address a guest can use to see the takeaway menu, order for a pickup time and pay when they collect. The order reaches the kitchen like any takeout order, parked until shortly before pickup. Sold-out dishes are refused. Back office, Online orders: switch a site's page on, set the least notice, copy the address, make a new one if it ends up where it should not, and see the latest orders. There is no page for guests to open yet and nothing is paid online (ADR 0042).
