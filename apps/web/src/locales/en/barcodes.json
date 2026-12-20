@@ -1,4 +1,10 @@
 {
+  "barcodes.firstPack": "The first pack",
+  "barcodes.noSupplier": "No supplier",
+  "barcodes.packOfCode": "Pack that {{code}} is on",
+  "barcodes.supplierOfCode": "Supplier of {{code}}",
+  "barcodes.newCodeIsOn": "The next code is on",
+  "barcodes.newCodeIsFrom": "The next code is from",
   "barcodes.openFoodFacts": "Open Food Facts",
   "barcodes.barcodeLookup": "Barcode Lookup",
   "barcodes.yourCustomService": "your custom service",

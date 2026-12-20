@@ -364,6 +364,22 @@ describe("kitchen API", () => {
     const scan = await (await call("/barcodes/lookup?code=5411188112345", cook)).json();
     expect(scan).toMatchObject({ known: true, barcode: { ingredient: "Oat milk" } });
     expect((await call("/barcodes/lookup?code=a b", cook)).status).toBe(400);
+    // A code can say which pack it is on: a scan of the case then stands for 6 litres. Only price editors set it.
+    const pack = await (await call("/packs", owner, "POST", { ingredientId: code.ingredientId, qty: 6, unit: "l" })).json();
+    const caseCode = await call("/barcodes", owner, "POST", { ingredientId: code.ingredientId, code: "5411188112352", packId: pack.id });
+    expect(caseCode.status).toBe(201);
+    const caseJson = await caseCode.json();
+    expect(caseJson).toMatchObject({ packId: pack.id, packQty: 6, packUnit: "l" });
+    expect((await (await call("/barcodes/lookup?code=5411188112352", cook)).json()).barcode).toMatchObject({ packQty: 6, packUnit: "l" });
+    expect((await call(`/barcodes/${caseJson.id}`, cook, "PUT", { packId: null })).status).toBe(403);
+    const wrongPack = await call("/barcodes", owner, "POST", { ingredientId: code.ingredientId, code: "5411188112369", packId: "nope" });
+    expect(wrongPack.status).toBe(400);
+    expect((await wrongPack.json()).field).toBe("packId");
+    const back = await call(`/barcodes/${caseJson.id}`, owner, "PUT", { packId: null });
+    expect(await back.json()).toMatchObject({ packId: null, packQty: 1, packUnit: "l" });
+    // Taken off again so the counts of the backup tests that follow stay as they were.
+    expect((await call(`/barcodes/${caseJson.id}`, owner, "DELETE")).status).toBe(200);
+    expect((await call(`/packs/${pack.id}`, owner, "DELETE")).status).toBe(200);
     const dup = await call("/barcodes", owner, "POST", { create: { name: "Soy milk" }, code: "5411188112345" });
     expect(dup.status).toBe(400);
     expect((await call("/ingredients", owner)).status).toBe(200);
