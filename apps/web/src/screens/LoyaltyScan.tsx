@@ -20,7 +20,7 @@ interface Card {
   rewards: Reward[];
 }
 
-/** At the counter: scan a guest's card, credit what they paid, give a reward, or sign a guest up. */
+/** At the till: scan a guest's card, credit what they paid, give a reward, or sign a guest up. */
 export function LoyaltyScan() {
   const [code, setCode] = useState<string | null>(null);
   const [card, setCard] = useState<Card | null>(null);

@@ -74,7 +74,7 @@ describe("the guest's card", () => {
     expect((await get(card.replace("/FC1-", "/FC1-0"))).status).toBe(404);
   });
 
-  it("shows the points a counter credited", async () => {
+  it("shows the points staff credited", async () => {
     const code = decodeURIComponent(card.split("/")[5]!);
     await i.call("/loyalty/credit", i.manager, "POST", { code, saleId: "s1", totalCents: 1000 });
     expect(await (await get(card)).text()).toContain("10 points");

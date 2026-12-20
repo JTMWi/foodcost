@@ -38,10 +38,10 @@ personal data of guests (a first name, an email address, a birth date), so the s
   /kitchen/loyalty/join-link`), two unticked boxes (points required, promotions optional), card at `/api/guest/card/<companyId>/<code>/<key>`
   (the QR of the code, balance, rewards), with switches for promotions, export and erase. The code is the only thing on the QR.
 - **Staff routes** (`loyalty-routes.ts`, `loyalty redeem`): look up a card (answers first name, balance, rewards only), sign a guest up
-  at the counter (the guest says yes to staff; promotions stay off), credit a sale typed in euros (the phone's attempt id is the sale id, so a
+  at the till (the guest says yes to staff; promotions stay off), credit a sale typed in euros (the phone's attempt id is the sale id, so a
   retry counts once), give a reward, replace a card, adjust with a note, export and erase (erase asks the password again). All logged.
 - **Back office** `Loyalty` (program, rewards, join link and QR) and the phone app's `#loyalty` (scan or type the code, credit, reward, sign up).
-- Rewards given at the counter are booked, not applied: the cook takes them off the bill by hand until the till link exists.
+- Rewards given at the till are booked, not applied: the cook takes them off the bill by hand until the till link exists.
 
 ## Not built
 Backup and restore of the guest tables (still `NOT_BACKED_UP`; the nightly copy of the whole database holds them), Google and Apple Wallet,

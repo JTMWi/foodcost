@@ -61,7 +61,7 @@ const cents = (euros: string) => Math.round(Number(euros.replace(",", ".")) * 10
 
 /**
  * The guest loyalty card (ADR 0040, phase 2): where guests get a card, how a sale earns, which details are asked for, and the rewards.
- * Whoever may write sets it; whoever may read sees it. The scan at the counter is in the phone app.
+ * Whoever may write sets it; whoever may read sees it. The scan at the till is in the phone app.
  */
 export function LoyaltyScreen({ role }: { role: string; go: (path: string) => void }) {
   const loaded = useRecord<Loaded>(() => api<Loaded>("/kitchen/loyalty/program"), "loyalty-program");

@@ -201,7 +201,7 @@ ${ask(program.birthDateMode, "birthDate", "Birth date", "date")}
         `${g.b.name}: your card`,
         `<h1>${esc(g.b.name)}</h1>
 ${notice ? `<p role="status">${esc(notice)}</p>` : ""}
-<div class="card">${qrSvg(code)}<p class="code">${esc(code)}</p><p class="soft">Show this at the counter when you pay.</p></div>
+<div class="card">${qrSvg(code)}<p class="code">${esc(code)}</p><p class="soft">Show this at the till when you pay.</p></div>
 <p class="soft">Keep this page. It is your card: add it to your phone's home screen or bookmark it. Anyone with this address can see your points, so do not share it.</p>
 <h2>Your points</h2>
 <p class="big">${balance.points} points${program.stampsOn ? ` · ${balance.stamps} of ${program.stampGoal} stamps` : ""}</p>

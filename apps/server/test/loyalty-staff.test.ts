@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sealerFromKey } from "@foodcost/db";
 import { cleanUp, install, PASSWORD, type Install } from "./shift-install.ts";
 
-/* Guest loyalty, the staff side (ADR 0040, phase 2): join at the counter, credit a sale, spend on a reward, correct by hand, replace, export, erase. */
+/* Guest loyalty, the staff side (ADR 0040, phase 2): join at the till, credit a sale, spend on a reward, correct by hand, replace, export, erase. */
 let i: Install;
 let code = "";
 let key = "";
@@ -47,7 +47,7 @@ describe("the program and its rewards", () => {
   });
 });
 
-describe("a card at the counter", () => {
+describe("a card at the till", () => {
   it("joins a guest only with the points agreed, and gives the code and key once", async () => {
     const no = await send("/loyalty/guests", i.manager, "POST", { firstName: "Mia" });
     expect(no.status).toBe(400);

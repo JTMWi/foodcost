@@ -101,7 +101,7 @@ export function loyaltyRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
     );
   });
 
-  /** Someone at the counter signs a guest up with them: the guest still ticks the box themselves, here by saying yes to staff. */
+  /** Someone at the till signs a guest up with them: the guest still ticks the box themselves, here by saying yes to staff. */
   app.post("/loyalty/guests", async (c) => {
     if (!allowed(c, "loyalty", "redeem")) return refuse(c);
     const input = await body<Record<string, unknown>>(c);

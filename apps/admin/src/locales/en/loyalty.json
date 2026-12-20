@@ -57,5 +57,5 @@
   "loyalty.rewardCostField": "Costs",
   "loyalty.rewardUnit": "Paid in",
   "loyalty.addReward": "Add the reward",
-  "loyalty.rewardsHint": "A reward is given at the counter by hand until the till can apply it by itself."
+  "loyalty.rewardsHint": "A reward is given at the till by hand until the till can apply it by itself."
 }

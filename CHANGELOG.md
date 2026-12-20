@@ -3,7 +3,7 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
-## Next: loyalty cards at the counter and for guests
+## Next: loyalty cards at the till and for guests
 
 - A guest can join through a page the business prints as a QR, and keeps a card (a QR of a code) on their phone. Points are the only thing it is used for.
 - Phone app, Account, Loyalty cards: scan or type a card, credit what the guest paid, give a reward, or sign a guest up with their yes.
