@@ -610,6 +610,16 @@ interface Row {
   price: string;
   leadTime: string;
   alternative: string;
+  /** Filled from a quote file and confirmed by saving. */
+  read?: boolean;
+}
+
+interface ReadAnswer {
+  proposals: { lineId: string; found: string; packQty: number; packUnit: string; packPriceCents: number; assumed: boolean }[];
+  missing: string[];
+  unused: string[];
+  deliveryCostCents: number | null;
+  warnings: string[];
 }
 
 /** What one supplier answered, typed in by hand: its terms, and for each line the pack and the price of one pack. */
@@ -656,7 +666,54 @@ function AnswerFields({
     }),
   );
   const [error, setError] = useState<string | null>(null);
-  const set = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((x, n) => (n === i ? { ...x, ...patch } : x)));
+  const [note, setNote] = useState<string[]>([]);
+  async function readFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError(null);
+    setNote([]);
+    let res: Response;
+    try {
+      res = await fetch(`/api/kitchen/price-requests/${r.id}/read/${vendorId}?filename=${encodeURIComponent(file.name)}`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/octet-stream" },
+        body: file,
+      });
+    } catch {
+      setError(t("requests.readNoServer"));
+      return;
+    }
+    const data = (await res.json().catch(() => ({}))) as Partial<ReadAnswer> & { error?: string };
+    if (!res.ok) {
+      setError(data.error ?? t("requests.readFailed"));
+      return;
+    }
+    const found = new Map((data.proposals ?? []).map((p) => [p.lineId, p]));
+    setRows((rs) =>
+      rs.map((x) => {
+        const p = found.get(x.lineId);
+        return p
+          ? { ...x, available: true, packQty: String(p.packQty), packUnit: p.packUnit, price: euros(p.packPriceCents), read: true }
+          : x;
+      }),
+    );
+    if (data.deliveryCostCents != null) setDelivery(euros(data.deliveryCostCents));
+    setNote([
+      t("requests.readFound", { found: found.size, total: r.lines.length }),
+      ...(data.proposals ?? []).map((p) =>
+        t(p.assumed ? "requests.readLineAssumed" : "requests.readLine", {
+          name: r.lines.find((l) => l.id === p.lineId)?.name ?? "",
+          found: p.found,
+        }),
+      ),
+      ...(data.missing ?? []).map((n) => t("requests.readMissing", { name: n })),
+      ...(data.unused ?? []).map((n) => t("requests.readUnused", { name: n })),
+      ...(data.warnings ?? []),
+    ]);
+  }
+  const set = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((x, n) => (n === i ? { ...x, ...patch, read: false } : x)));
   async function save(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -681,6 +738,7 @@ function AnswerFields({
                   packPriceCents: toCents(x.price),
                   leadTimeDays: numberOrNull(x.leadTime),
                   alternative: x.alternative,
+                  source: x.read ? "read" : "typed",
                 }
               : { lineId: x.lineId, available: false },
           ),
@@ -699,6 +757,21 @@ function AnswerFields({
         </Notice>
       ) : null}
       <h4>{t("requests.answerTitle", { name })}</h4>
+      <div className="fc-field">
+        <label htmlFor={`quote-file-${vendorId}`}>{t("requests.readFile")}</label>
+        <input
+          id={`quote-file-${vendorId}`}
+          type="file"
+          accept=".pdf,.csv,.xlsx,image/jpeg,image/png,image/webp"
+          onChange={(e) => void readFile(e)}
+        />
+      </div>
+      <p className="fc-line__sub">{t("requests.readHint")}</p>
+      {note.map((n, i) => (
+        <p key={i} className="fc-line__sub">
+          {n}
+        </p>
+      ))}
       <TextField label={t("requests.termDelivery")} value={delivery} onChange={setDelivery} inputMode="decimal" />
       <TextField label={t("requests.termMinimum")} value={minimum} onChange={setMinimum} inputMode="decimal" />
       <TextField label={t("requests.termFree")} value={free} onChange={setFree} inputMode="decimal" />

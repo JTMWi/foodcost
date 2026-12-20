@@ -667,7 +667,7 @@ export interface PriceRequestAnswersTable {
   pack_price_cents: number | null;
   lead_time_days: number | null;
   alternative: string | null;
-  source: "typed";
+  source: "typed" | "read";
   updated_by: string | null;
   updated_at: number;
 }

@@ -118,6 +118,71 @@ describe("the price request routes", () => {
     expect(order.note).toContain("From price request");
   });
 
+  it("reads a supplier's quote file, proposes the answers and keeps the file as a paper", async () => {
+    const v = (await json(await i.call("/vendors", i.owner, "POST", { name: "Quote Mill" }))).id as string;
+    const id = (
+      await json(
+        await i.call("/price-requests", i.owner, "POST", {
+          siteId,
+          title: "From a file",
+          lines: [
+            { name: "Spelt flour", qty: 50, unit: "kg" },
+            { name: "Saffron", qty: 1, unit: "each" },
+          ],
+          vendorIds: [v],
+        }),
+      )
+    ).id as string;
+    const send = (path: string, body: string, extra = "") =>
+      i.app.request(`http://localhost:3000/api/kitchen${path}`, {
+        method: "POST",
+        headers: {
+          cookie: i.owner,
+          origin: "http://localhost:3000",
+          "content-type": "application/octet-stream",
+          "content-length": String(Buffer.byteLength(body)),
+        },
+        body: extra ? extra : body,
+      });
+    const csv =
+      "Description;Quantity;Unit;Unit price;Total\nSpelt flour 25 kg;1;sack;31,50;31,50\nSea salt;1;kg;0,80;0,80\nTransport;1;;12,50;12,50\n";
+    // Not before the request is out.
+    expect((await send(`/price-requests/${id}/read/${v}?filename=q.csv`, csv)).status).toBe(400);
+    await i.call(`/price-requests/${id}/send`, i.owner, "POST", { vendorIds: [v], how: "print" });
+    const res = await send(`/price-requests/${id}/read/${v}?filename=q.csv`, csv);
+    expect(res.status, await res.clone().text()).toBe(200);
+    const out = await json(res);
+    expect(out.proposals).toHaveLength(1);
+    expect(out.proposals[0]).toMatchObject({ found: "Spelt flour 25 kg", packQty: 25, packUnit: "kg", packPriceCents: 3150 });
+    expect(out.missing).toEqual(["Saffron"]);
+    expect(out.unused).toEqual(["Sea salt"]);
+    expect(out.deliveryCostCents).toBe(1250);
+    // Reading saved no answer: that is the person's step.
+    expect((await json(await i.call(`/price-requests/${id}/answers/${v}`, i.owner))).lines).toEqual([]);
+    const lineId = out.proposals[0].lineId as string;
+    expect(
+      (
+        await i.call(`/price-requests/${id}/answers/${v}`, i.owner, "PUT", {
+          terms: { deliveryCostCents: out.deliveryCostCents },
+          lines: [{ lineId, packQty: 25, packUnit: "kg", packPriceCents: 3150, source: "read" }],
+        })
+      ).status,
+    ).toBe(200);
+    const papers = await json(await i.call(`/vendors/${v}/papers`, i.owner));
+    expect(papers).toHaveLength(1);
+    expect(papers[0]).toMatchObject({ kind: "price_list", filename: "q.csv" });
+    // Nobody without price rights reads files.
+    expect(
+      (
+        await i.app.request(`http://localhost:3000/api/kitchen/price-requests/${id}/read/${v}`, {
+          method: "POST",
+          headers: { cookie: i.chef, origin: "http://localhost:3000", "content-length": "3" },
+          body: "abc",
+        })
+      ).status,
+    ).toBe(403);
+  });
+
   it("is for managers and owners only", async () => {
     expect((await i.call("/price-requests", i.manager)).status).toBe(200);
     for (const who of [i.cook, i.chef, i.help, i.viewer]) {

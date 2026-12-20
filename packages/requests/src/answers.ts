@@ -42,6 +42,8 @@ export interface AnswerInput {
   packPriceCents?: unknown;
   leadTimeDays?: unknown;
   alternative?: unknown;
+  /** `read` when the line came from a quote file the person confirmed; anything else is `typed`. */
+  source?: unknown;
 }
 export interface AnswersInput {
   terms?: TermsInput;
@@ -127,6 +129,7 @@ export async function saveAnswers(
       pack_price_cents: packPrice,
       lead_time_days: days(raw.leadTimeDays, "leadTimeDays"),
       alternative: words(raw.alternative, 200),
+      source: (raw.source === "read" ? "read" : "typed") as "typed" | "read",
       updated_by: by.userId,
       updated_at: now,
     };
@@ -138,7 +141,6 @@ export async function saveAnswers(
           request_id: requestId,
           vendor_id: vendorId,
           line_id: lineId,
-          source: "typed",
           ...row,
         })
         .execute();
