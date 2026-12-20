@@ -67,6 +67,7 @@ const good = (): Record<string, unknown> => ({
   "PUT /stock/waste-reasons": { reasons: ["Spoiled", "Dropped"] },
   "POST /import/preview": { urls: [] },
   "PUT /barcodes/services": { services: [] },
+  "PUT /barcodes/scale-labels": { enabled: true, valueDigits: 5 },
   "PUT /nutrition/settings": { usda: { enabled: false }, off: { enabled: true } },
   "PUT /invoices/settings": { ocr: false },
   "PUT /import/settings": { mealie: { url: null, token: null } },

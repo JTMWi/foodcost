@@ -517,6 +517,7 @@ export const BODY = {
 
   "POST /packs": obj({ ingredientId: str, qty: num, unit: str, priceCents: num }),
   "POST /barcodes": obj({ ingredientId: str, code: str, label: str, packId: str, vendorId: str, create: ingredient.nullish() }),
+  "PUT /barcodes/scale-labels": obj({ enabled: flag, valueDigits: any }),
   "PUT /barcodes/:id": obj({ label: str, packId: str, vendorId: str }),
   "PUT /barcodes/services": obj({ services: list(barcodeService, 50) }),
   "POST /barcodes/services/:id/test": barcodeService,
