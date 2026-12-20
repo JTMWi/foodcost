@@ -92,12 +92,15 @@ describe("when I can work", () => {
     expect(await screen.findByText("Nothing said yet.")).toBeTruthy();
     type("What", "available");
     type("When", "week");
-    type("Day of the week", "5");
+    fireEvent.click(screen.getByLabelText("Saturday"));
+    fireEvent.click(screen.getByLabelText("Sunday"));
     type("From (optional)", "2027-03-01");
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(server.calls.some((c) => c.method === "POST")).toBe(true));
     // Saturday is 5, counted from Monday.
-    expect(server.calls.find((c) => c.method === "POST")!.body).toEqual({
+    await waitFor(() => expect(server.calls.filter((c) => c.method === "POST")).toHaveLength(2));
+    const posts = server.calls.filter((c) => c.method === "POST");
+    expect(posts[0]!.body).toEqual({
       kind: "available",
       weekday: 5,
       startsOn: "2027-03-01",
@@ -106,6 +109,7 @@ describe("when I can work", () => {
       end: null,
       note: "",
     });
+    expect((posts[1]!.body as { weekday: number }).weekday).toBe(6);
   });
 
   it("puts what is wrong under its field and deletes an entry", async () => {

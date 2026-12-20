@@ -554,3 +554,9 @@ body {
 .sh-labour__over {
   font-weight: 600;
 }
+
+.sh-days {
+  border: 0;
+  margin: 0 0 var(--fc-space-3, 12px);
+  padding: 0;
+}

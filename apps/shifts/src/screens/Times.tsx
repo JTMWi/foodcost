@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, problemOf, type PeopleList } from "../api.ts";
+import { Check } from "../form.tsx";
 import { dateName, today, weekdayName } from "../days.ts";
 import type { Availability, TimeOff } from "../mine.ts";
 import en from "../locales/en/times.json";
@@ -38,7 +39,7 @@ export function TimesForm({ staffId, go }: { staffId: string | null; go: (path: 
   const [kind, setKind] = useState<Availability["kind"]>("unavailable");
   const [when, setWhen] = useState<"day" | "week">("day");
   const [day, setDay] = useState("");
-  const [weekday, setWeekday] = useState<(typeof WEEKDAYS)[number]>("0");
+  const [weekdays, setWeekdays] = useState<string[]>([]);
   const [startsOn, setStartsOn] = useState("");
   const [endsOn, setEndsOn] = useState("");
   const [start, setStart] = useState("");
@@ -93,27 +94,37 @@ export function TimesForm({ staffId, go }: { staffId: string | null; go: (path: 
     }
   }
   const who = mine ? {} : { staffId };
-  const add = () =>
-    act(
-      () =>
-        api(`${base}/availability`, {
-          method: "POST",
-          body: {
-            ...who,
-            kind,
-            ...(when === "day" ? { day } : { weekday: Number(weekday), startsOn: startsOn || null, endsOn: endsOn || null }),
-            start: start || null,
-            end: end || null,
-            note,
-          },
-        }),
+  const add = () => {
+    const rows =
+      when === "day"
+        ? [{ day }]
+        : WEEKDAYS.filter((w) => weekdays.includes(w)).map((w) => ({
+            weekday: Number(w),
+            startsOn: startsOn || null,
+            endsOn: endsOn || null,
+          }));
+    if (rows.length === 0) {
+      setProblem({ message: t("times.pickDays"), field: "weekday" });
+      return Promise.resolve();
+    }
+    return act(
+      async () => {
+        for (const when of rows) {
+          await api(`${base}/availability`, {
+            method: "POST",
+            body: { ...who, kind, ...when, start: start || null, end: end || null, note },
+          });
+        }
+      },
       () => {
         setDay("");
+        setWeekdays([]);
         setStart("");
         setEnd("");
         setNote("");
       },
     );
+  };
   const askOff = () =>
     act(
       () => api(`${base}/time-off`, { method: "POST", body: { ...who, from, to: to || null, note: reason } }),
@@ -218,13 +229,18 @@ export function TimesForm({ staffId, go }: { staffId: string | null; go: (path: 
             <TextField label={t("times.day")} type="date" value={day} onChange={setDay} error={at("day")} />
           ) : (
             <>
-              <SelectField
-                label={t("times.weekday")}
-                value={weekday}
-                onChange={setWeekday}
-                options={WEEKDAYS.map((w) => ({ value: w, label: weekdayName(Number(w)) }))}
-                error={at("weekday")}
-              />
+              <fieldset className="sh-days">
+                <legend>{t("times.weekday")}</legend>
+                {WEEKDAYS.map((w) => (
+                  <Check
+                    key={w}
+                    label={weekdayName(Number(w))}
+                    checked={weekdays.includes(w)}
+                    onChange={(on) => setWeekdays(on ? [...weekdays, w] : weekdays.filter((x) => x !== w))}
+                  />
+                ))}
+                {at("weekday") ? <Notice tone="error">{at("weekday")}</Notice> : null}
+              </fieldset>
               <TextField label={t("times.fromDay")} type="date" value={startsOn} onChange={setStartsOn} error={at("startsOn")} />
               <TextField label={t("times.untilDay")} type="date" value={endsOn} onChange={setEndsOn} error={at("endsOn")} />
             </>
