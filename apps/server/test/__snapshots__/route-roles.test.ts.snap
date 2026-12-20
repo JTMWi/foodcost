@@ -459,6 +459,7 @@ PUT /backoffice/two-step: owner admin
 PUT /backups/encryption: owner admin
 PUT /backups/keep: owner admin
 PUT /backups/upload: owner admin manager front_of_house cook kitchen_help chef viewer
+PUT /barcodes/:id: owner admin manager
 PUT /barcodes/services: owner admin
 PUT /books/accounts/:id: owner admin
 PUT /books/customers/:id: owner admin

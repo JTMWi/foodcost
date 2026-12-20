@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { createRow, deleteRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
+import { createRow, deleteRow, updateRow, type ChangeContext, type CompanyScope } from "@foodcost/db";
 import { InputError } from "./errors.ts";
 
 /**
@@ -18,6 +18,13 @@ export interface BarcodeView {
   ingredient: string;
   label: string | null;
   internal: boolean;
+  /** The extra pack size this code is on; null is the ingredient's own pack. */
+  packId: string | null;
+  /** How much one scan stands for, in `packUnit`: the pack the code is on, else the ingredient's own pack (null when it has none). */
+  packQty: number | null;
+  packUnit: string | null;
+  vendorId: string | null;
+  vendor: string | null;
 }
 
 export function cleanCode(raw: unknown): string {
@@ -52,6 +59,13 @@ const view = (r: {
   name: string;
   label: string | null;
   internal: number;
+  pack_id: string | null;
+  vendor_id: string | null;
+  vendor: string | null;
+  own_qty: number | null;
+  own_unit: string | null;
+  extra_qty: number | null;
+  extra_unit: string | null;
 }): BarcodeView => ({
   id: r.id,
   code: r.code,
@@ -59,13 +73,34 @@ const view = (r: {
   ingredient: r.name,
   label: r.label,
   internal: r.internal === 1,
+  packId: r.pack_id,
+  packQty: r.pack_id ? r.extra_qty : r.own_qty,
+  packUnit: r.pack_id ? r.extra_unit : r.own_unit,
+  vendorId: r.vendor_id,
+  vendor: r.vendor,
 });
 
 function query(scope: CompanyScope) {
   return scope
     .selectFrom("barcodes")
     .innerJoin("ingredients", "ingredients.id", "barcodes.ingredient_id")
-    .select(["barcodes.id", "barcodes.code", "barcodes.ingredient_id", "ingredients.name", "barcodes.label", "barcodes.internal"]);
+    .leftJoin("ingredient_packs", "ingredient_packs.id", "barcodes.pack_id")
+    .leftJoin("vendors", "vendors.id", "barcodes.vendor_id")
+    .select([
+      "barcodes.id",
+      "barcodes.code",
+      "barcodes.ingredient_id",
+      "ingredients.name",
+      "barcodes.label",
+      "barcodes.internal",
+      "barcodes.pack_id",
+      "barcodes.vendor_id",
+      "vendors.name as vendor",
+      "ingredients.pack_qty as own_qty",
+      "ingredients.pack_unit as own_unit",
+      "ingredient_packs.qty as extra_qty",
+      "ingredient_packs.unit as extra_unit",
+    ]);
 }
 
 export async function listBarcodes(scope: CompanyScope, opts: { ingredientId?: string } = {}): Promise<BarcodeView[]> {
@@ -87,7 +122,7 @@ export async function findBarcode(scope: CompanyScope, raw: string): Promise<Bar
 export async function addBarcode(
   scope: CompanyScope,
   ctx: ChangeContext,
-  input: { ingredientId: string; code?: string | null; label?: string | null },
+  input: { ingredientId: string; code?: string | null; label?: string | null; packId?: string | null; vendorId?: string | null },
 ): Promise<{ barcode: BarcodeView; created: boolean }> {
   const ing = await scope.selectFrom("ingredients").select(["id", "name"]).where("id", "=", input.ingredientId).executeTakeFirst();
   if (!ing) throw new InputError("That ingredient no longer exists.", "ingredientId");
@@ -106,18 +141,72 @@ export async function addBarcode(
         key: "That barcode already belongs to {{ingredient}}.",
         values: { ingredient: known.ingredient },
       });
-    if (known) return { barcode: known, created: false };
+    if (known) {
+      // The same code again may say which pack it is on or whose it is; what is not said stays as it was.
+      const said = await packAndVendor(scope, ing.id, input);
+      if (
+        (input.packId !== undefined || input.vendorId !== undefined) &&
+        (said.pack_id !== known.packId || said.vendor_id !== known.vendorId)
+      )
+        return { barcode: await updateBarcode(scope, ctx, known.id, input), created: false };
+      return { barcode: known, created: false };
+    }
   }
+  const extra = await packAndVendor(scope, ing.id, input);
   const label = input.label ? String(input.label).trim().slice(0, 80) || null : null;
   const id = crypto.randomUUID();
   await createRow(
     scope,
     ctx,
     "barcodes",
-    { id, code, ingredient_id: ing.id, label, internal: generate ? 1 : 0, created_at: ctx.now ?? Date.now() },
+    { id, code, ingredient_id: ing.id, label, internal: generate ? 1 : 0, ...extra, created_at: ctx.now ?? Date.now() },
     `Barcode ${code} for ${ing.name}`,
   );
-  return { barcode: { id, code, ingredientId: ing.id, ingredient: ing.name, label, internal: generate }, created: true };
+  const made = (await query(scope).where("barcodes.id", "=", id).executeTakeFirst())!;
+  return { barcode: view(made), created: true };
+}
+
+/** The pack and supplier a code is given: the pack must be one of this ingredient's, the supplier one that is here. */
+async function packAndVendor(
+  scope: CompanyScope,
+  ingredientId: string,
+  input: { packId?: string | null; vendorId?: string | null },
+): Promise<{ pack_id: string | null; vendor_id: string | null }> {
+  const packId = input.packId ? String(input.packId) : null;
+  const vendorId = input.vendorId ? String(input.vendorId) : null;
+  if (packId) {
+    const pack = await scope
+      .selectFrom("ingredient_packs")
+      .select("id")
+      .where("id", "=", packId)
+      .where("ingredient_id", "=", ingredientId)
+      .executeTakeFirst();
+    if (!pack) throw new InputError("Choose one of the pack sizes of this ingredient.", "packId");
+  }
+  if (vendorId && !(await scope.selectFrom("vendors").select("id").where("id", "=", vendorId).executeTakeFirst()))
+    throw new InputError("Choose a supplier from the list.", "vendorId");
+  return { pack_id: packId, vendor_id: vendorId };
+}
+
+/** Changes the pack, supplier or label of a code; what is left out stays. The code itself and its ingredient never change. */
+export async function updateBarcode(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  id: string,
+  input: { packId?: string | null; vendorId?: string | null; label?: string | null },
+): Promise<BarcodeView> {
+  const r = await query(scope).where("barcodes.id", "=", id).executeTakeFirst();
+  if (!r) throw new InputError("That barcode was removed.");
+  const patch: { pack_id?: string | null; vendor_id?: string | null; label?: string | null } = {};
+  const said = await packAndVendor(scope, r.ingredient_id, {
+    packId: input.packId === undefined ? r.pack_id : input.packId,
+    vendorId: input.vendorId === undefined ? r.vendor_id : input.vendorId,
+  });
+  if (input.packId !== undefined) patch.pack_id = said.pack_id;
+  if (input.vendorId !== undefined) patch.vendor_id = said.vendor_id;
+  if (input.label !== undefined) patch.label = input.label ? String(input.label).trim().slice(0, 80) || null : null;
+  if (Object.keys(patch).length) await updateRow(scope, ctx, "barcodes", id, patch, `Barcode ${r.code} for ${r.name}`);
+  return view((await query(scope).where("barcodes.id", "=", id).executeTakeFirst())!);
 }
 
 export async function deleteBarcode(scope: CompanyScope, ctx: ChangeContext, id: string) {

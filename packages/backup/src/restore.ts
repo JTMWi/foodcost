@@ -148,8 +148,9 @@ const KINDS: KindSpec[] = [
     kind: "ingredient",
     table: "ingredients",
     children: [
-      { table: "barcodes", fk: "ingredient_id", label: "barcodes" },
+      // Pack sizes first: a barcode may name one of them.
       { table: "ingredient_packs", fk: "ingredient_id", label: "pack sizes" },
+      { table: "barcodes", fk: "ingredient_id", label: "barcodes" },
     ],
     natural: (r) => low(r.name_key),
     unique: true,
@@ -246,7 +247,7 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   floor_marks: { site_id: "sites", station_id: "stations", location_id: "stock_locations" },
   ingredient_groups: { default_ingredient_id: "ingredients" },
   ingredients: { group_id: "ingredient_groups", vendor_id: "vendors" },
-  barcodes: { ingredient_id: "ingredients" },
+  barcodes: { ingredient_id: "ingredients", pack_id: "ingredient_packs", vendor_id: "vendors" },
   ingredient_packs: { ingredient_id: "ingredients" },
   recipes: { prep_ingredient_id: "ingredients" },
   recipe_lines: { recipe_id: "recipes", ingredient_id: "ingredients", group_id: "ingredient_groups", sub_recipe_id: "recipes" },

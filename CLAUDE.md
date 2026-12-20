@@ -95,7 +95,7 @@ its code is in git history. Tests that compared against it now compare against r
   the configured Mealie host), never inside a `withCompany` transaction. The Mealie token is sealed. Also nutrition
   lookups (USDA FoodData Central, Open Food Facts; USDA key sealed and
   sent as a header), barcode services (`barcode.ts`) and import pictures.
-  Barcodes on ingredients (`barcodes` table, in-store EAN-13 codes starting with 2) live in `packages/kitchen`.
+  Barcodes on ingredients (`barcodes` table, in-store EAN-13 codes starting with 2) live in `packages/kitchen`; many codes per ingredient, and a code may name the pack it is on (`pack_id`: an extra size from `ingredient_packs`, null = the ingredient's own pack, so `packQty`/`packUnit` of a scan is one pack) and a supplier (`vendor_id`, shown only), migration 0090; `PUT /barcodes/:id` sets them and must stay registered after `/barcodes/services`; the stock app's Movement adds one pack per scan (`apps/inventory/src/pack-scan.ts`). Dishes have no barcodes (John, 20 Dec).
   Invoice import: `invoice-read.ts` (CSV and the line reader; PDFs through `unpdf` in `pdf-read.ts`, on a thread
   that is stopped after 30 s or 512 MB; Excel through `read-excel-file` in `xlsx-read.ts`; ADR 0014: no other file
   imports either library; checked against recorded results in `test/invoice-read.test.ts`, sample files in `test/fixtures`), `ocr.ts` (Tesseract, pinned packages, no runtime install; per-company switch or

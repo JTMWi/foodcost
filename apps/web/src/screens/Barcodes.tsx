@@ -31,6 +31,11 @@ interface Barcode {
   ingredient: string;
   label: string | null;
   internal: boolean;
+  packId?: string | null;
+  packQty?: number | null;
+  packUnit?: string | null;
+  vendorId?: string | null;
+  vendor?: string | null;
 }
 interface Product {
   name: string;
@@ -68,9 +73,19 @@ export function IngredientBarcodes({ ingredientId }: { ingredientId: string }) {
   const [codes, setCodes] = useState<Barcode[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [packs, setPacks] = useState<{ id: string; qty: number; unit: string }[]>([]);
+  const [vendors, setVendors] = useState<{ id: string; name: string; archived?: boolean }[]>([]);
+  // What a code that is added next is on: left empty, it is the ingredient's first pack and no supplier.
+  const [newPack, setNewPack] = useState("");
+  const [newVendor, setNewVendor] = useState("");
   const load = () =>
     api<Barcode[]>(`/kitchen/barcodes?ingredientId=${encodeURIComponent(ingredientId)}`).then(setCodes, (e) => setError(errorText(e)));
   useEffect(() => {
+    api<{ id: string; qty: number; unit: string }[]>(`/kitchen/packs?ingredientId=${encodeURIComponent(ingredientId)}`).then(
+      setPacks,
+      () => {},
+    );
+    api<{ id: string; name: string; archived?: boolean }[]>("/kitchen/vendors").then(setVendors, () => {});
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the ingredient changes
   }, [ingredientId]);
@@ -78,7 +93,10 @@ export function IngredientBarcodes({ ingredientId }: { ingredientId: string }) {
     setBusy(true);
     setError(null);
     try {
-      await api("/kitchen/barcodes", { method: "POST", body: { ingredientId, code } });
+      await api("/kitchen/barcodes", {
+        method: "POST",
+        body: { ingredientId, code, packId: newPack || null, vendorId: newVendor || null },
+      });
       await load();
     } catch (e) {
       setError(errorText(e));
@@ -86,6 +104,26 @@ export function IngredientBarcodes({ ingredientId }: { ingredientId: string }) {
       setBusy(false);
     }
   }
+  async function change(id: string, patch: { packId?: string | null; vendorId?: string | null }) {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/kitchen/barcodes/${id}`, { method: "PUT", body: patch });
+      await load();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const packOptions = [
+    { value: "", label: t("barcodes.firstPack") },
+    ...packs.map((p) => ({ value: p.id, label: `${fmtQty(p.qty)} ${unitShort(p.unit)}` })),
+  ];
+  const vendorOptions = [
+    { value: "", label: t("barcodes.noSupplier") },
+    ...vendors.filter((v) => !v.archived).map((v) => ({ value: v.id, label: v.name })),
+  ];
   async function remove(id: string) {
     setBusy(true);
     setError(null);
@@ -114,6 +152,22 @@ export function IngredientBarcodes({ ingredientId }: { ingredientId: string }) {
               <strong>{b.code}</strong>
               <span className="fc-muted">{[b.internal ? t("barcodes.inStoreCode") : "", b.label ?? ""].filter(Boolean).join(" · ")}</span>
               {b.internal ? <Ean13 code={b.code} /> : null}
+              {packs.length > 0 ? (
+                <SelectField
+                  label={t("barcodes.packOfCode", { code: b.code })}
+                  value={b.packId ?? ""}
+                  onChange={(v) => void change(b.id, { packId: v || null })}
+                  options={packOptions}
+                />
+              ) : null}
+              {vendors.length > 0 ? (
+                <SelectField
+                  label={t("barcodes.supplierOfCode", { code: b.code })}
+                  value={b.vendorId ?? ""}
+                  onChange={(v) => void change(b.id, { vendorId: v || null })}
+                  options={vendorOptions}
+                />
+              ) : null}
             </div>
             <button
               type="button"
@@ -127,6 +181,12 @@ export function IngredientBarcodes({ ingredientId }: { ingredientId: string }) {
           </li>
         ))}
       </ul>
+      {packs.length > 0 ? (
+        <SelectField label={t("barcodes.newCodeIsOn")} value={newPack} onChange={setNewPack} options={packOptions} />
+      ) : null}
+      {vendors.length > 0 ? (
+        <SelectField label={t("barcodes.newCodeIsFrom")} value={newVendor} onChange={setNewVendor} options={vendorOptions} />
+      ) : null}
       <BarcodeInput label={t("barcodes.addABarcode")} onCode={(c) => void add(c)} busy={busy} />
       <Button variant="secondary" onClick={() => void add(null)} disabled={busy}>
         {t("barcodes.makeAnInStoreCode")}

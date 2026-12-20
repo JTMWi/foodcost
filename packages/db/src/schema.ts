@@ -1435,6 +1435,10 @@ export interface BarcodesTable {
   ingredient_id: string;
   label: string | null;
   internal: number;
+  /** One of the ingredient's extra pack sizes; null is its own pack. */
+  pack_id: string | null;
+  /** The supplier whose label carries the code, to show only. */
+  vendor_id: string | null;
   created_at: number;
 }
 

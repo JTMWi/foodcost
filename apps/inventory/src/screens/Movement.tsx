@@ -18,10 +18,11 @@ import {
   wasteName,
 } from "@foodcost/ui";
 import { BarcodeInput } from "@foodcost/ui/scanner";
-import { api, ApiError, type Barcode, type StockView } from "../api.ts";
+import { api, ApiError, type Barcode, type StockItem, type StockView } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { packsAndLoose, plural, qty } from "../format.ts";
 import { cached, keep } from "../offline.ts";
+import { scanAmount } from "../pack-scan.ts";
 import { cachedStock, keepStock, useSite } from "../site.ts";
 import { SitePicker } from "../SitePicker.tsx";
 import en from "../locales/en/movement.json";
@@ -89,7 +90,13 @@ export function Movement({
       );
     api<Barcode[]>("/kitchen/barcodes").then(
       (b) => {
-        const slim = b.map(({ code, ingredientId, ingredient }) => ({ code, ingredientId, ingredient }));
+        const slim = b.map(({ code, ingredientId, ingredient, packQty, packUnit }) => ({
+          code,
+          ingredientId,
+          ingredient,
+          packQty,
+          packUnit,
+        }));
         setBarcodes(slim);
         keep(company.id, "barcodes", slim);
       },
@@ -126,9 +133,23 @@ export function Movement({
     const found = hit ? stock!.items.find((i) => i.ingredientId === hit.ingredientId) : undefined;
     if (!found)
       return setError(hit ? t("movement.isnTCountedAtThisSite", { ingredient: hit.ingredient }) : t("movement.noItemHasBarcode", { code }));
+    // A code that knows its pack adds one such pack each time it is scanned; the same item scanned again adds another.
+    const one = scanAmount(hit?.packQty, hit?.packUnit, found.unit);
+    if (one != null) {
+      if (item === found.id) addScanned(found, one);
+      else {
+        setPacks(0);
+        setLoose(0);
+        addScanned(found, one, true);
+      }
+    }
     setItem(found.id);
     setScanning(false);
     setError(null);
+  }
+  function addScanned(found: StockItem, one: number, fresh = false) {
+    if (found.packSize && one === found.packSize) setPacks((p) => (fresh ? 0 : p) + 1);
+    else setLoose((l) => Math.round(((fresh ? 0 : l) + one) * 10_000) / 10_000);
   }
 
   async function save() {
