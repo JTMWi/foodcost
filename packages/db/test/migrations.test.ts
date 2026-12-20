@@ -134,6 +134,34 @@ describe("pendingMigrations", () => {
         "0067-sales",
         "0068-bank",
         "0069-vat-returns",
+        "0070-parked-orders",
+        "0071-floor-plan",
+        "0072-floor-shapes",
+        "0073-floor-furniture",
+        "0074-staff-managers",
+        "0075-floor-kitchen",
+        "0076-invitation-mail",
+        "0077-role-plans-team",
+        "0078-announcement-audience",
+        "0079-floor-colours",
+        "0080-floor-chairs",
+        "0081-vendor-order-email",
+        "0082-ingredient-yield",
+        "0083-task-repeats",
+        "0084-shelf-order",
+        "0085-order-kind",
+        "0086-quotes",
+        "0087-quote-links",
+        "0088-gift-cards",
+        "0089-timed-prices",
+        "0090-barcode-packs",
+        "0091-quote-work",
+        "0092-quote-invoices",
+        "0093-price-requests",
+        "0094-loyalty",
+        "0095-price-request-answers",
+        "0096-price-request-use",
+        "0097-online-orders",
       ],
       isNew: false,
       unknown: [],
@@ -240,6 +268,10 @@ for (const target of TARGETS) {
         .execute();
       await db.insertInto("vendors").values({ id: "v1", company_id: "up", name: "Mill", created_at: at }).execute();
       await db
+        .insertInto("barcodes")
+        .values({ id: "bc1", company_id: "up", code: "5410000000011", ingredient_id: "i1", label: null, internal: 0, created_at: at })
+        .execute();
+      await db
         .insertInto("recipes")
         .values({ id: "r1", company_id: "up", name: "Bread", servings: 8, steps: "Knead.", created_at: at, updated_at: at })
         .execute();
@@ -290,6 +322,11 @@ for (const target of TARGETS) {
 
       await migrateToLatest(admin);
 
+      // 0090: a code that was there says nothing about a pack or a supplier, so it stays on the ingredient's own pack.
+      expect(
+        await db.selectFrom("barcodes").select(["id", "code", "pack_id", "vendor_id"]).where("company_id", "=", "up").execute(),
+      ).toEqual([{ id: "bc1", code: "5410000000011", pack_id: null, vendor_id: null }]);
+
       // 0017 and 0018: the recipe is as it was, with nothing said about what it makes or its stock row.
       expect(
         await db
@@ -315,6 +352,7 @@ for (const target of TARGETS) {
             "allergens_proposed_by",
             "allergens_proposed_at",
             "shelf_life_days",
+            "yield_percent",
           ])
           .where("company_id", "=", "up")
           .execute(),
@@ -337,6 +375,8 @@ for (const target of TARGETS) {
           allergens_proposed_at: null,
           // 0054: nobody said how long an ingredient that existed before keeps.
           shelf_life_days: null,
+          // 0082: nobody said what an ingredient that existed before usually yields.
+          yield_percent: null,
         },
       ]);
       // 0041 and 0054: a supplier that existed before has no lead time and no delivery conditions.
@@ -355,6 +395,7 @@ for (const target of TARGETS) {
             "order_days_before",
             "order_by_minute",
             "payment_days",
+            "order_email",
           ])
           .where("company_id", "=", "up")
           .execute(),
@@ -372,6 +413,8 @@ for (const target of TARGETS) {
           order_days_before: null,
           order_by_minute: null,
           payment_days: null,
+          // 0081: no order address until one is typed.
+          order_email: null,
         },
       ]);
       // 0056: no paper of a supplier is kept before anyone keeps one.
@@ -423,6 +466,7 @@ for (const target of TARGETS) {
         "shift_absences",
         "timesheets",
         "mail_outbox",
+        "invitation_mail",
         "push_subscriptions",
         "push_outbox",
         "menu_fonts",
@@ -444,6 +488,12 @@ for (const target of TARGETS) {
         "ledger_bank_lines",
         "ledger_cash_counts",
         "ledger_vat_returns",
+        "staff_managers",
+        "floor_zones",
+        "floor_tables",
+        "floor_walls",
+        "floor_items",
+        "floor_marks",
         "company_roles",
         "device_pairings",
       ])

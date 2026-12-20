@@ -188,7 +188,7 @@ describe("changing and removing a screen", () => {
     expect(changed.status).toBe(200);
     const now = (await (await call("/screen/config", cookie)).json()) as { mode: string; config: Record<string, unknown> };
     expect(now.mode).toBe("other");
-    expect(now.config).toEqual({ page: "notice", notice: "Back at 3" });
+    expect(now.config).toEqual({ page: "notice", notice: "Back at 3", language: null });
     expect((await call(`/kitchen/screens/${id}`, owner, "DELETE")).status).toBe(200);
     const gone = await call("/screen/config", cookie);
     expect(gone.status).toBe(401);
@@ -213,6 +213,25 @@ describe("a path that only looks like pairing", () => {
       expect(res.status, path).toBe(401);
       expect(((await res.json()) as { unpaired: boolean }).unpaired).toBe(true);
     }
+  });
+
+  it("hangs a screen on the kitchen plan, keeps the spot when the form is saved, and takes it off", async () => {
+    const { id } = await paired("kitchen", {}, "Pass");
+    const config = async () =>
+      ((
+        (await (await call("/kitchen/screens", owner)).json()) as { screens: { id: string; config: Record<string, unknown> }[] }
+      ).screens.find((s) => s.id === id)?.config ?? {}) as Record<string, unknown>;
+    expect((await call(`/kitchen/screens/${id}/spot`, owner, "PUT", { x: 120.4, y: 5000 })).status).toBe(200);
+    expect((await config()).spot).toEqual({ x: 120, y: 1000 });
+    // The form never sends the spot, and saving it leaves the spot where it is.
+    expect(
+      (await call(`/kitchen/screens/${id}`, owner, "PATCH", { name: "Pass", mode: "kitchen", config: { shows: "orders" } })).status,
+    ).toBe(200);
+    expect(await config()).toMatchObject({ shows: "orders", spot: { x: 120, y: 1000 } });
+    expect((await call(`/kitchen/screens/${id}/spot`, owner, "PUT", { x: "left", y: 3 })).status).toBe(400);
+    expect((await call(`/kitchen/screens/${id}/spot`, owner, "PUT", { x: null, y: null })).status).toBe(200);
+    expect((await config()).spot).toBeUndefined();
+    expect((await call(`/kitchen/screens/nobody/spot`, owner, "PUT", { x: 1, y: 1 })).status).toBe(404);
   });
 });
 

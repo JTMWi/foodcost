@@ -32,7 +32,7 @@ describe("scanning something that was thrown away", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "2000000000008" } });
     fireEvent.click(screen.getByRole("button", { name: "Find" }));
     fireEvent.change(await screen.findByLabelText("What happened"), { target: { value: "wasted" } });
-    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Choose why it was thrown away.")).toBeTruthy();
     expect(server.sent("/kitchen/stock/used")).toHaveLength(0);

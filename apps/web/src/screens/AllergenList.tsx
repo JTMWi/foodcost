@@ -13,6 +13,7 @@ import {
   TextField,
   textsOf,
   dateLocale,
+  allergenName,
 } from "@foodcost/ui";
 import { api, editsPrices, readsReports } from "../api.ts";
 import { qty } from "../format.ts";
@@ -58,7 +59,7 @@ export function AllergenList({ role, go }: { role: string; go: (path: string) =>
     [rows, q, mode, allergen],
   );
   const unchecked = (rows ?? []).filter((r) => statusOf(r) === "unchecked").length;
-  const names = (list: Allergen[]) => list.map((k) => ALLERGEN_NAMES[k]).join(", ");
+  const names = (list: Allergen[]) => list.map((k) => allergenName(k, ALLERGEN_NAMES[k])).join(", ");
   const usesOff = (rows ?? []).some((r) => r.allergenCheck?.source?.startsWith("Open Food Facts"));
   const day = (at: number) => new Date(at).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" });
   return (
@@ -93,7 +94,7 @@ export function AllergenList({ role, go }: { role: string; go: (path: string) =>
             onChange={setAllergen}
             options={[
               { value: "", label: mode === "contains" ? t("allergenList.anyAllergen") : t("allergenList.anyAllergenNone") },
-              ...ALLERGENS.map((k) => ({ value: k, label: ALLERGEN_NAMES[k] })),
+              ...ALLERGENS.map((k) => ({ value: k, label: allergenName(k, ALLERGEN_NAMES[k]) })),
             ]}
           />
         ) : null}

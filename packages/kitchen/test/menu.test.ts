@@ -96,6 +96,7 @@ for (const target of TARGETS) {
       // Pizza base costs 30 cents a serving. Only an item whose single part is the recipe counts.
       const none = await withCompany(db, "a", (s) => listRecipes(s, { withCosts: true, pricesIncludeTax: true }));
       expect(none.find((r) => r.id === ids.base)!.foodCostPercent).toBeNull();
+      expect(none.find((r) => r.id === ids.base)!.foodCostWhy).toBe("mixed"); // an earlier dish in this file uses it with other parts
       const dish = await withCompany(db, "a", (s) =>
         saveMenuItem(s, ctx(), {
           name: "Plain base",
@@ -178,7 +179,7 @@ for (const target of TARGETS) {
       // An amount needs to know what the recipe makes, in a unit of the same kind.
       const save = (components: unknown) => a((s) => saveMenuItem(s, ctx(), { name: "No", prices, components: components as never }));
       await expect(save([{ recipeId: ids.stew!, qty: 2, unit: "dl" }])).rejects.toThrow(/servings or a unit from the list/);
-      await expect(save([{ recipeId: ids.stew!, qty: 200, unit: "ml" }])).rejects.toThrow(/makes an amount in kg/);
+      await expect(save([{ recipeId: ids.stew!, qty: 200, unit: "ml" }])).rejects.toThrow(/makes a quantity in kg/);
       await expect(save([{ recipeId: ids.base!, qty: 100, unit: "g" }])).rejects.toThrow(/doesn't say how much it makes/);
     });
 

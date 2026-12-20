@@ -109,12 +109,12 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
   if (input.kind === "sold" && !input.menuItemId) throw new InputError("Choose the dish that was sold.", "menuItemId");
   if (input.kind === "received" && !input.ingredientId) throw new InputError("Choose the ingredient that came in.", "ingredientId");
   const qty = Number(input.qty);
-  if (!Number.isFinite(qty) || qty <= 0 || qty > 1_000_000) throw new InputError("The amount is a number above 0.", "qty");
+  if (!Number.isFinite(qty) || qty <= 0 || qty > 1_000_000) throw new InputError("The quantity is a number above 0.", "qty");
   const extras = input.extras ?? [];
   if (extras.length && input.kind !== "sold") throw new InputError("Only a dish that was sold has add-ons.", "extras");
   for (const e of extras)
     if (!Number.isFinite(e.qty) || e.qty <= 0 || e.qty > 1_000_000 || !isUnit(e.unit))
-      throw new InputError("An add-on is an amount above 0 in a unit from the list.", "extras");
+      throw new InputError("An add-on is a quantity above 0 in a unit from the list.", "extras");
   if (input.eventId != null && !ID.test(input.eventId)) throw new InputError("The event id is not valid.", "eventId");
 
   let reason: string | null = null;

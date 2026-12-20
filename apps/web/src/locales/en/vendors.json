@@ -59,5 +59,7 @@
   "vendors.deliversOn": "Delivers on {{days}}",
   "vendors.orderBy": "Order by: {{when}}",
   "vendors.payWithin_one": "Pay within {{count}} day",
-  "vendors.payWithin_other": "Pay within {{count}} days"
+  "vendors.payWithin_other": "Pay within {{count}} days",
+  "vendors.orderEmailOptional": "Email for orders (optional)",
+  "vendors.orderEmailHint": "The address of your rep or the order desk. Orders can then be mailed from the order screen."
 }

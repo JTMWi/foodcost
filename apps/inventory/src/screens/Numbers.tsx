@@ -16,6 +16,7 @@ import {
   textsOf,
   unitShort,
   dateLocale,
+  wasteName,
 } from "@foodcost/ui";
 import { GroupChips } from "../GroupChips.tsx";
 import { api, ApiError, type StocktakeHead } from "../api.ts";
@@ -342,7 +343,7 @@ function Waste({ currency, group }: { currency: string; group: StockGroupChoice 
           />
           {w.reasons.map((r) => (
             <div key={r.reason} className="inv-group">
-              <Line total label={r.reason} sub={t("numbers.nTimes", { count: r.times })} value={money(r.valueCents, currency)} />
+              <Line total label={wasteName(r.reason)} sub={t("numbers.nTimes", { count: r.times })} value={money(r.valueCents, currency)} />
               {r.items.map((i) => (
                 <Line
                   key={i.itemId}

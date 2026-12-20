@@ -1,0 +1,12 @@
+{
+  "bookFigures.hint": "Berekend uit de geboekte boekingen, maand per maand. Eten is de aankoop van eten en drinken met de verandering in stock; personeel is lonen, werkgeversbijdragen en andere personeelskosten. Het cijfer rechts is het resultaat van de maand.",
+  "bookFigures.none": "In dit jaar is nog niets geboekt.",
+  "bookFigures.month": "{{month}} · inkomsten {{income}}",
+  "bookFigures.shares": "Eten {{foodAmount}} ({{food}}% van de inkomsten) · personeel {{staffAmount}} ({{staff}}% van de inkomsten)",
+  "bookFigures.tillTitle": "Kassa tegenover de boeken",
+  "bookFigures.tillHint": "Wat de kassa in de maand afsloot, met btw, tegenover wat je als dagontvangsten boekte. Het cijfer rechts is het verschil: verkoop die nog niet geboekt is, of met de hand op een ander bedrag geboekt.",
+  "bookFigures.tillNone": "De kassa sloot in dit jaar geen verkoop af.",
+  "bookFigures.tillMonth": "{{month}}",
+  "bookFigures.tillSub": "Kassa {{till}} · geboekt {{booked}}",
+  "bookFigures.unbooked": "Dagen met kassaverkoop en nog geen boeking van dagontvangsten: {{days}}."
+}

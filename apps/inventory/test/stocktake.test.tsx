@@ -191,4 +191,66 @@ describe("counting a stocktake without signal", () => {
     fireEvent.click(screen.getByRole("button", { name: "See what changed" }));
     expect(go).toHaveBeenCalledWith("take/t1/review");
   });
+
+  it("counts the places in the order they are walked on the kitchen plan, when the person asks", async () => {
+    const mark = (id: string, locationId: string, name: string, x: number, y: number) => ({
+      id,
+      kind: "storage",
+      stationId: null,
+      locationId,
+      name,
+      x,
+      y,
+      w: 100,
+      h: 80,
+      rotation: 0,
+    });
+    fakeServer({
+      "GET /kitchen/stocktakes/t1": { body: take },
+      "GET /kitchen/stock": { body: stock },
+      "GET /kitchen/barcodes": { body: [] },
+      // The dry store is at the top of the plan and the cooler lower down: the walk starts at the dry store.
+      "GET /kitchen/floor": {
+        body: {
+          walls: [],
+          items: [],
+          unplaced: [],
+          marks: [mark("m1", "cooler", "Cooler", 100, 600), mark("m2", "dry", "Dry store", 100, 100)],
+        },
+      },
+    });
+    await openStocktake();
+    expect(screen.getByRole("heading", { name: "Cooler" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Count in walk order" }));
+    expect(screen.getByRole("heading", { name: "Dry store" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Count in the order they are set up" }));
+    expect(screen.getByRole("heading", { name: "Cooler" })).toBeTruthy();
+  });
+
+  it("sets the order the items of a place stand in, and counts in that order afterwards", async () => {
+    let order: string[] = [];
+    const placed = () => ({
+      ...stock,
+      items: stock.items.map((x) => (order.includes(x.id) ? { ...x, shelf: { cooler: order.indexOf(x.id) } } : x)),
+    });
+    const server = fakeServer({
+      "GET /kitchen/stocktakes/t1": { body: take },
+      "GET /kitchen/stock": () => ({ body: placed() }),
+      "GET /kitchen/barcodes": { body: [] },
+      "GET /kitchen/floor": { body: { walls: [], items: [], unplaced: [], marks: [] } },
+      "PUT /kitchen/stock/locations/cooler/shelf-order": (call) => {
+        order = (call.body as { itemIds: string[] }).itemIds;
+        return { body: { ok: true } };
+      },
+    });
+    await openStocktake();
+    const names = () => [...document.querySelectorAll(".inv-items strong")].map((n) => n.textContent);
+    expect(names()).toEqual(["Oat milk", "Butter"]);
+    fireEvent.click(screen.getByRole("button", { name: "Set the shelf order of Cooler" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move Butter up" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save the shelf order" }));
+    expect(await screen.findByText("The shelf order of Cooler is saved.")).toBeTruthy();
+    expect(server.sent("/kitchen/stock/locations/cooler/shelf-order")[0]?.body).toEqual({ itemIds: ["butter", "milk"] });
+    expect(names()).toEqual(["Butter", "Oat milk"]);
+  });
 });

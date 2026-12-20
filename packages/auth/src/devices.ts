@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { InputError, withCompany, type Db } from "@foodcost/db";
+import { LANGUAGES } from "./person-settings.ts";
 
 /**
  * Kitchen screens, till tablets and terminals sign in with a long random
@@ -169,6 +170,13 @@ const whole = (v: unknown, min: number, max: number, fallback: number) =>
 /** Keeps only the options a mode knows, in range. A screen's page never takes an address to open (the page policy allows only this server). */
 export function cleanConfig(mode: ScreenMode, input: unknown): Record<string, unknown> {
   const o = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
+  // The language this screen is shown in (D4): one the app has, or null for the one its own browser picks. Every mode has it.
+  const language = LANGUAGES.includes(o.language as (typeof LANGUAGES)[number]) ? (o.language as string) : null;
+  return { ...cleanModeConfig(mode, input), language };
+}
+
+function cleanModeConfig(mode: ScreenMode, input: unknown): Record<string, unknown> {
+  const o = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
   if (mode === "menu") {
     // Several menus shown in turn (a schedule wins over them, and they win over one menu); fewer than two is not a turn.
     const turn = Array.isArray(o.menuIds) ? [...new Set(o.menuIds.map((m) => text(m, 64)).filter(Boolean))].slice(0, 8) : [];
@@ -300,6 +308,9 @@ export async function updateScreen(
   const mode = input.mode === undefined ? current.mode : (input.mode as ScreenMode);
   if (!mode || !SCREEN_MODES.includes(mode)) throw new InputError("Choose what the screen shows.");
   const config = cleanConfig(mode, input.config === undefined && mode === current.mode ? current.config : input.config);
+  // Where the screen hangs on the kitchen plan is not a field of the form: `setScreenSpot` writes it, and a save of the form keeps it.
+  const spot = spotOf(current.config);
+  if (spot) config.spot = spot;
   // A prep display that is helping with orders keeps doing so when its name is changed.
   if (mode === "prep" && current.mode === "prep") {
     config.ordersUntil = ordersUntilOf(current.config);
@@ -334,6 +345,36 @@ export const stationsShown = (mode: ScreenMode | null, config: Record<string, un
     : Array.isArray(config.stations)
       ? config.stations.filter((x): x is string => typeof x === "string")
       : [];
+
+/** Where a screen hangs on the kitchen plan of its site, in thousandths of the room; null when it is not on the plan. */
+export const spotOf = (config: Record<string, unknown>): { x: number; y: number } | null => {
+  const v = config.spot;
+  if (!v || typeof v !== "object") return null;
+  const { x, y } = v as { x?: unknown; y?: unknown };
+  return typeof x === "number" && typeof y === "number" && Number.isFinite(x) && Number.isFinite(y)
+    ? { x: Math.min(1000, Math.max(0, Math.round(x))), y: Math.min(1000, Math.max(0, Math.round(y))) }
+    : null;
+};
+
+/** Puts a screen on the kitchen plan, moves it, or takes it off (null). Returns false for a screen that is gone. */
+export async function setScreenSpot(db: Db, companyId: string, id: string, spot: { x?: unknown; y?: unknown } | null): Promise<boolean> {
+  const current = (await listScreens(db, companyId)).find((r) => r.id === id);
+  if (!current) return false;
+  const next = spot ? spotOf({ spot }) : null;
+  if (spot && !next) throw new InputError("Place the screen by two numbers from 0 to 1000.");
+  const config: Record<string, unknown> = { ...current.config };
+  if (next) config.spot = next;
+  else delete config.spot;
+  await withCompany(db, companyId, (s) =>
+    s
+      .updateTable("devices")
+      .set({ config: JSON.stringify(config) })
+      .where("id", "=", id)
+      .where("revoked_at", "is", null)
+      .execute(),
+  );
+  return true;
+}
 
 /** Until when a prep display receives orders, as its settings say; null when it does not. */
 export const ordersUntilOf = (config: Record<string, unknown>): number | null =>

@@ -60,6 +60,7 @@ describe("tasks on a kitchen display", () => {
       othersLine: true,
       timerNumbers: true,
       taskLevel: "cook",
+      language: null,
     });
     const plain = await paired({});
     const again = (await json(await alone.call("/screens", alone.owner))).screens.find((s: { id: string }) => s.id === plain.id);
@@ -72,6 +73,7 @@ describe("tasks on a kitchen display", () => {
       othersLine: true,
       timerNumbers: true,
       taskLevel: "cook",
+      language: null,
     });
   });
 

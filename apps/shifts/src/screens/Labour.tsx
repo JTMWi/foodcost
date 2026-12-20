@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Actions, Button, ButtonLink, Notice, TextField, numberFormatter, textsOf } from "@foodcost/ui";
-import { api, problemOf } from "../api.ts";
+import { api, problemOf, type TeamView } from "../api.ts";
 import { addDays, dayName, hoursOf, mondayOf } from "../days.ts";
 import en from "../locales/en/labour.json";
 
@@ -57,6 +57,25 @@ const KIND_NAMES = (): Record<Kind, string> => ({
   FLX: t("labour.name_FLX"),
   EXT: t("labour.name_EXT"),
 });
+
+/** The planned week of the people under the reader, one line; nothing when they have nobody under them. */
+function TeamLine({ day, siteId, version, money }: { day: string; siteId: string; version: number; money: (cents: number) => string }) {
+  const [week, setWeek] = useState<Week | null>(null);
+  const [hasTeam, setHasTeam] = useState(false);
+  useEffect(() => {
+    api<TeamView>("/kitchen/my/team").then(
+      (v) => setHasTeam(v.team.length > 0),
+      () => setHasTeam(false),
+    );
+  }, []);
+  useEffect(() => {
+    if (!hasTeam) return;
+    api<Week>(`/kitchen/roster/labour?day=${day}&siteId=${encodeURIComponent(siteId)}&team=1`).then(setWeek, () => setWeek(null));
+  }, [hasTeam, day, siteId, version]);
+  if (!hasTeam || !week) return null;
+  const hours = hoursText(week.minutes);
+  return <p>{week.cents === null ? t("labour.teamHoursOnly", { hours }) : t("labour.team", { hours, amount: money(week.cents) })}</p>;
+}
 
 /**
  * What the planned week costs in wages, an estimate worked out by the server (totals only). It is read again whenever the roster is
@@ -259,6 +278,7 @@ export function LabourLine({
           ) : null}
         </div>
       ) : null}
+      <TeamLine day={day} siteId={siteId} version={version + refresh} money={money} />
       <p className="fc-muted">{t("labour.estimate")}</p>
       {budget?.mayChange !== undefined ? (
         <Actions>

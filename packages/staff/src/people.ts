@@ -8,6 +8,7 @@ import {
   type CompanyScope,
   type WorkerType,
 } from "@foodcost/db";
+import { passReportsUp } from "./managers.ts";
 import { cleanName, dayBefore, optionalDate, optionalText } from "./text.ts";
 
 /**
@@ -313,6 +314,7 @@ export async function updatePerson(
   const positions = input.positionIds != null ? await wantedPositions(scope, input.positionIds) : null;
   const label = `Person ${patch.display_name ?? person.display_name}`;
   await updateRow(scope, ctx, "staff", id, patch, label);
+  if (patch.archived_at != null) await passReportsUp(scope, ctx, id);
   if (positions) await setPositions(scope, ctx, id, positions, label);
 }
 

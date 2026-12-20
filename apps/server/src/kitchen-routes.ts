@@ -25,11 +25,22 @@ import { importRoutes } from "./import-routes.ts";
 import { invoiceRoutes } from "./invoice-routes.ts";
 import { menuRoutes } from "./menu-routes.ts";
 import { menuVersionRoutes } from "./menu-version-routes.ts";
+import { floorRoutes } from "./floor-routes.ts";
+import { quoteRoutes } from "./quote-routes.ts";
+import { loyaltyRoutes } from "./loyalty-routes.ts";
+import { quoteWorkRoutes } from "./quote-work-routes.ts";
+import { quoteInvoiceRoutes } from "./quote-invoice-routes.ts";
+import { onlineRoutes } from "./online-routes.ts";
+import { priceRequestRoutes } from "./price-request-routes.ts";
+import { priceRequestOrderRoutes } from "./price-request-order-routes.ts";
+import { priceRequestReadRoutes } from "./price-request-read-routes.ts";
+import { priceRequestUseRoutes } from "./price-request-use-routes.ts";
 import { stationRoutes } from "./station-routes.ts";
 import { tillRoutes } from "./till-routes.ts";
 import { sayOf } from "./say.ts";
 import { homeLayoutRoutes } from "./home-layout-routes.ts";
 import { languageRoutes } from "./language-routes.ts";
+import { textRoutes } from "./text-routes.ts";
 import { homeRoutes } from "./home-routes.ts";
 import { kitchenOrderRoutes } from "./kitchen-order-routes.ts";
 import { orderHistoryRoutes } from "./order-history-routes.ts";
@@ -225,13 +236,20 @@ export function kitchenRoutes(
   documentRoutes(app, kit, opts.sealer ?? null);
   serverRoutes(app, kit, opts.serverSettings);
   roleRoutes(app, kit);
-  teamRoutes(app, db, auth, opts.baseURL ?? "", {
-    allowed,
-    refuse,
-    body,
-    passwordAgain,
-    log: (c, kind, detail) => log(c, kind, (detail ?? null) as SecurityEvent["detail"]),
-  });
+  teamRoutes(
+    app,
+    db,
+    auth,
+    opts.baseURL ?? "",
+    {
+      allowed,
+      refuse,
+      body,
+      passwordAgain,
+      log: (c, kind, detail) => log(c, kind, (detail ?? null) as SecurityEvent["detail"]),
+    },
+    { mailer: kit.mailer, productName: kit.productName },
+  );
 
   priceRoutes(app, kit);
 
@@ -239,6 +257,16 @@ export function kitchenRoutes(
 
   menuRoutes(app, kit);
   stationRoutes(app, kit);
+  floorRoutes(app, kit, opts.sealer ?? null);
+  quoteRoutes(app, kit);
+  loyaltyRoutes(app, kit, opts.sealer ?? null);
+  quoteWorkRoutes(app, kit);
+  quoteInvoiceRoutes(app, kit);
+  onlineRoutes(app, kit);
+  priceRequestRoutes(app, kit);
+  priceRequestOrderRoutes(app, kit);
+  priceRequestReadRoutes(app, kit, opts.sealer ?? null);
+  priceRequestUseRoutes(app, kit);
   menuVersionRoutes(app, kit);
   tillRoutes(app, kit);
 
@@ -249,6 +277,7 @@ export function kitchenRoutes(
   homeRoutes(app, kit, opts.startApp ?? "kitchen");
   homeLayoutRoutes(app, kit);
   languageRoutes(app, kit);
+  textRoutes(app, kit);
 
   orderRoutes(app, kit);
   productionRoutes(app, kit, opts.startApp ?? "kitchen");

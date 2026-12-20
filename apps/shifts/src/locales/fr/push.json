@@ -1,0 +1,20 @@
+{
+  "push.title": "Notifications sur ce téléphone",
+  "push.about": "Reçois une notification quand quelque chose change dans tes services, même quand l'appli est fermée.",
+  "push.switchOn": "Activer les notifications",
+  "push.switchOff": "Désactiver sur ce téléphone",
+  "push.isOn": "Les notifications sont activées pour ce téléphone.",
+  "push.test": "Envoyer une notification de test",
+  "push.testSent": "Envoyée. Elle devrait s'afficher sur ce téléphone d'ici quelques secondes.",
+  "push.testNone": "Le test n'a pas pu être livré : {{reason}}",
+  "push.install": "Sur un iPhone ou un iPad, les notifications ne fonctionnent que lorsque cette appli est sur ton écran d'accueil. Touche le bouton Partager, choisis Sur l'écran d'accueil, ouvre l'appli à partir de là et reviens sur cette page.",
+  "push.none": "Ce navigateur ne peut pas afficher de notifications. Chrome, Safari, Firefox et Edge le peuvent.",
+  "push.blocked": "Les notifications sont bloquées pour cette appli sur ce téléphone. Autorise-les dans les réglages du téléphone ou du navigateur pour cette adresse, puis reviens.",
+  "push.failed": "Le navigateur n'a pas pu activer les notifications. Vérifie la connexion et réessaie.",
+  "push.off": "Les notifications sont désactivées sur ce téléphone.",
+  "push.others": "Également activées",
+  "push.device": "{{browser}} sur {{system}}",
+  "push.deviceUnknown": "Un navigateur",
+  "push.remove": "Retirer de la liste",
+  "push.removeAgain": "Touche encore pour le retirer"
+}

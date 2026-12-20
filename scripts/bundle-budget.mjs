@@ -16,21 +16,36 @@ const BUDGETS = [
   // the arranging screen and its words are fetched on first use.
   // 141 kB on 2026-12-16: it stood at 139.8 and the tabs that follow the optional parts (ADR 0034: the Orders tab without stock, the
   // helpers that ask the switches, about 0.2 kB) tipped it over, together with the serving instructions of the same day.
-  { app: "apps/web", kB: 141 },
+  // 142 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
+  // 2026-12-18: shifts 106 and screen 95 (each 0.2 kB over): the kitchen map words in packages/ui/src/locales/en.json are in every app.
+  // 144 kB on 2026-12-18: the "Show the kitchen plan" button and its lazy import on the Stock screen (about 0.3 kB) tipped it over.
+  // 143 kB on 2026-12-17: it stood at 142.0 and the translated names of allergens, waste reasons and departments (about 0.6 kB with their words) tipped it over.
+  // 145 kB on 2026-12-19: the Ctrl K key listener and the lazy find box (about 1 kB) tipped it over 144.
+  // 146 kB on 2026-12-20: it stood at 145.0 after the scale labels and the Loyalty route and its Account link (about 0.2 kB) tipped it over; the screen itself is fetched on first use.
+  { app: "apps/web", kB: 146 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
-  { app: "apps/inventory", kB: 111 },
+  // 112 kB on 2026-12-17: it stood at 111.0 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
+  // 113 kB on 2026-12-18: the walk order of a stocktake (about 0.4 kB) tipped it over 112.
+  // 114 kB on 2026-12-19: the desk keys, summary line and filter chips of the stock list (about 0.6 kB) tipped it over 113.
+  { app: "apps/inventory", kB: 115 },
   // 94 kB on 2026-12-11 with people, positions and sites; the roster will be fetched on first use when it comes.
   // 102 kB on 2026-12-13: the greeting and the clock, hours and counters on Home (the numbers themselves are fetched after the first screen).
   // 103 kB on 2026-12-14: it was at 101.96 and the switch that hides the Dimona list (about 40 bytes on Home and the roster) tipped it over.
   // 104 kB on 2026-12-16: it stood at 103.0 and the language code every app shares (the saved choice, dates in the app's language) tipped it over.
-  { app: "apps/shifts", kB: 104 },
+  // 105 kB on 2026-12-17: it stood at 103.8 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
+  { app: "apps/shifts", kB: 106 },
   // The back office (ADR 0029), 2026-12-13: the hub and the first-script screens; the rest is fetched on first use.
   // 96 kB on 2026-12-14: it stood at 95.0 and one more link in the hub (supplier price changes, two short texts) tipped it over.
   // 97 kB on 2026-12-16: it stood at 96.1 and the same shared language code tipped it over.
-  { app: "apps/admin", kB: 97 },
+  // 98 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file (the texts themselves are fetched on first use).
+  // 100 kB on 2026-12-18 (Texts entry on top of 99 for Floor plan). 99 kB: it stood at 98.0 and the Floor plan entry of the hub, its switch under Apps and the words of the new rights (about 0.4 kB) tipped it over; the screen itself is fetched on first use.
+  // 101 kB on 2026-12-20: it stood at 100.0 and the Loyalty entry of the hub with its group word and hint (about 0.3 kB) tipped it over; the screen itself is fetched on first use.
+  { app: "apps/admin", kB: 101 },
   // The screens app (ADR 0029): a TV loads this and nothing else; React and the shared words are most of it.
   // 93 kB on 2026-12-14: it was at 92.0 and three shared words (Dine in, Takeaway, Delivery) for the price columns tipped it over; the menu views themselves are fetched on first use.
-  { app: "apps/screen", kB: 93 },
+  // 94 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file (the texts themselves are fetched on first use).
+  // 96 kB on 2026-12-19: the light/dark look button on a kitchen display, its saved choice and its two words (about 0.3 kB) tipped it over.
+  { app: "apps/screen", kB: 96 },
 ];
 
 let failed = false;

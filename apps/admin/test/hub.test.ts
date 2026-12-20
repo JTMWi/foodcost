@@ -13,7 +13,9 @@ describe("what the back office offers", () => {
       "access: team, roles",
       "staff: people, positions, sites, labour",
       "screens: screens, stations, menus, till, clockRules",
-      "business: business, apps, notifications",
+      "floor: floorPlan, kitchenPlan",
+      "loyalty: loyalty",
+      "business: business, apps, notifications, texts",
       "integrations: apiTokens, nutrition, invoiceReaders, barcodeServices",
       "security: password, twoStep, security",
       "data: backups, changes, supplierPrices",
@@ -21,6 +23,25 @@ describe("what the back office offers", () => {
     expect(ids("owner")).toEqual(all);
     expect(ids("admin")).toEqual(all);
     expect(ids("owner", apps, true).at(-1)).toBe("data: backups, changes, supplierPrices, server");
+  });
+
+  it("shows Price requests only where the part is on and food costing is on", () => {
+    expect(ids("owner", { ...apps, requests: true })).toContain("requests: requests");
+    expect(ids("owner").some((g) => g.startsWith("requests"))).toBe(false);
+    expect(ids("owner", { ...apps, kitchen: false, requests: true }).some((g) => g.startsWith("requests"))).toBe(false);
+  });
+
+  it("shows Online orders only where the part is on and food costing and stock are on, for whoever changes settings", () => {
+    expect(ids("owner", { ...apps, online: true })).toContain("online: online");
+    expect(ids("owner").some((g) => g.startsWith("online"))).toBe(false);
+    expect(ids("owner", { ...apps, stock: false, online: true }).some((g) => g.startsWith("online"))).toBe(false);
+    expect(ids("owner", { ...apps, kitchen: false, online: true }).some((g) => g.startsWith("online"))).toBe(false);
+  });
+
+  it("shows Quotes only where the part is on and food costing is on", () => {
+    expect(ids("owner", { ...apps, quotes: true })).toContain("quotes: quotes");
+    expect(ids("owner").some((g) => g.startsWith("quotes"))).toBe(false);
+    expect(ids("owner", { ...apps, kitchen: false, quotes: true }).some((g) => g.startsWith("quotes"))).toBe(false);
   });
 
   it("shows a manager only people, sites, their own tokens, their own sign-in and the changes", () => {
@@ -39,7 +60,9 @@ describe("what the back office offers", () => {
       "access: team, roles",
       "staff: people, positions, sites, labour",
       "screens: screens, clockRules",
-      "business: business, apps, notifications",
+      "floor: floorPlan, kitchenPlan",
+      "loyalty: loyalty",
+      "business: business, apps, notifications, texts",
       "integrations: apiTokens",
       "security: password, twoStep, security",
       "data: backups",
@@ -60,7 +83,7 @@ describe("what the back office offers", () => {
     expect(ids("night_lead", { ...apps, kitchen: false })).toEqual([
       "access: team, roles",
       "staff: people, positions, sites",
-      "business: business, apps, notifications",
+      "business: business, apps, notifications, texts",
       "integrations: apiTokens",
       "security: password, twoStep, security",
       "data: backups",

@@ -3,7 +3,7 @@ import {
   createRow,
   deleteRow,
   updateRow,
-  UNIT_COLUMNS,
+  ALL_UNIT_COLUMNS,
   unitsAllowed,
   type ChangeContext,
   type CompanyScope,
@@ -13,8 +13,17 @@ import {
 import { IMAGE_MAX_BYTES, InputError, sniffImage } from "@foodcost/kitchen";
 import { cleanFilename, PAPER_KINDS, PAPER_MAX_BYTES, PAPERS_PER_SUPPLIER, sniffInvoice } from "@foodcost/importer";
 import type { Bundle, Row } from "./bundle.ts";
+import { restoreLoyalty } from "./loyalty-restore.ts";
 import { settingInParts, type Part } from "./parts.ts";
-import { BACKED_UP_SETTINGS, BACKUP_TABLES, COLUMNS, SCREEN_STATE, SEALED_STAFF_COLUMNS, type BackupTable } from "./tables.ts";
+import {
+  BACKED_UP_SETTINGS,
+  BACKUP_TABLES,
+  COLUMNS,
+  LOYALTY_TABLES,
+  SCREEN_STATE,
+  SEALED_STAFF_COLUMNS,
+  type BackupTable,
+} from "./tables.ts";
 
 /**
  * Comparing a backup with what is here, and restoring it whole or item by
@@ -40,6 +49,11 @@ import { BACKED_UP_SETTINGS, BACKUP_TABLES, COLUMNS, SCREEN_STATE, SEALED_STAFF_
 export type UnitKind =
   | "site"
   | "station"
+  | "floorZone"
+  | "floorTable"
+  | "floorWall"
+  | "floorItem"
+  | "floorMark"
   | "vendor"
   | "group"
   | "ingredient"
@@ -57,6 +71,11 @@ export type UnitKind =
 export const KIND_LABELS: Record<UnitKind, string> = {
   site: "Sites",
   station: "Kitchen stations",
+  floorZone: "Floor zones",
+  floorTable: "Tables",
+  floorWall: "Walls",
+  floorItem: "Furniture",
+  floorMark: "Kitchen plan places",
   vendor: "Vendors",
   group: "Ingredient groups",
   ingredient: "Ingredients",
@@ -92,6 +111,38 @@ const low = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().toLowe
 const KINDS: KindSpec[] = [
   { kind: "site", table: "sites", children: [], natural: (r) => low(r.name), removable: false, recreate: true },
   { kind: "station", table: "stations", children: [], natural: (r) => `${r.site_id}|${low(r.name)}`, removable: false, recreate: true },
+  {
+    kind: "floorZone",
+    table: "floor_zones",
+    children: [],
+    natural: (r) => `${r.site_id}|${low(r.name)}`,
+    removable: false,
+    recreate: true,
+  },
+  {
+    kind: "floorTable",
+    table: "floor_tables",
+    children: [],
+    natural: (r) => `${r.site_id}|${low(r.name)}`,
+    removable: false,
+    recreate: true,
+  },
+  {
+    kind: "floorWall",
+    table: "floor_walls",
+    children: [],
+    natural: (r) => `${r.site_id}|${r.room}|${r.points}`,
+    removable: false,
+    recreate: true,
+  },
+  {
+    kind: "floorItem",
+    table: "floor_items",
+    children: [],
+    natural: (r) => `${r.site_id}|${r.room}|${r.kind}|${r.x}|${r.y}`,
+    removable: false,
+    recreate: true,
+  },
   { kind: "vendor", table: "vendors", children: [], natural: (r) => low(r.name), removable: true, recreate: true },
   {
     kind: "group",
@@ -106,8 +157,9 @@ const KINDS: KindSpec[] = [
     kind: "ingredient",
     table: "ingredients",
     children: [
-      { table: "barcodes", fk: "ingredient_id", label: "barcodes" },
+      // Pack sizes first: a barcode may name one of them.
       { table: "ingredient_packs", fk: "ingredient_id", label: "pack sizes" },
+      { table: "barcodes", fk: "ingredient_id", label: "barcodes" },
     ],
     natural: (r) => low(r.name_key),
     unique: true,
@@ -159,6 +211,14 @@ const KINDS: KindSpec[] = [
     recreate: true,
   },
   {
+    kind: "floorMark",
+    table: "floor_marks",
+    children: [],
+    natural: (r) => `${r.site_id}|${r.station_id ?? ""}|${r.location_id ?? ""}`,
+    removable: false,
+    recreate: true,
+  },
+  {
     kind: "stock",
     table: "stock_items",
     children: [{ table: "stock_levels", fk: "stock_item_id", label: "stock levels" }],
@@ -174,6 +234,7 @@ const KINDS: KindSpec[] = [
     children: [
       { table: "employment_contracts", fk: "staff_id", label: "contracts" },
       { table: "staff_positions", fk: "staff_id", label: "positions" },
+      { table: "staff_managers", fk: "staff_id", label: "managers" },
     ],
     removable: false,
     recreate: false,
@@ -188,9 +249,14 @@ function isScreenRow(r: Row) {
 /** Columns that hold another row's id. */
 const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   stations: { site_id: "sites" },
+  floor_zones: { site_id: "sites" },
+  floor_tables: { site_id: "sites", zone_id: "floor_zones" },
+  floor_walls: { site_id: "sites" },
+  floor_items: { site_id: "sites" },
+  floor_marks: { site_id: "sites", station_id: "stations", location_id: "stock_locations" },
   ingredient_groups: { default_ingredient_id: "ingredients" },
   ingredients: { group_id: "ingredient_groups", vendor_id: "vendors" },
-  barcodes: { ingredient_id: "ingredients" },
+  barcodes: { ingredient_id: "ingredients", pack_id: "ingredient_packs", vendor_id: "vendors" },
   ingredient_packs: { ingredient_id: "ingredients" },
   recipes: { prep_ingredient_id: "ingredients" },
   recipe_lines: { recipe_id: "recipes", ingredient_id: "ingredients", group_id: "ingredient_groups", sub_recipe_id: "recipes" },
@@ -207,10 +273,19 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   invoice_matches: { ingredient_id: "ingredients" },
   production_plans: { recipe_id: "recipes", site_id: "sites", staff_id: "staff", assignment_id: "task_assignments" },
   production_plan_shares: { plan_id: "production_plans", site_id: "sites" },
+  quotes: { site_id: "sites", contact_id: "quote_contacts" },
+  quote_lines: { quote_id: "quotes", menu_item_id: "menu_items" },
+  quote_versions: { quote_id: "quotes" },
+  quote_answers: { quote_id: "quotes", version_id: "quote_versions" },
+  price_requests: { site_id: "sites" },
+  price_request_lines: { request_id: "price_requests", ingredient_id: "ingredients" },
+  price_request_suppliers: { request_id: "price_requests", vendor_id: "vendors" },
+  price_request_answers: { request_id: "price_requests", line_id: "price_request_lines", vendor_id: "vendors" },
   purchase_orders: { site_id: "sites", vendor_id: "vendors" },
   purchase_order_lines: { order_id: "purchase_orders", ingredient_id: "ingredients" },
   employment_contracts: { staff_id: "staff", site_id: "sites" },
   staff_positions: { staff_id: "staff", position_id: "positions" },
+  staff_managers: { staff_id: "staff", manager_id: "staff" },
   dimona_declarations: { contract_id: "employment_contracts" },
   shifts: { site_id: "sites", position_id: "positions", staff_id: "staff", series_id: "shift_series" },
   staffing_needs: { site_id: "sites", position_id: "positions" },
@@ -232,6 +307,11 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
 /** References a row can't do without; a row whose reference is missing is left out. */
 const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   stations: ["site_id"],
+  floor_zones: ["site_id"],
+  floor_tables: ["site_id"],
+  floor_walls: ["site_id"],
+  floor_items: ["site_id"],
+  floor_marks: ["site_id"],
   barcodes: ["ingredient_id"],
   ingredient_packs: ["ingredient_id"],
   recipe_lines: ["recipe_id"],
@@ -248,10 +328,19 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   invoice_matches: ["ingredient_id"],
   production_plans: ["recipe_id", "site_id"],
   production_plan_shares: ["plan_id", "site_id"],
+  quotes: ["site_id", "contact_id"],
+  quote_lines: ["quote_id"],
+  quote_versions: ["quote_id"],
+  quote_answers: ["quote_id", "version_id"],
+  price_requests: ["site_id"],
+  price_request_lines: ["request_id"],
+  price_request_suppliers: ["request_id", "vendor_id"],
+  price_request_answers: ["request_id", "line_id", "vendor_id"],
   purchase_orders: ["site_id"],
   purchase_order_lines: ["order_id", "ingredient_id"],
   employment_contracts: ["staff_id"],
   staff_positions: ["staff_id", "position_id"],
+  staff_managers: ["staff_id", "manager_id"],
   dimona_declarations: ["contract_id"],
   shifts: ["site_id"],
   staffing_needs: ["site_id", "position_id"],
@@ -276,6 +365,15 @@ const SAME_BUSINESS_ONLY: BackupTable[] = [
   "dimona_declarations",
   "production_plans",
   "production_plan_shares",
+  "quote_contacts",
+  "quotes",
+  "quote_lines",
+  "quote_versions",
+  "quote_answers",
+  "price_requests",
+  "price_request_lines",
+  "price_request_suppliers",
+  "price_request_answers",
   "purchase_orders",
   "purchase_order_lines",
   "shift_series",
@@ -306,6 +404,7 @@ const SAME_BUSINESS_ONLY: BackupTable[] = [
   "ledger_bank_lines",
   "ledger_cash_counts",
   "ledger_vat_returns",
+  ...LOYALTY_TABLES,
 ];
 
 interface Unit {
@@ -710,7 +809,7 @@ export interface Analysis {
  * may hold one: say which row, instead of a database error half-way through.
  */
 function refuseUnknownUnits(b: Bundle) {
-  for (const col of UNIT_COLUMNS) {
+  for (const col of ALL_UNIT_COLUMNS) {
     const allowed = unitsAllowed(col);
     for (const row of b.tables[col.table as BackupTable] ?? []) {
       const unit = row[col.column];
@@ -848,10 +947,16 @@ export interface RestoreResult {
   orders: number;
   /** Planned production that was gone and is back. */
   plans: number;
+  /** Quotes that were gone and are back (with their lines, sent versions and answers). */
+  quotes?: number;
+  /** Price requests to suppliers that were gone and are back (with their lines and suppliers). */
+  requests?: number;
   /** Kept papers of suppliers that were gone and are back. */
   papers?: number;
   /** Posted and draft entries of the books that came back (the books were empty here). */
   books?: number;
+  /** Guests of the loyalty cards that had no row here and came back with their log and balance. */
+  guests?: number;
   skipped: string[];
   batchId: string;
 }
@@ -1297,6 +1402,69 @@ export async function applyBackup(
       continue;
     await q.insertInto("production_plan_shares", r).execute();
   }
+  // Quotes are a record of this business too: one that is gone comes back whole, with the versions that were sent (written once,
+  // never changed) and the answers. A line of a dish that is gone keeps its name and price and names no dish. Plain statements,
+  // not in the change history; a quote that is here is never touched.
+  for (const r of p.bak.quote_contacts) {
+    if (present.get("quote_contacts")!.has(String(r.id))) continue;
+    await q.insertInto("quote_contacts", r).execute();
+    present.get("quote_contacts")!.add(String(r.id));
+  }
+  const quotesBack = new Set<string>();
+  for (const r of p.bak.quotes) {
+    if (present.get("quotes")!.has(String(r.id)) || !has("sites", r.site_id) || !has("quote_contacts", r.contact_id)) continue;
+    await q.insertInto("quotes", r).execute();
+    present.get("quotes")!.add(String(r.id));
+    quotesBack.add(String(r.id));
+    result.quotes = (result.quotes ?? 0) + 1;
+  }
+  for (const r of p.bak.quote_lines) {
+    if (!quotesBack.has(String(r.quote_id)) || present.get("quote_lines")!.has(String(r.id))) continue;
+    await q.insertInto("quote_lines", { ...r, menu_item_id: has("menu_items", r.menu_item_id) }).execute();
+  }
+  for (const r of p.bak.quote_versions) {
+    if (!quotesBack.has(String(r.quote_id)) || present.get("quote_versions")!.has(String(r.id))) continue;
+    await q.insertInto("quote_versions", r).execute();
+    present.get("quote_versions")!.add(String(r.id));
+  }
+  for (const r of p.bak.quote_answers) {
+    if (!quotesBack.has(String(r.quote_id)) || !has("quote_versions", r.version_id) || present.get("quote_answers")!.has(String(r.id)))
+      continue;
+    await q.insertInto("quote_answers", r).execute();
+  }
+  // Price requests: only into their own business, only what is gone. A line whose ingredient is gone keeps its words; a supplier that is gone is left out.
+  const requestsBack = new Set<string>();
+  for (const r of p.bak.price_requests) {
+    if (present.get("price_requests")!.has(String(r.id)) || !has("sites", r.site_id)) continue;
+    await q.insertInto("price_requests", r).execute();
+    present.get("price_requests")!.add(String(r.id));
+    requestsBack.add(String(r.id));
+    result.requests = (result.requests ?? 0) + 1;
+  }
+  for (const r of p.bak.price_request_lines) {
+    if (!requestsBack.has(String(r.request_id)) || present.get("price_request_lines")!.has(String(r.id))) continue;
+    await q.insertInto("price_request_lines", { ...r, ingredient_id: has("ingredients", r.ingredient_id) }).execute();
+    present.get("price_request_lines")!.add(String(r.id));
+  }
+  for (const r of p.bak.price_request_suppliers) {
+    if (
+      !requestsBack.has(String(r.request_id)) ||
+      !has("vendors", r.vendor_id) ||
+      present.get("price_request_suppliers")!.has(String(r.id))
+    )
+      continue;
+    await q.insertInto("price_request_suppliers", r).execute();
+  }
+  for (const r of p.bak.price_request_answers) {
+    if (
+      !requestsBack.has(String(r.request_id)) ||
+      !has("vendors", r.vendor_id) ||
+      !has("price_request_lines", r.line_id) ||
+      present.get("price_request_answers")!.has(String(r.id))
+    )
+      continue;
+    await q.insertInto("price_request_answers", r).execute();
+  }
   // The books: only into the business they came from and only while its books hold nothing but the starting chart. A posted
   // entry can never be written again, so there is no merging: either the books are empty here and come back whole, or they stay as
   // they are. Written with plain statements, not in the change history (Undo leaves them; the safety copy holds them).
@@ -1357,6 +1525,13 @@ export async function applyBackup(
           for (const r of p.bak[t]) await q.insertInto(t, r).execute();
     }
   }
+  // Guest loyalty: its own rules, in loyalty-restore.ts. A guest that has a row here is never touched, so an erased one stays erased.
+  const loyalty = await restoreLoyalty(q, p.bak, p.cur, p.same, sealer, has as (t: "sites" | "menu_items", id: unknown) => unknown);
+  if (loyalty.guests) result.guests = loyalty.guests;
+  if (loyalty.unreadable)
+    result.skipped.push(
+      "Some guests came back without their name, email or birth date: this server's key cannot open what was kept. Their points are back.",
+    );
   for (const r of p.bak.events) {
     if (present.get("events")!.has(String(r.id))) continue;
     await q
@@ -1373,7 +1548,10 @@ export async function applyBackup(
     !result.orders &&
     !result.plans &&
     !result.papers &&
+    !result.quotes &&
+    !result.requests &&
     !result.books &&
+    !result.guests &&
     !result.priceChanges &&
     !result.kept
   )

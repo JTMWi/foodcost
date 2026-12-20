@@ -25,6 +25,7 @@
   "notifications.backup": "A nightly backup that failed",
   "notifications.orderdue": "An order that has to go out today",
   "notifications.allergen": "Ingredients whose allergens need a second look",
+  "notifications.quote": "A customer answered a quote",
   "notifications.saved": "Saved.",
   "notifications.notSaved": "That could not be saved. Try again."
 }

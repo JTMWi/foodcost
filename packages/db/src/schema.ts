@@ -113,6 +113,93 @@ export interface StationsTable {
   archived_at: number | null;
 }
 
+/** A part of a site's floor: a terrace, a bar, the main room (ADR 0037). */
+export interface FloorZonesTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  name: string;
+  /** JSON `[[x, y], ...]` in thousandths of the room: the outline of the zone on the plan; null = none. */
+  area: string | null;
+  sort_order: Generated<number>;
+  archived_at: number | null;
+}
+
+/**
+ * A table of the floor plan with its seats (ADR 0037). `x`, `y`, `w`, `h` are its place and size as thousandths of the room
+ * (0 to 1000), never pixels. `min_party` is the smallest party worth giving it; `combinable` 0 keeps it from being joined to others.
+ */
+export interface FloorTablesTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  zone_id: string | null;
+  name: string;
+  seats: number;
+  min_party: number | null;
+  shape: Generated<"round" | "square" | "rect">;
+  x: Generated<number>;
+  y: Generated<number>;
+  w: Generated<number>;
+  h: Generated<number>;
+  combinable: Generated<number>;
+  /** JSON `[[x, y], ...]` in thousandths of the room when the table was reshaped by its corners; null = box or ellipse. */
+  points: string | null;
+  /** `#rrggbb`, or null for the look's own colour. */
+  color: string | null;
+  /** JSON list of `[x, y]` per seat, fractions of the table's box; null = spread round the table by the plan. */
+  chairs: string | null;
+  sort_order: Generated<number>;
+  archived_at: number | null;
+}
+
+/** A piece of furniture on a site's floor plan (ADR 0037): `kind` from a fixed list, a box placed in thousandths of the room, `rotation` in degrees. */
+export interface FloorItemsTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  kind: string;
+  x: Generated<number>;
+  y: Generated<number>;
+  w: Generated<number>;
+  h: Generated<number>;
+  rotation: Generated<number>;
+  /** `#rrggbb`, or null for the look's own colour. */
+  color: string | null;
+  /** "dining" (the default) or "kitchen": which plan of the site it is on. */
+  room: Generated<string>;
+  sort_order: Generated<number>;
+  archived_at: number | null;
+}
+
+/** A station or a stock location placed on a site's kitchen plan (ADR 0037, kitchen plan): exactly one of the two links is set. */
+export interface FloorMarksTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  station_id: string | null;
+  location_id: string | null;
+  x: Generated<number>;
+  y: Generated<number>;
+  w: Generated<number>;
+  h: Generated<number>;
+  rotation: Generated<number>;
+  archived_at: number | null;
+}
+
+/** A wall or division on a site's floor plan (ADR 0037): a line through `points` (JSON, two or more), `thickness` in thousandths. */
+export interface FloorWallsTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  points: string;
+  thickness: Generated<number>;
+  /** "dining" (the default) or "kitchen". */
+  room: Generated<string>;
+  sort_order: Generated<number>;
+  archived_at: number | null;
+}
+
 /**
  * Append-only log of things that happened (orders, stock movements, ...).
  * Rows are never updated or deleted; triggers refuse it in both databases.
@@ -214,6 +301,17 @@ export interface StaffPositionsTable {
   company_id: string;
   staff_id: string;
   position_id: string;
+}
+
+/** A manager of a person (ADR 0036): `main` is the person's main manager (every authority), the others hold the authorities listed (JSON list of names). */
+export interface StaffManagersTable {
+  id: string;
+  company_id: string;
+  staff_id: string;
+  manager_id: string;
+  main: number;
+  authorities: string;
+  created_at: number;
 }
 
 /** What a repeating shift repeats by (ADR 0019). Its shifts are rows of their own. */
@@ -349,6 +447,7 @@ export interface CompanyRolesTable {
   archived_at: number | null;
   /** 1: plans everyone. Otherwise only people whose positions are all on `plan_positions`, at `plan_sites` (ADR 0027). */
   plans_all: Generated<number>;
+  plans_team: Generated<number>;
   /** JSON list of position ids. */
   plan_positions: Generated<string>;
   /** JSON list of site ids; empty means every site. */
@@ -491,6 +590,315 @@ export interface LedgerSupplierDetailsTable {
   updated_at: number;
 }
 
+/** Someone a quote is made for (ADR 0038). Its own table so quotes work without Accounting. */
+export interface QuoteContactsTable {
+  id: string;
+  company_id: string;
+  name: string;
+  /** The company they speak for, when there is one. */
+  business: string | null;
+  vat_number: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  language: Generated<"nl" | "fr" | "en">;
+  archived_at: number | null;
+  created_at: number;
+}
+/** The public ordering page of a site (ADR 0042): `code` is the secret part of its address. */
+export interface OnlinePagesTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  code: string;
+  enabled: number;
+  /** The least notice, in minutes, between ordering and pickup. */
+  lead_minutes: number;
+  created_at: number;
+  updated_at: number;
+}
+/** What a guest sent from the page; the kitchen order it became is `kitchen_order_id` (plain data). */
+export interface GuestOrdersTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  page_id: string;
+  kitchen_order_id: string;
+  /** The guest's own code to look at the order again. */
+  code: string;
+  name: string;
+  phone: string | null;
+  note: string | null;
+  ready_at: number;
+  pay_status: "at_pickup";
+  created_at: number;
+}
+/** A list of ingredients sent to several suppliers for prices (ADR 0039). Ingredient and supplier ids are plain data. */
+export interface PriceRequestsTable {
+  id: string;
+  company_id: string;
+  year: number;
+  number: number;
+  site_id: string;
+  title: string;
+  status: "draft" | "sent" | "closed" | "cancelled";
+  /** The day the goods are needed (ISO date) and the day an answer is wanted by. */
+  needed_by: string | null;
+  reply_by: string | null;
+  note: string | null;
+  created_by: string | null;
+  created_at: number;
+  updated_at: number;
+  /** When the draft orders were made from the answers, and when the quoted prices went on the price list (R4); null until then. */
+  orders_made_at: number | null;
+  prices_used_at: number | null;
+}
+export interface PriceRequestLinesTable {
+  id: string;
+  company_id: string;
+  request_id: string;
+  position: number;
+  ingredient_id: string | null;
+  name: string;
+  qty: number;
+  unit: string;
+  pack_note: string | null;
+  note: string | null;
+}
+export interface PriceRequestSuppliersTable {
+  id: string;
+  company_id: string;
+  request_id: string;
+  vendor_id: string;
+  vendor_name: string;
+  status: "not_sent" | "sent" | "answered" | "declined" | "no_answer";
+  sent_at: number | null;
+  sent_how: "print" | "copied" | "mailto" | null;
+  note: string | null;
+  /** What the supplier said about its terms (phase R2); all optional, in cents. */
+  delivery_cost_cents: number | null;
+  min_order_cents: number | null;
+  free_delivery_cents: number | null;
+  days_to_pay: number | null;
+  /** The day its prices hold until. */
+  valid_until: string | null;
+}
+
+/** What one supplier answered for one line of a price request, typed by hand (ADR 0039, phase R2). The pack and its price are as the supplier said them. */
+export interface PriceRequestAnswersTable {
+  id: string;
+  company_id: string;
+  request_id: string;
+  vendor_id: string;
+  line_id: string;
+  available: number;
+  pack_name: string | null;
+  pack_qty: number | null;
+  pack_unit: string | null;
+  pack_price_cents: number | null;
+  lead_time_days: number | null;
+  alternative: string | null;
+  source: "typed" | "read";
+  updated_by: string | null;
+  updated_at: number;
+}
+
+/** A priced offer (ADR 0038). `private` shows prices with VAT in them, `business` without. `sale_id` and `plan_ids` are plain data. */
+export interface QuotesTable {
+  id: string;
+  company_id: string;
+  year: number;
+  number: number;
+  site_id: string;
+  contact_id: string;
+  status: "draft" | "sent" | "accepted" | "declined" | "withdrawn" | "done";
+  language: "nl" | "fr" | "en";
+  audience: "private" | "business";
+  service: "collected" | "delivered" | "served";
+  title: string | null;
+  /** The day of the event (ISO date) and the minute of the day it starts. */
+  event_day: string | null;
+  event_minute: number | null;
+  guests: number | null;
+  event_address: string | null;
+  /** The last day the offer can be accepted (ISO date). */
+  valid_until: string | null;
+  note: string | null;
+  /** A share of the total asked in advance, 1 to 100; null = none. */
+  deposit_percent: number | null;
+  sale_id: string | null;
+  /** The invoice for the deposit (`ledger_sales` id), plain data; null = none. */
+  deposit_sale_id: string | null;
+  /** JSON list of production plan ids made from it. */
+  plan_ids: string | null;
+  paid_at_till: Generated<number>;
+  /** JSON `{ orderId, supplierOrderIds }`: the draft work made from an accepted quote (plans are in `plan_ids`). */
+  work: string | null;
+  created_by: string | null;
+  created_at: number;
+  updated_at: number;
+}
+/** One line of a quote. `unit_cents` carries VAT when the quote's audience is `private`. `cost_cents` is staff-only. */
+export interface QuoteLinesTable {
+  id: string;
+  company_id: string;
+  quote_id: string;
+  position: number;
+  heading: string | null;
+  kind: "dish" | "free" | "fee" | "discount";
+  menu_item_id: string | null;
+  name: string;
+  qty: number;
+  unit_cents: number;
+  vat_percent: number;
+  cost_cents: number | null;
+  note: string | null;
+}
+/** What was sent: the customer's view of the quote at that moment. Written once; the database refuses any change. */
+export interface QuoteVersionsTable {
+  id: string;
+  company_id: string;
+  quote_id: string;
+  number: number;
+  snapshot: string;
+  hash: string;
+  sent_by: string | null;
+  sent_at: number;
+}
+/** The answer to one version. */
+export interface QuoteAnswersTable {
+  id: string;
+  company_id: string;
+  quote_id: string;
+  version_id: string;
+  answer: "accepted" | "declined";
+  source: "staff" | "link";
+  name: string;
+  message: string | null;
+  recorded_by: string | null;
+  answered_at: number;
+}
+
+/** Guest loyalty (ADR 0040): one program per business. */
+export interface LoyaltyProgramsTable {
+  id: string;
+  company_id: string;
+  earn_basis: "euro" | "item" | "purchase";
+  points_per_unit: number;
+  items_scope: "all" | "certain";
+  stamps_on: number;
+  stamp_min_cents: number;
+  stamp_goal: number;
+  expire_months: number;
+  first_name_mode: "off" | "optional" | "required";
+  email_mode: "off" | "optional" | "required";
+  birth_date_mode: "off" | "optional" | "required";
+  share_sites: number;
+  updated_at: number;
+}
+/** The menu items that earn when the program counts certain items only. Plain data: no key into the menu. */
+export interface LoyaltyProgramItemsTable {
+  id: string;
+  company_id: string;
+  menu_item_id: string;
+}
+export interface LoyaltyRewardsTable {
+  id: string;
+  company_id: string;
+  name: string;
+  kind: "item" | "percent";
+  menu_item_id: string | null;
+  percent: number | null;
+  cost: number;
+  unit: "points" | "stamps";
+  active: number;
+  created_at: number;
+}
+/** A guest: only what the guest chose to give, sealed. Erasing blanks it and keeps the number of the guest for the ledger. */
+export interface LoyaltyGuestsTable {
+  id: string;
+  company_id: string;
+  first_name: string | null;
+  email: string | null;
+  birth_date: string | null;
+  joined_at: number;
+  last_activity_at: number;
+  closed_at: number | null;
+  closed_why: "withdrawn" | "expired" | "erased" | null;
+}
+export interface LoyaltyCardsTable {
+  id: string;
+  company_id: string;
+  guest_id: string;
+  code: string;
+  key_hash: string;
+  state: "live" | "replaced";
+  created_at: number;
+  replaced_at: number | null;
+}
+/** What a guest agreed to or withdrew. Append-only. */
+export interface LoyaltyConsentsTable {
+  id: string;
+  company_id: string;
+  guest_id: string;
+  purpose: "points" | "promotions";
+  text_version: number;
+  given: number;
+  how: string;
+  at: number;
+}
+/** Every change of points and stamps. Append-only; the balance is the sum. */
+export interface LoyaltyLedgerTable {
+  id: string;
+  company_id: string;
+  guest_id: string;
+  kind: "earn" | "stamp" | "redeem" | "expire" | "adjust";
+  points: number;
+  stamps: number;
+  sale_id: string | null;
+  site_id: string | null;
+  day: string | null;
+  reward_id: string | null;
+  staff_user_id: string | null;
+  note: string | null;
+  at: number;
+}
+
+/** The customer's address for a quote: only a hash of its secret is kept. */
+export interface QuoteLinksTable {
+  id: string;
+  company_id: string;
+  quote_id: string;
+  secret_hash: string;
+  created_at: number;
+}
+
+/** A gift card of the business's own till: only a hash of its code is kept (contract 0.8.0). */
+export interface GiftCardsTable {
+  id: string;
+  company_id: string;
+  code_hash: string;
+  last4: string;
+  site_id: string | null;
+  expires_at: number | null;
+  voided_at: number | null;
+  note: string | null;
+  created_by: string | null;
+  created_at: number;
+}
+/** Money on a gift card: `issued` and `refunded` are positive, `redeemed` negative; the balance is their sum. */
+export interface GiftCardMovesTable {
+  id: string;
+  company_id: string;
+  card_id: string;
+  kind: string;
+  amount_cents: number;
+  site_id: string | null;
+  event_id: string | null;
+  note: string | null;
+  at: number;
+}
+
 /** Someone the business sends invoices to (ADR 0035, phase 3). */
 export interface LedgerCustomersTable {
   id: string;
@@ -598,6 +1006,8 @@ export interface AnnouncementsTable {
   created_by_name: string;
   created_at: number;
   removed_at: number | null;
+  /** The staff id whose team it is for (them and everyone under them); null = everyone. */
+  team_of: string | null;
 }
 /** A person's private calendar address; only a hash of its secret is kept. */
 export interface CalendarFeedsTable {
@@ -644,6 +1054,16 @@ export interface PushSubscriptionsTable {
   failures: number;
   created_at: number;
   last_ok_at: number | null;
+}
+/** How the mail of one invitation went; the id is the invitation's. No row = no mail was tried. */
+export interface InvitationMailTable {
+  id: string;
+  company_id: string;
+  language: string;
+  status: "sent" | "failed";
+  /** Why it failed, one sentence; null when it went out. */
+  reason: string | null;
+  at: number;
 }
 /** A push waiting to go to every phone of one person, or already sent (ADR 0033). */
 export interface PushOutboxTable {
@@ -761,6 +1181,28 @@ export interface TasksTable {
   recipe_from_step: number | null;
   recipe_to_step: number | null;
   archived_at: number | null;
+  created_at: number;
+}
+/** A task that comes back by itself (migration 0082): see `packages/tasks/src/repeats.ts`. */
+export interface TaskRepeatsTable {
+  id: string;
+  company_id: string;
+  task_id: string;
+  site_id: string;
+  /** An id from the company setting `tasks.departments`, or null for whoever of the task's level is there. */
+  department: string | null;
+  start_min: number | null;
+  /** "daily", "weekly" (on `weekdays`) or "monthly" (on `month_day`). */
+  repeat: string;
+  /** "mon,thu" for a weekly rule. */
+  weekdays: string | null;
+  /** 1 to 28 for a monthly rule. */
+  month_day: number | null;
+  starts_on: string;
+  /** Last day it applies, or null for no end. */
+  until: string | null;
+  /** The last day a task was made for; never made again for a day on or before it. */
+  last_made_day: string | null;
   created_at: number;
 }
 export interface TaskStepsTable {
@@ -1001,6 +1443,8 @@ export interface VendorsTable {
   company_id: string;
   name: string;
   contact: string | null;
+  /** Where the supplier takes orders (the rep or the order desk); an order is mailed only to this address. */
+  order_email: string | null;
   notes: string | null;
   /** Days from order to delivery, when the supplier says (order-by dates for planned production). */
   lead_time_days: number | null;
@@ -1063,6 +1507,8 @@ export interface IngredientsTable {
   allergens_proposed_at: number | null;
   /** How many days it keeps, when someone said: only used to suggest what to add to an order. */
   shelf_life_days: number | null;
+  /** The usual share (1 to 100) of what is bought that can be used; a recipe line without a yield of its own takes it. Null: not said. */
+  yield_percent: number | null;
   /** JSON per 100 g: kcal, fat, sat, carb, sugar, fiber, protein, salt, plus g per ml / per piece. */
   nutrition: string | null;
   /**
@@ -1176,6 +1622,10 @@ export interface BarcodesTable {
   ingredient_id: string;
   label: string | null;
   internal: number;
+  /** One of the ingredient's extra pack sizes; null is its own pack. */
+  pack_id: string | null;
+  /** The supplier whose label carries the code, to show only. */
+  vendor_id: string | null;
   created_at: number;
 }
 
@@ -1355,6 +1805,21 @@ export interface MenuItemPricesTable {
   vat_code: VatCode | null;
 }
 
+/** A price that holds on some days and hours (a happy hour); only what the next menu version is made from. */
+export interface MenuTimedPricesTable {
+  id: string;
+  company_id: string;
+  menu_item_id: string;
+  label: string;
+  channel: SalesChannel;
+  /** ISO weekdays, comma separated: "5,6,7". */
+  days: string;
+  from_minute: number;
+  until_minute: number;
+  /** In the convention of the dish's own prices. */
+  price_cents: number;
+}
+
 /** Several dishes booked as one order for the kitchen, before a till sends orders (no prices). */
 export interface KitchenOrdersTable {
   id: string;
@@ -1368,6 +1833,16 @@ export interface KitchenOrdersTable {
   created_at: number;
   /** When its last dish was done or taken off; null while the kitchen works on it. */
   closed_at: number | null;
+  /** When the order is wanted, if it was booked ahead (parked until a little before); null = for now. */
+  ready_at: number | null;
+  /** When someone let a parked order go early; null = not released. */
+  released_at: number | null;
+  /** The login (or screen id) that released it. */
+  released_by: string | null;
+  /** "dine_in" or "takeout"; null = not said. */
+  kind: string | null;
+  /** How many people it is for; null = not said. */
+  guests: number | null;
 }
 
 /** One dish of a kitchen order, as it was when booked: a later change of the dish does not change an order under way. */
@@ -1526,6 +2001,8 @@ export interface StockLevelsTable {
   qty: number;
   counted_at: number | null;
   counted_by: string | null;
+  /** Where the item stands in the order this place is walked (0 first); null = not placed. */
+  shelf_pos: number | null;
 }
 
 export interface Database {
@@ -1535,11 +2012,17 @@ export interface Database {
   food_lookups: FoodLookupsTable;
   sites: SitesTable;
   stations: StationsTable;
+  floor_zones: FloorZonesTable;
+  floor_tables: FloorTablesTable;
+  floor_walls: FloorWallsTable;
+  floor_items: FloorItemsTable;
+  floor_marks: FloorMarksTable;
   events: EventsTable;
   staff: StaffTable;
   employment_contracts: EmploymentContractsTable;
   positions: PositionsTable;
   staff_positions: StaffPositionsTable;
+  staff_managers: StaffManagersTable;
   shift_series: ShiftSeriesTable;
   shifts: ShiftsTable;
   staffing_needs: StaffingNeedsTable;
@@ -1550,6 +2033,7 @@ export interface Database {
   shift_absences: ShiftAbsencesTable;
   timesheets: TimesheetsTable;
   mail_outbox: MailOutboxTable;
+  invitation_mail: InvitationMailTable;
   push_subscriptions: PushSubscriptionsTable;
   push_outbox: PushOutboxTable;
   shift_swaps: ShiftSwapsTable;
@@ -1563,6 +2047,28 @@ export interface Database {
   ledger_bills: LedgerBillsTable;
   ledger_bill_payments: LedgerBillPaymentsTable;
   ledger_supplier_details: LedgerSupplierDetailsTable;
+  quote_contacts: QuoteContactsTable;
+  quotes: QuotesTable;
+  quote_lines: QuoteLinesTable;
+  quote_versions: QuoteVersionsTable;
+  quote_answers: QuoteAnswersTable;
+  online_pages: OnlinePagesTable;
+  guest_orders: GuestOrdersTable;
+  price_requests: PriceRequestsTable;
+  price_request_lines: PriceRequestLinesTable;
+  price_request_suppliers: PriceRequestSuppliersTable;
+  price_request_answers: PriceRequestAnswersTable;
+  loyalty_programs: LoyaltyProgramsTable;
+  loyalty_program_items: LoyaltyProgramItemsTable;
+  loyalty_rewards: LoyaltyRewardsTable;
+  loyalty_guests: LoyaltyGuestsTable;
+  loyalty_cards: LoyaltyCardsTable;
+  loyalty_consents: LoyaltyConsentsTable;
+  loyalty_ledger: LoyaltyLedgerTable;
+  quote_links: QuoteLinksTable;
+  gift_cards: GiftCardsTable;
+  gift_card_moves: GiftCardMovesTable;
+  menu_timed_prices: MenuTimedPricesTable;
   ledger_customers: LedgerCustomersTable;
   ledger_sales: LedgerSalesTable;
   ledger_sale_receipts: LedgerSaleReceiptsTable;
@@ -1574,6 +2080,7 @@ export interface Database {
   staff_files: StaffFilesTable;
   student_years: StudentYearsTable;
   tasks: TasksTable;
+  task_repeats: TaskRepeatsTable;
   task_steps: TaskStepsTable;
   task_media: TaskMediaTable;
   task_assignments: TaskAssignmentsTable;

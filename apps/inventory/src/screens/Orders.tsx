@@ -416,6 +416,7 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [mailOn, setMailOn] = useState(false);
   const attempt = useAttemptId();
   const manager = setsUpStock(company.role);
   const load = (x: Order) => {
@@ -427,6 +428,10 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
     api<Order>(`/kitchen/stock/orders/${id}`).then(load, (e) => setError(errorText(e)));
     api<{ site: { name: string } }>("/kitchen/stock").then(
       (v) => setSite(v.site.name),
+      () => {},
+    );
+    api<{ on: boolean }>("/kitchen/stock/orders-email").then(
+      (v) => setMailOn(v.on),
       () => {},
     );
   }, [id]);
@@ -663,6 +668,20 @@ export function OrderDetail({ id, company, go }: { id: string; company: Company;
                   {t(o.together?.length ? "orders.downloadCsvAll" : "orders.downloadCsv")}
                 </ButtonLink>
               )}
+              {mailOn && o.vendorEmail ? (
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    void act(
+                      () => api<Order>(`/kitchen/stock/orders/${id}/email`, { method: "POST" }),
+                      t("orders.mailed", { email: o.vendorEmail }),
+                    )
+                  }
+                  disabled={busy || changed}
+                >
+                  {t("orders.mailTo", { email: o.vendorEmail })}
+                </Button>
+              ) : null}
               <Button
                 variant="secondary"
                 onClick={() =>

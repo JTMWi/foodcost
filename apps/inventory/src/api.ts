@@ -72,6 +72,8 @@ export interface StockItem {
   /** Made here from a recipe: the whole servings the total still is, rounded down. */
   servings?: number | null;
   levels: Record<string, number>;
+  /** Where the item stands in the order each place is walked (0 first); only where one was set. */
+  shelf?: Record<string, number>;
   total: number;
   low: boolean;
   countedAt: number | null;
@@ -120,6 +122,9 @@ export interface Barcode {
   code: string;
   ingredientId: string;
   ingredient: string;
+  /** One scan stands for this much (the pack the code is on); absent in answers kept before codes knew their pack. */
+  packQty?: number | null;
+  packUnit?: string | null;
 }
 
 /** What /me said the person's roles allow (`rememberAccess`), else a guess from the role name; the server's can() decides. */
@@ -232,6 +237,8 @@ export interface Order {
   siteName?: string;
   /** The orders of other sites that go out with this one as one order to the supplier. */
   together?: (Order & { siteName: string })[];
+  /** On a draft with a supplier: where its orders are mailed, when an address is saved. */
+  vendorEmail?: string | null;
   /** On a draft: drafts for the same supplier at other sites that could go out with it. */
   canJoin?: { id: string; siteId: string; siteName: string; lines: number }[];
 }

@@ -29,8 +29,12 @@
   "overview.app_screens": "store screens",
   "overview.app_till": "the till",
   "overview.app_accounting": "accounting",
+  "overview.app_floor": "floor plan",
   "overview.app_shifts": "shift planning",
   "overview.app_tasks": "tasks",
   "overview.labourNone": "No sales for last week yet, so no share",
-  "overview.labourShare": "Last week, wages were {{share}} % of sales"
+  "overview.labourShare": "Last week, wages were {{share}} % of sales",
+  "overview.app_quotes": "quotes",
+  "overview.app_requests": "price requests",
+  "overview.app_online": "online orders"
 }

@@ -159,6 +159,7 @@ describe("team with several roles", () => {
           roles: ["cook", "r_pastry1"],
           expiresAt: Date.now() + 1e8,
           link: "x",
+          mail: { status: "off", reason: null, language: null, at: null },
         },
       },
     });

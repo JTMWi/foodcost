@@ -27,6 +27,7 @@ const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(
 const ShiftForm = later(() => import("./screens/Shift.tsx").then((m) => m.ShiftForm));
 const PeopleList = later(() => import("./screens/People.tsx").then((m) => m.PeopleList));
 const PersonForm = later(() => import("./screens/People.tsx").then((m) => m.PersonForm));
+const ManagerChart = later(() => import("./screens/Managers.tsx").then((m) => m.ManagerChart));
 const ContractForm = later(() => import("./screens/People.tsx").then((m) => m.ContractForm));
 const PositionList = later(() => import("./screens/Positions.tsx").then((m) => m.PositionList));
 const PositionForm = later(() => import("./screens/Positions.tsx").then((m) => m.PositionForm));
@@ -40,6 +41,7 @@ const Rules = later(() => import("./screens/Checks.tsx").then((m) => m.Rules));
 const DimonaList = later(() => import("./screens/Dimona.tsx").then((m) => m.DimonaList));
 const TasksDay = later(() => import("./screens/Tasks.tsx").then((m) => m.TasksDay));
 const TaskDetail = later(() => import("./screens/Tasks.tsx").then((m) => m.TaskDetail));
+const TaskRepeats = later(() => import("./screens/TaskRepeats.tsx").then((m) => m.TaskRepeats));
 const TaskLibrary = later(() => import("./screens/TaskLibrary.tsx").then((m) => m.TaskLibrary));
 const TaskForm = later(() => import("./screens/TaskLibrary.tsx").then((m) => m.TaskForm));
 const RecipePlan = later(() => import("./screens/RecipePlan.tsx").then((m) => m.RecipePlan));
@@ -194,6 +196,7 @@ export function App() {
     else if (section === "tasks" && id === "task" && sub) screen = <TaskDetail key={sub} id={sub} company={company} go={go} />;
     else if (section === "tasks" && id === "library" && sub && plansRoster(role))
       screen = <TaskForm key={sub} id={sub === "new" ? null : sub} company={company} go={go} />;
+    else if (section === "tasks" && id === "repeats" && plansRoster(role)) screen = <TaskRepeats company={company} go={go} />;
     else if (section === "tasks" && id === "library" && plansRoster(role))
       screen = <TaskLibrary company={company} go={go} kitchenOn={state.apps.kitchen} />;
     else if (section === "tasks" && id === "plan" && sub && plansRoster(role) && state.apps.kitchen)
@@ -230,7 +233,8 @@ export function App() {
     else if (section === "roster") {
       const view = VIEWS.find((v) => v === id) ?? "week";
       screen = <Roster company={company} view={view} day={isDay(sub) ? sub : today()} go={go} dimona={dimonaOn} />;
-    } else if (section === "people" && id)
+    } else if (section === "people" && id === "chart" && seesPeople(role)) screen = <ManagerChart go={go} />;
+    else if (section === "people" && id)
       screen = <PersonForm key={id} id={id === "new" ? null : id} go={go} role={role} dimona={dimonaOn} />;
     else if (section === "people") screen = <PeopleList company={company} go={go} />;
     else if (section === "positions" && id) screen = <PositionForm key={id} id={id} go={go} />;

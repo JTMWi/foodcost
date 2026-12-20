@@ -1,0 +1,12 @@
+{
+  "orders.title": "Historique des commandes",
+  "orders.forStations": "Pour {{stations}}, et les plats qui n'ont pas de station.",
+  "orders.none": "Rien n'a été vendu ces 12 dernières heures.",
+  "orders.line": "{{qty}} × {{name}}",
+  "orders.sentBack": "{{count}} renvoyé par un client",
+  "orders.markSentBack": "Renvoyé par le client",
+  "orders.confirmSentBack": "Oui, un a été renvoyé",
+  "orders.cancel": "Non",
+  "orders.failed": "Ça n'a pas marché. Réessaie.",
+  "orders.allBack": "Tout renvoyé"
+}

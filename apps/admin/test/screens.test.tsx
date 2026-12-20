@@ -60,7 +60,7 @@ describe("the Screens screen", () => {
       siteId: "s1",
       name: "Front window",
       mode: "display",
-      config: { notice: "Closed on Monday", special: "", showHours: true, showAllergenReminder: false },
+      config: { notice: "Closed on Monday", special: "", showHours: true, showAllergenReminder: false, language: null },
     });
     expect(await screen.findByText(/Front window is paired/)).toBeTruthy();
   });
@@ -99,6 +99,7 @@ describe("the Screens screen", () => {
         othersLine: true,
         timerNumbers: true,
         taskLevel: "cook",
+        language: null,
       },
     });
   });
@@ -147,6 +148,7 @@ describe("the Screens screen", () => {
       othersLine: true,
       timerNumbers: false,
       taskLevel: "cook",
+      language: null,
     });
   });
 

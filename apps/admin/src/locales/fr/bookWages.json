@@ -1,0 +1,15 @@
+{
+  "bookWages.failed": "Cela n'a pas fonctionné. Réessaie.",
+  "bookWages.title": "Salaires de ton secrétariat social",
+  "bookWages.hint": "Demande au secrétariat son fichier comptable (le journal des salaires) en CSV avec une colonne de compte et des colonnes de débit et de crédit. Foodcost ne calcule aucun salaire : il enregistre le fichier comme une seule écriture brouillon dans Opérations diverses. Regarde-la sous Écritures, puis valide-la.",
+  "bookWages.file": "Fichier du journal des salaires",
+  "bookWages.date": "Date des salaires",
+  "bookWages.dateHint": "Laisse vide pour utiliser la date la plus récente du fichier, en général le dernier jour de la période de paie.",
+  "bookWages.read": "Lire le fichier",
+  "bookWages.reading": "Lecture…",
+  "bookWages.pickFile": "Choisis d'abord un fichier.",
+  "bookWages.saved": "Enregistré comme écriture brouillon datée du {{date}}. Valide-la depuis Écritures quand elle te semble juste.",
+  "bookWages.debit": "Débit",
+  "bookWages.credit": "Crédit",
+  "bookWages.skippedRow": "La ligne {{row}} a été laissée de côté : {{reason}}"
+}

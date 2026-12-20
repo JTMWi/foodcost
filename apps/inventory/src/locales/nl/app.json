@@ -1,0 +1,13 @@
+{
+  "app.somethingWentWrong": "Er ging iets mis.",
+  "app.loading": "Laden…",
+  "app.inventory": "Stock",
+  "app.signInToFoodcostFirstInventory": "Meld je eerst aan bij {{product}}. Stock gebruikt hetzelfde account.",
+  "app.chooseOrSetUpYourBusiness": "Je maakt hier nog geen deel uit van een zaak. Open {{product}} om te zien wat je moet doen.",
+  "app.openFoodcost": "{{product}} openen",
+  "app.inventoryIsTurnedOffForThis": "Stock staat uit voor deze zaak. Een eigenaar of admin kan het aanzetten in {{product}}, in de back office, bij Apps.",
+  "app.kindOfItems": "Soort artikelen",
+  "app.everything": "Alles",
+  "app.stockFood": "Eten",
+  "app.inventoryNonFood": "Non-food"
+}

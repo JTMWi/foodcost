@@ -124,6 +124,18 @@ export interface Person {
   contract?: Contract | null;
   contracts?: Contract[];
 }
+export type Authority = "plan" | "timeoff" | "swaps" | "timesheets";
+export const AUTHORITIES: Authority[] = ["plan", "timeoff", "swaps", "timesheets"];
+/** One manager of a person (ADR 0036): the main one decides everything, another only what is listed. */
+export interface ManagerLink {
+  managerId: string;
+  main: boolean;
+  authorities: Authority[];
+}
+export interface TeamView {
+  managers: { id: string; name: string; main: boolean; authorities: Authority[] }[];
+  team: { id: string; name: string }[];
+}
 export interface Login {
   userId: string;
   name: string;
@@ -147,6 +159,9 @@ export const correctsClock = (role: string) =>
 /** Who gets the whole window on a monitor: the people who may open the back office (owners, admins, managers). */
 export const worksAtDesk = (role: string) =>
   mayDo(role, "backoffice", "enter", () => role === "owner" || role === "admin" || role === "manager");
+/** Setting who reports to whom: whoever changes people, and whoever arranges teams (their own, the server checks). */
+export const arrangesPeople = (role: string) =>
+  mayDo(role, "staff", "arrange", () => role === "owner" || role === "admin" || role === "manager");
 export const changesPeople = (role: string) => mayDo(role, "staff", "write", () => role === "owner" || role === "admin");
 /** The wage estimate of a week on the roster: owners and admins, and whoever an owner gave `labour read`. */
 export const seesLabour = (role: string) => mayDo(role, "labour", "read", () => role === "owner" || role === "admin");

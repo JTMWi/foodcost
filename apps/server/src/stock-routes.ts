@@ -3,6 +3,7 @@ import { memberNames } from "@foodcost/auth";
 import { InputError } from "@foodcost/kitchen";
 import {
   archiveLocation,
+  setShelfOrder,
   cancelStocktake,
   checkLevels,
   createLocation,
@@ -66,6 +67,13 @@ export function stockRoutes(app: Hono<Env>, k: Kit) {
     const ctx = changeContext(c);
     await run(c, (s) => renameLocation(s, ctx, c.req.param("id"), input));
     return c.json({ batchId: ctx.batchId });
+  });
+  // The order the items of a place are walked in (counting walks it). A layout choice, so anyone who counts may set it.
+  app.put("/stock/locations/:id/shelf-order", async (c) => {
+    if (!allowed(c, "stock", "count")) return refuse(c);
+    const input = await body<{ itemIds: string[] }>(c);
+    await run(c, (s) => setShelfOrder(s, c.req.param("id"), input.itemIds));
+    return c.json({ ok: true });
   });
   app.delete("/stock/locations/:id", async (c) => {
     if (!allowed(c, "stock", "setup")) return refuse(c);

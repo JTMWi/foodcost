@@ -45,6 +45,8 @@ export {
   type ScreenRow,
   ordersUntilOf,
   setPrepOrders,
+  setScreenSpot,
+  spotOf,
   stationsShown,
   taskLevelOf,
   type ScreenTaskLevel,

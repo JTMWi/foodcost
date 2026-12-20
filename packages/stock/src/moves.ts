@@ -64,7 +64,7 @@ export async function moveStock(
   const unit = input.unit ?? item.unit;
   if (!isUnit(unit)) throw new InputError("Choose a unit from the list.", "unit");
   const n = Number(input.qty);
-  if (!Number.isFinite(n) || n <= 0 || n > 1_000_000) throw new InputError("The amount is a number above 0.", "qty");
+  if (!Number.isFinite(n) || n <= 0 || n > 1_000_000) throw new InputError("The quantity is a number above 0.", "qty");
   const c = convertQty(n, unit, item.unit);
   if (c == null)
     throw new InputError(`${item.name} is counted in ${item.unit}; choose a unit like that.`, "unit", {

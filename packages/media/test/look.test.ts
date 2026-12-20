@@ -43,6 +43,8 @@ describe("a menu's look", () => {
     expect(() => cleanLook({ theme: "contrast", brand: "#333333" })).toThrow(/black background/);
     expect(cleanLook({ theme: "contrast", brand: "#ffff00" }).brand).toBe("#ffff00");
     expect(() => cleanLook({ brand: "red" })).toThrow(/six digits/);
+    // The # is optional.
+    expect(cleanLook({ brand: "B4472A" }).brand).toBe("#b4472a");
     // Changing the theme re-checks the colour that was already there.
     const light = cleanLook({ brand: "#b4472a" });
     expect(() => cleanLook({ theme: "dark" }, light)).toThrow(/dark background/);

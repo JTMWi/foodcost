@@ -349,6 +349,13 @@ describe("what is asked for", () => {
     const sam2 = person("sam", { contracts: [terms("student")] });
     for (const f of run([sam2], [shift("sam", "2027-01-05", 10, 14)])) expect(f.message).toMatch(/^[A-Z].*\.$/);
   });
+
+  it("sends each sentence as a text with values too, hours as numbers, for a screen in another language", () => {
+    const sam2 = person("sam", { contracts: [terms("student")] });
+    const found = run([sam2], [shift("sam", "2027-01-05", 10, 17)]).find((f) => f.check === "break_missing")!;
+    expect(found.message).toBe("This shift is longer than 6 hours and has no break.");
+    expect(found.say).toEqual({ key: "This shift is longer than {{longestH}} hours and has no break.", values: { longestH: 6 } });
+  });
 });
 
 describe("a generated roster", () => {

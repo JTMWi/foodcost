@@ -103,3 +103,19 @@ because the hub sits behind the site's router and Foodcost can't reach it.
 Amendment (16 Dec, contract 0.4.0): the establishment unit number a fiscal message needs comes from Foodcost's site
 setting, not from a number typed at the hub. `GET /site` answers `establishmentNumber` as ten digits, or null when the
 site has none or what is typed is not ten digits. One place to type it, so the hub and the Sites screen cannot disagree.
+
+Amendment (17 Dec, contract 0.5.0): rounds for later. `order.sent` may carry `readyAt`, the time the guests want the round
+(epoch ms, at most a year ahead; a display lists the next day only). The kitchen parks it: kitchen displays list it as "Coming up" and show it as a normal order
+the longest minutes to plate of its dishes before that time; a cook can start it earlier. The new event `order.released` is a
+server starting a parked round on the till; the kitchen's own release by a cook is seen by the till in `GET /kitchen`, where an
+order that still waits carries `parkedUntil` (optional). A `readyAt` that has already passed (the till was offline) is made now,
+not refused. All three additions are optional, so a till built on 0.4.0 keeps working. The fiscal side is unchanged: a parked
+round is not a registration, the sale is closed and signed at payment as before. The till repository takes the contract at the
+new commit and adds "For later" to sending a round and "Send now" to a parked one; nothing is copied between the repositories.
+
+Amendment (18 Dec, contract 0.6.0): the look of the till screen is a back office choice per site, made by a manager. `TillSettings` gains
+optional `trainingDisplay` (`band` or `background`: how Training mode shows, a red band around the screen or a light red background)
+and `layout` (a preset and the order of the working tabs). `TillStaff` members gain optional `manager`, true when the person's login
+may change devices (`device write`), so the till can keep its Training switch, Kas and Reports behind a manager's own PIN. All three are
+optional, so a till built on 0.5.0 keeps working. Dragging and resizing the blocks of the till screen is a later step. The fiscal side
+is unchanged: none of this changes what is registered.

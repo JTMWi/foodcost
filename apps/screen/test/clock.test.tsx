@@ -136,6 +136,24 @@ describe("the clock kiosk", () => {
     expect(server.sent("/clock/punch").map((c) => (c.body as { pin: string }).pin)).toEqual(["482913", "7183"]);
   });
 
+  it("says a PIN is too easy at the first typing, before it is asked twice", async () => {
+    const server = fakeServer({
+      "GET /clock/people": { body: { people, offline: null, offlineOn: false } },
+      "POST /clock/punch": { body: { ok: true, mustChange: true } },
+    });
+    render(<Clock config={config()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Ann M\./ }));
+    tap("Clock in");
+    type("482913");
+    ok();
+    expect(await screen.findByText("This is a one-time PIN. Choose your own PIN of 4 to 6 digits.")).toBeTruthy();
+    type("123456");
+    ok();
+    expect(await screen.findByText("That PIN is too easy to guess: digits in a row. Choose another.")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Type the new PIN again" })).toBeNull();
+    expect(server.sent("/clock/change-pin")).toHaveLength(0);
+  });
+
   it("shows the server's own words when a punch is refused (already clocked in)", async () => {
     fakeServer({
       "GET /clock/people": { body: { people, offline: null, offlineOn: false } },

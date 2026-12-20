@@ -21,6 +21,7 @@ const SWITCH_WORDS = (): Record<string, string> => ({
   "report.read": t("roles.switch_reportRead"),
   "staff.read": t("roles.switch_staffRead"),
   "staff.write": t("roles.switch_staffWrite"),
+  "staff.arrange": t("roles.switch_staffArrange"),
   "device.read": t("roles.switch_deviceRead"),
   "device.write": t("roles.switch_deviceWrite"),
   "settings.read": t("roles.switch_settingsRead"),
@@ -47,6 +48,17 @@ const SWITCH_WORDS = (): Record<string, string> => ({
   "books.read": t("roles.switch_booksRead"),
   "books.write": t("roles.switch_booksWrite"),
   "books.close": t("roles.switch_booksClose"),
+  "quote.read": t("roles.switch_quoteRead"),
+  "quote.write": t("roles.switch_quoteWrite"),
+  "quote.send": t("roles.switch_quoteSend"),
+  "request.read": t("roles.switch_requestRead"),
+  "request.write": t("roles.switch_requestWrite"),
+  "loyalty.read": t("roles.switch_loyaltyRead"),
+  "loyalty.write": t("roles.switch_loyaltyWrite"),
+  "loyalty.redeem": t("roles.switch_loyaltyRedeem"),
+  "loyalty.adjust": t("roles.switch_loyaltyAdjust"),
+  "floor.read": t("roles.switch_floorRead"),
+  "floor.write": t("roles.switch_floorWrite"),
 });
 const PRESET_WORDS = (): Record<string, string> => ({
   admin: t("roles.preset_admin"),
@@ -64,6 +76,7 @@ const PRESET_WORDS = (): Record<string, string> => ({
   plan_roster: t("roles.preset_planRoster"),
   publish_roster: t("roles.preset_publishRoster"),
   see_people: t("roles.preset_seePeople"),
+  arrange_teams: t("roles.preset_arrangeTeams"),
   correct_clock: t("roles.preset_correctClock"),
   give_tasks: t("roles.preset_giveTasks"),
   see_compliance: t("roles.preset_seeCompliance"),
@@ -72,6 +85,11 @@ const PRESET_WORDS = (): Record<string, string> => ({
   enter_back_office: t("roles.preset_enterBackOffice"),
   handle_orders: t("roles.preset_handleOrders"),
   keep_books: t("roles.preset_keepBooks"),
+  handle_quotes: t("roles.preset_handleQuotes"),
+  handle_requests: t("roles.preset_handleRequests"),
+  run_loyalty: t("roles.preset_runLoyalty"),
+  take_loyalty: t("roles.preset_takeLoyalty"),
+  edit_floor_plan: t("roles.preset_editFloorPlan"),
 });
 const LEVEL_WORDS = (): Record<string, string> => ({
   staff: t("roles.level_staff"),
@@ -127,6 +145,7 @@ interface Plan {
   all: boolean;
   positions: string[];
   sites: string[];
+  team?: boolean;
 }
 interface Named {
   id: string;
@@ -364,9 +383,12 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
               <h3 className="fc-h3">{t("roles.plansHeading")}</h3>
               <ToggleChips
                 label={t("roles.plansWho")}
-                options={[{ value: "all", label: t("roles.plansEveryone") }]}
-                value={plan.all ? ["all"] : []}
-                onChange={(v) => setPlan({ ...plan, all: v.includes("all") })}
+                options={[
+                  { value: "all", label: t("roles.plansEveryone") },
+                  { value: "team", label: t("roles.plansTeam") },
+                ]}
+                value={[...(plan.all ? ["all"] : []), ...(plan.team ? ["team"] : [])]}
+                onChange={(v) => setPlan({ ...plan, all: v.includes("all"), team: v.includes("team") })}
               />
               {plan.all ? null : (
                 <>

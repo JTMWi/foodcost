@@ -16,7 +16,7 @@ import {
   type StartApp,
 } from "@foodcost/auth";
 import { withCompany, type Db, type Sealer } from "@foodcost/db";
-import { INVOICE_MAX_BYTES } from "@foodcost/importer";
+import { INVOICE_MAX_BYTES, PHOTOS_REQUEST_MAX } from "@foodcost/importer";
 import { getNumberFormat, IMAGE_MAX_BYTES } from "@foodcost/kitchen";
 import { LOGO_MAX_BYTES, PDF_MAX_BYTES } from "@foodcost/media";
 import { kitchenRoutes } from "./kitchen-routes.ts";
@@ -32,6 +32,9 @@ import { screenMenuRoutes } from "./screen-menu-routes.ts";
 import { screenOrdersRoutes } from "./screen-orders-routes.ts";
 import { screenRecipeRoutes } from "./screen-recipe-routes.ts";
 import { clientIp, proxyWatcher, withClientIp } from "./client-ip.ts";
+import { loyaltyPageRoutes } from "./loyalty-page-routes.ts";
+import { onlinePageRoutes } from "./online-page-routes.ts";
+import { quotePageRoutes } from "./quote-page-routes.ts";
 import type { AppVersion } from "./version.ts";
 import { passwordConfirmations, securityLog, sessionGuard, type SessionVars } from "./session.ts";
 import type { BlockList } from "node:net";
@@ -189,6 +192,10 @@ export function createApp({
     maxSize: INVOICE_MAX_BYTES,
     onError: (c) => c.json({ error: "That file is too large (12 MB at most)." }, 413),
   });
+  const photosLimit = bodyLimit({
+    maxSize: PHOTOS_REQUEST_MAX,
+    onError: (c) => c.json({ error: "Those photos are too large. Send fewer or smaller ones." }, 413),
+  });
   const backupLimit = bodyLimit({
     maxSize: BACKUP_UPLOAD_MAX,
     onError: (c) => c.json({ error: "That file is too large (256 MB at most)." }, 413),
@@ -200,22 +207,25 @@ export function createApp({
     const raw =
       method === "POST" && path === "/images"
         ? imageLimit
-        : method === "POST" &&
-            (path === "/invoices/preview" ||
-              path === "/books/bank/import" ||
-              path === "/books/wages/import" ||
-              /^\/vendors\/[^/]+\/papers$/.test(path))
-          ? invoiceLimit
-          : method === "PUT" && path === "/backups/upload"
-            ? backupLimit
-            : (method === "POST" && /^\/screens\/[^/]+\/slides$/.test(path)) ||
-                (method === "PUT" && /^\/(menus|menu-schedules)\/[^/]+\/picture$/.test(path))
-              ? slideLimit
-              : method === "PUT" && path === "/menu-logo"
-                ? logoLimit
-                : method === "PUT" && /^\/people\/[^/]+\/documents\/[^/]+\/file$/.test(path)
-                  ? documentLimit
-                  : jsonLimit;
+        : method === "POST" && path === "/floor/draft"
+          ? photosLimit
+          : method === "POST" &&
+              (path === "/invoices/preview" ||
+                path === "/books/bank/import" ||
+                path === "/books/wages/import" ||
+                /^\/price-requests\/[^/]+\/read\/[^/]+$/.test(path) ||
+                /^\/vendors\/[^/]+\/papers$/.test(path))
+            ? invoiceLimit
+            : method === "PUT" && path === "/backups/upload"
+              ? backupLimit
+              : (method === "POST" && /^\/screens\/[^/]+\/slides$/.test(path)) ||
+                  (method === "PUT" && /^\/(menus|menu-schedules)\/[^/]+\/picture$/.test(path))
+                ? slideLimit
+                : method === "PUT" && path === "/menu-logo"
+                  ? logoLimit
+                  : method === "PUT" && /^\/people\/[^/]+\/documents\/[^/]+\/file$/.test(path)
+                    ? documentLimit
+                    : jsonLimit;
     // Uploads must say their size up front, so the limit (and "one backup at a time") is checked
     // before the body is read; browsers always send it for a file. Without it the whole body would be
     // read into memory first.
@@ -314,6 +324,10 @@ export function createApp({
       "X-Robots-Tag": "noindex",
     });
   });
+
+  quotePageRoutes(app, { db, startApp, trustedProxies });
+  onlinePageRoutes(app, { db, startApp: startApp ?? "kitchen", trustedProxies });
+  loyaltyPageRoutes(app, { db, startApp: startApp ?? "kitchen", sealer, baseURL, trustedProxies });
 
   app.get("/api/me", async (c) => {
     const headers = c.req.raw.headers;

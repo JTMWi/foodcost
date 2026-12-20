@@ -1,0 +1,15 @@
+{
+  "allergenSuggestions.couldNotAsk": "Kon niets opvragen over {{code}}: {{error}}",
+  "allergenSuggestions.fromOpenFoodFacts": "Van Open Food Facts (openfoodfacts.org). Enkel een suggestie: het wordt opgeslagen als je dit ingrediënt opslaat.",
+  "allergenSuggestions.listsThere": "Lijst: {{contains}}.",
+  "allergenSuggestions.lookAgain": "Opnieuw zoeken",
+  "allergenSuggestions.lookUpAllergens": "Allergenen opzoeken via streepjescode",
+  "allergenSuggestions.lookingUp": "Zoeken…",
+  "allergenSuggestions.noBarcodeToLookUp": "Dit ingrediënt heeft nog geen streepjescode van een product. Koppel er eerst een en zoek dan opnieuw.",
+  "allergenSuggestions.notFoundThere": "Open Food Facts kent deze streepjescode niet.",
+  "allergenSuggestions.nothingElse": "geen allergenen",
+  "allergenSuggestions.nothingListedThere": "Daar staan geen allergenen vermeld. Dat betekent niet dat er geen zijn: de info is misschien niet ingevuld. Controleer de verpakking.",
+  "allergenSuggestions.oldAnswer": "Open Food Facts was niet bereikbaar. Dit is het antwoord van {{day}}.",
+  "allergenSuggestions.tracesThere": "Kan bevatten: {{list}}.",
+  "allergenSuggestions.useThisList": "Deze lijst gebruiken"
+}

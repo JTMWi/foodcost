@@ -1,0 +1,19 @@
+{
+  "app.shifts": "Services",
+  "app.home": "Accueil",
+  "app.admin": "Admin",
+  "app.openAdmin": "Ouvrir Admin",
+  "app.people": "Personnes",
+  "app.roster": "Planning",
+  "app.tasks": "Tâches",
+  "app.myShifts": "Mes services",
+  "app.you": "Toi",
+  "app.loading": "Chargement…",
+  "app.somethingWentWrong": "Quelque chose s'est mal passé.",
+  "app.signInFirstShiftPlanningUses": "Connecte-toi d'abord à {{product}}. La planification des services utilise le même compte.",
+  "app.chooseOrSetUpYourBusiness": "Tu ne fais pas encore partie d'une entreprise ici. Ouvre {{product}} pour voir quoi faire.",
+  "app.signIn": "Se connecter",
+  "app.setUpYourBusiness": "Ouvrir {{product}}",
+  "app.shiftPlanningIsSwitchedOffFor": "La planification des services est désactivée pour cette entreprise. Un propriétaire ou un admin peut l'activer dans le back office, sous Applis.",
+  "app.openYou": "Ouvrir Toi"
+}

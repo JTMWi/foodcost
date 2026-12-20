@@ -43,6 +43,7 @@ interface RecipeSummary {
   perServingCents?: number | null;
   incompleteLines?: number;
   foodCostPercent?: number | null;
+  foodCostWhy?: "no_dish" | "no_price" | "mixed";
 }
 interface RecipeLineView {
   id: string;
@@ -53,9 +54,12 @@ interface RecipeLineView {
   qty: number;
   unit: string;
   yieldPercent: number | null;
+  /** What the ingredient usually yields; a line with no yield of its own takes it. */
+  usualYieldPercent?: number | null;
   note: string | null;
   costCents?: number | null;
   problem?: string;
+  priceUnit?: string;
   /** Only while the business has the allergen display on. */
   allergens?: LineAllergens;
   /** What the line lacks: unchecked allergens, nutrition left out of the numbers. */
@@ -72,6 +76,20 @@ interface RecipeView {
   totals?: { totalCents: number; incompleteLines: number; perServingCents: number | null };
   labels: LabelView;
 }
+
+const noFoodCost = (why: "no_dish" | "no_price" | "mixed"): string =>
+  why === "no_dish"
+    ? t("recipes.noFoodCost_no_dish")
+    : why === "no_price"
+      ? t("recipes.noFoodCost_no_price")
+      : t("recipes.noFoodCost_mixed");
+
+/** Why a line has no cost, in words that say what to change. */
+const whyMissing = (l: RecipeLineView): string => {
+  if (l.problem === "units_differ" && l.priceUnit)
+    return t("recipes.unitsDifferFix", { unit: unitShort(l.unit), priceUnit: unitShort(l.priceUnit) });
+  return PROBLEM()[l.problem ?? ""] ?? t("recipes.noPrice");
+};
 
 const PROBLEM = (): Record<string, string> => ({
   no_price: t("recipes.noPriceYet"),
@@ -134,7 +152,10 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
             value={
               seesCosts(role) ? (
                 r.incompleteLines ? (
-                  <Missing>{t("recipes.priceMissing")}</Missing>
+                  <>
+                    <Missing>{t("recipes.priceMissing")}</Missing>
+                    <span className="fc-line__sub">{t("recipes.linesMissing", { count: r.incompleteLines })}</span>
+                  </>
                 ) : (
                   <>
                     {money(r.perServingCents, currency)}
@@ -143,6 +164,8 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
                       <span className="fc-line__sub">
                         {t("recipes.foodCostPercent", { percent: numberFormatter({ maximumFractionDigits: 1 }).format(r.foodCostPercent) })}
                       </span>
+                    ) : r.foodCostWhy ? (
+                      <span className="fc-line__sub">{noFoodCost(r.foodCostWhy)}</span>
                     ) : null}
                   </>
                 )
@@ -180,7 +203,8 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
 export function RecipeDetail({ id, currency, role, go }: { id: string; currency: string; role: string; go: (path: string) => void }) {
   const [r, setR] = useState<RecipeView | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [want, setWant] = useState("");
+  // null = not touched yet: the box then shows what the recipe is for. Cleared by hand it is "" and the saved amounts show.
+  const [typed, setWant] = useState<string | null>(null);
   useEffect(() => {
     api<RecipeView>(`/kitchen/recipes/${id}`).then(setR, (e: Error) => setError(e.message));
   }, [id]);
@@ -198,6 +222,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
         <p>{t("recipes.loading")}</p>
       </Body>
     );
+  const want = typed ?? qty(r.servings);
   const totals = r.totals;
   // Scaling only changes what is shown here: the saved recipe stays as it is.
   const wanted = parseNumber(want);
@@ -245,8 +270,8 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
                 {t("recipes.times", { factor: qty(m) })}
               </button>
             ))}
-            {want ? (
-              <button type="button" className="fc-chip" onClick={() => setWant("")}>
+            {want !== qty(r.servings) ? (
+              <button type="button" className="fc-chip" onClick={() => setWant(null)}>
                 {t("recipes.backToTheSavedAmounts")}
               </button>
             ) : null}
@@ -264,7 +289,18 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
             }
           />
         ) : null}
-        {totals?.incompleteLines ? <Notice>{t("recipes.someLinesHaveNoUsablePrice")}</Notice> : null}
+        {totals?.incompleteLines ? (
+          <Notice>
+            {t("recipes.someLinesHaveNoUsablePrice")}
+            <ul className="fc-missing-lines">
+              {r.lines
+                .filter((l) => l.costCents == null)
+                .map((l) => (
+                  <li key={l.id}>{t("recipes.missingLine", { name: l.name, why: whyMissing(l) })}</li>
+                ))}
+            </ul>
+          </Notice>
+        ) : null}
         <IngredientFold title={t("recipes.ingredients", { count: r.lines.length })} gaps={r.lines.map((l) => l.gaps)}>
           {(showNutrition) =>
             r.lines.map((l) => (
@@ -272,28 +308,22 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
                 key={l.id}
                 {...(totals ? { status: l.costCents == null ? ("attention" as const) : ("good" as const) } : {})}
                 label={`${qty(shownAmount(l.qty, l.unit))} ${l.unit === SERVING ? t("recipes.servings2", { count: shownAmount(l.qty, l.unit) }) : unitShort(l.unit)} ${l.name}`}
-                {...(l.yieldPercent || l.allergens || l.gaps?.allergens || (showNutrition && l.gaps?.nutrition)
+                {...(l.yieldPercent || l.usualYieldPercent || l.allergens || l.gaps?.allergens || (showNutrition && l.gaps?.nutrition)
                   ? {
                       sub: (
                         <>
-                          {l.yieldPercent ? t("recipes.yieldShown", { yieldPercent: qty(l.yieldPercent) }) : null}
+                          {l.yieldPercent
+                            ? t("recipes.yieldShown", { yieldPercent: qty(l.yieldPercent) })
+                            : l.usualYieldPercent
+                              ? t("recipes.yieldFromIngredient", { yieldPercent: qty(l.usualYieldPercent) })
+                              : null}
                           {l.allergens ? <LineMark a={l.allergens} /> : null}
                           <GapIcons gaps={l.gaps} nutrition={showNutrition} />
                         </>
                       ),
                     }
                   : {})}
-                value={
-                  totals ? (
-                    l.costCents == null ? (
-                      <Missing>{PROBLEM()[l.problem ?? ""] ?? t("recipes.noPrice")}</Missing>
-                    ) : (
-                      money(l.costCents * f, currency)
-                    )
-                  ) : (
-                    ""
-                  )
-                }
+                value={totals ? l.costCents == null ? <Missing>{whyMissing(l)}</Missing> : money(l.costCents * f, currency) : ""}
               />
             ))
           }
@@ -478,7 +508,7 @@ const SERVING = "serving";
 /** Units that measure the same kind of thing (weight, volume, pieces) as `unit`. */
 const sameKind = (unit: string) => (isUnit(unit) ? UNITS.filter((u) => UNIT_SIZES[u].kind === UNIT_SIZES[unit].kind) : []);
 
-type Draft = { key: string; target: string; qty: string; unit: string; yieldPercent: string };
+type Draft = { key: string; target: string; qty: string; unit: string; yieldPercent: string; usual?: number | null };
 let draftKey = 0;
 const blankLine = (): Draft => ({ key: String(++draftKey), target: "", qty: "", unit: "g", yieldPercent: "" });
 
@@ -505,6 +535,7 @@ function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: Rec
           qty: String(l.qty),
           unit: l.unit,
           yieldPercent: l.yieldPercent ? String(l.yieldPercent) : "",
+          usual: l.usualYieldPercent ?? null,
         }))
       : [blankLine()],
   );
@@ -539,6 +570,12 @@ function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: Rec
   const pick = (l: Draft, target: string) =>
     set(l.key, { target, unit: target.startsWith("r:") ? SERVING : l.unit === SERVING || l.target.startsWith("r:") ? "g" : l.unit });
   /** Makes an ingredient from just its name (no price needed, and a cook may do it) and puts it on the line. */
+  /** What the chosen ingredient usually yields: from the list for an ingredient, from the saved line for a group. */
+  function usualFor(l: Draft): number | null {
+    if (l.target.startsWith("i:")) return (ingredients.find((x) => `i:${x.id}` === l.target)?.yieldPercent ?? null) || null;
+    return l.target.startsWith("g:") ? (l.usual ?? null) : null;
+  }
+
   async function addIngredient(l: Draft) {
     const name = adding?.name.trim() ?? "";
     if (!name) return setAdding({ key: l.key, name: "", error: t("recipes.giveTheIngredientAName") });
@@ -708,7 +745,11 @@ function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: Rec
                   value={l.yieldPercent}
                   onChange={(v) => set(l.key, { yieldPercent: v })}
                   inputMode="decimal"
-                  hint={t("recipes.forExample80IfAFifth")}
+                  hint={
+                    usualFor(l) != null && l.yieldPercent.trim() === ""
+                      ? t("recipes.yieldUsesIngredient", { yieldPercent: qty(usualFor(l)!) })
+                      : t("recipes.forExample80IfAFifth")
+                  }
                 />
               )}
               <Button variant="secondary" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>

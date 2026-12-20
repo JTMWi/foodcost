@@ -13,6 +13,8 @@ interface Known {
 /** Whom the person may plan shifts for (the server's answer; it decides, this only shortens the lists). */
 export interface PlanReach {
   all: boolean;
+  /** Also the holder's own team (the server knows who is in it, so the lists are not shortened for them). */
+  team?: boolean;
   positions: readonly string[];
   sites: readonly string[];
 }
@@ -32,7 +34,7 @@ export function rememberAccess(
 /** True when the person may plan for someone with these positions (unknown: yes, the server refuses what is not allowed). */
 export function plansForPositions(role: string, positionIds: readonly string[]): boolean {
   const plan = known.get(role)?.plan;
-  if (!plan || plan.all) return true;
+  if (!plan || plan.all || plan.team) return true;
   return positionIds.length > 0 && positionIds.every((p) => plan.positions.includes(p));
 }
 

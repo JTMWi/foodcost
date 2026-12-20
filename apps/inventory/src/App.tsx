@@ -186,6 +186,6 @@ export function App() {
       );
     if (section === "items") return <Items company={company} go={go} />;
     if (section === "item" && id) return <ItemDetail key={id} id={id} company={company} go={go} back={back} />;
-    return <Home company={company} go={go} />;
+    return <Home company={company} go={go} person={state.me.user.name} />;
   }
 }

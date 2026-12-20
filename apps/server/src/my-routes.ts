@@ -1,6 +1,7 @@
 import type { Context, Hono } from "hono";
 import { plannersOf } from "@foodcost/auth";
 import { InputError, type CompanyScope } from "@foodcost/db";
+import { myTeam } from "@foodcost/staff";
 import {
   addAvailability,
   askForShift,
@@ -52,6 +53,15 @@ export function myRoutes(app: Hono<Env>, k: Kit) {
       }),
     );
   });
+  // The person's own managers and team (ADR 0036): names and what each manager decides, nothing else.
+  app.get("/my/team", async (c) =>
+    c.json(
+      await run(c, async (s) => {
+        const person = await staffOfUser(s, c.get("member").userId);
+        return person ? myTeam(s, person.id) : { managers: [], team: [] };
+      }),
+    ),
+  );
   app.post("/my/notices/:id/seen", async (c) => {
     const userId = c.get("member").userId;
     return c.json(await run(c, async (s) => markSeen(s, { eventId: c.req.param("id"), staffId: (await me(c, s)).id, userId })));

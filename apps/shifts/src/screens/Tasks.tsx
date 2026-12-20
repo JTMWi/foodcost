@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, LinkLine, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { departmentName, Actions, Body, Button, LinkLine, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, problemOf, plansRoster, type PeopleList, type Person } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { addDays, dateName, dayName, today } from "../days.ts";
@@ -77,6 +77,9 @@ export function TasksDay({ company, day, go }: { company: Company; day: string; 
             <Button onClick={() => go(`tasks/give/${day}`)}>{t("tasks.giveATask")}</Button>
             <Button variant="secondary" onClick={() => go("tasks/library")}>
               {t("tasks.library")}
+            </Button>
+            <Button variant="secondary" onClick={() => go("tasks/repeats")}>
+              {t("tasks.repeating")}
             </Button>
           </>
         ) : undefined
@@ -198,7 +201,10 @@ function WhoFor({ task, onSaved }: { task: Given; onSaved: (task: Given) => void
         label={t("tasks.giveDepartment")}
         value={department}
         onChange={setDepartment}
-        options={[{ value: "", label: t("tasks.noDepartment") }, ...base.departments.map((d) => ({ value: d.id, label: d.name }))]}
+        options={[
+          { value: "", label: t("tasks.noDepartment") },
+          ...base.departments.map((d) => ({ value: d.id, label: departmentName(d) })),
+        ]}
       />
       <TextField label={t("tasks.giveStart")} type="time" value={start} onChange={setStart} />
       <Actions>

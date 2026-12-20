@@ -8,7 +8,7 @@ import { type Env, type Kit } from "./route-kit.ts";
  * whatever the screens show. What every app shares (account, team, sites, backups, history, options) is always open.
  */
 const SHARED =
-  /^\/(apps|options|team|roles|confirm-password|security-log|api-tokens|history|backups|sites|server-settings|backoffice|home-layout|language|push)(\/|$)/;
+  /^\/(apps|options|team|roles|confirm-password|security-log|api-tokens|history|backups|sites|server-settings|backoffice|home-layout|language|texts|push)(\/|$)/;
 const SHIFTS =
   /^\/(people|positions|roster|shifts|shift-requests|availability|time-off|my|dimona|clock|mail|swaps|announcements|absences|timesheets|attendance|hours-export)(\/|$)/;
 /** The tasks add-on (ADR 0022): needs shift planning too, which a path of its own already asks for. */
@@ -17,11 +17,23 @@ const TASKS = /^\/(tasks|my\/tasks)(\/|$)/;
 const STOCK = /^\/(stock|stocktakes)(\/|$)/;
 /** Our own till's side of the back office: enrolled hubs, the till fields of dishes, published menu versions. */
 const TILL = /^\/(tills|menu-versions)(\/|$)/;
+/** The floor plan and reservations (ADR 0037). Stands on nothing, so it is closed or open whatever else is on. */
+const FLOOR = /^\/floor(\/|$)/;
+/** Quotes for customers (ADR 0038). They stand on food costing, which `APP_NEEDS` already says, so a quote is closed while it is off. */
+const QUOTES = /^\/(quotes|quote-contacts)(\/|$)/;
+/** Price requests to suppliers (ADR 0039). They stand on food costing, which `APP_NEEDS` says. */
+const REQUESTS = /^\/price-requests(\/|$)/;
+/** Draft supplier orders from the answers join price requests and stock: they are there only while both are on. */
+const REQUESTS_ORDERS = /^\/price-requests\/[^/]+\/orders(\/|$)/;
+/** Guest loyalty (ADR 0040). Stands on nothing, so it is closed or open whatever else is on. */
+const LOYALTY = /^\/loyalty(\/|$)/;
+/** Orders from guests on the web (ADR 0042), the staff side: the pages' switches and the list of orders. Stands on food costing and stock. */
+const ONLINE = /^\/online(\/|$)/;
 /** Accounting (ADR 0035): the books. Stands on nothing, so it is closed or open whatever else is on. */
 const ACCOUNTING = /^\/books(\/|$)/;
 /** Starting a bill from an imported invoice joins accounting and food costing: it is there only while both are on. */
 /** Takings from the till joins accounting and the till (which stands on food costing). */
-const ACCOUNTING_FROM_TILL = /^\/books\/(takings\/from-till|figures\/till)(\/|$)/;
+const ACCOUNTING_FROM_TILL = /^\/books\/(takings\/from-till|figures\/till|cash\/till-counts)(\/|$)/;
 const ACCOUNTING_FROM_INVOICE = /^\/books\/from-invoice(\/|$)/;
 /** Store screens in the back office: pairing and settings, and their pictures. */
 const SCREENS = /^\/screens(\/|$)/;
@@ -35,6 +47,12 @@ const SCREEN_MENUS = /^\/(menus|menu-schedules|menu-logo)(\/|$)/;
 export function appsOfPath(path: string): (keyof CompanyApps)[] {
   const p = path.replace(/^\/api\/(kitchen|v1)(?=\/|$)/, "");
   if (SHARED.test(p)) return [];
+  if (FLOOR.test(p)) return ["floor"];
+  if (LOYALTY.test(p)) return ["loyalty"];
+  if (ONLINE.test(p)) return ["online"];
+  if (QUOTES.test(p)) return ["quotes"];
+  if (REQUESTS_ORDERS.test(p)) return ["requests", "stock"];
+  if (REQUESTS.test(p)) return ["requests"];
   if (ACCOUNTING_FROM_TILL.test(p)) return ["accounting", "till"];
   if (ACCOUNTING_FROM_INVOICE.test(p)) return ["accounting", "kitchen"];
   if (ACCOUNTING.test(p)) return ["accounting"];
@@ -53,6 +71,13 @@ const OFF: Record<keyof CompanyApps, string> = {
   screens: "Store screens are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
   till: "The till is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   accounting: "Accounting is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
+  floor:
+    "The floor plan and reservations are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
+  loyalty: "Guest loyalty is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
+  quotes: "Quotes are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
+  online:
+    "Orders from guests on the web are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
+  requests: "Price requests are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
   inventory: "The Stock app is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   shifts: "Shift planning is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   tasks: "Tasks are switched off for this business. An owner or admin can switch them on in the back office, Apps.",

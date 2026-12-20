@@ -1,7 +1,15 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { App } from "../src/App.tsx";
+import { AppearanceProvider } from "@foodcost/ui";
+import { App as Screen } from "../src/App.tsx";
 import { fakeServer } from "./server.ts";
+
+/** The screen app as main.tsx draws it: inside the look provider. */
+const App = () => (
+  <AppearanceProvider initial={{ mode: "dark" }}>
+    <Screen />
+  </AppearanceProvider>
+);
 
 /*
  * The kitchen display set to orders, tasks or both: what each shows, a task opened, ticked and finished, and what a new order does
@@ -95,6 +103,101 @@ describe("a kitchen display", () => {
     expect(await screen.findByText("1 × Penne")).toBeTruthy();
   });
 
+  it("shows a status chip, the minutes since booking (red when overdue) and the order's note in a box of its own", async () => {
+    const late = { ...ticket("o2", "Table 9", "Steak", "accepted"), at: Date.now() - 30 * 60_000, note: "No mushrooms" };
+    fakeServer({
+      "GET /config": config({ shows: "orders" }),
+      "GET /tickets": tickets([ticket("o1", "Table 4", "Penne"), late]),
+    });
+    const { container } = render(<App />);
+    expect(await screen.findByText("1 × Steak")).toBeTruthy();
+    expect(container.querySelector(".sc-chip--new")?.textContent).toBe("New");
+    expect(container.querySelector(".sc-chip--cooking")?.textContent).toBe("Cooking");
+    expect(screen.getByText("2 min")).toBeTruthy();
+    expect(container.querySelectorAll(".sc-age--late")).toHaveLength(1);
+    expect(screen.getByText("30 min, late")).toBeTruthy();
+    expect(container.querySelector(".sc-note")?.textContent).toBe("No mushrooms");
+  });
+
+  it("says so when new orders wait behind another tab, and counts a parked order from when it turned normal", async () => {
+    const now = Date.now();
+    // Booked two days ago for today: its minutes count from when it showed up (2 minutes ago), so it is not late.
+    const parked = { ...ticket("o2", "Table 9", "Steak", "accepted"), at: now - 2 * 24 * 3_600_000, showsAt: now - 120_000, readyAt: now };
+    fakeServer({
+      "GET /config": config({ shows: "orders" }),
+      "GET /tickets": tickets([ticket("o1", "Table 4", "Penne"), parked]),
+    });
+    const { container } = render(<App />);
+    expect(await screen.findByText("1 × Steak")).toBeTruthy();
+    expect(container.querySelectorAll(".sc-age--late")).toHaveLength(0);
+    expect(container.querySelector(".sc-count--new")?.textContent).toBe("1");
+    expect(screen.queryByText("1 new order is waiting.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cooking 1" }));
+    expect(screen.getByText("1 new order is waiting.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show new orders" }));
+    expect(screen.getByText("1 × Penne")).toBeTruthy();
+    expect(screen.queryByText("1 new order is waiting.")).toBeNull();
+  });
+
+  it("explains itself: a help panel with the steps, and the dish that opens its serving words says so", async () => {
+    fakeServer({ "GET /config": config({ shows: "orders" }), "GET /tickets": tickets([ticket("o1", "Table 4", "Penne")]) });
+    render(<App />);
+    expect(await screen.findByText("1 × Penne")).toBeTruthy();
+    expect(screen.getByText("How does this work?")).toBeTruthy();
+    expect(screen.getByText(/Tap Start cooking when you begin/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Start cooking the order for Table 4" }).textContent).toBe("Start cooking");
+  });
+
+  it("names dine in or takeout and the number of guests when the booker said", async () => {
+    fakeServer({
+      "GET /config": config({ shows: "orders" }),
+      "GET /tickets": tickets([{ ...ticket("o1", "T8", "Penne"), kind: "takeout", guests: 4 }, ticket("o2", "T9", "Steak")]),
+    });
+    const { container } = render(<App />);
+    expect(await screen.findByText("1 × Steak")).toBeTruthy();
+    expect(screen.getByText("Takeout")).toBeTruthy();
+    expect(screen.getByText("4 guests")).toBeTruthy();
+    expect(container.querySelectorAll(".sc-guests")).toHaveLength(1);
+  });
+
+  it("switches between its light and dark look and remembers the choice on the tablet", async () => {
+    localStorage.removeItem("fc.screen.mode");
+    fakeServer({ "GET /config": config({ shows: "orders" }), "GET /tickets": tickets([ticket("o1", "Table 4", "Penne")]) });
+    render(<App />);
+    expect(await screen.findByText("1 × Penne")).toBeTruthy();
+    expect(document.documentElement.dataset.fcMode).toBe("dark");
+    fireEvent.click(screen.getByRole("button", { name: "Light look" }));
+    expect(document.documentElement.dataset.fcMode).toBe("light");
+    expect(localStorage.getItem("fc.screen.mode")).toBe("light");
+    fireEvent.click(screen.getByRole("button", { name: "Dark look" }));
+    expect(document.documentElement.dataset.fcMode).toBe("dark");
+    expect(localStorage.getItem("fc.screen.mode")).toBe("dark");
+  });
+
+  it("has filter tabs with counts, and a tab shows only the orders in its group", async () => {
+    fakeServer({
+      "GET /config": config({ shows: "orders" }),
+      "GET /tickets": tickets([
+        ticket("o1", "Table 4", "Penne"),
+        ticket("o2", "Table 9", "Steak", "accepted"),
+        ticket("o3", "Table 2", "Soup"),
+      ]),
+    });
+    render(<App />);
+    expect(await screen.findByText("1 × Steak")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "All 3" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "New 2" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cooking 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ready 0" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cooking 1" }));
+    expect(screen.getByText("1 × Steak")).toBeTruthy();
+    expect(screen.queryByText("1 × Penne")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ready 0" }));
+    expect(screen.getByText("No orders in this group.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "All 3" }));
+    expect(screen.getByText("1 × Penne")).toBeTruthy();
+  });
+
   it("accepts an order with a tap, marks a dish done, then everything that is left, and shows what other stations make", async () => {
     const far = { note: null, stationId: "st2", acceptedAt: null, doneAt: null, own: false };
     // The grill's fish is a main course like ours; the dessert is not, so it is not named here.
@@ -134,20 +237,20 @@ describe("a kitchen display", () => {
     expect(screen.getByText("For Pasta, and the dishes that have no station.")).toBeTruthy();
     expect(screen.getByText("birthday")).toBeTruthy();
     expect(screen.getByText(/no cheese/)).toBeTruthy();
-    expect(screen.getByText("Same course at other stations: 2 × Fish · not accepted yet")).toBeTruthy();
+    expect(screen.getByText("Same course at other stations: 2 × Fish · not started yet")).toBeTruthy();
     expect(screen.queryByText(/Tiramisu/)).toBeNull();
     // Nobody at the grill accepted yet: the bar is full.
     expect((screen.getByLabelText("Time the other stations still need for Table 4") as HTMLProgressElement).value).toBe(1000);
     // Nothing can be done before the order is accepted.
     expect(screen.queryByRole("button", { name: "Penne for Table 4 is done" })).toBeNull();
     expect(container.querySelector(".sc-ticket--new")).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Accept the order for Table 4" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start cooking the order for Table 4" }));
     fireEvent.click(await screen.findByRole("button", { name: "Penne for Table 4 is done" }));
     await waitFor(() => expect(server.sent("/tickets/o1/done").map((c) => c.body)).toEqual([{ lineId: "o1-l1" }]));
     expect(await screen.findByText("done")).toBeTruthy();
     expect(container.querySelector(".sc-ticket--new")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Everything of ours for Table 4 is done" }));
-    expect(await screen.findByText("No orders are waiting.")).toBeTruthy();
+    expect(await screen.findByText("No orders are waiting. New orders show up here by themselves.")).toBeTruthy();
     expect(server.sent("/tickets/o1/accept")).toHaveLength(1);
     expect(server.sent("/tickets/o1/done").map((c) => c.body)).toEqual([{ lineId: "o1-l1" }, {}]);
     expect(container.textContent).not.toMatch(/€|\$|total|price/i);
@@ -241,6 +344,13 @@ describe("a kitchen display", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Tell front of house about the order for Table 4" }));
     expect(screen.getByRole("button", { name: "Clear the extra wait of Penne" })).toBeTruthy();
+    // With 5 minutes on the dish, 1 and 2 minutes can be taken off, not 5 (that is Clear).
+    expect(screen.getByRole("button", { name: "Penne takes 2 minutes less" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Penne takes 5 minutes less" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Steak takes 1 minute less" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Penne takes 2 minutes less" }));
+    await waitFor(() => expect(server.sent("/tickets/o1/wait").map((c) => c.body)[1]).toEqual({ lineId: "l1", minutes: -2 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Tell front of house about the order for Table 4" }));
     expect(screen.queryByRole("button", { name: "Clear the extra wait of Steak" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Steak is out of stock" }));
     await waitFor(() => expect(server.sent("/tickets/o1/out").map((c) => c.body)).toEqual([{ lineId: "l2", out: true }]));
@@ -280,13 +390,13 @@ describe("a kitchen display", () => {
     fireEvent.click(screen.getByRole("button", { name: "Keep Steak on the order" }));
     fireEvent.click(screen.getByRole("button", { name: "Take Steak off the order" }));
     // The three parts of Correct. The penne came with extra cheese: bacon goes on, the cheese comes off.
-    for (const part of ["Change quantity", "Add-ons", "Undo accept"]) expect(screen.getByRole("heading", { name: part })).toBeTruthy();
+    for (const part of ["Change quantity", "Add-ons", "Undo start"]) expect(screen.getByRole("heading", { name: part })).toBeTruthy();
     expect(screen.getByText(/with Extra cheese/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Extra cheese on Penne" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Bacon on Penne" }));
     fireEvent.click(screen.getByRole("button", { name: "Extra cheese on Penne" }));
     expect(screen.queryByRole("button", { name: /on Steak/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Set the order back to not accepted" }));
+    fireEvent.click(screen.getByRole("button", { name: "Set the order back to New" }));
     // Nothing was sent yet.
     expect(server.sent("/tickets/o1/correct")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Save the changes" }));
@@ -302,7 +412,7 @@ describe("a kitchen display", () => {
       ]),
     );
     // Back to the card as the kitchen now has it: to be accepted again, without the steak.
-    expect(await screen.findByRole("button", { name: "Accept the order for Table 4" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Start cooking the order for Table 4" })).toBeTruthy();
     expect(screen.queryByText(/Steak/)).toBeNull();
     // Cancel sends nothing.
     fireEvent.click(screen.getByRole("button", { name: "Correct the order for Table 4" }));
@@ -405,7 +515,7 @@ describe("a kitchen display", () => {
     const { container } = render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "Open Cut the onions" }));
     expect(await screen.findByText("Pizza, for 20 servings")).toBeTruthy();
-    expect(screen.getByText(/The amounts are for the planned batch\. This task is step 1 of the recipe\./)).toBeTruthy();
+    expect(screen.getByText(/The quantities are for the planned batch\. This task is step 1 of the recipe\./)).toBeTruthy();
     expect(screen.getByText("2.5 kg")).toBeTruthy();
     expect(screen.getByText("1,250 ml")).toBeTruthy();
     expect(screen.getByText("Contains: gluten")).toBeTruthy();
@@ -609,5 +719,35 @@ describe("a prep display", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByText("Slice against the grain.")).toBeNull();
+  });
+
+  it("lists orders booked for later apart from the orders to make, and starts one early with a tap", async () => {
+    let released = false;
+    const parked = { ...ticket("p1", "Table 9", "Tagliatelle"), readyAt: Date.now() + 3_600_000 };
+    const server = fakeServer({
+      "GET /config": config({ shows: "orders" }),
+      "GET /tickets": () => ({
+        body: {
+          orders: released ? [ticket("p1", "Table 9", "Tagliatelle")] : [ticket("o1", "Table 4", "Penne")],
+          upcoming: released ? [] : [parked],
+          stations: [],
+          courses: [],
+          now: Date.now(),
+        },
+      }),
+      "POST /tickets/p1/release": () => {
+        released = true;
+        return { body: { ok: true } };
+      },
+    });
+    render(<App />);
+    expect(await screen.findByText("Coming up")).toBeTruthy();
+    // The parked order is listed, with no Accept or Done of its own, and the other order is not.
+    expect(screen.getByText("1 × Tagliatelle")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /^Start cooking/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Start the order for Table 9 now" }));
+    await waitFor(() => expect(server.sent("/tickets/p1/release")).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByText("Coming up")).toBeNull());
+    expect(screen.getByText("1 × Tagliatelle")).toBeTruthy();
   });
 });

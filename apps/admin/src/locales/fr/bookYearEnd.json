@@ -1,0 +1,23 @@
+{
+  "bookYearEnd.failed": "Cela n'a pas fonctionné. Réessaie.",
+  "bookYearEnd.cancelled": "Le mot de passe n'a pas été confirmé, rien n'a donc été clôturé.",
+  "bookYearEnd.hint": "Avant de clôturer un exercice comptable, regarde ce qui est encore ouvert. La clôture passe une écriture d'ouverture dans l'année suivante avec les soldes et le résultat, et plus rien ne peut être comptabilisé dans l'exercice clôturé.",
+  "bookYearEnd.alreadyClosed": "Cet exercice comptable est clôturé.",
+  "bookYearEnd.drafts": "{{count}} écritures brouillon sont encore dans cette année. Valide-les ou supprime-les d'abord.",
+  "bookYearEnd.earlierOpen": "Une année précédente, se terminant le {{detail}}, n'est pas encore clôturée. Clôture-la d'abord.",
+  "bookYearEnd.bankOpen": "{{count}} lignes bancaires de cette année ne sont pas encore comptabilisées, ensemble {{amount}}.",
+  "bookYearEnd.billsOpen": "{{count}} factures d'achat de cette année ne sont pas entièrement payées : {{amount}} encore dus aux fournisseurs.",
+  "bookYearEnd.salesOpen": "{{count}} factures de cette année ne sont pas entièrement payées : {{amount}} encore dus par les clients.",
+  "bookYearEnd.vatUnfiled": "De la TVA a été comptabilisée dans des mois sans dépôt enregistré : {{detail}}.",
+  "bookYearEnd.result": "Le résultat de l'année est calculé ci-dessous.",
+  "bookYearEnd.revenue": "Produits (classe 7)",
+  "bookYearEnd.costs": "Charges (classe 6)",
+  "bookYearEnd.resultLine": "Résultat de l'année",
+  "bookYearEnd.profit": "Bénéfice",
+  "bookYearEnd.loss": "Perte",
+  "bookYearEnd.closeHint": "Le résultat va au compte 140 (bénéfice reporté) ou 141 (perte reportée). Sa répartition revient à ton comptable et à l'assemblée générale ; les comptes annuels restent aussi chez eux.",
+  "bookYearEnd.close": "Clôturer cette année",
+  "bookYearEnd.confirm": "Oui, clôturer l'année et ouvrir la suivante",
+  "bookYearEnd.keepOpen": "La garder ouverte",
+  "bookYearEnd.closed": "L'année est clôturée et l'écriture d'ouverture est dans l'année suivante."
+}

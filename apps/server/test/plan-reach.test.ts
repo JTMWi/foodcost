@@ -120,7 +120,7 @@ describe("a chef's reach", () => {
 
   it("tells the screens whom the person plans for", async () => {
     const me = await json(await t.app.request("http://localhost:3000/api/me", { headers: { cookie: t.chef } }));
-    expect(me.activeCompany.plan).toEqual({ all: false, positions: [ids.dishPos], sites: [ids.site] });
+    expect(me.activeCompany.plan).toEqual({ all: false, positions: [ids.dishPos], sites: [ids.site], team: false });
     const owner = await json(await t.app.request("http://localhost:3000/api/me", { headers: { cookie: t.owner } }));
     expect(owner.activeCompany.plan.all).toBe(true);
   });

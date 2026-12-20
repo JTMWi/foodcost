@@ -1,0 +1,18 @@
+{
+  "attendance.title": "Chiffres de présence",
+  "attendance.kicker": "Pointage",
+  "attendance.from": "Du",
+  "attendance.to": "Au",
+  "attendance.hint": "Seulement des comptes, pas de classement ni de score. Tôt et tard comptent à partir de {{minutes}} minutes. Un jour de maladie est une date et un type, rien de plus.",
+  "attendance.nobody": "Rien à compter sur cette période.",
+  "attendance.shifts": "Services terminés : {{count}}",
+  "attendance.away": "Absences : annulé {{cancelled}}, pas venu {{noShow}}, malade {{sick}}, autre {{other}}",
+  "attendance.times": "Pointage à l'arrivée tôt {{earlyIn}}, tard {{lateIn}}. Pointage au départ tôt {{earlyOut}}, tard {{lateOut}}.",
+  "attendance.loading": "Chargement…",
+  "attendance.late": "Tôt et tard comptent à partir de (minutes)",
+  "attendance.saveLate": "Enregistrer",
+  "attendance.lateSaved": "Enregistré.",
+  "attendance.back": "Retour",
+  "attendance.onlyTeam": "Seulement mon équipe",
+  "attendance.everyone": "Afficher tout le monde"
+}

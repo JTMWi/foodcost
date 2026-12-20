@@ -1,0 +1,23 @@
+{
+  "notify.pushAbout": "Me prévenir de",
+  "notify.mailAbout": "M'envoyer un e-mail pour",
+  "notify.published": "Changements de mes services",
+  "notify.timeoff": "La réponse à mes jours de congé",
+  "notify.swap": "Échanges de services dont je fais partie",
+  "notify.asks": "Demandes qui attendent ma réponse (congés, services ouverts, échanges)",
+  "notify.task": "Une tâche qui m'est donnée",
+  "notify.tasklate": "Une tâche qui n'a pas été commencée à temps",
+  "notify.notclocked": "Quelqu'un qui n'a pas pointé",
+  "notify.backup": "Une sauvegarde de nuit qui a échoué",
+  "notify.orderdue": "Une commande qui doit partir aujourd'hui",
+  "notify.allergen": "Des ingrédients dont les allergènes demandent un second regard",
+  "notify.quote": "Un client a répondu à un devis",
+  "notify.news": "Une annonce de mon manager",
+  "notify.saved": "Enregistré.",
+  "notify.notSaved": "Impossible d'enregistrer. Vérifie la connexion et réessaie.",
+  "notify.reminder": "Me rappeler avant le début d'un service",
+  "notify.reminderOff": "Pas de rappel",
+  "notify.reminder30": "30 minutes avant",
+  "notify.reminder60": "1 heure avant",
+  "notify.reminder120": "2 heures avant"
+}

@@ -4,22 +4,27 @@ import { rangeOf, staffOfUser } from "@foodcost/roster";
 import {
   changeAssignment,
   completeTask,
+  createRepeat,
   createTask,
   getDepartments,
   getGiven,
   giveTask,
   listGiven,
+  listRepeats,
   listTasks,
   mayOpenMedia,
   putMedia,
   readMedia,
   removeAssignment,
   removeMedia,
+  removeRepeat,
   removeTask,
   setDepartments,
   tickStep,
+  updateRepeat,
   updateTask,
   type GiveInput,
+  type RepeatInput,
   type TaskInput,
   type Viewer,
 } from "@foodcost/tasks";
@@ -126,6 +131,32 @@ export function taskRoutes(app: Hono<Env>, k: Kit) {
     if (!allowed(c, "task", "write")) return refuse(c);
     const ctx = changeContext(c);
     await run(c, (s) => removeAssignment(s, ctx, c.req.param("id")));
+    return c.json({ ok: true, batchId: ctx.batchId });
+  });
+
+  /* ---- tasks that come back by themselves ---- */
+  app.get("/tasks/repeats", async (c) => {
+    if (!allowed(c, "task", "write")) return refuse(c);
+    return c.json({ repeats: await run(c, (s) => listRepeats(s)) });
+  });
+  app.post("/tasks/repeats", async (c) => {
+    if (!allowed(c, "task", "write")) return refuse(c);
+    const input = await body<RepeatInput>(c);
+    const ctx = changeContext(c);
+    const id = await run(c, (s) => createRepeat(s, ctx, input));
+    return c.json({ id, batchId: ctx.batchId }, 201);
+  });
+  app.put("/tasks/repeats/:id", async (c) => {
+    if (!allowed(c, "task", "write")) return refuse(c);
+    const input = await body<RepeatInput>(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => updateRepeat(s, ctx, c.req.param("id"), input));
+    return c.json({ ok: true, batchId: ctx.batchId });
+  });
+  app.delete("/tasks/repeats/:id", async (c) => {
+    if (!allowed(c, "task", "write")) return refuse(c);
+    const ctx = changeContext(c);
+    await run(c, (s) => removeRepeat(s, ctx, c.req.param("id")));
     return c.json({ ok: true, batchId: ctx.batchId });
   });
 

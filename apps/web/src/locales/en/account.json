@@ -8,10 +8,10 @@
   "account.couldnTSwitchTryAgain": "Couldn't switch. Try again.",
   "account.yourAccount": "Your account",
   "account.businessYouReWorkingIn": "Business you're working in",
-  "account.twoStepSignInIsOff": "Two-step sign-in is off. Turn it on below: it protects prices and staff data if your password leaks.",
+  "account.twoStepSignInIsOff": "2FA is off. Turn it on below: it protects prices and staff data if your password leaks.",
   "account.signingIn": "Signing in",
-  "account.twoStepSignIn": "Two-step sign-in",
-  "account.turnOnTwoStepSignIn": "Turn on two-step sign-in",
+  "account.twoStepSignIn": "2FA sign-in",
+  "account.turnOnTwoStepSignIn": "Turn on 2FA",
   "account.changePassword": "Change password",
   "account.switchBusiness": "Switch business",
   "account.business": "Business",
@@ -40,5 +40,7 @@
   "account.openBackOffice": "Open the back office",
   "account.frontOfHouse": "Front of house (no prices)",
   "account.notifications": "Notifications",
-  "account.noticesOnThisPhone": "Get a notification on this phone when something needs your attention, also when the app is closed."
+  "account.noticesOnThisPhone": "Get a notification on this phone when something needs your attention, also when the app is closed.",
+  "account.loyalty": "Loyalty cards",
+  "account.loyaltyHint": "Scan a guest's card to credit a sale or give a reward."
 }

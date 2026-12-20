@@ -461,7 +461,9 @@ describe("attendance figures", () => {
     expect(await screen.findByText("Shifts over: 8")).toBeTruthy();
     expect(screen.getByText("Away: cancelled 1, did not come 0, sick 2, other 0")).toBeTruthy();
     expect(screen.getByText("Clock-in early 1, late 3. Clock-out early 0, late 1.")).toBeTruthy();
-    expect(server.calls[0]!.path).toBe("/kitchen/attendance?from=2026-11-02&to=2026-11-29");
+    expect(server.calls.find((c) => c.path.startsWith("/kitchen/attendance"))!.path).toBe(
+      "/kitchen/attendance?from=2026-11-02&to=2026-11-29",
+    );
     fireEvent.change(screen.getByLabelText("Early and late count from (minutes)"), { target: { value: "10" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(server.sent("/kitchen/clock/settings")).toHaveLength(1));

@@ -229,6 +229,10 @@ for (const target of TARGETS) {
           expect(r.people.map((p) => p.name)).toEqual(["Ann", "Bob", "Cy"]);
           const one = await attendanceFigures(s, { from: MON, to: "2027-01-10", staffId: "ann-a", now: AFTER });
           expect(one.people.map((p) => p.name)).toEqual(["Ann"]);
+          // A team is a list of people: only they are counted.
+          const team = await attendanceFigures(s, { from: MON, to: "2027-01-10", staffIds: ["bob-a", "cy-a"], now: AFTER });
+          expect(team.people.map((p) => p.name)).toEqual(["Bob", "Cy"]);
+          expect((await attendanceFigures(s, { from: MON, to: "2027-01-10", staffIds: [], now: AFTER })).people).toEqual([]);
           // A shift that has not ended is not counted yet.
           const early = await attendanceFigures(s, { from: MON, to: MON, now: at(MON, "10:00") });
           expect(early.people.find((p) => p.name === "Ann")!.shifts).toBe(0);

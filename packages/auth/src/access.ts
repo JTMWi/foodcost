@@ -69,6 +69,8 @@ export interface PlanReach {
   all: boolean;
   positions: string[];
   sites: string[];
+  /** Also the people who report to the holder (ADR 0036): the manager links that carry the `plan` authority. Absent: no. */
+  team?: boolean;
 }
 
 /** Owner, admin and manager plan everyone; every other ready-made role plans nobody until a business says whom. */
@@ -95,7 +97,7 @@ export function accessFor(roleText: string, stored: ReadonlyMap<string, StoredRo
   const keys = rolesOf(roleText);
   const switches = new Set<string>();
   let level: TaskLevel = "staff";
-  const plan: PlanReach = { all: false, positions: [], sites: [] };
+  const plan: PlanReach = { all: false, positions: [], sites: [], team: false };
   let everySite = false;
   for (const key of keys) {
     const own = LOCKED_ROLES.includes(key) ? undefined : stored.get(key);
@@ -109,8 +111,9 @@ export function accessFor(roleText: string, stored: ReadonlyMap<string, StoredRo
       mineLevel = taskLevel(key);
     } else continue; // a name nobody knows allows nothing
     const reach = own ? (own.plan ?? { all: true, positions: [], sites: [] }) : builtInPlan(key);
-    if (reach.all || reach.positions.length) {
+    if (reach.all || reach.positions.length || reach.team) {
       plan.all ||= reach.all;
+      plan.team ||= reach.team === true;
       plan.positions.push(...reach.positions);
       if (reach.sites.length === 0) everySite = true;
       else plan.sites.push(...reach.sites);
@@ -123,7 +126,12 @@ export function accessFor(roleText: string, stored: ReadonlyMap<string, StoredRo
     switches,
     taskLevel: level,
     isOwner: keys.includes("owner"),
-    plan: { all: plan.all, positions: [...new Set(plan.positions)], sites: everySite ? [] : [...new Set(plan.sites)] },
+    plan: {
+      all: plan.all,
+      positions: [...new Set(plan.positions)],
+      sites: everySite ? [] : [...new Set(plan.sites)],
+      team: plan.team === true,
+    },
     has: (area, action) => switches.has(`${area}.${action}`),
   };
 }
@@ -157,7 +165,7 @@ export async function loadStoredRoles(db: Db, companyId: string, keys: string[])
   const rows = await withCompany(db, companyId, (s) =>
     s
       .selectFrom("company_roles")
-      .select(["key", "name", "switches", "task_level", "plans_all", "plan_positions", "plan_sites"])
+      .select(["key", "name", "switches", "task_level", "plans_all", "plans_team", "plan_positions", "plan_sites"])
       .where("key", "in", keys)
       .where("archived_at", "is", null)
       .execute(),
@@ -172,7 +180,7 @@ export async function loadStoredRoles(db: Db, companyId: string, keys: string[])
           name: r.name,
           switches: switchesOf(r.switches),
           taskLevel: levelOf(r.task_level),
-          plan: { all: r.plans_all === 1, positions: idsOf(r.plan_positions), sites: idsOf(r.plan_sites) },
+          plan: { all: r.plans_all === 1, positions: idsOf(r.plan_positions), sites: idsOf(r.plan_sites), team: r.plans_team === 1 },
         },
       ]),
   );

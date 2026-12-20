@@ -31,7 +31,7 @@
   "menus.themeDark": "Dark",
   "menus.themeContrast": "High contrast",
   "menus.brand": "Brand colour",
-  "menus.brandHint": "Six digits like #b4472a, for headings and accents. Leave empty to use the text colour. A colour that can't be read on the background is refused.",
+  "menus.brandHint": "Six digits like b4472a or #b4472a, for headings and accents. Leave empty to use the text colour. A colour that can't be read on the background is refused.",
   "menus.headingFont": "Heading font",
   "menus.bodyFont": "Text font",
   "menus.fontDefault": "Standard",

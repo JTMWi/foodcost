@@ -1,0 +1,7 @@
+{
+  "backupNotice.broken": "Aucune sauvegarde n'est faite : ce serveur ne peut plus ouvrir la phrase secrète de sauvegarde.",
+  "backupNotice.failed": "La dernière sauvegarde de la nuit a échoué.",
+  "backupNotice.overdue": "Il n'y a pas eu de sauvegarde de nuit depuis plus de 36 heures.",
+  "backupNotice.copyFailed": "La dernière sauvegarde de la nuit n'est pas arrivée partout où elle est copiée.",
+  "backupNotice.seeBackups": "Vois quoi faire sous Sauvegardes"
+}

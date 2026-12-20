@@ -97,7 +97,7 @@ async function cleanLines(scope: CompanyScope, recipeId: string, lines: LineInpu
   const out = [];
   for (const [i, l] of lines.entries()) {
     const field = `lines.${i}`;
-    if (!(Number(l.qty) > 0 && Number(l.qty) < 1_000_000)) throw new InputError("Enter an amount more than 0.", `${field}.qty`);
+    if (!(Number(l.qty) > 0 && Number(l.qty) < 1_000_000)) throw new InputError("Enter a quantity more than 0.", `${field}.qty`);
     const base = { position: i, qty: Number(l.qty), note: l.note ? String(l.note).slice(0, 500) : null };
     if ("subRecipeId" in l) {
       if (!book.recipe(l.subRecipeId)) throw new InputError("That recipe no longer exists.", field);
@@ -225,10 +225,10 @@ export async function saveRecipe(scope: CompanyScope, ctx: ChangeContext, input:
       if (stuck) {
         const user = await scope.selectFrom("recipes").select("name").where("id", "=", stuck.recipe_id).executeTakeFirst();
         throw new InputError(
-          `${user?.name ?? "Another recipe"} uses this recipe by amount (${stuck.unit}). Keep how much it makes in that kind of unit, or change it there first.`,
+          `${user?.name ?? "Another recipe"} uses this recipe by quantity (${stuck.unit}). Keep how much it makes in that kind of unit, or change it there first.`,
           "yield.unit",
           {
-            key: "{{v1}} uses this recipe by amount ({{unit}}). Keep how much it makes in that kind of unit, or change it there first.",
+            key: "{{v1}} uses this recipe by quantity ({{unit}}). Keep how much it makes in that kind of unit, or change it there first.",
             values: { v1: user?.name ?? "Another recipe", unit: stuck.unit },
           },
         );
@@ -343,11 +343,16 @@ export interface RecipeView {
     name: string;
     qty: number;
     unit: string;
+    /** The line's own yield; null when it has none (then the ingredient's usual yield, if any, is used). */
     yieldPercent: number | null;
+    /** The ingredient's usual yield, which a line with no yield of its own takes. Null: the ingredient has none, or the line is a recipe. */
+    usualYieldPercent: number | null;
     note: string | null;
     /** Left out for roles that may not see costs. */
     costCents?: number | null;
     problem?: CostProblem;
+    /** With `units_differ`: the unit the price is for, so the screen can say what does not fit. */
+    priceUnit?: string;
     /** Only while the allergen display is switched on (ADR 0028). Shown to every role. */
     allergens?: LineAllergens;
     /** What the line lacks: allergens nobody checked, nutrition left out of the numbers. Shown to every role. */
@@ -390,6 +395,7 @@ export async function getRecipe(scope: CompanyScope, id: string, opts: { withCos
       qty: l.qty,
       unit: l.unit,
       yieldPercent: l.yield_percent,
+      usualYieldPercent: l.sub_recipe_id ? null : book.usualYield((l.ingredient_id ?? l.group_id)!),
       note: l.note,
     })),
     labels: recipeLabels(book, id, { detail }),
@@ -418,6 +424,10 @@ export async function getRecipe(scope: CompanyScope, id: string, opts: { withCos
     const c = line.kind === "recipe" ? subRecipeCost(book, line, {}, [id]) : ingredientLineCost(book, line);
     vl.costCents = c.cents;
     if (c.cents == null) vl.problem = c.problem;
+    if (c.problem === "units_differ" && line.kind === "ingredient") {
+      const unit = book.pack(line.ref)?.packUnit;
+      if (unit) vl.priceUnit = unit;
+    }
   });
   return view;
 }

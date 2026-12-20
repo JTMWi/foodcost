@@ -5,7 +5,8 @@ import { Check } from "../form.tsx";
 import en from "../locales/en/notify.json";
 
 const t = textsOf("shifts", en);
-type Kind = "published" | "timeoff" | "swap" | "asks" | "task" | "tasklate" | "notclocked" | "backup" | "orderdue" | "allergen" | "news";
+type Kind =
+  "published" | "timeoff" | "swap" | "asks" | "task" | "tasklate" | "notclocked" | "backup" | "orderdue" | "allergen" | "quote" | "news";
 type Channel = "push" | "mail";
 type Choices = Record<Channel, Partial<Record<Kind, boolean>>>;
 /** `offered`: the kinds that make sense for this person, per way of telling (the server knows who plans and whether tasks are on). */
@@ -39,6 +40,7 @@ export function NotifyKinds({ channel }: { channel: Channel }) {
     backup: t("notify.backup"),
     orderdue: t("notify.orderdue"),
     allergen: t("notify.allergen"),
+    quote: t("notify.quote"),
     news: t("notify.news"),
   };
   async function choose(kind: Kind, on: boolean) {

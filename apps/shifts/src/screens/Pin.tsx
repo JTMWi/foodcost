@@ -109,7 +109,6 @@ export function PersonPinSection({ staffId, hasLogin }: { staffId: string; hasLo
     setGiven(null);
     try {
       await fn();
-      await load();
     } catch (e) {
       setError(problemOf(e).message);
     }
@@ -132,6 +131,7 @@ export function PersonPinSection({ staffId, hasLogin }: { staffId: string; hasLo
             onClick={() =>
               void run(async () => {
                 await api(`/kitchen/clock/pins/${staffId}`, { method: "DELETE" });
+                setInfo(null);
                 setSaid(t("pin.cleared"));
               })
             }
@@ -144,7 +144,10 @@ export function PersonPinSection({ staffId, hasLogin }: { staffId: string; hasLo
             variant="secondary"
             onClick={() =>
               void run(async () => {
-                setGiven((await api<{ pin: string }>(`/kitchen/clock/pins/${staffId}/one-time`, { method: "POST" })).pin);
+                const made = await api<{ pin: string }>(`/kitchen/clock/pins/${staffId}/one-time`, { method: "POST" });
+                // Say so at once: the text above must not wait for the list to be read again.
+                setInfo({ digits: made.pin.length, mustChange: true });
+                setGiven(made.pin);
               })
             }
           >

@@ -1,0 +1,12 @@
+{
+  "kitchenNotices.title": "De la cuisine",
+  "kitchenNotices.wait_one": "Cuisine : {{dish}} pour {{label}} prend {{count}} minute de plus.",
+  "kitchenNotices.wait_other": "Cuisine : {{dish}} pour {{label}} prend {{count}} minutes de plus.",
+  "kitchenNotices.out": "Cuisine : {{dish}} pour {{label}} est épuisé et ne sera pas préparé.",
+  "kitchenNotices.back": "Cuisine : {{dish}} pour {{label}} est de nouveau en stock et sera préparé.",
+  "kitchenNotices.notYours": "La personne qui a pris cette commande ne l'a pas encore confirmée.",
+  "kitchenNotices.gotIt": "Compris",
+  "kitchenNotices.gotItNamed": "Compris : {{dish}} pour {{label}}",
+  "kitchenNotices.changed": "Cuisine : {{dish}} pour {{label}} a été modifié. Vérifie la commande avec tes clients.",
+  "kitchenNotices.removed": "Cuisine : {{dish}} pour {{label}} a été retiré de la commande."
+}

@@ -125,6 +125,14 @@ function SiteStations({ siteId, canWrite }: { siteId: string; canWrite: boolean 
     }
   }
 
+  const usual = () => [t("stations.usual1"), t("stations.usual2"), t("stations.usual3"), t("stations.usual4"), t("stations.usual5")];
+  async function addUsual() {
+    await change(async () => {
+      const done = await api<{ added: number }>("/kitchen/stations/defaults", { method: "POST", body: { siteId, names: usual() } });
+      return done.added ? t("stations.usualAdded", { count: done.added }) : t("stations.usualNothing");
+    });
+  }
+
   return (
     <RecordGate record={record}>
       {(loaded) => {
@@ -222,6 +230,16 @@ function SiteStations({ siteId, canWrite }: { siteId: string; canWrite: boolean 
                   <Button type="submit">{t("stations.add")}</Button>
                 </Actions>
               </form>
+            ) : null}
+            {canWrite ? (
+              <section>
+                <p className="fc-line__sub">{t("stations.usualHint", { names: usual().join(", ") })}</p>
+                <Actions>
+                  <Button variant="secondary" onClick={() => void addUsual()}>
+                    {t("stations.usualAdd")}
+                  </Button>
+                </Actions>
+              </section>
             ) : null}
             {canWrite ? <CoursesForm key={`courses-${reload}`} courses={courses} change={change} /> : null}
             {canWrite ? (

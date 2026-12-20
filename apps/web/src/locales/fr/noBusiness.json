@@ -1,0 +1,9 @@
+{
+  "noBusiness.title": "Aucune entreprise",
+  "noBusiness.signedInAs": "Connecté en tant que",
+  "noBusiness.lead": "Tu ne fais partie d'aucune entreprise ici. Si tu travaillais avec une entreprise avant, tu as été retiré de son équipe.",
+  "noBusiness.whatToDo": "Demande une nouvelle invitation à un propriétaire ou à un admin de l'entreprise, et ouvre le lien qu'elle contient. Ton compte et ton mot de passe restent les mêmes.",
+  "noBusiness.signOut": "Se déconnecter",
+  "noBusiness.again": "Vérifier à nouveau",
+  "noBusiness.signOutFailed": "La déconnexion n'a pas fonctionné. Vérifie la connexion et réessaie."
+}

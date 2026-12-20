@@ -1,0 +1,16 @@
+{
+  "packs.title": "Andere verpakkingsgroottes",
+  "packs.intro": "Als de leverancier dit ook in andere groottes verkoopt, voeg ze dan toe. Bij het bestellen kiest de app de verpakkingen die dekken wat je nodig hebt met het minste overschot, en met de minste verpakkingen als dat gelijk is.",
+  "packs.none": "Geen andere groottes. Bestellingen gebruiken de verpakking hierboven.",
+  "packs.remove": "Verwijderen",
+  "packs.removePack": "De verpakking van {{size}} verwijderen",
+  "packs.firstPack": "Eerste verpakking: {{size}}",
+  "packs.size": "Hoeveel er in de verpakking zit",
+  "packs.unit": "Eenheid",
+  "packs.price": "Prijs van deze verpakking (optioneel)",
+  "packs.add": "Deze grootte toevoegen",
+  "packs.adding": "Toevoegen…",
+  "packs.enterSize": "Vul in hoeveel er in de verpakking zit, zoals 5.",
+  "packs.enterPrice": "Vul een prijs in zoals 12,50.",
+  "packs.wentWrong": "Er ging iets mis."
+}

@@ -1,0 +1,19 @@
+{
+  "personal.couldnTSaveTryAgain": "Impossible d'enregistrer. Réessaie.",
+  "personal.hideNutrition": "Masquer les valeurs nutritionnelles",
+  "personal.showNutrition": "Afficher les valeurs nutritionnelles",
+  "personal.onRecipes": "Sur les recettes",
+  "personal.nutrition": "Valeurs nutritionnelles",
+  "personal.usual": "Comme d'habitude pour mon rôle",
+  "personal.show": "Toujours afficher",
+  "personal.hide": "Ne jamais afficher",
+  "personal.hint": "Seulement pour toi, sur chaque téléphone que tu utilises. Les allergènes sont toujours affichés.",
+  "personal.openOn": "À l'ouverture de l'appli",
+  "personal.openOnLabel": "Ouvrir sur",
+  "personal.openOnHome": "Accueil (habituel)",
+  "personal.openOnRecipes": "Recettes",
+  "personal.openOnPrices": "Prix",
+  "personal.openOnMenu": "Menu",
+  "personal.openOnStock": "Stock",
+  "personal.openOnHint": "Seulement pour toi, sur chaque téléphone que tu utilises. Un lien vers un écran ouvre toujours cet écran."
+}

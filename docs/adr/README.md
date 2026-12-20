@@ -31,7 +31,9 @@ Number them in order and never rewrite an accepted one; supersede it with a new 
 | [0031](0031-production-plans.md) | Production plans feed the suggested orders | Accepted |
 | [0033](0033-web-push.md) | Web push: notifications on a person's own phone, like mail, with the server's own key pair | Accepted |
 | [0034](0034-optional-parts.md) | Optional parts: a business uses only what it needs; switches per business, one program and one database | Accepted |
+| [0037](0037-floor-plan-and-reservations.md) | The floor plan and reservations: tables with seats, one optional part | Accepted |
 | [0035](0035-accounting.md) | Accounting: the books; double entry, locked posted entries, gapless numbers, optional part | Accepted |
+| [0036](0036-managers-of-people.md) | Managers of people: one main manager, extra managers with chosen authorities | Accepted |
 | [0032](0032-home.md) | Home: the first screen, tiles by permission, own hours from the clock | Accepted |
 | [0029](0029-back-office-screens-and-kiosk.md) | Back office, paired screens, the PIN kiosk and place rules | Accepted |
 | [0028](0028-allergen-display.md) | Allergen display: who checked, three states, and a database never says "none" | Accepted |
@@ -45,3 +47,11 @@ Number them in order and never rewrite an accepted one; supersede it with a new 
 What ADRs 0004 (Dimona declarations), 0006, 0010 and 0011 (tills) prepared in code is parked since 10 December 2026: the
 tables and packages stay, unused, and get no new code until the feature is being built. The decisions stand. See
 "Reserved, not in use yet" in `CLAUDE.md`. Staff and contracts left that list on 11 December 2026 (ADR 0017).
+
+See also [0039](0039-price-requests.md): price requests to suppliers (optional part `requests`, print and copy, nothing sent).
+
+See also [0038](0038-quotes.md): quotes for customers (optional part `quotes`, immutable versions, no sale).
+
+See also [0040](0040-guest-loyalty.md): guest loyalty (optional part `loyalty`, consent log, sealed details, ledger without purchases).
+
+See also [0042](0042-online-orders.md): orders from guests (optional part `online`, secret address per site, pay at pickup, nothing paid online yet).

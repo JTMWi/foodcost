@@ -45,11 +45,27 @@ describe("the ingredient form", () => {
       category: null,
       vendorId: null,
       shelfLifeDays: null,
+      yieldPercent: null,
       kind: "food",
       pack: { priceCents: null, qty: null, unit: null },
       allergens: null,
       nutrition: null,
     });
+  });
+
+  it("saves the usual yield of an ingredient and refuses one above 100", async () => {
+    const server = fakeServer({ "GET /kitchen/vendors": { body: [] }, "POST /kitchen/ingredients": { body: { id: "x" } } });
+    const went: string[] = [];
+    render(<IngredientForm id={null} currency="EUR" role="owner" go={(p) => went.push(p)} />);
+    fireEvent.change(await screen.findByLabelText(/^Name/), { target: { value: "Carrot" } });
+    fireEvent.change(screen.getByLabelText(/^Usual yield/), { target: { value: "150" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Give a percentage from 1 to 100, or leave it empty.")).toBeTruthy();
+    expect(server.sent("/kitchen/ingredients")).toEqual([]);
+    fireEvent.change(screen.getByLabelText(/^Usual yield/), { target: { value: "80" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(went).toEqual(["prices"]));
+    expect(server.sent("/kitchen/ingredients")[0]!.body).toMatchObject({ name: "Carrot", yieldPercent: 80 });
   });
 
   it("shows no Save button when the ingredient could not be loaded, and loads on Try again", async () => {

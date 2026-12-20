@@ -15,6 +15,7 @@ import {
   useStockGroup,
 } from "@foodcost/ui";
 import { BarcodeInput } from "@foodcost/ui/scanner";
+import { inWalkOrder, type WalkMark } from "@foodcost/ui/walk-order";
 import { GroupChips } from "../GroupChips.tsx";
 import { api, ApiError, type Barcode, type StockItem, type StockView, type StocktakeView } from "../api.ts";
 import type { Company } from "../App.tsx";
@@ -52,6 +53,11 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
   const [scanning, setScanning] = useState(false);
   const { queue, problems, lastSent } = useOffline();
   const [sent, setSent] = useState<PendingCount[]>([]);
+  // The storage places on the site's kitchen plan, for counting in the order they are walked; nothing when there is no plan to read.
+  const [plan, setPlan] = useState<WalkMark[]>([]);
+  const [walk, setWalk] = useState(false);
+  // The items of one place being put in the order they stand, before it is saved; null when not arranging.
+  const [arranging, setArranging] = useState<string[] | null>(null);
 
   useEffect(() => {
     api<StocktakeView>(`/kitchen/stocktakes/${id}`).then(
@@ -82,6 +88,13 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
       () => {},
     );
   }, [company.id, siteId]);
+  useEffect(() => {
+    if (!siteId) return;
+    api<{ marks: (WalkMark & { kind: string })[] }>(`/kitchen/floor?siteId=${encodeURIComponent(siteId)}&room=kitchen`).then(
+      (p) => setPlan(p.marks.filter((m) => m.kind === "storage")),
+      () => setPlan([]),
+    );
+  }, [siteId]);
   // A sent count leaves the phone's queue, so fetch the stocktake again to keep showing it as counted.
   useEffect(() => {
     if (lastSent == null) return;
@@ -145,9 +158,18 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
     );
   }
 
-  const locations = stock.locations;
+  // Walk order is offered when at least two of this site's places are on its kitchen plan.
+  const onPlan = stock.locations.filter((l) => plan.some((m) => m.locationId === l.id));
+  const canWalk = onPlan.length >= 2;
+  const locations = walk && canWalk ? inWalkOrder(stock.locations, plan) : stock.locations;
   const here = loc && locations.some((l) => l.id === loc) ? loc : (locations[0]?.id ?? null);
-  const itemsAt = (l: string) => stock.items.filter((i) => l in i.levels && inStockGroup(i.supply, group));
+  // Items placed on the shelf order come first, in that order; the rest follow as they were listed.
+  const itemsAt = (l: string) =>
+    stock.items
+      .filter((i) => l in i.levels && inStockGroup(i.supply, group))
+      .map((i, n) => ({ i, n }))
+      .sort((a, b) => (a.i.shelf?.[l] ?? Infinity) - (b.i.shelf?.[l] ?? Infinity) || a.n - b.n)
+      .map((x) => x.i);
   const done = (l: string) => itemsAt(l).filter((i) => counted.has(key(i.id, l))).length;
   const places = locations.reduce((sum, l) => sum + itemsAt(l.id).length, 0);
   const countedPlaces = locations.reduce((sum, l) => sum + done(l.id), 0);
@@ -155,6 +177,35 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
   const next = locations[index + 1];
   const items = here ? itemsAt(here) : [];
   const location = locations[index];
+
+  function startArranging() {
+    setOpen(null);
+    setArranging(items.map((i) => i.id));
+  }
+  function moveItem(at: number, by: number) {
+    setArranging((order) => {
+      if (!order || at + by < 0 || at + by >= order.length) return order;
+      const next = [...order];
+      [next[at], next[at + by]] = [next[at + by]!, next[at]!];
+      return next;
+    });
+  }
+  async function saveArranging() {
+    if (!arranging || !here) return;
+    try {
+      await api(`/kitchen/stock/locations/${here}/shelf-order`, { method: "PUT", body: { itemIds: arranging } });
+      const v = await api<StockView>(`/kitchen/stock?site=${siteId}`);
+      setStock(v);
+      keepStock(company.id, siteId, v);
+      setArranging(null);
+      setMessage({ tone: "info", text: t("stocktake.shelfOrderSaved", { place: location?.name ?? "" }) });
+    } catch (e) {
+      setMessage({
+        tone: "error",
+        text: e instanceof ApiError && e.status === 0 ? t("stocktake.shelfOrderNeedsSignal") : (e as Error).message,
+      });
+    }
+  }
 
   function saved(item: StockItem, l: string) {
     // Straight on to the next item not counted yet in this location.
@@ -193,6 +244,11 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
         <SyncBar />
         <GroupChips value={group} onChange={setGroup} both={stock.items.some((i) => i.supply) && stock.items.some((i) => !i.supply)} />
         {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
+        {canWalk ? (
+          <Button variant="secondary" onClick={() => setWalk((on) => !on)}>
+            {walk ? t("stocktake.setUpOrder") : t("stocktake.walkOrder")}
+          </Button>
+        ) : null}
         {locations.length > 1 ? (
           <FilterChips
             label={t("stocktake.location")}
@@ -215,7 +271,43 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
           )}
         </div>
         {items.length === 0 ? <p className="fc-muted">{t("stocktake.nothingIsCountedInThisLocation")}</p> : null}
-        <ul className="inv-items">
+        {arranging && here ? (
+          <>
+            <p className="fc-muted">{t("stocktake.shelfOrderExplain", { place: location?.name ?? "" })}</p>
+            <ol className="inv-items">
+              {arranging.map((itemId, at) => {
+                const name = stock.items.find((x) => x.id === itemId)?.name ?? "";
+                return (
+                  <li key={itemId} className="inv-item">
+                    <span className="fc-line inv-item__row">
+                      <span className="fc-line__label">
+                        <strong>{name}</strong>
+                      </span>
+                      <Button variant="secondary" disabled={at === 0} onClick={() => moveItem(at, -1)}>
+                        {t("stocktake.moveUp", { name })}
+                      </Button>
+                      <Button variant="secondary" disabled={at === arranging.length - 1} onClick={() => moveItem(at, 1)}>
+                        {t("stocktake.moveDown", { name })}
+                      </Button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+            <Actions>
+              <Button onClick={() => void saveArranging()}>{t("stocktake.saveShelfOrder")}</Button>
+              <Button variant="secondary" onClick={() => setArranging(null)}>
+                {t("stocktake.cancelShelfOrder")}
+              </Button>
+            </Actions>
+          </>
+        ) : null}
+        {!arranging && items.length > 1 ? (
+          <Button variant="secondary" onClick={startArranging}>
+            {t("stocktake.setShelfOrder", { place: location?.name ?? "" })}
+          </Button>
+        ) : null}
+        <ul className="inv-items" hidden={!!arranging}>
           {items.map((item) => {
             const c = here ? counted.get(key(item.id, here)) : undefined;
             const isOpen = open === item.id;

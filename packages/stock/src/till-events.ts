@@ -1,18 +1,22 @@
 import type { CompanyScope } from "@foodcost/db";
 import { InputError } from "@foodcost/kitchen";
 import {
+  cashCountFaults,
   eventSchemas,
   problems,
   saleFaults,
+  type CashCounted,
   type ClockPunch,
   type KitchenState,
   type LineState,
   type OrderChanged,
+  type OrderReleased,
   type OrderSent,
   type SaleClosed,
   type TillEvent,
 } from "@foodcost/till-contract";
-import { bookOrder } from "./kitchen-orders.ts";
+import { useGiftCard } from "./gift-cards.ts";
+import { bookOrder, parkedUntil, releaseOrder } from "./kitchen-orders.ts";
 import { recordUsage } from "./usage.ts";
 
 /**
@@ -21,6 +25,7 @@ import { recordUsage } from "./usage.ts";
  * - `order.sent` books a kitchen order, exactly like front of house booking one by hand: the kitchen displays show it, and a dish
  *   marked done there is booked as sold (stock moves at that moment, John's choice of 15 Dec 2026).
  * - `order.changed` changes or takes off dishes the kitchen has not made yet.
+ * - `order.sent` with `readyAt` (contract 0.5.0) parks the round until a little before that time; `order.released` starts it now.
  * - `clock.in` and `clock.out` are handed to the caller's `clock`, so this file knows nothing of shift planning.
  * - `sale.closed` is kept as a `till.sale` event: a management figure, to be checked against the till's Z report. Its lines that
  *   never went to the kitchen (no `orderLineId`) are booked as sold now; the others were, or will be, by the kitchen.
@@ -29,6 +34,8 @@ import { recordUsage } from "./usage.ts";
  * here is fiscal: the signed record of a sale lives in the till.
  */
 export const TILL_SALE_EVENT = "till.sale";
+/** The drawer was counted on the till (contract 0.7.0): a management figure the books can turn into a cash difference. */
+export const TILL_CASH_EVENT = "till.cash_counted";
 
 export interface TillEventResult {
   eventId: string | null;
@@ -67,11 +74,25 @@ async function orderSent(scope: CompanyScope, from: TillSource, e: OrderSent, no
       userId: null,
       // A till whose clock runs ahead can't book an order in the future.
       now: Math.min(e.at, now),
+      // A round wanted later is parked; one whose time came while the till was offline is simply made now.
+      readyAt: e.readyAt != null && e.readyAt > now ? e.readyAt : undefined,
     });
   } catch (err) {
     if (err instanceof InputError) return refused(e.eventId, err.message);
     throw err;
   }
+  return { eventId: e.eventId, status: "recorded", reason: null };
+}
+
+async function orderReleased(scope: CompanyScope, from: TillSource, e: OrderReleased, now: number): Promise<TillEventResult> {
+  const order = await scope
+    .selectFrom("kitchen_orders")
+    .select("id")
+    .where("id", "=", e.orderId)
+    .where("site_id", "=", from.siteId)
+    .executeTakeFirst();
+  if (!order) return refused(e.eventId, "That order was never sent to this site's kitchen.");
+  await releaseOrder(scope, { orderId: order.id, siteId: from.siteId, by: from.deviceId, now });
   return { eventId: e.eventId, status: "recorded", reason: null };
 }
 
@@ -120,6 +141,36 @@ async function orderChanged(scope: CompanyScope, from: TillSource, e: OrderChang
   };
 }
 
+async function cashCounted(scope: CompanyScope, from: TillSource, e: CashCounted, now: number): Promise<TillEventResult> {
+  const faults = cashCountFaults(e);
+  if (faults.length) return refused(e.eventId, `${faults[0]}.`);
+  await scope
+    .insertInto("events", {
+      id: e.eventId,
+      site_id: from.siteId,
+      device_id: from.deviceId,
+      device_seq: null,
+      user_id: null,
+      type: TILL_CASH_EVENT,
+      business_date: e.businessDate,
+      training: 0,
+      payload: JSON.stringify({
+        countId: e.countId,
+        terminalId: e.terminalId,
+        staffId: e.staffId,
+        expectedCents: e.expectedCents,
+        countedCents: e.countedCents,
+        differenceCents: e.differenceCents,
+        leftInDrawerCents: e.leftInDrawerCents,
+        note: e.note,
+      }),
+      at: e.at,
+      recorded_at: now,
+    })
+    .execute();
+  return { eventId: e.eventId, status: "recorded", reason: null };
+}
+
 async function saleClosed(scope: CompanyScope, from: TillSource, e: SaleClosed, now: number): Promise<TillEventResult> {
   const faults = saleFaults(e);
   if (faults.length) return refused(e.eventId, `${faults[0]}.`);
@@ -143,12 +194,25 @@ async function saleClosed(scope: CompanyScope, from: TillSource, e: SaleClosed, 
         staffId: e.staffId,
         lines: e.lines,
         totalCents: e.totalCents,
-        payments: e.payments,
+        // A gift card's code is a way to spend money: only its last four characters stay in the record.
+        payments: e.payments.map((p) => (p.giftCard ? { ...p, giftCard: p.giftCard.slice(-4) } : p)),
       }),
       at: e.at,
       recorded_at: now,
     })
     .execute();
+  // A gift card named on a voucher payment is used up (or given back by a refund), once per payment and event.
+  for (const [i, p] of e.payments.entries()) {
+    if (p.method !== "voucher" || !p.giftCard) continue;
+    await useGiftCard(scope, {
+      code: p.giftCard,
+      amountCents: p.amountCents,
+      back: e.kind !== "sale",
+      eventId: `${e.eventId}:${i}`,
+      siteId: from.siteId,
+      at: e.at,
+    });
+  }
   // A refund moves no stock by itself: whether the dish came back to be thrown away is for the kitchen to say ("sent back").
   if (e.kind !== "sale") return { eventId: e.eventId, status: "recorded", reason: null };
   const direct = e.lines.filter((l) => l.productId !== null && l.orderLineId === null);
@@ -222,7 +286,8 @@ export async function recordTillEvent(
   if (await scope.selectFrom("events").select("id").where("id", "=", e.eventId).executeTakeFirst())
     return { eventId: e.eventId, status: "duplicate", reason: null };
   if (e.type === "sale.closed") return saleClosed(scope, from, e, now);
-  const done = await orderChanged(scope, from, e);
+  if (e.type === "cash.counted") return cashCounted(scope, from, e, now);
+  const done = e.type === "order.released" ? await orderReleased(scope, from, e, now) : await orderChanged(scope, from, e);
   if (done.status === "recorded")
     await scope
       .insertInto("events", {
@@ -231,10 +296,10 @@ export async function recordTillEvent(
         device_id: from.deviceId,
         device_seq: null,
         user_id: null,
-        type: "till.order_changed",
+        type: e.type === "order.released" ? "till.order_released" : "till.order_changed",
         business_date: null,
         training: 0,
-        payload: JSON.stringify({ orderId: e.orderId, lines: e.lines }),
+        payload: JSON.stringify(e.type === "order.released" ? { orderId: e.orderId } : { orderId: e.orderId, lines: e.lines }),
         at: e.at,
         recorded_at: now,
       })
@@ -259,7 +324,7 @@ export async function kitchenState(scope: CompanyScope, siteId: string, now: num
     .execute();
   const orders = await scope
     .selectFrom("kitchen_orders")
-    .select(["id", "closed_at"])
+    .select(["id", "closed_at", "ready_at", "released_at"])
     .where("site_id", "=", siteId)
     .where((w) => w.or([w("closed_at", "is", null), w("closed_at", ">", now - TOLD_FOR_MS)]))
     .orderBy("created_at")
@@ -268,7 +333,7 @@ export async function kitchenState(scope: CompanyScope, siteId: string, now: num
   const lines = orders.length
     ? await scope
         .selectFrom("kitchen_order_lines")
-        .select(["id", "order_id", "accepted_at", "done_at", "removed_at", "out_at", "extra_minutes"])
+        .select(["id", "order_id", "accepted_at", "done_at", "removed_at", "out_at", "extra_minutes", "plate_minutes"])
         .where(
           "order_id",
           "in",
@@ -291,10 +356,21 @@ export async function kitchenState(scope: CompanyScope, siteId: string, now: num
   return {
     at: now,
     soldOut: soldOut.map((m) => m.id),
-    orders: orders.map((o) => ({
-      orderId: o.id,
-      closed: o.closed_at != null,
-      lines: lines.filter((l) => l.order_id === o.id).map((l) => ({ lineId: l.id, state: stateOf(l), extraMinutes: l.extra_minutes ?? 0 })),
-    })),
+    orders: orders.map((o) => {
+      const mine = lines.filter((l) => l.order_id === o.id && l.removed_at == null);
+      const until = parkedUntil(
+        { readyAt: o.ready_at == null ? null : Number(o.ready_at), releasedAt: o.released_at == null ? null : Number(o.released_at) },
+        mine.map((l) => ({ plateMinutes: l.plate_minutes, extraMinutes: l.extra_minutes })),
+        now,
+      );
+      return {
+        orderId: o.id,
+        closed: o.closed_at != null,
+        ...(until != null ? { parkedUntil: until } : {}),
+        lines: lines
+          .filter((l) => l.order_id === o.id)
+          .map((l) => ({ lineId: l.id, state: stateOf(l), extraMinutes: l.extra_minutes ?? 0 })),
+      };
+    }),
   };
 }

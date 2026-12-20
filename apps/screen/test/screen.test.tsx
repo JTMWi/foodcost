@@ -1,7 +1,15 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { App } from "../src/App.tsx";
+import { AppearanceProvider } from "@foodcost/ui";
+import { App as Screen } from "../src/App.tsx";
 import { fakeServer } from "./server.ts";
+
+/** The screen app as main.tsx draws it: inside the look provider. */
+const App = () => (
+  <AppearanceProvider initial={{ mode: "dark" }}>
+    <Screen />
+  </AppearanceProvider>
+);
 
 /* A screen shows a code until it is paired, then the mode it was given; it never shows a price. */
 beforeEach(() => sessionStorage.clear());

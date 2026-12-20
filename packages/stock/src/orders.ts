@@ -24,14 +24,14 @@ import { recordUsage } from "./usage.ts";
  * An ingredient sold in several pack sizes (ADR 0030) gets the packs that cover the need with the least over, then the fewest packs,
  * then the lowest price: see `choosePacks`. `picks` lists them; the older single-pack fields describe the first pick.
  *
- * An order goes out by hand today (shared, printed or downloaded):
- * `markOrdered` records how in `sent_via`. A sender such as email would be a
- * new value in ORDER_SENDERS and a call in `markOrdered`; nothing else changes.
+ * An order goes out by hand (shared, printed or downloaded) or by email to the supplier's order address
+ * (`vendors.order_email`, queued by the route `POST /stock/orders/:id/email` and marked here): `markOrdered`
+ * records how in `sent_via`. Another sender is a new value in ORDER_SENDERS.
  */
 
 const r4 = (n: number) => Math.round(n * 10_000) / 10_000;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const ORDER_SENDERS = ["manual"] as const;
+export const ORDER_SENDERS = ["manual", "email"] as const;
 export type OrderSender = (typeof ORDER_SENDERS)[number];
 
 export interface SuggestedLine {
@@ -369,6 +369,8 @@ export interface Order {
   together?: (Order & { siteName: string })[];
   /** On a draft with a supplier, only with prices: what the supplier's delivery conditions say about it. Advice, never a block. */
   advice?: OrderAdvice;
+  /** On a draft with a supplier: the address its orders are mailed to, when one is typed. */
+  vendorEmail?: string | null;
   /** On a draft: drafts for the same supplier at other sites that could go out with this one. */
   canJoin?: { id: string; siteId: string; siteName: string; lines: number }[];
 }
@@ -520,7 +522,7 @@ export async function updateOrder(scope: CompanyScope, id: string, input: { note
 }
 
 /**
- * The order went out. `via` says how; only "manual" (shared, printed or downloaded) exists today. An order that goes out together with
+ * The order went out. `via` says how: "manual" (shared, printed or downloaded) or "email". An order that goes out together with
  * other sites' orders takes them along: they were one message to the supplier, so every draft of the group is marked.
  */
 export async function markOrdered(scope: CompanyScope, id: string, input: { userId: string | null; via?: string | null }) {
@@ -788,6 +790,8 @@ export async function getOrder(scope: CompanyScope, id: string, opts: { withPric
       if (advice) order.advice = advice;
     }
     if (o.vendor_id) {
+      order.vendorEmail =
+        (await scope.selectFrom("vendors").select("order_email").where("id", "=", o.vendor_id).executeTakeFirst())?.order_email ?? null;
       const taken = new Set([o.site_id, ...(order.together ?? []).map((x) => x.siteId)]);
       const drafts = await scope
         .selectFrom("purchase_orders")

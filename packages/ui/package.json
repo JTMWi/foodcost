@@ -12,7 +12,9 @@
     "./home": "./src/home.tsx",
     "./push": "./src/push.ts",
     "./menu-display": "./src/menu-display.tsx",
-    "./picture-menu": "./src/picture-menu.tsx"
+    "./picture-menu": "./src/picture-menu.tsx",
+    "./kitchen-map": "./src/kitchen-map.tsx",
+    "./walk-order": "./src/walk-order.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

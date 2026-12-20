@@ -70,6 +70,34 @@ import { bills } from "./0066-bills.ts";
 import { sales } from "./0067-sales.ts";
 import { bank } from "./0068-bank.ts";
 import { vatReturns } from "./0069-vat-returns.ts";
+import { parkedOrders } from "./0070-parked-orders.ts";
+import { floorPlan } from "./0071-floor-plan.ts";
+import { floorShapes } from "./0072-floor-shapes.ts";
+import { floorFurniture } from "./0073-floor-furniture.ts";
+import { staffManagers } from "./0074-staff-managers.ts";
+import { floorKitchen } from "./0075-floor-kitchen.ts";
+import { invitationMail } from "./0076-invitation-mail.ts";
+import { rolePlansTeam } from "./0077-role-plans-team.ts";
+import { announcementAudience } from "./0078-announcement-audience.ts";
+import { floorColours } from "./0079-floor-colours.ts";
+import { floorChairs } from "./0080-floor-chairs.ts";
+import { vendorOrderEmail } from "./0081-vendor-order-email.ts";
+import { ingredientYield } from "./0082-ingredient-yield.ts";
+import { taskRepeats } from "./0083-task-repeats.ts";
+import { shelfOrder } from "./0084-shelf-order.ts";
+import { orderKind } from "./0085-order-kind.ts";
+import { quotes } from "./0086-quotes.ts";
+import { quoteLinks } from "./0087-quote-links.ts";
+import { giftCards } from "./0088-gift-cards.ts";
+import { timedPrices } from "./0089-timed-prices.ts";
+import { barcodePacks } from "./0090-barcode-packs.ts";
+import { quoteWork } from "./0091-quote-work.ts";
+import { quoteInvoices } from "./0092-quote-invoices.ts";
+import { priceRequests } from "./0093-price-requests.ts";
+import { loyalty } from "./0094-loyalty.ts";
+import { priceRequestAnswers } from "./0095-price-request-answers.ts";
+import { priceRequestUse } from "./0096-price-request-use.ts";
+import { onlineOrders } from "./0097-online-orders.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -161,6 +189,34 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0067-sales": sales(kind),
     "0068-bank": bank(kind),
     "0069-vat-returns": vatReturns(kind),
+    "0070-parked-orders": parkedOrders(kind),
+    "0071-floor-plan": floorPlan(kind),
+    "0072-floor-shapes": floorShapes(kind),
+    "0073-floor-furniture": floorFurniture(kind),
+    "0074-staff-managers": staffManagers(kind),
+    "0075-floor-kitchen": floorKitchen(kind),
+    "0076-invitation-mail": invitationMail(kind),
+    "0077-role-plans-team": rolePlansTeam(),
+    "0078-announcement-audience": announcementAudience(),
+    "0079-floor-colours": floorColours(),
+    "0080-floor-chairs": floorChairs(),
+    "0081-vendor-order-email": vendorOrderEmail(),
+    "0082-ingredient-yield": ingredientYield(),
+    "0083-task-repeats": taskRepeats(kind),
+    "0084-shelf-order": shelfOrder(),
+    "0085-order-kind": orderKind(),
+    "0086-quotes": quotes(kind),
+    "0087-quote-links": quoteLinks(kind),
+    "0088-gift-cards": giftCards(kind),
+    "0089-timed-prices": timedPrices(kind),
+    "0090-barcode-packs": barcodePacks(),
+    "0091-quote-work": quoteWork,
+    "0092-quote-invoices": quoteInvoices,
+    "0093-price-requests": priceRequests(kind),
+    "0094-loyalty": loyalty(kind),
+    "0095-price-request-answers": priceRequestAnswers(kind),
+    "0096-price-request-use": priceRequestUse(),
+    "0097-online-orders": onlineOrders(kind),
   });
 }
 

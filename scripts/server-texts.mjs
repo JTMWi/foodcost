@@ -17,7 +17,12 @@ const files = (dir) =>
     if (statSync(path).isDirectory()) return files(path);
     return /\.ts$/.test(name) && !name.endsWith(".d.ts") ? [path] : [];
   });
-const sources = ROOTS.flatMap((r) => (existsSync(r) ? files(r) : [])).filter((f) => !f.startsWith("packages/ui/"));
+// Texts of push and mail have their own catalogue (`packages/push/src/texts-<language>.ts`), looked up on the server, not by a screen.
+const PUSH_AND_MAIL =
+  /^packages\/push\/src\/texts-|^packages\/shifts\/src\/(mailbox|pushbox|timed)\.ts$|^apps\/server\/src\/(kitchen-pushes|invitation-mail)\.ts$/;
+const sources = ROOTS.flatMap((r) => (existsSync(r) ? files(r) : [])).filter(
+  (f) => !f.startsWith("packages/ui/") && !PUSH_AND_MAIL.test(f),
+);
 const found = new Map();
 const SENTENCE = /(?:new (?:InputError|ConflictError)\(\s*|\berror:\s*)"((?:[^"\\\n]|\\.)+)"/g;
 let templated = 0;

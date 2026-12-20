@@ -88,7 +88,7 @@ describe("the back office", () => {
     const cards = within(main.getByRole("region", { name: "People and access" }));
     expect(cards.getByRole("link", { name: /Team/ }).textContent).toContain("3 people · 1 invitation waits for an answer");
     expect(main.getByText("Not asked · 2 people who can enter have no two-step sign-in")).toBeTruthy();
-    expect(main.getByText("On: food costing, stock, the Stock app, the till, shift planning, store screens")).toBeTruthy();
+    expect(main.getByText("On: food costing, stock, the Stock app, the till, shift planning, store screens, floor plan")).toBeTruthy();
     expect(main.getByText("On")).toBeTruthy();
   });
 

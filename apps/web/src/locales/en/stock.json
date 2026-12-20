@@ -6,6 +6,8 @@
   "stock.addThePlacesWhereYouKeep": "Add the places where you keep stock first, for example Walk-in cooler or Dry store.",
   "stock.nobodyHasSetUpStockLocations": "Nobody has set up stock locations yet. Ask a manager to add them.",
   "stock.locations": "Locations",
+  "stock.whereIsIt": "Show the kitchen plan",
+  "stock.hideThePlan": "Hide the kitchen plan",
   "stock.allLocations": "All locations",
   "stock.show": "Show",
   "stock.everything": "Everything",

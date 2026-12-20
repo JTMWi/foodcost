@@ -1,0 +1,11 @@
+{
+  "prep.start": "Bestellingen ontvangen starten",
+  "prep.which": "Welk station helpt dit scherm?",
+  "prep.all": "Alle stations",
+  "prep.cancel": "Annuleren",
+  "prep.receiving": "Dit scherm helpt met bestellingen tot {{time}}.",
+  "prep.stop": "Bestellingen stoppen",
+  "prep.failed": "Dat lukte niet. Controleer de verbinding en probeer opnieuw.",
+  "prep.ordersLarger": "De bestellingen groter tonen",
+  "prep.tasksLarger": "De taken groter tonen"
+}

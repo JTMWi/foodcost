@@ -1,7 +1,17 @@
 import type { Hono } from "hono";
 import { claimTill, listTills, revokeDevice, setTillNationalNumbers } from "@foodcost/auth";
 import { InputError } from "@foodcost/db";
-import { listDepartments, saveDepartments, setTillFields, tillDishes } from "@foodcost/kitchen";
+import { issueGiftCard, listGiftCards, voidGiftCard } from "@foodcost/stock";
+import {
+  getTillDisplay,
+  listDepartments,
+  listTimedPrices,
+  setTimedPrices,
+  saveDepartments,
+  setTillDisplay,
+  setTillFields,
+  tillDishes,
+} from "@foodcost/kitchen";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -25,10 +35,66 @@ export function tillRoutes(app: Hono<Env>, k: Kit) {
     );
     return c.json({ ok: true });
   });
+  // Timed prices such as a happy hour (contract 0.9.0): notes the next menu version is made from. Nothing a till sells at changes until it is published.
+  app.get("/tills/timed-prices", async (c) => {
+    if (!allowed(c, "menu", "write")) return refuse(c);
+    return c.json({ prices: await run(c, (s) => listTimedPrices(s)) });
+  });
+  app.put("/tills/products/:id/timed-prices", async (c) => {
+    if (!allowed(c, "menu", "write")) return refuse(c);
+    const input = await body<{ prices?: unknown }>(c);
+    return c.json({ prices: await run(c, (s) => setTimedPrices(s, c.req.param("id"), input.prices)) });
+  });
   app.put("/tills/departments", async (c) => {
     if (!allowed(c, "menu", "write")) return refuse(c);
     const input = await body<{ departments?: unknown }>(c);
     return c.json({ departments: await run(c, (s) => saveDepartments(s, changeContext(c), input.departments)) });
+  });
+  // How a site's till screen looks (Training shown as a band or a background, layout preset, order of the tabs): managers only.
+  app.get("/tills/display", async (c) => {
+    if (!allowed(c, "device", "read")) return refuse(c);
+    const siteId = c.req.query("siteId");
+    if (!siteId) throw new InputError("Choose a site.", "siteId");
+    return c.json({ display: await run(c, (s) => getTillDisplay(s, siteId)), mayChange: allowed(c, "device", "write") });
+  });
+  app.put("/tills/display", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const input = await body<{ siteId?: unknown } & Record<string, unknown>>(c);
+    const display = await run(c, (s) => setTillDisplay(s, input.siteId, input));
+    await log(c, "till.display", { site: input.siteId });
+    return c.json({ display });
+  });
+  // Gift cards (till contract 0.8.0): made here, spent at the till. The code is shown once, when the card is made.
+  app.get("/tills/gift-cards", async (c) => {
+    if (!allowed(c, "device", "read")) return refuse(c);
+    return c.json({ cards: await run(c, (s) => listGiftCards(s, Date.now())), mayChange: allowed(c, "device", "write") });
+  });
+  app.post("/tills/gift-cards", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const input = await body<{ amountCents?: unknown; siteId?: unknown; expiresAt?: unknown; note?: unknown }>(c);
+    const made = await run(c, (s) =>
+      issueGiftCard(
+        s,
+        {
+          amountCents: input.amountCents as number,
+          siteId: typeof input.siteId === "string" && input.siteId ? input.siteId : null,
+          expiresAt: typeof input.expiresAt === "number" ? input.expiresAt : null,
+          note: typeof input.note === "string" ? input.note : null,
+          userId: c.get("member").userId,
+        },
+        Date.now(),
+      ),
+    );
+    await log(c, "till.gift_card_made", { last4: made.last4, cents: input.amountCents });
+    return c.json(made, 201);
+  });
+  app.post("/tills/gift-cards/:id/void", async (c) => {
+    if (!allowed(c, "device", "write")) return refuse(c);
+    const again = passwordAgain(c);
+    if (again) return again;
+    await run(c, (s) => voidGiftCard(s, c.req.param("id"), Date.now()));
+    await log(c, "till.gift_card_voided", { id: c.req.param("id") });
+    return c.json({ ok: true });
   });
   app.get("/tills", async (c) => {
     if (!allowed(c, "device", "read")) return refuse(c);

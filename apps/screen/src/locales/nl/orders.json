@@ -1,0 +1,12 @@
+{
+  "orders.title": "Bestelgeschiedenis",
+  "orders.forStations": "Voor {{stations}}, en de gerechten zonder station.",
+  "orders.none": "In de laatste 12 uur is niets verkocht.",
+  "orders.line": "{{qty}} × {{name}}",
+  "orders.sentBack": "{{count}} teruggestuurd door een gast",
+  "orders.markSentBack": "Door gast teruggestuurd",
+  "orders.confirmSentBack": "Ja, er is er één teruggestuurd",
+  "orders.cancel": "Nee",
+  "orders.failed": "Dat is niet gelukt. Probeer het opnieuw.",
+  "orders.allBack": "Alles teruggestuurd"
+}

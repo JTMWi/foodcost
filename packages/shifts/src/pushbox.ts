@@ -1,7 +1,7 @@
 import type { CompanyScope } from "@foodcost/db";
 import { queuePush, S, sayText, type NotifyKind, type Said } from "@foodcost/push";
 import type { PublishedPayload } from "./publish.ts";
-import { mayPlan, personInReach, type Reach } from "./scope.ts";
+import { mayPlan, personInReach, withTeam, type Reach } from "./scope.ts";
 import { readTold } from "./shifts.ts";
 import { weekdayOf } from "./time.ts";
 
@@ -178,6 +178,38 @@ export type PlannerNews =
  * never the person who asked. Read from the row as it is now, so nothing is told about a request that was already
  * answered or taken back. Words: a first name and the days, never the note.
  */
+/**
+ * Of the people who may answer, those who are a manager of the asker for this authority, when there are any; else all of
+ * them. Reads `staff_managers` (a main manager holds every authority; extras only the ones listed).
+ */
+async function managersFirst(
+  scope: CompanyScope,
+  candidates: readonly PushPlanner[],
+  askerId: string,
+  authority: string,
+): Promise<readonly PushPlanner[]> {
+  if (!askerId || candidates.length === 0) return candidates;
+  const links = await scope
+    .selectFrom("staff_managers")
+    .innerJoin("staff", "staff.id", "staff_managers.manager_id")
+    .select(["staff_managers.main", "staff_managers.authorities", "staff.user_id"])
+    .where("staff_managers.staff_id", "=", askerId)
+    .execute();
+  const users = new Set<string>();
+  for (const l of links) {
+    if (!l.user_id) continue;
+    let list: unknown;
+    try {
+      list = JSON.parse(l.authorities);
+    } catch {
+      list = [];
+    }
+    if (l.main === 1 || (Array.isArray(list) && list.includes(authority))) users.add(l.user_id);
+  }
+  const mine = candidates.filter((p) => users.has(p.userId));
+  return mine.length > 0 ? mine : candidates;
+}
+
 export async function queuePlannerPushes(
   scope: CompanyScope,
   planners: readonly PushPlanner[],
@@ -199,6 +231,8 @@ export async function queuePlannerPushes(
       ? { siteId: row.site_id, positionId: row.position_id, staffId: row.staff_id, day: readTold(row.told)?.day ?? row.day }
       : null;
   };
+  let askerOf: string;
+  const authorityOf = news.what === "timeoff" ? "timeoff" : news.what === "swap" ? "swaps" : "plan";
   let message: { title: string; body: string; say: { title: Said; body: Said } };
   let inReach: (reach: Reach) => Promise<boolean>;
   const not = new Set<string>();
@@ -211,6 +245,7 @@ export async function queuePlannerPushes(
     if (!row || row.status !== "asked") return 0;
     const who = await nameOf(row.staff_id);
     if (who.userId) not.add(who.userId);
+    askerOf = row.staff_id;
     message = said(
       S("Days off asked"),
       S("{{name}} asks for days off. {{days}}.", { name: who.name, days: range(row.from_day, row.to_day) }),
@@ -226,6 +261,7 @@ export async function queuePlannerPushes(
     if (!row || !shift || row.status !== "asked") return 0;
     const who = await nameOf(row.staff_id);
     if (who.userId) not.add(who.userId);
+    askerOf = row.staff_id;
     message = said(S("Open shift asked"), S("{{name}} asks for the open shift of {{date}}.", { name: who.name, date: shift.day }));
     inReach = async (reach) => (await mayPlan(scope, reach, shift)) && (await personInReach(scope, reach, row.staff_id));
   } else {
@@ -240,6 +276,7 @@ export async function queuePlannerPushes(
     const from = await nameOf(row.from_staff_id);
     const taker = await nameOf(row.taker_staff_id);
     for (const p of [from, taker]) if (p.userId) not.add(p.userId);
+    askerOf = row.taker_staff_id;
     message = said(
       S("Shift swap to answer"),
       S("{{taker}} takes the shift of {{from}} on {{date}}. It waits for your answer.", {
@@ -254,9 +291,21 @@ export async function queuePlannerPushes(
       (!other || (await mayPlan(scope, reach, other))) &&
       (await personInReach(scope, reach, takerId));
   }
-  let queued = 0;
+  const candidates: PushPlanner[] = [];
   for (const planner of planners) {
-    if (not.has(planner.userId) || (news.what === "swap" && !planner.publishes) || !(await inReach(planner.reach))) continue;
+    if (
+      not.has(planner.userId) ||
+      (news.what === "swap" && !planner.publishes) ||
+      !(await inReach(await withTeam(scope, planner.reach, planner.userId)))
+    )
+      continue;
+    candidates.push(planner);
+  }
+  // Managers first (ADR 0036, phase 2): when the asker has managers for this kind of ask and any of them is among those who
+  // may answer, only they are told; otherwise everyone with reach, as before. Nobody is left out of answering.
+  const told = await managersFirst(scope, candidates, askerOf, authorityOf);
+  let queued = 0;
+  for (const planner of told) {
     const ok = await queuePush(
       scope,
       {

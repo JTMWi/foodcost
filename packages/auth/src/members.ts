@@ -54,6 +54,10 @@ export interface NoticePeople {
   orderers: string[];
   /** Who may say an ingredient "contains none" (`allergen confirm`): they look at an allergen re-check. */
   checkers: string[];
+  /** Who may send quotes to customers (`quote send`): they hear when a customer answers one. */
+  senders: string[];
+  /** Who may enter the till's manager places (Training switch, Kas, Reports): whoever may change devices (`device write`). */
+  tillManagers: string[];
 }
 /**
  * The people the timed notifications go to, read in one go before a company transaction: who plans the roster, who
@@ -65,7 +69,7 @@ export async function noticePeople(db: Db, companyId: string): Promise<NoticePeo
     select m."userId" as "userId", m.role from memberships m
     where m."organizationId" = ${companyId} order by m."userId" limit 500`.execute(db.kysely);
   const stored = await loadStoredRoles(db, companyId, [...new Set(rows.flatMap((r) => rolesOf(r.role)))]);
-  const out: NoticePeople = { planners: [], correctors: [], keepers: [], orderers: [], checkers: [] };
+  const out: NoticePeople = { planners: [], correctors: [], keepers: [], orderers: [], checkers: [], senders: [], tillManagers: [] };
   for (const r of rows) {
     const access = accessFor(r.role, stored);
     if (access.has("roster", "write"))
@@ -74,6 +78,8 @@ export async function noticePeople(db: Db, companyId: string): Promise<NoticePeo
     if (access.has("settings", "write") && access.has("hr", "write")) out.keepers.push(r.userId);
     if (access.has("stock", "setup")) out.orderers.push(r.userId);
     if (access.has("allergen", "confirm")) out.checkers.push(r.userId);
+    if (access.has("quote", "send")) out.senders.push(r.userId);
+    if (access.has("device", "write")) out.tillManagers.push(r.userId);
   }
   return out;
 }

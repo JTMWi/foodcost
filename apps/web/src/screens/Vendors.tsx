@@ -24,6 +24,8 @@ export interface Vendor {
   id: string;
   name: string;
   contact: string | null;
+  /** Where orders are mailed. */
+  orderEmail?: string | null;
   notes: string | null;
   /** Days from order to delivery, when the supplier said; used for order-by dates on planned production. */
   leadTimeDays?: number | null;
@@ -160,6 +162,7 @@ function VendorFormBody({
 }) {
   const [name, setName] = useState(v?.name ?? "");
   const [contact, setContact] = useState(v?.contact ?? "");
+  const [orderEmail, setOrderEmail] = useState(v?.orderEmail ?? "");
   const [notes, setNotes] = useState(v?.notes ?? "");
   const [lead, setLead] = useState(v?.leadTimeDays != null ? String(v.leadTimeDays) : "");
   const euros = (cents: number | null | undefined) => (cents != null ? (cents / 100).toFixed(2) : "");
@@ -217,6 +220,7 @@ function VendorFormBody({
     void save({
       name,
       contact: contact || null,
+      orderEmail: orderEmail.trim() || null,
       notes: notes || null,
       leadTimeDays: leadDays,
       minOrderCents,
@@ -246,6 +250,14 @@ function VendorFormBody({
             value={contact}
             onChange={setContact}
             hint={t("vendors.phoneEmailOrWebsite")}
+          />
+          <TextField
+            label={t("vendors.orderEmailOptional")}
+            type="email"
+            value={orderEmail}
+            onChange={setOrderEmail}
+            error={errors.orderEmail}
+            hint={t("vendors.orderEmailHint")}
           />
           <TextField
             label={t("vendors.notesOptional")}

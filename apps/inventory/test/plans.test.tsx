@@ -54,6 +54,30 @@ describe("Plans to make", () => {
     );
   });
 
+  it("shows what is below par and makes those plans in one tap", async () => {
+    const suggestion = { recipeId: "r2", recipeName: "Dough", servings: 8, unit: "kg", have: 1.2, par: 5 };
+    let made = false;
+    const server = fakeServer({
+      "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
+      "GET /kitchen/stock/production": { body: [] },
+      "GET /kitchen/stock/production/par": () => ({ body: { suggestions: made ? [] : [suggestion] } }),
+      "POST /kitchen/stock/production/par": () => {
+        made = true;
+        return { status: 201, body: { made: [suggestion] } };
+      },
+    });
+    render(<Plans company={company as never} go={() => {}} />);
+    expect(await screen.findByText("Below par")).toBeTruthy();
+    expect(screen.getByText("1.2 kg on hand, par 5 kg")).toBeTruthy();
+    expect(screen.getByText("Make 8 servings")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Make these plans for today" }));
+    await waitFor(() =>
+      expect(server.calls.some((c) => c.method === "POST" && c.path.startsWith("/kitchen/stock/production/par"))).toBe(true),
+    );
+    expect(await screen.findByText("Made 1 plan for today.")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText("Below par")).toBeNull());
+  });
+
   it("drops a plan only on the second tap", async () => {
     const server = fakeServer({
       "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },

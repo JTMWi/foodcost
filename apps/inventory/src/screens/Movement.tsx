@@ -15,12 +15,15 @@ import {
   unitShort,
   useAttemptId,
   useUnsavedEntry,
+  wasteName,
 } from "@foodcost/ui";
 import { BarcodeInput } from "@foodcost/ui/scanner";
-import { api, ApiError, type Barcode, type StockView } from "../api.ts";
+import { api, ApiError, type Barcode, type StockItem, type StockView } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { packsAndLoose, plural, qty } from "../format.ts";
 import { cached, keep } from "../offline.ts";
+import { scanAmount } from "../pack-scan.ts";
+import { readScaleLabel, type ScaleLabelFormat } from "@foodcost/till-contract/scale-label";
 import { cachedStock, keepStock, useSite } from "../site.ts";
 import { SitePicker } from "../SitePicker.tsx";
 import en from "../locales/en/movement.json";
@@ -54,6 +57,7 @@ export function Movement({
   const site = useSite(company);
   const [stock, setStock] = useState<StockView | null>(() => cachedStock(company.id, site.siteId));
   const [barcodes, setBarcodes] = useState<Barcode[]>(() => cached(company.id, "barcodes") ?? []);
+  const [labels, setLabels] = useState<ScaleLabelFormat | null>(() => cached(company.id, "scaleLabels") ?? null);
   const [reasons, setReasons] = useState<string[]>(() => cached(company.id, "wasteReasons") ?? []);
   const [item, setItem] = useState(itemId ?? "");
   const [from, setFrom] = useState("");
@@ -86,9 +90,23 @@ export function Movement({
         },
         () => {},
       );
+    api<{ enabled: boolean; valueDigits: 4 | 5 }>("/kitchen/barcodes/scale-labels").then(
+      (l) => {
+        const format = l.enabled ? { valueDigits: l.valueDigits } : null;
+        setLabels(format);
+        keep(company.id, "scaleLabels", format);
+      },
+      () => {},
+    );
     api<Barcode[]>("/kitchen/barcodes").then(
       (b) => {
-        const slim = b.map(({ code, ingredientId, ingredient }) => ({ code, ingredientId, ingredient }));
+        const slim = b.map(({ code, ingredientId, ingredient, packQty, packUnit }) => ({
+          code,
+          ingredientId,
+          ingredient,
+          packQty,
+          packUnit,
+        }));
         setBarcodes(slim);
         keep(company.id, "barcodes", slim);
       },
@@ -121,13 +139,29 @@ export function Movement({
   const amount = Math.round(((hasPacks ? packs * it!.packSize! : 0) + loose) * 10_000) / 10_000;
 
   function scanned(code: string) {
-    const hit = barcodes.find((b) => core(b.code) === core(code));
+    // A label from the business's label scale: its product part names the ingredient, the rest is the weight in grams.
+    const label = labels && !barcodes.some((b) => core(b.code) === core(code)) ? readScaleLabel(code, labels) : null;
+    const hit = barcodes.find((b) => core(b.code) === core(label ? label.key : code));
     const found = hit ? stock!.items.find((i) => i.ingredientId === hit.ingredientId) : undefined;
     if (!found)
       return setError(hit ? t("movement.isnTCountedAtThisSite", { ingredient: hit.ingredient }) : t("movement.noItemHasBarcode", { code }));
+    // A code that knows its pack adds one such pack each time it is scanned; the same item scanned again adds another.
+    const one = label ? scanAmount(label.grams, "g", found.unit) : scanAmount(hit?.packQty, hit?.packUnit, found.unit);
+    if (one != null) {
+      if (item === found.id) addScanned(found, one);
+      else {
+        setPacks(0);
+        setLoose(0);
+        addScanned(found, one, true);
+      }
+    }
     setItem(found.id);
     setScanning(false);
     setError(null);
+  }
+  function addScanned(found: StockItem, one: number, fresh = false) {
+    if (found.packSize && one === found.packSize) setPacks((p) => (fresh ? 0 : p) + 1);
+    else setLoose((l) => Math.round(((fresh ? 0 : l) + one) * 10_000) / 10_000);
   }
 
   async function save() {
@@ -161,7 +195,7 @@ export function Movement({
           ? t("movement.putIn", { what, name: it.name, to: where(to) })
           : kind === "moved"
             ? t("movement.movedFromTo", { what, name: it.name, from: where(from), to: where(to) })
-            : t("movement.thrownAway", { what, name: it.name, reason: reason.toLowerCase() }),
+            : t("movement.thrownAway", { what, name: it.name, reason: wasteName(reason).toLowerCase() }),
       );
       setPacks(0);
       setLoose(0);
@@ -279,7 +313,7 @@ export function Movement({
                   label={t("movement.why")}
                   value={reason}
                   onChange={setReason}
-                  options={reasons.map((r) => ({ value: r, label: r }))}
+                  options={reasons.map((r) => ({ value: r, label: wasteName(r) }))}
                 />
               </>
             ) : null}

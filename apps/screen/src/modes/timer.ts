@@ -53,3 +53,39 @@ export function ownLeft(line: TimedLine, now: number): number | null {
   if (line.acceptedAt == null || !open(line) || !minutesOf(line)) return null;
   return Math.ceil((line.acceptedAt + minutesOf(line) * 60_000 - now) / 60_000);
 }
+
+/** What an order's card says about itself: where it stands for this display, and how long it has been open. */
+export type OrderStatus = "new" | "cooking" | "ready";
+
+/** Minutes after booking at which an order with no minutes to plate counts as overdue. */
+export const OVERDUE_FALLBACK_MINUTES = 20;
+
+export interface OrderState {
+  status: OrderStatus;
+  /** Whole minutes since the order was booked. */
+  elapsed: number;
+  /** The order has been open longer than this display's dishes need (or the fallback), and is not ready. */
+  overdue: boolean;
+}
+
+/**
+ * The moment an order's minutes start counting: when it was booked, but an order that was parked counts from the moment it turned into
+ * a normal one (its showing time, or when someone let it go), so a dish booked days ahead is not "late" the minute it appears.
+ */
+export const waitingSince = (o: { at: number; showsAt?: number | null; releasedAt?: number | null }): number =>
+  Math.max(o.at, o.showsAt ?? 0, o.releasedAt ?? 0);
+
+/**
+ * The chip and the age pill of one order card. "New": nothing of this display's is accepted yet. "Cooking": accepted, something still
+ * to do. "Ready": every dish of this display's is done (or out of stock). Overdue: not ready, and open longer than the longest of this
+ * display's dishes needs to plate (counted from the booking, so a late accept shows), or longer than the fallback when none has minutes.
+ */
+export function stateOf(bookedAt: number, lines: readonly TimedLine[], now: number): OrderState {
+  const own = lines.filter((l) => l.own);
+  const waiting = own.filter(open);
+  const status: OrderStatus = waiting.length === 0 ? "ready" : waiting.some((l) => l.acceptedAt != null) ? "cooking" : "new";
+  const elapsed = Math.max(0, Math.floor((now - bookedAt) / 60_000));
+  const needs = Math.max(0, ...waiting.map(minutesOf));
+  const limit = needs > 0 ? needs : OVERDUE_FALLBACK_MINUTES;
+  return { status, elapsed, overdue: status !== "ready" && elapsed > limit };
+}

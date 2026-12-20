@@ -44,6 +44,7 @@ describe("what a person may do from their roles (ADR 0027)", () => {
       "order.read",
       "order.sendback",
       "order.book",
+      "floor.read",
     ]);
   });
 
@@ -56,6 +57,23 @@ describe("what a person may do from their roles (ADR 0027)", () => {
     expect([...accessFor("owner", stored).switches].sort()).toEqual([...accessFor("owner").switches].sort());
     expect(accessFor("owner", stored).taskLevel).toBe("owner");
     expect(has(accessFor("admin", stored), "roles.write")).toBe(false);
+  });
+
+  it("adds the team reach of several roles: one with a team gives it, and a role with only a team plans nobody else", () => {
+    const row = (key: string, plan: StoredRole["plan"]): StoredRole => ({
+      key,
+      name: key,
+      switches: ["roster.read", "roster.write"],
+      taskLevel: "staff",
+      plan,
+    });
+    const stored = new Map([
+      ["lead", row("lead", { all: false, positions: [], sites: [], team: true })],
+      ["cooks", row("cooks", { all: false, positions: ["p1"], sites: [] })],
+    ]);
+    expect(accessFor("lead", stored).plan).toEqual({ all: false, positions: [], sites: [], team: true });
+    expect(accessFor("cooks", stored).plan.team).toBe(false);
+    expect(accessFor("lead,cooks", stored).plan).toEqual({ all: false, positions: ["p1"], sites: [], team: true });
   });
 
   it("adds the switches of several roles together and takes the highest task level", () => {

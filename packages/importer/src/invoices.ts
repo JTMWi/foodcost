@@ -229,6 +229,23 @@ export async function readerTools(scope: CompanyScope, sealer: Sealer | null, re
   return tools;
 }
 
+/**
+ * Read inside the company transaction: the Anthropic key the business saved for the invoice reader, for the one other thing that sends
+ * pictures out, drawing a room from photos (`readRoomPhotos`). Refuses, with what to do, when there is none or it is another provider's.
+ */
+export async function photoReaderConfig(scope: CompanyScope, sealer: Sealer | null): Promise<AiConfig> {
+  const s = await readRaw(scope);
+  if (s.ai.provider !== "anthropic" || !s.ai.key) {
+    throw new InputError(
+      "Drawing from photos needs an Anthropic API key. An owner or admin can save one in the invoice reader settings, where the AI reader is set up.",
+      "key",
+    );
+  }
+  const key = sealer ? sealer.open(s.ai.key, sealContext(scope.companyId)) : "";
+  if (!key) throw new InputError("The saved AI key can't be opened on this server. An admin can save it again.", "key");
+  return { provider: "anthropic", model: s.ai.model, key };
+}
+
 /* ---------------- matching ---------------- */
 const SIZE = /\b\d+(?:[.,]\d+)?\s*(?:x\s*\d+(?:[.,]\d+)?\s*)?(?:kg|gr?|l|ml|cl|dl|oz|lbs?|pcs?|st|stuks?)\b/gi;
 const cleanDesc = (d: string) =>

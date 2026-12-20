@@ -1,6 +1,17 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
 import { Body, BottomNav, install, Notice, rememberAccess, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
-import { runsBusiness, booksOrders, entersBackOffice, seesOrders, setParts, api, ApiError, type Apps, type Me } from "./api.ts";
+import {
+  runsBusiness,
+  booksOrders,
+  entersBackOffice,
+  seesOrders,
+  takesLoyalty,
+  setParts,
+  api,
+  ApiError,
+  type Apps,
+  type Me,
+} from "./api.ts";
 import { Account } from "./screens/Account.tsx";
 import { Home } from "./screens/Home.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
@@ -20,6 +31,8 @@ const t = textsOf("web", en);
  * The four tabs, sign-in and the recipe and price forms stay in the first file.
  */
 const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
+const LookAlikes = later(() => import("./screens/LookAlikes.tsx").then((m) => m.LookAlikes));
+const QuickFind = later(() => import("./screens/QuickFind.tsx").then((m) => m.QuickFind));
 const StockUse = later(() => import("./screens/StockUse.tsx").then((m) => m.StockUse));
 const Reset = later(() => import("./screens/Reset.tsx").then((m) => m.Reset));
 const NewCompany = later(() => import("./screens/NewCompany.tsx").then((m) => m.NewCompany));
@@ -41,6 +54,7 @@ const VendorList = later(() => import("./screens/Vendors.tsx").then((m) => m.Ven
 const PriceChanges = later(() => import("./screens/PriceHistory.tsx").then((m) => m.PriceChanges));
 const NutritionSettingsForm = later(() => import("./screens/Nutrition.tsx").then((m) => m.NutritionSettingsForm));
 const BarcodeServicesForm = later(() => import("./screens/Barcodes.tsx").then((m) => m.BarcodeServicesForm));
+const LoyaltyScan = later(() => import("./screens/LoyaltyScan.tsx").then((m) => m.LoyaltyScan));
 const ScanScreen = later(() => import("./screens/Barcodes.tsx").then((m) => m.ScanScreen));
 const InvoiceHistory = later(() => import("./screens/Invoices.tsx").then((m) => m.InvoiceHistory));
 const InvoiceImport = later(() => import("./screens/Invoices.tsx").then((m) => m.InvoiceImport));
@@ -166,6 +180,18 @@ export function App() {
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
+  /** Find and go (Ctrl K or ⌘ K), drawn only once opened and only where the kitchen screens exist. */
+  const [finding, setFinding] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setFinding(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const go = useCallback((p: string) => {
     if (p === "shifts") window.location.assign(SHIFTS);
     else window.location.hash = p;
@@ -277,6 +303,8 @@ export function App() {
       screen = <SupplierComparison currency={currency} role={role} go={go} />;
     } else if (section === "prices" && id === "invoice-readers") {
       screen = <InvoiceReaderSettings go={go} />;
+    } else if (section === "prices" && id === "similar") {
+      screen = <LookAlikes go={go} role={role} />;
     } else if (section === "prices" && id === "changes") {
       screen = <PriceChanges currency={currency} go={go} />;
     } else if (section === "prices") {
@@ -337,6 +365,8 @@ export function App() {
       screen = <Notifications />;
     } else if (section === "account" && id === "password") {
       screen = <PasswordScreen go={go} />;
+    } else if (section === "loyalty" && takesLoyalty(role)) {
+      screen = <LoyaltyScan />;
     } else if (section === "account" && id === "two-step") {
       screen = <TwoStepScreen me={me} onChanged={() => void load()} go={go} />;
     } else if (section === "account" && id === "changes") {
@@ -380,6 +410,11 @@ export function App() {
           <Suspense fallback={<Loading />}>{screen}</Suspense>
         </div>
         <PasswordPrompt />
+        {apps.kitchen && finding ? (
+          <Suspense fallback={null}>
+            <QuickFind tabs={NAV(apps, role).map((n) => ({ label: n.label, href: n.href }))} onClose={() => setFinding(false)} />
+          </Suspense>
+        ) : null}
         <UndoBar />
         <BottomNav
           items={NAV(apps, role)}

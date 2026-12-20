@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { weakReason } from "./weak.ts";
 import { newId, textsOf, dateLocale } from "@foodcost/ui";
 import { ask, Refused, Unpaired, type Config } from "../../api.ts";
 import {
@@ -272,6 +273,15 @@ export function Clock({ config, backend }: { config: Config; backend?: Backend }
 
   const change = async (st: Extract<Step, { k: "change" }>) => {
     if (st.first === null) {
+      const weak = weakReason(st.pin);
+      if (weak) {
+        setStep({
+          ...st,
+          pin: "",
+          note: weak === "same" ? t("clock.weak.same") : weak === "row" ? t("clock.weak.row") : t("clock.weak.common"),
+        });
+        return;
+      }
       setStep({ ...st, first: st.pin, pin: "", note: t("clock.choosePinAgain") });
       return;
     }

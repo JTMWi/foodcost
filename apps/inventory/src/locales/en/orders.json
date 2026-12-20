@@ -112,5 +112,7 @@
   "orders.sendTodayBefore": "Send this order before {{time}} today to have it delivered on {{delivery}}.",
   "orders.sendToday": "Send this order today to have it delivered on {{delivery}}.",
   "orders.sendByDayBefore": "Send this order by {{day}}, before {{time}}, to have it delivered on {{delivery}}.",
-  "orders.sendByDay": "Send this order by {{day}} to have it delivered on {{delivery}}."
+  "orders.sendByDay": "Send this order by {{day}} to have it delivered on {{delivery}}.",
+  "orders.mailTo": "Email to {{email}}",
+  "orders.mailed": "The order is on its way to {{email}} and marked as sent. Tick it off when the delivery comes."
 }

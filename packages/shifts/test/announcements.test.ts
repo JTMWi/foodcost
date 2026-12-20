@@ -67,6 +67,7 @@ for (const target of TARGETS) {
         until: "2027-01-09",
         byName: "Ines Planner",
         at: NOW,
+        team: false,
       });
       expect(await pushes()).toEqual(
         ["u-ann", "u-bob"].map((user_id) => ({
@@ -96,6 +97,43 @@ for (const target of TARGETS) {
       expect(await a((s) => removeAnnouncement(s, second.announcement.id, NOW + 3000))).toBe(true);
       expect(await a((s) => removeAnnouncement(s, second.announcement.id, NOW + 4000))).toBe(false);
       expect((await a((s) => listAnnouncements(s, NOW + 5000))).map((x) => x.text)).toEqual(["The terrace opens on Friday."]);
+    });
+
+    it("tells a team only: its people read it and are notified, nobody else, and only its writer takes it away", async () => {
+      // Ann leads Bob; Cy is outside. Ann has a login (u-ann) and Bob (u-bob) has a phone.
+      await a((s) =>
+        s
+          .insertInto("staff_managers", {
+            id: "m1",
+            staff_id: "bob-a",
+            manager_id: "ann-a",
+            main: 1,
+            authorities: '["plan","timeoff","swaps","timesheets"]',
+            created_at: NOW,
+          })
+          .execute(),
+      );
+      await a((s) => s.deleteFrom("push_outbox").execute());
+      await a((s) => setNotifyChoices(s, "u-bob", { push: { news: true } }));
+      const ann = { userId: "u-ann", name: "Ann" };
+      const none = a((s) => postAnnouncement(s, { text: "Hi", audience: "team" }, { userId: "u-cy", name: "Cy" }, NOW + 10_000));
+      await expect(none).rejects.toThrow("Nobody reports to you yet");
+      await expect(a((s) => postAnnouncement(s, { text: "Hi", audience: "mars" }, ann, NOW + 10_000))).rejects.toThrow(
+        "Choose who to tell.",
+      );
+      const out = await a((s) => postAnnouncement(s, { text: "Prep list changed.", audience: "team", until: null }, ann, NOW + 10_000));
+      expect(out.told).toBe(1);
+      expect(out.announcement.team).toBe(true);
+      expect((await pushes()).map((p) => p.user_id)).toEqual(["u-bob"]);
+      const texts = async (userId: string) => (await a((s) => listAnnouncements(s, NOW + 20_000, { userId }))).map((x) => x.text);
+      expect(await texts("u-bob")).toEqual(["Prep list changed.", "The terrace opens on Friday."]);
+      expect(await texts("u-ann")).toEqual(["Prep list changed.", "The terrace opens on Friday."]);
+      expect(await texts("u-cy")).toEqual(["The terrace opens on Friday."]);
+      // The planners' list has everything.
+      expect((await a((s) => listAnnouncements(s, NOW + 20_000))).length).toBe(2);
+      // Only the one who wrote it takes a team announcement away that way.
+      expect(await a((s) => removeAnnouncement(s, out.announcement.id, NOW + 30_000, { userId: "u-cy" }))).toBe(false);
+      expect(await a((s) => removeAnnouncement(s, out.announcement.id, NOW + 30_000, { userId: "u-ann" }))).toBe(true);
     });
   });
 }

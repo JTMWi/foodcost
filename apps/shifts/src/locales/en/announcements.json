@@ -23,5 +23,14 @@
   "announcements.notYours": "Only someone who plans for everyone can write an announcement. You can read what is shown.",
   "announcements.back": "Back to the roster",
   "announcements.heading": "From your manager",
-  "announcements.failed": "That did not work. Check the connection and try again."
+  "announcements.failed": "That did not work. Check the connection and try again.",
+  "announcements.introTeam": "Tell the people who report to you something, such as a change to the prep list. It shows at the top of their My shifts, and those with notifications on get one on their phone. Nobody can answer here.",
+  "announcements.audience": "Who to tell",
+  "announcements.everyone": "Everyone on the staff",
+  "announcements.myTeam": "My team",
+  "announcements.postTeam": "Tell my team",
+  "announcements.postSureTeam": "Yes, tell my team now",
+  "announcements.postedTeam_one": "Your team can read it on My shifts. {{count}} phone was notified.",
+  "announcements.postedTeam_other": "Your team can read it on My shifts. {{count}} phones were notified.",
+  "announcements.forTeam": "For a team"
 }

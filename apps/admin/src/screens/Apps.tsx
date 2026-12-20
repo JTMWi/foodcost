@@ -58,6 +58,11 @@ export function AppsScreen({ onChanged }: { onChanged: () => void }) {
         {apps?.shifts ? choice("dimona", t("apps.dimona"), t("apps.dimonaHint")) : null}
         {choice("screens", t("apps.screens"), t("apps.screensHint"))}
         {choice("accounting", t("apps.accounting"), t("apps.accountingHint"))}
+        {apps?.kitchen ? choice("quotes", t("apps.quotes"), t("apps.quotesHint")) : null}
+        {apps?.kitchen ? choice("requests", t("apps.requests"), t("apps.requestsHint")) : null}
+        {apps?.kitchen && apps.stock !== false ? choice("online", t("apps.online"), t("apps.onlineHint")) : null}
+        {choice("floor", t("apps.floor"), t("apps.floorHint"))}
+        {choice("loyalty", t("apps.loyalty"), t("apps.loyaltyHint"))}
       </Body>
     </>
   );

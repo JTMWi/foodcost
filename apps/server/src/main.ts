@@ -16,6 +16,8 @@ import { startMailSender } from "./mail-service.ts";
 import { mailAtStart } from "./mail-start.ts";
 import { pushSetup } from "./push-keys.ts";
 import { startPushSender } from "./push-service.ts";
+import { startTaskRepeats } from "./task-repeat-service.ts";
+import { startLoyaltyExpiry } from "./loyalty-service.ts";
 import { parseTrustedProxies } from "./client-ip.ts";
 import { dataFolderProblem } from "./data-folder.ts";
 import { mergeSettings, readSettingsFile, settingsPath, writeSettingsFile, type Env, type Source } from "./settings-file.ts";
@@ -198,22 +200,7 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     breachedPasswordCheck: env.BREACHED_PASSWORD_CHECK === "true",
     sessionIdleHours,
     productName,
-    // An invitation is mailed when a mail host is set; the link on the screen stays either way.
-    ...(mailer
-      ? {
-          sendInvitation: async (inv) => {
-            try {
-              await mailer.send({
-                to: inv.email,
-                subject: `${productName}: ${inv.inviterName} invited you to ${inv.companyName}`,
-                text: `${inv.inviterName} invited you to join ${inv.companyName} on ${productName}.\n\nOpen this link to set up your account:\n${inv.url}\n\nIf you did not expect this, you can ignore this mail.`,
-              });
-            } catch (e) {
-              log("warning", `The invitation mail could not be sent: ${(e as Error).message.slice(0, 200)}`);
-            }
-          },
-        }
-      : {}),
+    // The mail of an invitation is sent by the team route, which notes how it went (no `sendInvitation` here).
     ...(env.DEFAULT_TIME_ZONE ? { defaultTimeZone: env.DEFAULT_TIME_ZONE } : {}),
   };
   // The sign-in library changes its own tables here, after the app's steps: the same copy is kept first (SQLite), and the same refusal applies.
@@ -319,7 +306,9 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
   });
   if (mailer) startMailSender(db, mailer, log);
   if (pusher) startPushSender(db, pusher, log, startApp);
+  startTaskRepeats(db, startApp, log);
   startAllergenRefresh(db, log);
+  startLoyaltyExpiry(db, startApp, log);
   // The stored Open Food Facts extract sits in the data folder, beside the database (or in data/ with PostgreSQL).
   startOffExtract(env, resolve(env.DATABASE_URL ? "data" : dirname(env.SQLITE_PATH?.trim() || "data/foodcost.db"), "off-extract.db"), log);
   startNightlyBackups({ db, dir: backups.dir, sealer, keep: backups.keep }, backups.time, log);

@@ -59,6 +59,7 @@ const good = (): Record<string, unknown> => ({
   "PUT /menu-settings": { targetPercent: 30, vat: { dine_in: 12, takeaway: 6, delivery: 6 } },
   "POST /stock/locations": { name: "Cellar" },
   "PATCH /stock/locations/:id": { name: "Dry store" },
+  "PUT /stock/locations/:id/shelf-order": { itemIds: [] },
   "POST /stock/items": { ingredientId: ids.ingredient2, unit: "kg", locationIds: [ids.location] },
   "PATCH /stock/items/:id": { minQty: 5 },
   "POST /stocktakes": { note: "Monday" },
@@ -66,6 +67,7 @@ const good = (): Record<string, unknown> => ({
   "PUT /stock/waste-reasons": { reasons: ["Spoiled", "Dropped"] },
   "POST /import/preview": { urls: [] },
   "PUT /barcodes/services": { services: [] },
+  "PUT /barcodes/scale-labels": { enabled: true, valueDigits: 5 },
   "PUT /nutrition/settings": { usda: { enabled: false }, off: { enabled: true } },
   "PUT /invoices/settings": { ocr: false },
   "PUT /import/settings": { mealie: { url: null, token: null } },
@@ -89,6 +91,7 @@ const good = (): Record<string, unknown> => ({
   "POST /stock/production/:id/finish": { record: false },
   "POST /packs": { ingredientId: ids.ingredient, qty: 5, unit: "kg", priceCents: 500 },
   "POST /barcodes": { ingredientId: ids.ingredient, code: "5412345000013" },
+  "PUT /barcodes/:id": { label: "Case" },
   "POST /import/commit": { drafts: [] },
   "POST /invoices/apply": { id: randomUUID(), lines: [] },
   "PUT /apps": { shifts: true },
@@ -106,6 +109,8 @@ const good = (): Record<string, unknown> => ({
   "POST /tasks/library/from-recipe": { recipeId: "r", level: "cook" },
   "PUT /tasks/library/:id": { title: "Wipe down well", steps: ["Spray", "Wipe", "Dry"] },
   "POST /tasks/assignments": { taskId: ids.task, siteId: ids.site, day: "2027-01-05" },
+  "POST /tasks/repeats": { taskId: ids.task, siteId: ids.site, repeat: "daily" },
+  "PUT /tasks/repeats/:id": { taskId: ids.task, siteId: ids.site, repeat: "daily" },
   "PUT /tasks/assignments/:id/steps/:stepId": { done: true },
   "PUT /tasks/assignments/:id": { start: "09:00" },
   "PUT /tasks/departments": { departments: [{ name: "Bar" }] },
@@ -208,7 +213,9 @@ beforeAll(async () => {
   ids.order = await made("/stock/orders", { lines: [{ ingredientId: ids.ingredient, packs: 1, packQty: 25, packUnit: "kg" }] });
   ids.plan = await made("/stock/production", { recipeId: ids.recipe, day: "2031-01-04", servings: 2 });
   // Shift planning is off in an install for food costing until the business switches it on.
-  expect((await call("PUT", "/apps", { shifts: true, tasks: true, accounting: true })).status).toBe(200);
+  expect(
+    (await call("PUT", "/apps", { shifts: true, tasks: true, accounting: true, quotes: true, requests: true, online: true })).status,
+  ).toBe(200);
   ids.site = await made("/sites", { name: "Second" });
   ids.position = await made("/positions", { name: "Cook" });
   ids.person = await made("/people", { name: "Bo" });

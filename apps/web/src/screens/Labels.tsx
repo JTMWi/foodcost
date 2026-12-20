@@ -1,6 +1,6 @@
 import { ALLERGEN_NAMES, NUTRIENT_LABELS, NUTRIENTS, type Allergen, type Diet, type Nutrient } from "@foodcost/costing";
 import { useEffect, useState, type ReactNode } from "react";
-import { Actions, Button, Line, Notice, textsOf } from "@foodcost/ui";
+import { allergenName, Actions, Button, Line, Notice, textsOf } from "@foodcost/ui";
 import { api, editsRecipes, errorText } from "../api.ts";
 import { qty } from "../format.ts";
 import en from "../locales/en/labels.json";
@@ -42,10 +42,10 @@ export interface LineAllergens {
 /** A mark with words and a shape, never colour alone: the ingredient adds allergens, only traces, was checked and has none, or was not checked. */
 export function LineMark({ a }: { a: LineAllergens }) {
   if (a.status === "contains")
-    return <span className="fc-gap fc-gap--allergens">{`⚠ ${a.contains.map((k) => ALLERGEN_NAMES[k]).join(", ")}`}</span>;
+    return <span className="fc-gap fc-gap--allergens">{`⚠ ${a.contains.map((k) => allergenName(k, ALLERGEN_NAMES[k])).join(", ")}`}</span>;
   if (a.status === "traces")
     return (
-      <span className="fc-gap fc-gap--traces">{`◇ ${t("labels.mayContainShort", { list: a.mayContain.map((k) => ALLERGEN_NAMES[k]).join(", ") })}`}</span>
+      <span className="fc-gap fc-gap--traces">{`◇ ${t("labels.mayContainShort", { list: a.mayContain.map((k) => allergenName(k, ALLERGEN_NAMES[k])).join(", ") })}`}</span>
     );
   if (a.status === "none") return <span className="fc-gap fc-gap--none">{`✓ ${t("labels.lineNone")}`}</span>;
   return <span className="fc-gap fc-gap--nutrition">{`? ${t("labels.lineNotChecked")}`}</span>;
@@ -63,12 +63,22 @@ export function GapIcons({ gaps, nutrition = true }: { gaps?: LineGaps | undefin
   return (
     <span className="fc-gapicons">
       {gaps.allergens ? (
-        <span className="fc-gapicon" role="img" aria-label={t("labels.iconAllergens")} title={t("labels.iconAllergens")}>
+        <span
+          className="fc-gapicon fc-gapicon--allergens"
+          role="img"
+          aria-label={t("labels.iconAllergens")}
+          title={t("labels.iconAllergens")}
+        >
           ⚠
         </span>
       ) : null}
       {nutrition && gaps.nutrition ? (
-        <span className="fc-gapicon" role="img" aria-label={t("labels.iconNutrition")} title={t("labels.iconNutrition")}>
+        <span
+          className="fc-gapicon fc-gapicon--nutrition"
+          role="img"
+          aria-label={t("labels.iconNutrition")}
+          title={t("labels.iconNutrition")}
+        >
           ▤
         </span>
       ) : null}
@@ -99,14 +109,20 @@ export function IngredientFold({
     <details className={missing ? "fc-details fc-fold fc-fold--gaps" : "fc-details fc-fold"}>
       <summary>
         {title}
-        {missing ? <span className="fc-fold__flag">{`⚠ ${t("labels.foldMissing")}`}</span> : null}
+        {missing ? (
+          <span className="fc-fold__flag">
+            {[allergens ? `⚠ ${t("labels.iconAllergens")}` : null, nutrition ? `▤ ${t("labels.iconNutrition")}` : null]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        ) : null}
       </summary>
       {children(showNutrition)}
       {missing ? (
         <p className="fc-line__sub">
-          {allergens ? `⚠ ${t("labels.iconAllergens")}` : null}
+          {allergens ? <span className="fc-gapicon--allergens">{`⚠ ${t("labels.iconAllergens")}`}</span> : null}
           {allergens && nutrition ? " · " : null}
-          {nutrition ? `▤ ${t("labels.iconNutrition")}` : null}
+          {nutrition ? <span className="fc-gapicon--nutrition">{`▤ ${t("labels.iconNutrition")}`}</span> : null}
         </p>
       ) : null}
     </details>
@@ -120,7 +136,7 @@ const WHY = (): Record<string, string> => ({
   piece: t("labels.needsGramsPerPiece"),
   recipe_missing: t("labels.recipeNotFound"),
 });
-const list = (keys: Allergen[]) => keys.map((k) => ALLERGEN_NAMES[k]).join(", ");
+const list = (keys: Allergen[]) => keys.map((k) => allergenName(k, ALLERGEN_NAMES[k])).join(", ");
 const yesNo = (v: boolean | null) => (v == null ? t("labels.canTTellYet") : v ? t("labels.yes") : t("labels.no"));
 
 /** Allergens and nutrition for one serving or portion. Unknown is never shown as free of anything. */
@@ -185,7 +201,7 @@ export function Labels({
                   : t("labels.foldNone")}
             </summary>
             {d.contains.map((x) => (
-              <Line key={x.allergen} label={ALLERGEN_NAMES[x.allergen]} value={x.from.join(", ")} />
+              <Line key={x.allergen} label={allergenName(x.allergen, ALLERGEN_NAMES[x.allergen])} value={x.from.join(", ")} />
             ))}
             {d.mayContain.length ? (
               <p className="fc-sub-h">
@@ -193,7 +209,7 @@ export function Labels({
               </p>
             ) : null}
             {d.mayContain.map((x) => (
-              <Line key={x.allergen} label={ALLERGEN_NAMES[x.allergen]} value={x.from.join(", ")} />
+              <Line key={x.allergen} label={allergenName(x.allergen, ALLERGEN_NAMES[x.allergen])} value={x.from.join(", ")} />
             ))}
             {d.notChecked.length ? (
               <p className="fc-sub-h">

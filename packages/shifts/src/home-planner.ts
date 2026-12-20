@@ -3,7 +3,7 @@ import { dayBoard } from "./board.ts";
 import { getShift } from "./shifts.ts";
 import { openRequests } from "./mine.ts";
 import { reminders } from "./reminders.ts";
-import { mayPlan, personInReach, type Reach } from "./scope.ts";
+import { mayPlan, personInReach, withTeam, type Reach } from "./scope.ts";
 import { swapsToAnswer } from "./swaps.ts";
 import { listTimeOff } from "./timeoff.ts";
 
@@ -22,9 +22,9 @@ export interface PlannerHome {
 
 export async function plannerHome(
   scope: CompanyScope,
-  opts: { reach: Reach; board: boolean; asks: boolean; reminders: boolean; country: string; today: string; now?: number },
+  opts: { reach: Reach; userId?: string; board: boolean; asks: boolean; reminders: boolean; country: string; today: string; now?: number },
 ): Promise<PlannerHome> {
-  const { reach } = opts;
+  const reach = opts.userId ? await withTeam(scope, opts.reach, opts.userId) : opts.reach;
   let board: PlannerHome["board"] = null;
   if (opts.board) {
     const { rows } = await dayBoard(scope, { day: opts.today, now: opts.now });

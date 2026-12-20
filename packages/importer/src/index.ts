@@ -20,3 +20,4 @@ export { recognizeText, stopOcr } from "./ocr.ts";
 export * from "./times.ts";
 export * from "./allergen-suggest.ts";
 export * from "./off-extract.ts";
+export * from "./plan-photos.ts";

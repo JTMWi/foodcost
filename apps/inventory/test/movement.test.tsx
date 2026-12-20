@@ -200,3 +200,60 @@ describe("leaving the delivery form", () => {
     expect(went).toHaveBeenCalledWith("home");
   });
 });
+
+describe("a barcode that knows its pack", () => {
+  it("adds that pack to a delivery each time it is scanned, and sends the total in the item's unit", async () => {
+    const server = fakeServer({
+      "GET /kitchen/stock": { body: stock },
+      "GET /kitchen/barcodes": {
+        body: [
+          { code: "5410000000028", ingredientId: "ing-flour", ingredient: "Flour", packQty: 25000, packUnit: "g" },
+          { code: "5410000000011", ingredientId: "ing-flour", ingredient: "Flour", packQty: null, packUnit: null },
+        ],
+      },
+      "GET /kitchen/stock/waste-reasons": { body: [] },
+      "POST /kitchen/stock/used": { body: { moves: [], short: [] } },
+    });
+    render(<Movement kind="received" company={company as never} go={() => {}} />);
+    const scan = async (code: string) => {
+      fireEvent.click(await screen.findByRole("button", { name: "Find by barcode" }));
+      const field = screen.getByLabelText("Barcode on the pack");
+      fireEvent.change(field, { target: { value: code } });
+      fireEvent.keyDown(field, { key: "Enter" });
+    };
+    await scan("5410000000028");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Put it in stock" })).toBeTruthy());
+    await scan("5410000000028");
+    // A code with no pack only picks the item: the amount stays.
+    await scan("5410000000011");
+    fireEvent.click(await screen.findByRole("button", { name: "Put it in stock" }));
+    await waitFor(() => expect(server.sent("/kitchen/stock/used")).toHaveLength(1));
+    expect(server.sent("/kitchen/stock/used")[0]!.body).toMatchObject({ kind: "received", ingredientId: "ing-flour", unit: "kg", qty: 50 });
+  });
+
+  it("reads the weight from a label scale's code when the business uses one", async () => {
+    const withCheck = (body12: string) => {
+      let sum = 0;
+      for (let i = 0; i < 12; i++) sum += Number(body12[i]) * (i % 2 ? 3 : 1);
+      return body12 + String((10 - (sum % 10)) % 10);
+    };
+    const server = fakeServer({
+      "GET /kitchen/stock": { body: stock },
+      "GET /kitchen/barcodes": {
+        body: [{ code: "2123456", ingredientId: "ing-flour", ingredient: "Flour", packQty: null, packUnit: null }],
+      },
+      "GET /kitchen/barcodes/scale-labels": { body: { enabled: true, valueDigits: 5, editable: false } },
+      "GET /kitchen/stock/waste-reasons": { body: [] },
+      "POST /kitchen/stock/used": { body: { moves: [], short: [] } },
+    });
+    render(<Movement kind="received" company={company as never} go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Find by barcode" }));
+    const field = screen.getByLabelText("Barcode on the pack");
+    // 1,250 g of flour on the label, the flour counted in kg.
+    fireEvent.change(field, { target: { value: withCheck("212345601250") } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("button", { name: "Put it in stock" }));
+    await waitFor(() => expect(server.sent("/kitchen/stock/used")).toHaveLength(1));
+    expect(server.sent("/kitchen/stock/used")[0]!.body).toMatchObject({ ingredientId: "ing-flour", unit: "kg", qty: 1.25 });
+  });
+});

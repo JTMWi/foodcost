@@ -33,10 +33,105 @@ const base = {
   "GET /kitchen/tills": { body: { tills: [{ id: "h1", name: "Counter", siteId: "s1", lastSeenAt: null }] } },
   "GET /kitchen/tills/products": { body: products },
   "GET /kitchen/menu-versions": { body: versions },
+  "GET /kitchen/tills/display": {
+    body: { display: { trainingDisplay: "band", layout: { preset: "standard", tabs: ["order", "tables", "tickets"] } } },
+  },
+  "PUT /kitchen/tills/display": { body: { display: {} } },
+  "GET /kitchen/tills/timed-prices": {
+    body: {
+      prices: [
+        {
+          id: "t1",
+          menuItemId: "m3",
+          dishName: "Steak",
+          label: "Lunch",
+          channel: "dine_in",
+          days: [1, 2, 3, 4, 5],
+          from: "11:30",
+          until: "14:00",
+          priceCents: 1900,
+        },
+      ],
+    },
+  },
+  "GET /kitchen/tills/gift-cards": {
+    body: {
+      mayChange: true,
+      cards: [
+        { id: "g1", last4: "7K3Q", balanceCents: 4000, issuedCents: 5000, expiresAt: null, note: "Birthday", state: "usable" },
+        { id: "g2", last4: "AB2C", balanceCents: 0, issuedCents: 2500, expiresAt: null, note: null, state: "empty" },
+      ],
+    },
+  },
 };
 const all = () => rememberAccess("owner", ["device.read", "device.write", "menu.write"]);
 
 describe("the Till screen", () => {
+  it("lists timed prices, adds one beside the dish's others, and removes one", async () => {
+    all();
+    const server = fakeServer({
+      ...base,
+      "PUT /kitchen/tills/products/m3/timed-prices": { body: { prices: [] } },
+    });
+    render(<TillScreen role="owner" go={() => {}} />);
+    expect(await screen.findByText("Steak: Lunch")).toBeTruthy();
+    expect(screen.getByText("Mon, Tue, Wed, Thu, Fri, 11:30 to 14:00, Dine in")).toBeTruthy();
+    fireEvent.change(await screen.findByLabelText(/^Dish/), { target: { value: "m3" } });
+    fireEvent.change(screen.getByLabelText("Name", { exact: true }), { target: { value: "Happy hour" } });
+    fireEvent.change(screen.getByLabelText("Price", { exact: true }), { target: { value: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add the timed price" }));
+    expect(await screen.findByText("Type a price like 3 or 3.50.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Price", { exact: true }), { target: { value: "15,5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add the timed price" }));
+    expect(await screen.findByText(/Happy hour is saved/)).toBeTruthy();
+    const put = server.sent("/kitchen/tills/products/m3/timed-prices").find((c) => c.method === "PUT");
+    // The one it had goes back with its id, so the server leaves it alone; the new one has none.
+    expect(put?.body).toEqual({
+      prices: [
+        { id: "t1", label: "Lunch", channel: "dine_in", days: [1, 2, 3, 4, 5], from: "11:30", until: "14:00", priceCents: 1900 },
+        { label: "Happy hour", channel: "dine_in", days: [1, 2, 3, 4, 5], from: "17:00", until: "19:00", priceCents: 1550 },
+      ],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Remove Lunch from Steak" }));
+    expect(await screen.findByText(/Lunch is removed/)).toBeTruthy();
+    expect(server.sent("/kitchen/tills/products/m3/timed-prices").filter((c) => c.method === "PUT")[1]?.body).toEqual({ prices: [] });
+  });
+
+  it("lists gift cards with what is left, makes one with the amount in cents and shows its code once", async () => {
+    all();
+    const server = fakeServer({
+      ...base,
+      "POST /kitchen/tills/gift-cards": { status: 201, body: { id: "g3", code: "ABCD-EFGH-JKLM", last4: "JKLM" } },
+    });
+    render(<TillScreen role="owner" go={() => {}} />);
+    expect(await screen.findByText("Card ending 7K3Q: 40.00 left of 50.00")).toBeTruthy();
+    expect(screen.getByText("Can be used")).toBeTruthy();
+    expect(screen.getByText("Nothing left")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: "twenty" } });
+    fireEvent.click(screen.getByRole("button", { name: "Make the card" }));
+    expect(await screen.findByText("Type an amount like 25 or 25.50.")).toBeTruthy();
+    expect(server.sent("/kitchen/tills/gift-cards").filter((c) => c.method === "POST")).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: "25,5" } });
+    fireEvent.change(screen.getByLabelText(/^Note/), { target: { value: "For Ann" } });
+    fireEvent.click(screen.getByRole("button", { name: "Make the card" }));
+    expect(await screen.findByText(/Its code is ABCD-EFGH-JKLM/)).toBeTruthy();
+    const post = server.sent("/kitchen/tills/gift-cards").find((c) => c.method === "POST");
+    expect(post?.body).toMatchObject({ amountCents: 2550, note: "For Ann", expiresAt: null });
+  });
+
+  it("sets how Training shows, the layout and the order of the tabs for a site", async () => {
+    all();
+    const server = fakeServer(base);
+    render(<TillScreen role="owner" go={() => {}} />);
+    fireEvent.change(await screen.findByLabelText(/^Training mode shows as/), { target: { value: "background" } });
+    fireEvent.change(screen.getByLabelText(/^Layout/), { target: { value: "ticket_left" } });
+    fireEvent.click(screen.getByRole("button", { name: "Move Tickets up" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save the look" }));
+    expect(await screen.findByText(/The till picks it up/)).toBeTruthy();
+    const put = server.sent("/kitchen/tills/display").find((c) => c.method === "PUT");
+    expect(put?.body).toEqual({ siteId: "s1", trainingDisplay: "background", preset: "ticket_left", tabs: ["order", "tickets", "tables"] });
+  });
+
   it("lists the connected till and connects one to a site that has none, with the code in capitals", async () => {
     all();
     const server = fakeServer({ ...base, "POST /kitchen/tills": { status: 201, body: { id: "h2" } } });

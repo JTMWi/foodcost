@@ -1,3 +1,4 @@
+export { countOverrides, getTextOverrides, setTextOverride, type TextOverrides } from "./text-overrides.ts";
 export { cleanName, ConflictError, InputError, nameKey } from "./errors.ts";
 export {
   conditionsOf,
@@ -22,6 +23,7 @@ export {
   type VendorListItem,
 } from "./catalog.ts";
 export { labelPart, loadPriceBook, packOfRow, partLine, partServings, SERVING, type KitchenBook, type PartRow } from "./pricebook.ts";
+export { mergeIngredients, mergePreview, type MergePreview } from "./merge.ts";
 export { prepIngredientFor } from "./prep.ts";
 export { dishLabels, recipeLabels, type AllergenDetail, type LabelView, type LineAllergens } from "./labels.ts";
 export { deleteRecipe, getRecipe, saveRecipe, type LineInput, type RecipeInput, type RecipeView } from "./recipes.ts";
@@ -54,6 +56,7 @@ export {
 } from "./menu-versions.ts";
 export { menuForDisplay, type DisplayCategory, type DisplayItem, type DisplayMenu } from "./display.ts";
 export {
+  addDefaultStations,
   addStation,
   dishStations,
   listStations,
@@ -67,6 +70,7 @@ export {
 } from "./stations.ts";
 export { ADDONS_MAX, readAddons, setDishAddons, type Addon } from "./addons.ts";
 export { DEFAULT_COURSES, getCourses, PLATE_MINUTES_MAX, setCategoryCourse, setCourses, setDishService, type Course } from "./courses.ts";
+export { usedIn, ROUTES_MAX, type UsedIn, type UsedRoute, type UsedStep } from "./used-in.ts";
 export { prepCard, recipeTree, type PrepCard, type PrepLine, type PrepStep } from "./prep-card.ts";
 export {
   getAlertPercent,
@@ -111,7 +115,18 @@ export {
   type ImageMime,
 } from "./images.ts";
 export { addPack, deletePack, listPacks, type ExtraPackInput, type ExtraPackView } from "./packs.ts";
-export { addBarcode, cleanCode, codeVariants, deleteBarcode, ean13, findBarcode, listBarcodes, type BarcodeView } from "./barcodes.ts";
+export {
+  addBarcode,
+  cleanCode,
+  codeVariants,
+  deleteBarcode,
+  ean13,
+  findBarcode,
+  listBarcodes,
+  updateBarcode,
+  type BarcodeView,
+} from "./barcodes.ts";
+export { getScaleLabels, labelOf, setScaleLabels, SCALE_LABELS_OFF, type ScaleLabelSetting } from "./scale-labels.ts";
 export { priceChangeImpact, withPacks, type Delta, type Impact, type PriceChangeIn } from "./impact.ts";
 export {
   getAllergenDisplay,
@@ -131,4 +146,14 @@ export {
   cleanVatNumber,
   showVatNumber,
 } from "./options.ts";
+export {
+  getTillDisplay,
+  setTillDisplay,
+  LAYOUT_PRESETS,
+  STANDARD_DISPLAY,
+  TILL_TABS,
+  TRAINING_DISPLAYS,
+  type TillDisplay,
+} from "./till-display.ts";
+export { listTimedPrices, setTimedPrices, type TimedPriceInput, type TimedPriceRow } from "./timed-prices.ts";
 export { listDepartments, saveDepartments, setTillFields, tillDishes, type Department, type TillDish } from "./till-fields.ts";

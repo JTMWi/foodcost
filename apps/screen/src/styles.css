@@ -600,6 +600,128 @@ body {
   display: grid;
   gap: 0.5rem;
 }
+/* The name of the order and how long it has been open; the age turns solid red once the order is overdue. */
+.sc-ticket__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.sc-age {
+  border: 2px solid var(--fc-ink);
+  border-radius: 999px;
+  padding: 0.1rem 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* Text on a filled pill is the paper colour: it is dark on the light red and green of the dark look and light on the dark ones of the light look. */
+.sc-age--late {
+  background: var(--fc-bad);
+  border-color: var(--fc-bad);
+  color: var(--fc-paper);
+}
+.sc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.sc-chip {
+  border: 2px solid var(--fc-ink);
+  border-radius: 999px;
+  padding: 0.05rem 0.7rem;
+  font-weight: 700;
+}
+/* Takeout is the exception on a floor of dine-in orders, so it is the filled one. */
+.sc-chip--takeout {
+  background: var(--fc-ink);
+  border-color: var(--fc-ink);
+  color: var(--fc-paper);
+}
+.sc-guests {
+  margin-inline-start: auto;
+  font-weight: 700;
+}
+.sc-chip--new {
+  border-style: dashed;
+}
+.sc-chip--cooking {
+  background: var(--fc-attention);
+  border-color: var(--fc-attention);
+  color: var(--fc-on-attention);
+}
+.sc-chip--ready {
+  background: var(--fc-good);
+  border-color: var(--fc-good);
+  color: var(--fc-paper);
+}
+/* What the person who booked said about the whole order ("no mushrooms"): set apart so it is not missed. */
+.sc-note {
+  border: 2px dashed var(--fc-ink);
+  border-inline-start: 0.5rem solid var(--fc-attention);
+  border-radius: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  font-weight: 700;
+  font-size: 1.1em;
+}
+/* Filter tabs over the orders, each with how many orders it holds. */
+.sc-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.sc-tab {
+  /* Square like every other button: the round pills on a card are labels, and a label is not tapped. */
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 2px solid var(--fc-ink);
+  border-radius: 0;
+  padding: 0.25rem 0.9rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+.sc-tab[aria-pressed="true"] {
+  background: var(--fc-ink);
+  color: var(--fc-paper);
+  font-weight: 700;
+}
+.sc-count {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 0.4em;
+  border-radius: 999px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.9em;
+  border: 1px solid currentColor;
+}
+/* The count of new orders is loud while another tab hides them. */
+.sc-count--new {
+  background: var(--fc-attention);
+  border-color: var(--fc-attention);
+  color: var(--fc-on-attention);
+}
+/* "How does this work?" at the top of the orders: native open and close, nothing to load. */
+.sc-help {
+  margin: 0 0 0.75rem;
+}
+.sc-help summary {
+  cursor: pointer;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+}
+.sc-help ul {
+  margin: 0;
+  padding-inline-start: 1.2em;
+  display: grid;
+  gap: 0.35rem;
+}
+.sc-ticket--parked {
+  border-style: dotted;
+}
 .sc-ticket--new {
   border-width: 4px;
   border-style: dashed;

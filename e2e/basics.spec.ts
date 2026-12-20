@@ -289,7 +289,7 @@ test.describe("a recipe used by amount", () => {
     await owner.getByLabel("Unit of what it makes").selectOption("l");
     const first = owner.getByRole("group", { name: "Line 1" });
     await first.getByLabel("Ingredient or recipe").selectOption({ label: "Flour" });
-    await first.getByLabel("Amount").fill("1000");
+    await first.getByLabel("Quantity").fill("1000");
     await owner.getByRole("button", { name: "Save recipe" }).click();
     await expect(owner.getByRole("heading", { name: "Stock" })).toBeVisible();
     await expect(owner.getByText("Recipe, 10 servings, makes 2.5 l")).toBeVisible();
@@ -301,7 +301,7 @@ test.describe("a recipe used by amount", () => {
     // A recipe starts in servings; because Stock says it makes litres, volume units are offered too.
     await expect(line.getByLabel("Servings")).toBeVisible();
     await line.getByLabel("Unit").selectOption("ml");
-    await line.getByLabel("Amount").fill("250");
+    await line.getByLabel("Quantity").fill("250");
     await owner.getByRole("button", { name: "Save recipe" }).click();
     await expect(owner.getByRole("heading", { name: "Soup" })).toBeVisible();
     // 1 kg of flour at 12.00 for 25 kg is 0.48; 250 ml of the 2.5 l is a tenth of it.
@@ -773,6 +773,115 @@ test.describe("screens", () => {
   });
 });
 
+test.describe("floor plan", () => {
+  test("the owner adds a zone and two tables, moves one by dragging and one with the keys, and the plan keeps them after a reload", async () => {
+    await owner.goto("/admin/#floorPlan");
+    await expect(owner.getByRole("heading", { name: "Floor plan", exact: true })).toBeVisible();
+    await expect(owner.getByText("No tables yet. Add the first one below.")).toBeVisible();
+
+    await owner.getByLabel("New zone").fill("Terrace");
+    await owner.getByRole("button", { name: "Add the zone" }).click();
+    await expect(owner.getByText("Terrace is added.")).toBeVisible();
+
+    for (const [name, seats] of [
+      ["T1", "2"],
+      ["12", "6"],
+    ] as const) {
+      await owner.getByLabel("Name or number").fill(name);
+      await owner.getByLabel("Seats", { exact: true }).fill(seats);
+      await owner.getByRole("button", { name: "Add the table" }).click();
+      await expect(owner.getByText(`${name} is added to the plan.`)).toBeVisible();
+    }
+    await expect(owner.getByText("2 tables, 8 seats")).toBeVisible();
+
+    // A second table with the same name is refused, with the reason under the field.
+    await owner.getByLabel("Name or number").fill("t1");
+    await owner.getByLabel("Seats", { exact: true }).fill("4");
+    await owner.getByRole("button", { name: "Add the table" }).click();
+    await expect(owner.getByText("This site already has a table with that name.")).toBeVisible();
+
+    const plan = async () =>
+      (await (await owner.request.get("/api/kitchen/floor")).json()) as { tables: { name: string; x: number; y: number }[] };
+    const before = (await plan()).tables.find((t) => t.name === "T1")!;
+
+    // By the keys: 10 to the right.
+    const t1 = owner.getByRole("button", { name: "T1, 2 seats" });
+    await t1.focus();
+    await owner.keyboard.press("ArrowRight");
+    await expect(owner.getByText("T1 is moved.")).toBeVisible();
+    expect((await plan()).tables.find((t) => t.name === "T1")!.x).toBe(before.x + 10);
+
+    // By dragging: a table follows the pointer by the same fraction of the room.
+    const room = (await owner.getByRole("group", { name: /^Floor plan of/ }).boundingBox())!;
+    const box = (await owner.getByRole("button", { name: "12, 6 seats" }).boundingBox())!;
+    const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await owner.mouse.move(start.x, start.y);
+    await owner.mouse.down();
+    await owner.mouse.move(start.x + room.width * 0.2, start.y + room.height * 0.3, { steps: 6 });
+    await owner.mouse.up();
+    await expect(owner.getByText("12 is moved.")).toBeVisible();
+    const moved = (await plan()).tables.find((t) => t.name === "12")!;
+    expect(Math.abs(moved.y - 20 - 300)).toBeLessThan(15);
+
+    await owner.reload();
+    await expect(owner.getByRole("button", { name: "12, 6 seats" })).toBeVisible();
+    // Reshape table 12 by its corners: drag corner 3 inward, add a corner, then draw a wall.
+    await owner.getByRole("button", { name: "12, 6 seats" }).click();
+    await owner.getByRole("button", { name: "Reshape by its corners" }).click();
+    await expect(owner.getByText("The corners show on the plan.")).toBeVisible();
+    const corner = owner.getByRole("button", { name: "Corner 3 of 12" });
+    // The plan has a row of buttons above it, so on a phone the corner may be below the fold: the mouse only reaches what is on screen.
+    await corner.scrollIntoViewIfNeeded();
+    const spot = (await corner.boundingBox())!;
+    const roomBox = (await owner.getByRole("group", { name: /^Floor plan of/ }).boundingBox())!;
+    await owner.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2);
+    await owner.mouse.down();
+    await owner.mouse.move(spot.x + spot.width / 2 - roomBox.width * 0.05, spot.y + spot.height / 2, { steps: 5 });
+    await owner.mouse.up();
+    await expect(owner.getByText("Reshaped.")).toBeVisible();
+    const shaped = async () =>
+      (await (await owner.request.get("/api/kitchen/floor")).json()) as {
+        tables: { name: string; points: [number, number][] | null }[];
+        walls: { points: [number, number][] }[];
+      };
+    const four = (await shaped()).tables.find((t) => t.name === "12")!.points!;
+    expect(four).toHaveLength(4);
+    expect(four[2]![0]).toBeLessThan(four[1]![0] - 20);
+    await owner.getByRole("button", { name: "Add a corner" }).click();
+    await expect(owner.getByText("A point is added.")).toBeVisible();
+    expect((await shaped()).tables.find((t) => t.name === "12")!.points).toHaveLength(5);
+    await owner.getByRole("button", { name: "Add a wall" }).click();
+    await expect(owner.getByText("A wall is added.")).toBeVisible();
+    // The room (drawn when the plan was empty) and the wall just added.
+    expect((await shaped()).walls).toHaveLength(2);
+
+    // Furniture: add a bench, then give the zone an outline and put table T1 in it.
+    await owner.getByLabel("Add furniture").selectOption("bench");
+    await owner.getByRole("button", { name: "Add it to the plan" }).click();
+    await expect(owner.getByText("A Bench is added at the bottom of the plan.")).toBeVisible();
+    await expect(owner.getByRole("button", { name: "Bench", exact: true })).toBeVisible();
+    await owner.getByRole("button", { name: "Outline and tables of Terrace" }).click();
+    await owner.getByRole("button", { name: "Draw an outline" }).click();
+    await expect(owner.getByText("The outline shows on the plan.")).toBeVisible();
+    await owner.getByRole("checkbox", { name: "T1" }).check();
+    await owner.getByRole("button", { name: "Save the tables" }).click();
+    await expect(owner.getByText("The tables of Terrace are saved.")).toBeVisible();
+    const done = (await (await owner.request.get("/api/kitchen/floor")).json()) as {
+      zones: { name: string; area: unknown[] | null }[];
+      tables: { name: string; zoneId: string | null }[];
+      items: { kind: string }[];
+    };
+    expect(done.items.map((i) => i.kind)).toEqual(["bench"]);
+    expect(done.zones.find((z) => z.name === "Terrace")!.area).toHaveLength(4);
+    expect(done.tables.find((x) => x.name === "T1")!.zoneId).not.toBeNull();
+
+    await owner.screenshot({
+      path: process.env.FOODCOST_E2E_SHOTS ? `${process.env.FOODCOST_E2E_SHOTS}/floor-plan-phone.png` : "test-results/floor-plan-phone.png",
+      fullPage: true,
+    });
+  });
+});
+
 test.describe("business options", () => {
   test("the owner sets the time zone and how long changes are kept, and they stay after opening the app again", async () => {
     await owner.goto("/admin/#business");
@@ -820,7 +929,7 @@ test.describe("allergen display", () => {
 
     await owner.goto("/#recipes");
     await owner.getByRole("button", { name: "Allergens of ingredients" }).click();
-    await expect(owner.getByText("Based on what your business entered.")).toBeVisible();
+    await expect(owner.getByText("Based on the information that was entered.")).toBeVisible();
     await owner.getByLabel("Find an ingredient").fill("Rye");
     await expect(owner.getByText(/Rye/)).toBeVisible();
     await expect(owner.getByText(/Sugar/)).toHaveCount(0);
@@ -854,7 +963,7 @@ test.describe("signing in", () => {
 
   test("two-step sign-in is turned on with an app code, a backup code signs in, and it turns off", async ({ browser }) => {
     await owner.goto("/#account");
-    await owner.getByRole("link", { name: "Turn on two-step sign-in" }).click();
+    await owner.getByRole("link", { name: "Turn on 2FA" }).click();
     await owner.getByLabel("Your password", { exact: true }).fill(OWNER.password);
     await owner.getByRole("button", { name: "Set up two-step sign-in" }).click();
     await expect(owner.getByRole("img", { name: /QR code/ })).toBeVisible();
@@ -868,7 +977,7 @@ test.describe("signing in", () => {
     const codes = await owner.locator(".fc-backup-codes li").allInnerTexts();
     expect(codes.length).toBeGreaterThanOrEqual(8);
     await owner.getByRole("button", { name: "I've saved them" }).click();
-    await expect(owner.getByText("Two-step sign-in is off.")).toHaveCount(0);
+    await expect(owner.getByText("2FA is off.")).toHaveCount(0);
 
     const phone = await signIn(browser, OWNER.email, OWNER.password);
     await expect(phone.getByRole("heading", { name: "Enter your code" })).toBeVisible();
@@ -878,7 +987,7 @@ test.describe("signing in", () => {
     await expect(phone.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
     await phone.context().close();
 
-    await owner.getByRole("link", { name: "Two-step sign-in", exact: true }).click();
+    await owner.getByRole("link", { name: "2FA sign-in", exact: true }).click();
     await owner.getByLabel("Your password", { exact: true }).fill(OWNER.password);
     await owner.getByRole("button", { name: "Turn off two-step sign-in" }).click();
     await expect(owner.getByText("Two-step sign-in is off. Signing in now needs only your password.").first()).toBeVisible();

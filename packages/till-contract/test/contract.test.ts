@@ -5,6 +5,9 @@ import {
   CONTRACT_VERSION,
   eventSchemas,
   fits,
+  giftCardBalanceSchema,
+  timedPriceAt,
+  sampleGiftCardBalance,
   kitchenStateSchema,
   menuVersionFaults,
   menuVersionSchema,
@@ -18,6 +21,8 @@ import {
   sampleMenuVersion,
   sampleOrderSent,
   sampleSaleClosed,
+  sampleCashCounted,
+  cashCountFaults,
   sampleTillSettings,
   sampleTillStaff,
   simulateService,
@@ -42,6 +47,13 @@ describe("the checker", () => {
       kind: { type: "string", enum: ["a", "b"] },
     },
   };
+  it("says what is wrong with a cash count the schema can't", () => {
+    expect(cashCountFaults({ ...sampleCashCounted, differenceCents: 100 })).toEqual([
+      "The difference is not what was counted minus what was expected",
+    ]);
+    expect(cashCountFaults({ ...sampleCashCounted, leftInDrawerCents: 30_000 })).toEqual(["More is left in the drawer than was counted"]);
+  });
+
   it("accepts what fits", () => {
     expect(problems(schema, { n: 2, tags: ["ab"], note: null, kind: "a" })).toEqual([]);
     expect(fits(schema, { n: 1, tags: ["x"] })).toBe(true);
@@ -122,6 +134,7 @@ describe("till settings and events", () => {
     for (const e of sampleEventBatch.events) expect(problems(eventSchemas[e.type], e), e.type).toEqual([]);
     expect([...new Set(sampleEventBatch.events.map((e) => e.type))].sort()).toEqual(Object.keys(eventSchemas).sort());
     expect(saleFaults(sampleSaleClosed)).toEqual([]);
+    expect(cashCountFaults(sampleCashCounted)).toEqual([]);
     expect(problems(tillStaffSchema, sampleTillStaff)).toEqual([]);
     expect(problems(kitchenStateSchema, sampleKitchenState)).toEqual([]);
   });
@@ -219,6 +232,75 @@ describe("the till client", () => {
     expect(sent.url).toBe("https://foodcost.test/api/till/v1/events");
     expect(sent.init.headers).toMatchObject({ authorization: "Bearer fcd_x", "content-type": "application/json" });
     expect(Number(sent.init.headers!["content-length"])).toBe(sent.init.body!.length + 1);
+  });
+});
+
+describe("gift cards (0.8.0)", () => {
+  it("a balance fits its schema and refuses a field nobody named", () => {
+    expect(problems(giftCardBalanceSchema, sampleGiftCardBalance)).toEqual([]);
+    expect(fits(giftCardBalanceSchema, { ...sampleGiftCardBalance, code: "SECRET" })).toBe(false);
+  });
+
+  it("a voucher payment may name its card, and the code is sent in the body, never the address", async () => {
+    const sale = {
+      ...sampleSaleClosed,
+      payments: [{ method: "voucher" as const, amountCents: sampleSaleClosed.totalCents, giftCard: "ABCD-EFGH-JKLM" }],
+    };
+    expect(problems(saleClosedSchema, sale)).toEqual([]);
+    expect(fits(saleClosedSchema, { ...sale, payments: [{ ...sale.payments[0], giftCard: "x" }] })).toBe(false);
+    const calls: { url: string; body?: string }[] = [];
+    const client = tillClient("https://foodcost.test", async (url, init = {}) => {
+      calls.push({ url, ...(init.body === undefined ? {} : { body: init.body }) });
+      return new Response(JSON.stringify(sampleGiftCardBalance));
+    });
+    expect(await client.giftCard("t", "ABCD-EFGH-JKLM")).toEqual(sampleGiftCardBalance);
+    expect(calls[0]?.url).toBe("https://foodcost.test/api/till/v1/giftcards/check");
+    expect(calls[0]?.body).toContain("ABCD-EFGH-JKLM");
+  });
+});
+
+describe("timed prices (0.9.0)", () => {
+  const water = sampleMenuVersion.products.find((p) => p.code === "20001")!;
+  // 2026-12-18 is a Friday: Brussels is one hour ahead of UTC, so 16:30 UTC is 17:30 there.
+  const at = (iso: string) => Date.parse(iso);
+  it("holds from the first minute up to, not including, the last, on its days, in its channel and on the site's clock", () => {
+    expect(menuVersionFaults(sampleMenuVersion)).toEqual([]);
+    expect(timedPriceAt(water, "dine_in", at("2026-12-18T16:30:00Z"), "Europe/Brussels")).toMatchObject({ id: "happy", priceCents: 300 });
+    expect(timedPriceAt(water, "dine_in", at("2026-12-18T15:59:00Z"), "Europe/Brussels")).toBeNull(); // 16:59
+    expect(timedPriceAt(water, "dine_in", at("2026-12-18T16:00:00Z"), "Europe/Brussels")).not.toBeNull(); // 17:00
+    expect(timedPriceAt(water, "dine_in", at("2026-12-18T17:59:00Z"), "Europe/Brussels")).not.toBeNull(); // 18:59
+    expect(timedPriceAt(water, "dine_in", at("2026-12-18T18:00:00Z"), "Europe/Brussels")).toBeNull(); // 19:00
+    expect(timedPriceAt(water, "dine_in", at("2026-12-17T16:30:00Z"), "Europe/Brussels")).toBeNull(); // Thursday
+    expect(timedPriceAt(water, "takeaway", at("2026-12-18T16:30:00Z"), "Europe/Brussels")).toBeNull();
+    // Summer time moves the same wall clock: 17:30 in July is 15:30 UTC.
+    expect(timedPriceAt(water, "dine_in", at("2026-07-17T15:30:00Z"), "Europe/Brussels")).not.toBeNull();
+    expect(timedPriceAt(water, "dine_in", at("2026-07-17T16:30:00Z"), "Europe/Brussels")).not.toBeNull(); // 18:30 summer time
+    expect(timedPriceAt(water, "dine_in", at("2026-07-17T17:30:00Z"), "Europe/Brussels")).toBeNull(); // 19:30
+  });
+
+  it("is schema-checked, and a version is refused when a timed price has no usual price, the wrong VAT, no time, or overlaps another", () => {
+    const withTimed = (timedPrices: NonNullable<typeof water.timedPrices>, open = false) => ({
+      ...sampleMenuVersion,
+      products: sampleMenuVersion.products.map((p) => (p.code === "20001" ? { ...p, openPrice: open, timedPrices } : p)),
+    });
+    const happy = water.timedPrices![0]!;
+    expect(problems(menuVersionSchema, withTimed([happy]))).toEqual([]);
+    expect(fits(menuVersionSchema, withTimed([{ ...happy, days: [8] }]))).toBe(false);
+    expect(fits(menuVersionSchema, withTimed([{ ...happy, fromMinute: 1500 }]))).toBe(false);
+    expect(menuVersionFaults(withTimed([{ ...happy, channel: "delivery" }]))).toEqual([
+      'Product 20001: the timed price "Happy hour" is for a channel the product has no price for',
+    ]);
+    expect(menuVersionFaults(withTimed([{ ...happy, vatCode: "B" }]))).toEqual([
+      'Product 20001: the timed price "Happy hour" has another VAT code than the usual price',
+    ]);
+    expect(menuVersionFaults(withTimed([{ ...happy, untilMinute: 1020 }]))).toEqual([
+      'Product 20001: the timed price "Happy hour" ends before it starts',
+    ]);
+    expect(menuVersionFaults(withTimed([happy, { ...happy, id: "late", label: "Late", fromMinute: 1100, untilMinute: 1200 }]))).toEqual([
+      'Product 20001: the timed prices "Happy hour" and "Late" hold at the same time',
+    ]);
+    expect(menuVersionFaults(withTimed([happy, { ...happy, id: "other", label: "Weekday", days: [1, 2] }]))).toEqual([]);
+    expect(menuVersionFaults(withTimed([happy], true))).toEqual(["Product 20001 has a typed price, so it can have no timed price"]);
   });
 });
 

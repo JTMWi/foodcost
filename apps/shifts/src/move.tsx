@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Actions, Button, plansForPositions, textsOf } from "@foodcost/ui";
+import { Actions, Button, plansForPositions, serverText, textsOf } from "@foodcost/ui";
 import { api, type Person } from "./api.ts";
 import { addDays, dayName } from "./days.ts";
 import type { Shift, View } from "./roster.ts";
@@ -317,7 +317,8 @@ export async function sendMove(shift: Shift, change: Change, who: Who): Promise<
       (r) => r.findings.filter((f) => f.shiftId === shift.id && !f.overridden),
       () => [],
     );
-    for (const f of found) lines.push(t(f.level === "block" ? "move.moveBlocked" : "move.moveWarned", { message: f.message }));
+    for (const f of found)
+      lines.push(t(f.level === "block" ? "move.moveBlocked" : "move.moveWarned", { message: serverText(f.message, f.say) }));
   }
   return lines.join(" ");
 }

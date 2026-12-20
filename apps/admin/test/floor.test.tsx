@@ -1,0 +1,406 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { rememberAccess } from "@foodcost/ui";
+import { autoChairs, nextChair } from "../src/screens/floor-shared.ts";
+import { FloorPlanScreen } from "../src/screens/FloorPlan.tsx";
+import { fakeServer } from "./server.ts";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const zones = [{ id: "z1", name: "Terrace", tables: 1, area: null }];
+const tables = [
+  {
+    id: "t1",
+    zoneId: "z1",
+    name: "T1",
+    seats: 2,
+    minParty: null,
+    shape: "round",
+    x: 20,
+    y: 20,
+    w: 130,
+    h: 130,
+    combinable: true,
+    points: null,
+  },
+  {
+    id: "t2",
+    zoneId: null,
+    name: "12",
+    seats: 6,
+    minParty: 4,
+    shape: "rect",
+    x: 320,
+    y: 20,
+    w: 190,
+    h: 110,
+    combinable: false,
+    points: null,
+  },
+];
+const plan = { zones, tables, walls: [], items: [], seats: 8 };
+const base = { "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] }, "GET /kitchen/floor": { body: plan } };
+
+describe("the floor plan screen", () => {
+  it("draws every table with its seats and totals them", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    fakeServer(base);
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    expect(await screen.findByRole("button", { name: "T1, 2 seats, Terrace" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "12, 6 seats" })).toBeTruthy();
+    expect(screen.getByText("2 tables, 8 seats")).toBeTruthy();
+  });
+
+  it("moves a selected table with the arrow keys, 10 at a time, and keeps it inside the room", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const server = fakeServer({ ...base, "PATCH /kitchen/floor/tables/t1": { body: { ok: true } } });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    // The plan is drawn again after each change, so the table is found again each time.
+    const table = () => screen.findByRole("button", { name: "T1, 2 seats, Terrace" });
+    fireEvent.keyDown(await table(), { key: "ArrowRight" });
+    await waitFor(() => expect(server.sent("/kitchen/floor/tables/t1")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/tables/t1")[0]!.body).toEqual({ x: 30, y: 20 });
+    fireEvent.keyDown(await table(), { key: "ArrowUp", shiftKey: true });
+    await waitFor(() => expect(server.sent("/kitchen/floor/tables/t1")).toHaveLength(2));
+    // 20 up by 50 stops at the wall of the room.
+    expect(server.sent("/kitchen/floor/tables/t1")[1]!.body).toEqual({ x: 20, y: 0 });
+  });
+
+  it("changes a selected table's seats, width and joining and sends the whole of it", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const server = fakeServer({ ...base, "PATCH /kitchen/floor/tables/t2": { body: { ok: true } } });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "12, 6 seats" }));
+    expect(await screen.findByRole("heading", { name: "Table 12" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Seats", { selector: "form.bo-screen input" }), { target: { value: "8" } });
+    fireEvent.change(screen.getByLabelText(/^Width/), { target: { value: "25" } });
+    fireEvent.change(screen.getByLabelText(/^Height/), { target: { value: "13" } });
+    fireEvent.change(screen.getByLabelText("Can be joined to other tables"), { target: { value: "yes" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the table" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/tables/t2")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/tables/t2")[0]!.body).toEqual({
+      name: "12",
+      seats: 8,
+      minParty: 4,
+      zoneId: null,
+      shape: "rect",
+      w: 250,
+      h: 130,
+      x: 320,
+      y: 20,
+      combinable: true,
+    });
+  });
+
+  it("adds a table and a zone, and says what the server refused", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const server = fakeServer({
+      ...base,
+      "POST /kitchen/floor/tables": () => ({
+        status: 400,
+        body: { error: "This site already has a table with that name.", field: "name" },
+      }),
+      "POST /kitchen/floor/zones": { status: 201, body: { id: "z2" } },
+    });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    fireEvent.change(await screen.findByLabelText(/^Name or number/), { target: { value: "T1" } });
+    fireEvent.change(screen.getByLabelText("Seats"), { target: { value: "4" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add the table" }));
+    expect(await screen.findByText("This site already has a table with that name.")).toBeTruthy();
+    expect(server.sent("/kitchen/floor/tables")[0]!.body).toEqual({ siteId: "s1", name: "T1", seats: 4 });
+    fireEvent.change(screen.getByLabelText(/^New zone/), { target: { value: "Bar" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add the zone" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/zones")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/zones")[0]!.body).toEqual({ siteId: "s1", name: "Bar" });
+  });
+
+  it("adds a table with one tap: next number, same seats and zone as the last table", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const server = fakeServer({ ...base, "POST /kitchen/floor/tables": { status: 201, body: { id: "t9" } } });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add a table" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/tables")).toHaveLength(1));
+    const sent = server.sent("/kitchen/floor/tables")[0]!.body as { name: string; seats: number };
+    expect(sent.name).toBe("3");
+    expect(sent.seats).toBeGreaterThan(0);
+  });
+
+  it("resizes the selected table from its corner handle with the arrow keys, without opening anything", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const server = fakeServer({ ...base, "PATCH /kitchen/floor/tables/t1": { body: { ok: true } } });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "T1, 2 seats, Terrace" }));
+    fireEvent.keyDown(await screen.findByRole("button", { name: /^Resize T1/ }), { key: "ArrowRight" });
+    await waitFor(() => expect(server.sent("/kitchen/floor/tables/t1")).toHaveLength(1));
+    const body = server.sent("/kitchen/floor/tables/t1")[0]!.body as { w: number; h: number };
+    expect(body.w).toBeGreaterThan(0);
+    expect(Object.keys(body).sort()).toEqual(["h", "w"]);
+  });
+
+  it("draws the room with one tap and pushes a side of it with the arrow keys", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const box = [
+      [150, 150],
+      [850, 150],
+      [850, 850],
+      [150, 850],
+      [150, 150],
+    ];
+    const withWall = { ...plan, walls: [{ id: "w1", points: box, thickness: 8 }] };
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/floor": { body: withWall },
+      "PATCH /kitchen/floor/walls/w1": { body: { ok: true } },
+    });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Draw the room" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /^Wall 1/ }));
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Move the right wall of the room" }), { key: "ArrowRight" });
+    await waitFor(() => expect(server.sent("/kitchen/floor/walls/w1")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/walls/w1")[0]!.body).toEqual({
+      points: [
+        [150, 150],
+        [860, 150],
+        [860, 850],
+        [150, 850],
+        [150, 150],
+      ],
+    });
+  });
+
+  it("opens an empty site on a room with its corners, drawn once", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const empty = { zones: [], tables: [], walls: [], items: [], seats: 0 };
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/floor": { body: empty },
+      "POST /kitchen/floor/walls": { status: 201, body: { id: "w9" } },
+    });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    await waitFor(() => expect(server.sent("/kitchen/floor/walls")).toHaveLength(1));
+    expect((server.sent("/kitchen/floor/walls")[0]!.body as { points: unknown[] }).points).toHaveLength(5);
+  });
+
+  it("adds a bench from the palette with one tap", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const room = [
+      [10, 10],
+      [990, 10],
+      [990, 990],
+      [10, 990],
+      [10, 10],
+    ];
+    const withRoom = { ...plan, walls: [{ id: "w1", points: room, thickness: 8 }] };
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/floor": { body: withRoom },
+      "POST /kitchen/floor/items": { status: 201, body: { id: "i9" } },
+    });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add Bench" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/items")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/items")[0]!.body).toEqual({ siteId: "s1", room: "dining", kind: "bench" });
+    expect(server.sent("/kitchen/floor/walls")).toHaveLength(0);
+  });
+
+  it("sets a colour on a selected table straight from the picker, without opening a form first", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const server = fakeServer({ ...base, "PATCH /kitchen/floor/tables/t1": { body: { ok: true } } });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "T1, 2 seats, Terrace" }));
+    fireEvent.change(await screen.findByLabelText("Colour"), { target: { value: "#ff0000" } });
+    await waitFor(() => expect(server.sent("/kitchen/floor/tables/t1")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/tables/t1")[0]!.body).toEqual({ color: "#ff0000" });
+  });
+
+  it("spreads chairs round a table, and adds one with the plus, sending the seats and where every chair stands", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const server = fakeServer({ ...base, "PATCH /kitchen/floor/tables/t1": { body: { ok: true } } });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "T1, 2 seats, Terrace" }));
+    expect(await screen.findAllByRole("button", { name: /^Chair \d of T1$/ })).toHaveLength(2);
+    fireEvent.click(await screen.findByRole("button", { name: "Add a chair" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/tables/t1")).toHaveLength(1));
+    const body = server.sent("/kitchen/floor/tables/t1")[0]!.body as { seats: number; chairs: number[][] };
+    expect(body.seats).toBe(3);
+    expect(body.chairs).toHaveLength(3);
+  });
+
+  it("works out chair places: round and square tables, all outside the box, and one more goes where there is room", () => {
+    const round = autoChairs(4, "round", 130, 130);
+    // Top, right, bottom and left, centred on the table and outside it.
+    expect(round.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10])).toEqual([
+      [0.5, -0.2],
+      [1.2, 0.5],
+      [0.5, 1.2],
+      [-0.2, 0.5],
+    ]);
+    for (const [x, y] of autoChairs(6, "rect", 190, 110)) expect(x < 0 || x > 1 || y < 0 || y > 1).toBe(true);
+    const table = {
+      shape: "square" as const,
+      w: 130,
+      h: 130,
+      seats: 2,
+      chairs: [
+        [0.5, -0.2],
+        [0.5, 1.2],
+      ] as [number, number][],
+    };
+    const more = nextChair(table);
+    expect(Math.abs(more[0] - 0.5) > 0.3 || Math.abs(more[1] - 0.5) < 0.4).toBe(true);
+  });
+
+  it("takes a table off the plan after a second tap", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const server = fakeServer({ ...base, "DELETE /kitchen/floor/tables/t1": { body: { ok: true } } });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "T1, 2 seats, Terrace" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove the table" }));
+    expect(server.sent("/kitchen/floor/tables/t1")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Yes, remove T1" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/tables/t1")).toHaveLength(1));
+  });
+
+  it("starts reshaping a table by its four corners and moves a corner with the arrow keys", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const server = fakeServer({ ...base, "PATCH /kitchen/floor/tables/t2": { body: { ok: true } } });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "12, 6 seats" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reshape by its corners" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/tables/t2")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/tables/t2")[0]!.body).toEqual({
+      points: [
+        [320, 20],
+        [510, 20],
+        [510, 130],
+        [320, 130],
+      ],
+    });
+    // A round table has no corners to offer.
+    fireEvent.click(await screen.findByRole("button", { name: "T1, 2 seats, Terrace" }));
+    expect(screen.queryByRole("button", { name: "Reshape by its corners" })).toBeNull();
+  });
+
+  it("draws walls, adds one, and bends it with another point", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const withWall = {
+      ...plan,
+      walls: [
+        {
+          id: "w1",
+          thickness: 12,
+          points: [
+            [200, 300],
+            [800, 300],
+          ],
+        },
+      ],
+    };
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/floor": { body: withWall },
+      "POST /kitchen/floor/walls": { status: 201, body: { id: "w2" } },
+      "PATCH /kitchen/floor/walls/w1": { body: { ok: true } },
+    });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add a wall" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/walls")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/walls")[0]!.body).toEqual({
+      siteId: "s1",
+      room: "dining",
+      points: [
+        [200, 360],
+        [800, 360],
+      ],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Wall 1" }));
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Point 1 of the wall" }), { key: "ArrowDown" });
+    await waitFor(() => expect(server.sent("/kitchen/floor/walls/w1")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/walls/w1")[0]!.body).toEqual({
+      points: [
+        [200, 310],
+        [800, 300],
+      ],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Add a point" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/walls/w1")).toHaveLength(2));
+    expect(server.sent("/kitchen/floor/walls/w1")[1]!.body).toEqual({
+      points: [
+        [200, 300],
+        [500, 300],
+        [800, 300],
+      ],
+    });
+  });
+
+  it("adds furniture, resizes it keeping its proportions, and turns it", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const bench = { id: "i1", kind: "bench", x: 100, y: 800, w: 160, h: 50, rotation: 0 };
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/floor": { body: { ...plan, items: [bench] } },
+      "POST /kitchen/floor/items": { status: 201, body: { id: "i2" } },
+      "PATCH /kitchen/floor/items/i1": { body: { ok: true } },
+    });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    fireEvent.change(await screen.findByLabelText("Add furniture"), { target: { value: "plant" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add it to the plan" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/items")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/items")[0]!.body).toEqual({ siteId: "s1", room: "dining", kind: "plant" });
+    fireEvent.click(await screen.findByRole("button", { name: "Bench 1" }));
+    fireEvent.change(await screen.findByLabelText(/^Size/), { target: { value: "200" } });
+    fireEvent.change(screen.getByLabelText(/^Turn/), { target: { value: "90" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the furniture" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/items/i1")).toHaveLength(1));
+    // Twice the size keeps the 160 to 50 proportions.
+    expect(server.sent("/kitchen/floor/items/i1")[0]!.body).toEqual({ w: 320, h: 100, rotation: 90, x: 100, y: 800 });
+    // The piece moves with the arrow keys like a table.
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Bench" }), { key: "ArrowRight" });
+    await waitFor(() => expect(server.sent("/kitchen/floor/items/i1")).toHaveLength(2));
+    expect(server.sent("/kitchen/floor/items/i1")[1]!.body).toEqual({ x: 110, y: 800 });
+  });
+
+  it("draws a zone outline and saves which tables belong to the zone, ticking those inside it", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const outlined = [
+      {
+        ...zones[0]!,
+        area: [
+          [0, 0],
+          [300, 0],
+          [300, 300],
+          [0, 300],
+        ],
+      },
+    ];
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/floor": { body: { ...plan, zones: outlined } },
+      "PUT /kitchen/floor/zones/z1/tables": { body: { ok: true } },
+    });
+    render(<FloorPlanScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Outline and tables of Terrace" }));
+    expect(await screen.findByRole("button", { name: "Corner 1 of the outline of Terrace" })).toBeTruthy();
+    // Table T1 stands inside the outline (its middle is at 85, 85), table 12 outside it.
+    fireEvent.click(screen.getByRole("button", { name: "Tick the tables inside the outline" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save the tables" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/zones/z1/tables")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/zones/z1/tables")[0]!.body).toEqual({ tableIds: ["t1"] });
+  });
+
+  it("lets someone who may only read look at the plan and change nothing", async () => {
+    rememberAccess("front_of_house", ["floor.read"]);
+    const server = fakeServer(base);
+    render(<FloorPlanScreen role="front_of_house" go={() => {}} />);
+    const table = await screen.findByRole("button", { name: "12, 6 seats" });
+    expect(screen.getByText("You can see the floor plan but not change it.")).toBeTruthy();
+    fireEvent.click(table);
+    fireEvent.keyDown(table, { key: "ArrowRight" });
+    expect(screen.queryByRole("button", { name: "Save the table" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add the table" })).toBeNull();
+    expect(server.sent("/kitchen/floor/tables/t2")).toHaveLength(0);
+  });
+});

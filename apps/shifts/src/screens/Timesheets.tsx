@@ -13,7 +13,7 @@ import {
   type Status,
   dateLocale,
 } from "@foodcost/ui";
-import { api, changesPeople, problemOf } from "../api.ts";
+import { api, changesPeople, problemOf, type TeamView } from "../api.ts";
 import { addDays, dateName, dayName, today } from "../days.ts";
 import { duration, timeOfDay, type Attendance, type DayLine, type Timesheet } from "../clocking.ts";
 import { clock } from "../mine.ts";
@@ -81,6 +81,18 @@ function Days({ lines }: { lines: DayLine[] }) {
 export function TimesheetList({ week, go }: { week: string; go: (path: string) => void }) {
   const [sheets, setSheets] = useState<Timesheet[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The people under the signed-in person: their weeks come first, and a button can leave the rest out. */
+  const [team, setTeam] = useState<Set<string>>(new Set());
+  const [onlyTeam, setOnlyTeam] = useState(false);
+  useEffect(() => {
+    api<TeamView>("/kitchen/my/team").then(
+      (v) => setTeam(new Set(v.team.map((p) => p.id))),
+      () => setTeam(new Set()),
+    );
+  }, []);
+  const shown = (sheets ?? [])
+    .filter((s) => !onlyTeam || team.has(s.staffId))
+    .sort((a, b) => Number(team.has(b.staffId)) - Number(team.has(a.staffId)));
   useEffect(() => {
     setSheets(null);
     api<{ sheets: Timesheet[] }>(`/kitchen/timesheets?week=${week}`).then(
@@ -107,9 +119,16 @@ export function TimesheetList({ week, go }: { week: string; go: (path: string) =
             {t("timesheets.next")}
           </Button>
         </div>
+        {team.size > 0 ? (
+          <div className="fc-row">
+            <Button variant="secondary" aria-pressed={onlyTeam} onClick={() => setOnlyTeam(!onlyTeam)}>
+              {onlyTeam ? t("timesheets.everyone") : t("timesheets.onlyTeam")}
+            </Button>
+          </div>
+        ) : null}
         {sheets === null && !error ? <p>{t("timesheets.loading")}</p> : null}
         {sheets?.length === 0 ? <p className="fc-muted">{t("timesheets.nobody")}</p> : null}
-        {sheets?.map((s) => (
+        {shown.map((s) => (
           <LinkLine
             key={s.staffId}
             href={`#timesheets/${week}/${s.staffId}`}
@@ -125,10 +144,13 @@ export function TimesheetList({ week, go }: { week: string; go: (path: string) =
           />
         ))}
         <Actions>
-          <ButtonLink href={`/api/kitchen/hours-export?from=${week}&to=${to}`} variant="secondary">
+          <ButtonLink href={`/api/kitchen/hours-export?from=${week}&to=${to}${onlyTeam ? "&team=1" : ""}`} variant="secondary">
             {t("timesheets.export")}
           </ButtonLink>
-          <ButtonLink href={`/api/kitchen/hours-export?from=${week}&to=${to}&sep=semicolon`} variant="secondary">
+          <ButtonLink
+            href={`/api/kitchen/hours-export?from=${week}&to=${to}&sep=semicolon${onlyTeam ? "&team=1" : ""}`}
+            variant="secondary"
+          >
             {t("timesheets.exportSemicolon")}
           </ButtonLink>
           <Button variant="secondary" onClick={() => go(`attendance/${week}`)}>

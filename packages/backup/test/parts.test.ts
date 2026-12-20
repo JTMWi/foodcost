@@ -40,7 +40,7 @@ const ctx = (): ChangeContext => ({ userId: "u1", source: "app", batchId: `p${++
 const company = { id: "a", name: "Business a", currency: "EUR", pricesIncludeTax: true };
 
 describe("the parts of a backup", () => {
-  it("brings along what a part needs, and calls all eight everything", () => {
+  it("brings along what a part needs, and calls all nine everything", () => {
     expect(cleanParts(undefined)).toBeNull();
     expect(cleanParts(null)).toBeNull();
     expect(cleanParts(["stock"])).toEqual(["inventory", "stock"]);
@@ -48,7 +48,7 @@ describe("the parts of a backup", () => {
     expect(cleanParts(["tasks"])).toEqual(["shifts", "tasks"]);
     expect(cleanParts(["shifts", "inventory"])).toEqual(["inventory", "shifts"]);
     expect(cleanParts([...PARTS])).toBeNull();
-    expect(cleanParts(["stock", "menu", "production", "tasks", "books"])).toBeNull();
+    expect(cleanParts(["stock", "menu", "production", "tasks", "books", "loyalty"])).toBeNull();
     expect(cleanParts(["stock", "menu", "production", "tasks"])).toEqual([
       "inventory",
       "stock",
@@ -291,11 +291,19 @@ for (const target of TARGETS) {
           "company_roles",
           "company_settings",
           "events",
+          "floor_items",
+          "floor_tables",
+          "floor_walls",
+          "floor_zones",
           "images",
           "ingredient_groups",
           "ingredient_packs",
           "ingredients",
           "invoice_matches",
+          "price_request_answers",
+          "price_request_lines",
+          "price_request_suppliers",
+          "price_requests",
           "recipe_lines",
           "recipes",
           "sites",

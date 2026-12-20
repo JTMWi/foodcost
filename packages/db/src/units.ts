@@ -17,6 +17,17 @@ export const UNIT_COLUMNS = [
   { table: "purchase_order_lines", column: "pack_unit", serving: false },
 ] as const;
 
+/**
+ * Unit columns of tables made after migration 0052, each with its own rule in its own migration. They are not in `UNIT_COLUMNS`,
+ * because that list is what 0052 made its rules from (a table that did not exist yet would break it on a new database).
+ */
+export const LATER_UNIT_COLUMNS = [
+  { table: "price_request_lines", column: "unit", serving: false },
+  { table: "price_request_answers", column: "pack_unit", serving: false },
+] as const;
+/** Every unit column, for a check that reads a backup. */
+export const ALL_UNIT_COLUMNS = [...UNIT_COLUMNS, ...LATER_UNIT_COLUMNS] as const;
+
 /** The values one unit column may hold. Null is always allowed where the column allows it. */
 export function unitsAllowed(col: { serving: boolean }): string[] {
   return col.serving ? [...UNIT_NAMES, "serving"] : [...UNIT_NAMES];

@@ -1,0 +1,7 @@
+{
+  "backupNotice.broken": "Er worden geen backups gemaakt: deze server kan de backupwachtzin niet meer gebruiken.",
+  "backupNotice.failed": "De laatste nachtelijke backup is mislukt.",
+  "backupNotice.overdue": "Er is al meer dan 36 uur geen nachtelijke backup geweest.",
+  "backupNotice.copyFailed": "De laatste nachtelijke backup is niet op elke plaats aangekomen waarnaar ze gekopieerd wordt.",
+  "backupNotice.seeBackups": "Bekijk wat je moet doen onder Backups"
+}

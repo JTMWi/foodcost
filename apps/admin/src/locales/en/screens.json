@@ -142,5 +142,8 @@
   "screens.taskLevelCook": "Up to cook tasks",
   "screens.taskLevelChef": "Up to chef tasks",
   "screens.taskLevelManager": "Up to manager tasks",
-  "screens.taskLevelHint": "A task is made for a level, and the screen lists tasks of that level and below. Tasks made from a recipe are cook tasks, so \"Up to cook tasks\" (the start) shows them."
+  "screens.taskLevelHint": "A task is made for a level, and the screen lists tasks of that level and below. Tasks made from a recipe are cook tasks, so \"Up to cook tasks\" (the start) shows them.",
+  "screens.language": "Language on this screen",
+  "screens.languageHint": "The screen shows its words in this language. The screen itself opens again once when you change it.",
+  "screens.languageOwn": "The language of the screen’s own browser"
 }

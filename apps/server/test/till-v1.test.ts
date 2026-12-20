@@ -6,8 +6,10 @@ import {
   kitchenStateSchema,
   menuVersionSchema,
   problems,
+  sampleOrderReleased,
   sampleOrderSent,
   sampleSaleClosed,
+  sampleCashCounted,
   simulateService,
   tillClient,
   tillSettingsSchema,
@@ -17,6 +19,7 @@ import {
   type KitchenState,
   type TillStaff,
   type OrderChanged,
+  type OrderReleased,
   type OrderSent,
   type SaleClosed,
 } from "@foodcost/till-contract";
@@ -142,6 +145,38 @@ describe("what a hub reads", () => {
     });
   });
 
+  it("how Training is shown and how the screen is arranged, set per site by a manager, and who counts as a till manager", async () => {
+    const standard = await json(await hub("/site"));
+    expect(standard.trainingDisplay).toBe("band");
+    expect(standard.layout).toEqual({ preset: "standard", tabs: ["order", "tables", "tickets"] });
+    const put = (who: string, body: unknown) => both.call("/tills/display", who, "PUT", body);
+    const mine = { siteId: ids.site, trainingDisplay: "background", preset: "ticket_left", tabs: ["tickets", "order"] };
+    expect((await put(both.cook, mine)).status).toBe(403);
+    expect((await put(both.manager, { ...mine, trainingDisplay: "red" })).status).toBe(400);
+    expect((await put(both.manager, { ...mine, preset: "wild" })).status).toBe(400);
+    expect((await put(both.manager, { ...mine, siteId: "nowhere" })).status).toBe(400);
+    expect((await put(both.manager, mine)).status).toBe(200);
+    const settings = await json(await hub("/site"));
+    expect(problems(tillSettingsSchema, settings)).toEqual([]);
+    expect(settings.trainingDisplay).toBe("background");
+    // The tab left out comes back at the end: a tab is never lost.
+    expect(settings.layout).toEqual({ preset: "ticket_left", tabs: ["tickets", "order", "tables"] });
+    expect((await both.call(`/tills/display?siteId=${ids.site}`, both.cook)).status).toBe(403);
+    const read = await json(await both.call(`/tills/display?siteId=${ids.site}`, both.manager));
+    expect(read.mayChange).toBe(true);
+
+    // A person is a till manager when their login may change devices.
+    expect((await both.call("/apps", both.owner, "PUT", { shifts: true })).status).toBe(200);
+    const made = async (name: string, userId: string | undefined) =>
+      (await json<{ id: string }>(await both.call("/people", both.owner, "POST", { name, userId }))).id;
+    const person = await made("Mia", both.userIds.manager);
+    const cook = await made("Cy", both.userIds.cook);
+    const staff = (await json<TillStaff>(await hub("/staff"))).staff;
+    expect(staff.find((p) => p.staffId === person)!.manager).toBe(true);
+    expect(staff.find((p) => p.staffId === cook)!.manager).toBe(false);
+    expect((await both.call("/apps", both.owner, "PUT", { shifts: false })).status).toBe(200);
+  });
+
   it("the establishment unit number as ten digits, whatever way it was typed, and null when it is not one", async () => {
     expect((await json(await hub("/site"))).establishmentNumber).toBeNull();
     for (const [typed, sent] of [
@@ -257,6 +292,50 @@ describe("what a hub sends", () => {
     expect(JSON.parse(events[1]!.payload)).toMatchObject({ menuItemId: ids.water, qty: 2 });
   });
 
+  it("a round sent with readyAt is parked until released, and the till is told when the kitchen starts it by itself", async () => {
+    const later = Date.now() + 3 * 3_600_000;
+    const parked: OrderSent = {
+      ...sampleOrderSent,
+      eventId: uuid(40),
+      orderId: uuid(41),
+      label: "Table 9",
+      at: Date.now() - 1000,
+      readyAt: later,
+      lines: [{ lineId: uuid(42), productId: ids.steak!, quantity: 1, note: null }],
+    };
+    expect(await send(parked)).toEqual([{ eventId: uuid(40), status: "recorded", reason: null }]);
+    const open = JSON.stringify(await json(await both.call(`/orders/open?siteId=${ids.site}`, both.owner)));
+    expect(open).not.toContain("Table 9");
+    const waiting = JSON.stringify(await json(await both.call(`/orders/parked?siteId=${ids.site}`, both.owner)));
+    expect(waiting).toContain("Table 9");
+    const state = await json<KitchenState>(await hub("/kitchen"));
+    const mine = state.orders.find((o) => o.orderId === uuid(41))!;
+    expect(mine.parkedUntil).toBeGreaterThan(Date.now());
+    expect(mine.parkedUntil).toBeLessThanOrEqual(later);
+    expect(mine.lines.map((l) => l.state)).toEqual(["waiting"]);
+    // A server starts it on the till: it is a normal order, and the state no longer says it waits. Asking twice changes nothing.
+    const release: OrderReleased = { ...sampleOrderReleased, eventId: uuid(43), orderId: uuid(41), at: Date.now() };
+    expect(await send(release)).toEqual([{ eventId: uuid(43), status: "recorded", reason: null }]);
+    expect(await send(release)).toEqual([{ eventId: uuid(43), status: "duplicate", reason: null }]);
+    expect(JSON.stringify(await json(await both.call(`/orders/open?siteId=${ids.site}`, both.owner)))).toContain("Table 9");
+    const after = await json<KitchenState>(await hub("/kitchen"));
+    expect(after.orders.find((o) => o.orderId === uuid(41))!.parkedUntil).toBeUndefined();
+    expect(await send({ ...release, eventId: uuid(44), orderId: uuid(999) })).toEqual([
+      { eventId: uuid(44), status: "refused", reason: "That order was never sent to this site's kitchen." },
+    ]);
+    // A round whose time had already passed (the till was offline) is made now, not refused.
+    const late: OrderSent = {
+      ...parked,
+      eventId: uuid(45),
+      orderId: uuid(46),
+      label: "Table 10",
+      readyAt: Date.now() - 600_000,
+      lines: [{ lineId: uuid(47), productId: ids.steak!, quantity: 1, note: null }],
+    };
+    expect(await send(late)).toEqual([{ eventId: uuid(45), status: "recorded", reason: null }]);
+    expect(JSON.stringify(await json(await both.call(`/orders/open?siteId=${ids.site}`, both.owner)))).toContain("Table 10");
+  });
+
   it("a refund is kept as a figure too and books nothing as sold", async () => {
     const refund: SaleClosed = {
       ...sampleSaleClosed,
@@ -277,6 +356,72 @@ describe("what a hub sends", () => {
       .where("id", "in", [uuid(50), uuid(52)])
       .execute();
     expect(events).toEqual([{ id: uuid(50), type: "till.sale" }]);
+  });
+
+  it("keeps a cash count as a figure, once, and refuses one whose difference is wrong", async () => {
+    const counted = { ...sampleCashCounted, eventId: uuid(80), countId: uuid(81), at: Date.now() - 400 };
+    expect(await send(counted)).toEqual([{ eventId: uuid(80), status: "recorded", reason: null }]);
+    expect(await send(counted)).toEqual([{ eventId: uuid(80), status: "duplicate", reason: null }]);
+    const row = await both.db.kysely
+      .selectFrom("events")
+      .select(["type", "business_date", "payload"])
+      .where("id", "=", uuid(80))
+      .executeTakeFirst();
+    expect(row).toMatchObject({ type: "till.cash_counted", business_date: "2026-12-15" });
+    expect(JSON.parse(row!.payload)).toMatchObject({ countId: uuid(81), expectedCents: 24500, countedCents: 24000, differenceCents: -500 });
+    const wrong = await send({ ...counted, eventId: uuid(82), differenceCents: 100 });
+    expect(wrong[0]).toMatchObject({ status: "refused" });
+  });
+
+  it("makes a gift card, tells the till what is on it, takes a payment off it once and gives it back on a refund", async () => {
+    expect((await both.call("/tills/gift-cards", both.cook, "POST", { amountCents: 5000 })).status).toBe(403);
+    expect((await both.call("/tills/gift-cards", both.owner, "POST", { amountCents: 50 })).status).toBe(400);
+    const made = await json<{ id: string; code: string; last4: string }>(
+      await both.call("/tills/gift-cards", both.owner, "POST", { amountCents: 5000, siteId: ids.site, note: "Birthday" }),
+    );
+    expect(made.code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+    // The till writes the code any way a person typed it.
+    const asked = await hub("/giftcards/check", "POST", { code: made.code.toLowerCase().replace(/-/g, " ") });
+    expect(await json(asked)).toEqual({ last4: made.last4, balanceCents: 5000, expiresAt: null, usable: true, reason: null });
+    expect((await hub("/giftcards/check", "POST", { code: "AAAA-BBBB-CCCC" })).status).toBe(404);
+    expect((await hub("/giftcards/check", "POST", {})).status).toBe(400);
+
+    const total = sampleSaleClosed.totalCents;
+    const paid: SaleClosed = {
+      ...sampleSaleClosed,
+      eventId: uuid(90),
+      saleId: uuid(91),
+      at: Date.now() - 300,
+      lines: sampleSaleClosed.lines.map((l, i) => ({ ...l, lineId: uuid(92 + i), orderLineId: null })),
+      payments: [{ method: "voucher", amountCents: total, giftCard: made.code }],
+    };
+    expect((await send(paid))[0]).toMatchObject({ status: "recorded" });
+    expect((await send(paid))[0]).toMatchObject({ status: "duplicate" });
+    const left = await json<{ balanceCents: number }>(await hub("/giftcards/check", "POST", { code: made.code }));
+    expect(left.balanceCents).toBe(5000 - total);
+    // The record of the sale keeps only the end of the code.
+    const row = await both.db.kysely.selectFrom("events").select("payload").where("id", "=", uuid(90)).executeTakeFirstOrThrow();
+    expect(row.payload).not.toContain(made.code);
+    expect(JSON.parse(row.payload).payments).toEqual([{ method: "voucher", amountCents: total, giftCard: made.last4 }]);
+
+    const refund: SaleClosed = {
+      ...paid,
+      eventId: uuid(96),
+      saleId: uuid(97),
+      kind: "refund",
+      refundOf: uuid(91),
+      lines: paid.lines.map((l, i) => ({ ...l, lineId: uuid(98 + i) })),
+    };
+    expect((await send(refund))[0]).toMatchObject({ status: "recorded" });
+    expect((await json<{ balanceCents: number }>(await hub("/giftcards/check", "POST", { code: made.code }))).balanceCents).toBe(5000);
+
+    const listed = await json<{ cards: { last4: string; balanceCents: number; state: string }[] }>(
+      await both.call("/tills/gift-cards", both.owner),
+    );
+    expect(listed.cards).toMatchObject([{ last4: made.last4, balanceCents: 5000, state: "usable" }]);
+    expect(JSON.stringify(listed)).not.toContain(made.code);
+    // Cancelling a card asks for the password again (a later test confirms it for the session, so the cancel itself is in the stock tests).
+    expect((await both.call(`/tills/gift-cards/${made.id}/void`, both.owner, "POST", {})).status).not.toBe(200);
   });
 
   it("answers per event: training is ignored, and what does not fit the contract is refused with the reason", async () => {
@@ -344,8 +489,8 @@ describe("staff, the clock and the kitchen", () => {
     const before = await json<TillStaff>(await hub("/staff"));
     expect(problems(tillStaffSchema, before)).toEqual([]);
     expect(before.staff.filter((p) => ["Ann", "Bob"].includes(p.name))).toEqual([
-      { staffId: ids.ann, name: "Ann", nationalNumber: null },
-      { staffId: ids.bob, name: "Bob", nationalNumber: null },
+      { staffId: ids.ann, name: "Ann", nationalNumber: null, manager: false },
+      { staffId: ids.bob, name: "Bob", nationalNumber: null, manager: false },
     ]);
     expect(await sentLog()).toEqual([]);
 

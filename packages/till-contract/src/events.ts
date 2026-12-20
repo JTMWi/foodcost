@@ -22,6 +22,12 @@ export interface OrderSent extends EventBase {
   /** The table or the name it is for. */
   label: string;
   note: string | null;
+  /**
+   * Optional (0.5.0). When the guests want this round, epoch milliseconds. The kitchen then keeps it as upcoming and shows it as a
+   * normal order a little before this time (the longest minutes to plate of its dishes); a cook or `order.released` can start it
+   * earlier. Left out, or in the past: for now. At most a year ahead; displays list the next day.
+   */
+  readyAt?: number;
   lines: OrderLine[];
 }
 export interface OrderLine {
@@ -32,6 +38,12 @@ export interface OrderLine {
   /** 1 to 99. */
   quantity: number;
   note: string | null;
+}
+
+/** A server starts a round that was sent with `readyAt` now: the kitchen shows it as a normal order. Asked again, or for an order that is not parked, nothing changes. */
+export interface OrderReleased extends EventBase {
+  type: "order.released";
+  orderId: string;
 }
 
 /** Lines of a sent order change before the kitchen made them: another quantity, or 0 to take the dish off. */
@@ -64,7 +76,11 @@ export interface SaleClosed extends EventBase {
   lines: SaleLine[];
   /** What the guest paid, VAT included; the sum of the lines. Positive for a refund too: `kind` says which way. */
   totalCents: number;
-  payments: { method: PaymentMethod; amountCents: number }[];
+  /**
+   * `giftCard` (optional, 0.8.0): the code of the gift card a `voucher` payment was made with. Foodcost takes the amount off the card once
+   * per event; a voucher payment without a code is only counted.
+   */
+  payments: { method: PaymentMethod; amountCents: number; giftCard?: string }[];
 }
 export interface SaleLine {
   /** A UUID. */
@@ -92,7 +108,33 @@ export interface ClockPunch extends EventBase {
   staffId: string;
 }
 
-export type TillEvent = OrderSent | OrderChanged | SaleClosed | ClockPunch;
+/**
+ * Optional (0.7.0). The cash in a till's drawer was counted, normally when the day closes. The till works out `expectedCents` from
+ * what it opened with, the cash payments, refunds and tips it took, and money put in or taken out; the person counts blind and the
+ * difference follows. Foodcost keeps it as a management figure and offers to book a difference in the cash book. It is not a fiscal
+ * record and not a Z report.
+ */
+export interface CashCounted extends EventBase {
+  type: "cash.counted";
+  /** A UUID made by the till; the books name the booking after it. */
+  countId: string;
+  /** The booking date the count belongs to, YYYY-MM-DD. */
+  businessDate: string;
+  terminalId: string;
+  /** Foodcost's id of the person who counted; null for the robot user. */
+  staffId: string | null;
+  /** What the drawer should hold, in cents. */
+  expectedCents: number;
+  /** What was counted, in cents. */
+  countedCents: number;
+  /** `countedCents` minus `expectedCents`: negative is short, positive is over. */
+  differenceCents: number;
+  /** What stays in the drawer as the next day's start, in cents (never more than was counted). */
+  leftInDrawerCents: number;
+  note: string | null;
+}
+
+export type TillEvent = OrderSent | OrderChanged | OrderReleased | SaleClosed | ClockPunch | CashCounted;
 export type TillEventType = TillEvent["type"];
 
 /** What a till posts: at most `EVENTS_MAX` events, oldest first. */
@@ -126,6 +168,7 @@ export const orderSentSchema: Schema = {
     orderId: id,
     label: text(40),
     note: textOrNull(200),
+    readyAt: { type: "integer", minimum: 0 },
     lines: {
       type: "array",
       minItems: 1,
@@ -138,6 +181,14 @@ export const orderSentSchema: Schema = {
       },
     },
   },
+};
+
+export const orderReleasedSchema: Schema = {
+  title: "OrderReleased",
+  type: "object",
+  additionalProperties: false,
+  required: ["eventId", "type", "at", "training", "orderId"],
+  properties: { ...base, type: { type: "string", const: "order.released" }, orderId: id },
 };
 
 export const orderChangedSchema: Schema = {
@@ -223,9 +274,47 @@ export const saleClosedSchema: Schema = {
         type: "object",
         additionalProperties: false,
         required: ["method", "amountCents"],
-        properties: { method: { type: "string", enum: PAYMENT_METHODS }, amountCents: { type: "integer" } },
+        properties: {
+          method: { type: "string", enum: PAYMENT_METHODS },
+          amountCents: { type: "integer" },
+          giftCard: { type: "string", minLength: 8, maxLength: 40 },
+        },
       },
     },
+  },
+};
+
+export const cashCountedSchema: Schema = {
+  title: "CashCounted",
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "eventId",
+    "type",
+    "at",
+    "training",
+    "countId",
+    "businessDate",
+    "terminalId",
+    "staffId",
+    "expectedCents",
+    "countedCents",
+    "differenceCents",
+    "leftInDrawerCents",
+    "note",
+  ],
+  properties: {
+    ...base,
+    type: { type: "string", const: "cash.counted" },
+    countId: id,
+    businessDate: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
+    terminalId: text(64),
+    staffId: textOrNull(64),
+    expectedCents: { type: "integer", minimum: -100000000000, maximum: 100000000000 },
+    countedCents: { type: "integer", minimum: 0, maximum: 100000000000 },
+    differenceCents: { type: "integer", minimum: -200000000000, maximum: 100000000000 },
+    leftInDrawerCents: { type: "integer", minimum: 0, maximum: 100000000000 },
+    note: textOrNull(200),
   },
 };
 
@@ -243,10 +332,20 @@ function clockPunchSchema(type: ClockPunch["type"]): Schema {
 export const eventSchemas: Record<TillEventType, Schema> = {
   "order.sent": orderSentSchema,
   "order.changed": orderChangedSchema,
+  "order.released": orderReleasedSchema,
   "sale.closed": saleClosedSchema,
   "clock.in": clockPunchSchema("clock.in"),
   "clock.out": clockPunchSchema("clock.out"),
+  "cash.counted": cashCountedSchema,
 };
+
+/** What a schema can't say about a cash count. */
+export function cashCountFaults(c: CashCounted): string[] {
+  const out: string[] = [];
+  if (c.countedCents - c.expectedCents !== c.differenceCents) out.push("The difference is not what was counted minus what was expected");
+  if (c.leftInDrawerCents > c.countedCents) out.push("More is left in the drawer than was counted");
+  return out;
+}
 
 /** What a schema can't say about a sale. */
 export function saleFaults(s: SaleClosed): string[] {

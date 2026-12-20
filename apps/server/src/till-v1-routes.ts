@@ -4,15 +4,16 @@ import {
   collectPairing,
   getCompanyApps,
   logSecurity,
+  noticePeople,
   startPairing,
   verifyDeviceToken,
   type DeviceIdentity,
   type StartApp,
 } from "@foodcost/auth";
 import { InputError, withCompany, type CompanyScope, type Db, type Sealer } from "@foodcost/db";
-import { getMenuVersion } from "@foodcost/kitchen";
+import { getMenuVersion, getTillDisplay } from "@foodcost/kitchen";
 import { clockAction, nationalNumbers } from "@foodcost/roster";
-import { kitchenState, recordTillEvent, type TillEventResult } from "@foodcost/stock";
+import { checkGiftCard, kitchenState, recordTillEvent, type TillEventResult } from "@foodcost/stock";
 import {
   CONTRACT_VERSION,
   EVENTS_MAX,
@@ -113,6 +114,7 @@ export function tillV1Routes(
         .where("id", "=", hub.siteId)
         .executeTakeFirstOrThrow();
       const latest = await getMenuVersion(s, site.id, "latest");
+      const display = await getTillDisplay(s, site.id);
       return {
         contract: CONTRACT_VERSION,
         companyId: co.id,
@@ -132,6 +134,8 @@ export function tillV1Routes(
         businessDayStartsMinute: site.business_day_starts_minute,
         currency: co.currency,
         latestMenuVersion: latest?.info.number ?? null,
+        trainingDisplay: display.trainingDisplay,
+        layout: display.layout,
       };
     });
     return c.json(settings);
@@ -159,16 +163,25 @@ export function tillV1Routes(
   app.get("/staff", async (c) => {
     const hub = c.get("hub");
     const withNumbers = hub.config.nationalNumbers === true && !!opts.sealer;
+    // Who may enter the till's manager places is read from the logins before the company transaction is opened.
+    const managers = new Set((await noticePeople(db, hub.companyId)).tillManagers);
     const answer = await withCompany(db, hub.companyId, async (s): Promise<TillStaff> => {
       const people = await s
         .selectFrom("staff")
-        .select(["id", "display_name"])
+        .select(["id", "display_name", "user_id"])
         .where("archived_at", "is", null)
         .orderBy("display_name")
         .orderBy("id")
         .execute();
       const numbers = withNumbers ? await nationalNumbers(s, opts.sealer!) : new Map<string, string>();
-      return { staff: people.map((p) => ({ staffId: p.id, name: p.display_name, nationalNumber: numbers.get(p.id) ?? null })) };
+      return {
+        staff: people.map((p) => ({
+          staffId: p.id,
+          name: p.display_name,
+          nationalNumber: numbers.get(p.id) ?? null,
+          manager: p.user_id !== null && managers.has(p.user_id),
+        })),
+      };
     });
     const text = JSON.stringify(answer);
     const etag = `"${createHash("sha256").update(text).digest("hex")}"`;
@@ -190,6 +203,21 @@ export function tillV1Routes(
   app.get("/kitchen", async (c) => {
     const hub = c.get("hub");
     return c.json(await withCompany(db, hub.companyId, (s) => kitchenState(s, hub.siteId, now())));
+  });
+
+  // How much is on a gift card (contract 0.8.0). The code is in the body, never the address, and a till that asks too often is slowed down:
+  // a code is 12 characters from 31, so guessing one is not a way in, but nobody needs to try.
+  app.post("/giftcards/check", async (c) => {
+    const hub = c.get("hub");
+    if (over(`gift:${hub.deviceId}`, 60)) return tooMany(c);
+    const length = Number(c.req.header("content-length"));
+    if (!Number.isFinite(length)) return c.json({ error: "Say how long the body is (Content-Length)." }, 411);
+    if (length > 1000) return c.json({ error: "That is too long for a gift card code." }, 413);
+    const input = (await c.req.json().catch(() => null)) as { code?: unknown } | null;
+    if (!input || typeof input.code !== "string") return c.json({ error: "Send the code of the card." }, 400);
+    const code = input.code;
+    const answer = await withCompany(db, hub.companyId, (s) => checkGiftCard(s, code, now()));
+    return answer ? c.json(answer) : c.json({ error: "No gift card has that code. Check it and try again." }, 404);
   });
 
   /**

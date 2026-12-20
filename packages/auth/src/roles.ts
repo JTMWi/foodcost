@@ -24,6 +24,13 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
  * its own permission, so entering shows a manager only what they may use.
  * `books` (ADR 0035): `read` sees the accounts, journals and entries, `write` makes and posts entries, `close` closes a financial year.
  * Owners and admins have all three; a business gives them to a bookkeeper or an outside accountant through a role of its own.
+ * `floor` (ADR 0037): `read` sees the floor plan and, later, the bookings; `write` draws the plan and takes bookings. Owners, admins and
+ * managers have both; front of house and kitchen staff read.
+ * `quote` (ADR 0038): `read` sees the quotes with their prices, `write` makes and changes them, `send` sends one to the customer and records the answer.
+ * Owners, admins and managers have all three; nobody who is kept from prices has any, and a business gives them to others through a role of its own.
+ * `request` (ADR 0039): `read` sees price requests to suppliers and what they answered, `write` makes and sends them and types the answers.
+ * Owners, admins and managers have both; a business gives them to others through a role of its own.
+ * `loyalty` (ADR 0040): `read` sees the program, the guests' balances and the log; `write` sets the program and the rewards; `redeem` takes a reward at the till and credits a sale; `adjust` corrects a balance by hand, with a note. Owners, admins and managers have all four; a business gives `redeem` to others through a role of its own.
  * `roles` (read, write) is who sees and edits the roles themselves: owners write, admins read.
  * Shift planning (ADR 0017) adds three: `roster` (read everyone's shifts, plan them, publish, and override a
  * block with a reason), `task` (see and set tasks) and `clock` (clock in and out; correct someone's times).
@@ -39,7 +46,7 @@ export const statements = {
   menu: ["read", "write"],
   stock: ["read", "count", "setup"],
   report: ["read"],
-  staff: ["read", "write"],
+  staff: ["read", "write", "arrange"],
   device: ["read", "write"],
   settings: ["read", "write"],
   hr: ["read", "write"],
@@ -52,6 +59,10 @@ export const statements = {
   order: ["read", "sendback", "book"],
   labour: ["read"],
   books: ["read", "write", "close"],
+  floor: ["read", "write"],
+  quote: ["read", "write", "send"],
+  request: ["read", "write"],
+  loyalty: ["read", "write", "redeem", "adjust"],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -63,7 +74,7 @@ const adminRights = {
   menu: ["read", "write"],
   stock: ["read", "count", "setup"],
   report: ["read"],
-  staff: ["read", "write"],
+  staff: ["read", "write", "arrange"],
   device: ["read", "write"],
   settings: ["read", "write"],
   hr: ["read", "write"],
@@ -76,6 +87,10 @@ const adminRights = {
   order: ["read", "sendback", "book"],
   labour: ["read"],
   books: ["read", "write", "close"],
+  floor: ["read", "write"],
+  quote: ["read", "write", "send"],
+  request: ["read", "write"],
+  loyalty: ["read", "write", "redeem", "adjust"],
 } as const;
 
 const kitchenStaff = {
@@ -84,6 +99,7 @@ const kitchenStaff = {
   stock: ["read", "count"],
   clock: ["use"],
   order: ["read", "sendback", "book"],
+  floor: ["read"],
 } as const;
 
 export const roles = {
@@ -108,7 +124,7 @@ export const roles = {
     menu: ["read", "write"],
     stock: ["read", "count", "setup"],
     report: ["read"],
-    staff: ["read"],
+    staff: ["read", "arrange"],
     device: ["read", "write"],
     settings: ["read"],
     roster: ["read", "write", "publish", "compliance"],
@@ -117,6 +133,10 @@ export const roles = {
     allergen: ["confirm"],
     backoffice: ["enter"],
     order: ["read", "sendback", "book"],
+    floor: ["read", "write"],
+    quote: ["read", "write", "send"],
+    request: ["read", "write"],
+    loyalty: ["read", "write", "redeem", "adjust"],
   }),
   // Front of house (John, 2026-12-13): serves guests. Sees the menu, recipes (for allergens), stock and today's orders, marks a dish sent
   // back, clocks in. No prices, costs or stock counts.
@@ -126,6 +146,7 @@ export const roles = {
     stock: ["read"],
     clock: ["use"],
     order: ["read", "sendback", "book"],
+    floor: ["read"],
   }),
   cook: ac.newRole(kitchenStaff),
   kitchen_help: ac.newRole(kitchenStaff),
@@ -143,6 +164,7 @@ export const roles = {
     settings: ["read"],
     roster: ["read"],
     task: ["read"],
+    floor: ["read"],
   }),
 };
 

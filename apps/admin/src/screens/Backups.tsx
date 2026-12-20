@@ -68,6 +68,11 @@ interface Overview {
 type Kind =
   | "site"
   | "station"
+  | "floorZone"
+  | "floorTable"
+  | "floorWall"
+  | "floorItem"
+  | "floorMark"
   | "vendor"
   | "group"
   | "ingredient"
@@ -110,7 +115,9 @@ interface Restored {
   /** Planned production that was gone and is back; older servers send none. */
   plans?: number;
   papers?: number;
+  quotes?: number;
   books?: number;
+  guests?: number;
   skipped: string[];
   batchId: string;
   safetyCopy: string;
@@ -138,6 +145,7 @@ const PART = (): Record<Part, string> => ({
   shifts: t("backups.partShifts"),
   tasks: t("backups.partTasks"),
   books: t("backups.partBooks"),
+  loyalty: t("backups.partLoyalty"),
 });
 const partNames = (parts: Part[]) => parts.map((p) => PART()[p] ?? p).join(", ");
 /** What a file on the list is: nightly, by hand, and for a backup of parts which ones. */
@@ -146,6 +154,11 @@ const fileKind = (f: BackupFile) =>
 const ONE = (): Record<Kind, string> => ({
   site: "site",
   station: t("backups.kitchenStation"),
+  floorZone: t("backups.floorZone"),
+  floorTable: t("backups.floorTable"),
+  floorWall: t("backups.floorWall"),
+  floorItem: t("backups.floorItem"),
+  floorMark: t("backups.floorMark"),
   vendor: "vendor",
   group: t("backups.ingredientGroup"),
   ingredient: "ingredient",
@@ -699,7 +712,9 @@ function RestoreReview({ cmp: opened, onDone, go }: { cmp: Comparison; onDone: (
                   done.kept ? t("backups.keptAsTheyWereHere", { kept: done.kept }) : "",
                   done.pictures ? t("backups.picturesCameBack", { pictures: done.pictures }) : "",
                   done.papers ? t("backups.papersCameBack", { count: done.papers }) : "",
+                  done.quotes ? t("backups.quotesCameBack", { count: done.quotes }) : "",
                   done.books ? t("backups.booksCameBack", { count: done.books }) : "",
+                  done.guests ? t("backups.guestsCameBack", { count: done.guests }) : "",
                   done.plans ? t("backups.plansCameBack", { count: done.plans }) : "",
                   done.parts?.length ? t("backups.onlyThesePartsRestored", { parts: partNames(done.parts) }) : "",
                 ]

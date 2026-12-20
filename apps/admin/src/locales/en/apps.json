@@ -18,8 +18,18 @@
   "apps.tasksHint": "Standard tasks with steps, given to people and shifts, with a Tasks tab in the shift planning app.",
   "apps.dimona": "Dimona list (part of shift planning)",
   "apps.dimonaHint": "What to declare to the RSZ for the roster, and what you marked as filed. Turning it off hides the list, its reminders and its check; what was marked stays.",
+  "apps.floor": "Floor plan and reservations",
+  "apps.floorHint": "Zones and tables with their seats for each site, drawn on a plan; bookings will be checked against them. On until you switch it off. Turning it off hides them and closes their routes; what was written stays.",
   "apps.accounting": "Accounting (the books)",
   "apps.accountingHint": "Double-entry books with a chart of accounts, journals and financial years, in the back office under Books. Off until you switch it on. Turning it off hides the books and closes their routes; what was written stays.",
   "apps.screens": "Store screens",
-  "apps.screensHint": "Paired screens: kitchen and prep displays, menus on screens, pictures and the clock kiosk. Turning it off closes them; each screen stays paired and says it is switched off."
+  "apps.screensHint": "Paired screens: kitchen and prep displays, menus on screens, pictures and the clock kiosk. Turning it off closes them; each screen stays paired and says it is switched off.",
+  "apps.quotes": "Quotes for customers",
+  "apps.quotesHint": "Offers for groups, events and catering, with a total worked out per VAT rate. Off until you switch it on; needs food costing. A quote is never a sale: it moves no stock and books nothing. Turning it off hides it and closes its routes; what was written stays.",
+  "apps.online": "Orders from guests (online)",
+  "apps.onlineHint": "A page for each site where guests choose dishes and a pickup time and pay at pickup. Orders reach the kitchen like any takeout order. Off until you switch it on; needs food costing and stock. Turning it off closes the pages; what was ordered stays.",
+  "apps.requests": "Price requests to suppliers",
+  "apps.requestsHint": "One list of ingredients to ask several suppliers about, printed, copied or mailed by you, with a note of who answered. Off until you switch it on; needs food costing. Nothing is sent by itself and no price changes. Turning it off hides it and closes its routes; what was written stays.",
+  "apps.loyalty": "Guest loyalty",
+  "apps.loyaltyHint": "A card in the guest's phone that collects points or stamps, only for loyalty and promotions the guest agreed to. On until you switch it off. Turning it off closes its routes; what was written stays."
 }

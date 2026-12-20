@@ -3,6 +3,272 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: orders from guests
+
+- New optional part "Orders from guests (online)" (back office, Apps; needs food costing and stock). Each site gets an address a guest can use to see the takeaway menu, order for a pickup time and pay when they collect. The order reaches the kitchen like any takeout order, parked until shortly before pickup. Sold-out dishes are refused. Back office, Online orders: switch a site's page on, set the least notice, copy the address, make a new one if it ends up where it should not, and see the latest orders. There is no page for guests to open yet and nothing is paid online (ADR 0042).
+
+## Next: Peppol file for company invoices
+
+- Back office, Books, Sales: an invoice page has "Download Peppol file" (also for credit notes). It writes the invoice as a Peppol BIS Billing 3.0 file (UBL 2.1) for you to hand to your Peppol access point; Foodcost sends nothing. The file is refused, with what to fix, when the seller or the customer lacks a Belgian VAT number or an address (street on the first line, postcode and town on the last), when a line has no VAT, or when the VAT per rate differs by a cent from the invoice. Company quotes can now be invoiced (deposit and rest) once the contact has a Belgian VAT number. The file was not yet checked with the official Peppol validation rules or an access point: try one invoice with yours before you rely on it (ADR 0035).
+
+## Next: loyalty card in Google Wallet
+
+- A guest can add their loyalty card to Google Wallet from their card page. The business sets it up under Loyalty (issuer ID, service account, logo, key); the key is stored sealed and never shown again. The card holds only the card code, never a name or points.
+
+## Next: loyalty guests in the backup
+
+- Backups can now hold the loyalty guests as a part of their own (Backups, parts: "Loyalty guests"), and so does a backup of everything. A restore brings back only guests that are gone here, with their points as they were; a guest who was erased here stays erased. A backup file made before an erase still holds that guest until you delete the file.
+
+## Next: loyalty cards at the till and for guests
+
+- A guest can join through a page the business prints as a QR, and keeps a card (a QR of a code) on their phone. Points are the only thing it is used for.
+- Phone app, Account, Loyalty cards: scan or type a card, credit what the guest paid, give a reward, or sign a guest up with their yes.
+- Back office, Loyalty: the program, the rewards and the join link. Guest data is still not in the backup file; the nightly copy of the whole database holds it.
+
+## Next: labels from a label scale
+
+- Back office, Stock, Barcode services: "Label scale" switches on reading the codes a label scale prints (an EAN-13 starting with 2 that holds the product and its weight in grams) and says how many digits the weight takes. Save the digits before the weight as a barcode on the product; scanning a label in the stock app's Movement then adds the weight on it, in the item's unit, and a lookup says how many grams. Only labels with the weight are read, not labels with the price; a scale connected live is not built (ADR 0041).
+
+## Next: use the quoted prices
+
+- Back office, Price requests: "Use these prices" puts the pack and price each supplier quoted (the cheapest mix, as in the comparison) on your price list. It first shows how many ingredients, recipes and dishes it would change and changes nothing until you press Use; you can undo it under Changes. A second press is refused unless you confirm. "Make draft orders" has the same guard, so two sets of orders are not made by accident. Migration 0096.
+
+## Next: read a supplier's quote file
+
+- Back office, Price requests: on a supplier's answer form, "Read a quote file" takes the supplier's quote (PDF, photo, CSV or Excel), fills in the pack and price of each line it can match to your list by name, and fills the delivery cost from a transport line. You check every line before you save; nothing is saved by reading, and no price on your price list changes. The file is kept under the supplier's papers. Lines the file does not have, and lines in the file you did not ask for, are listed. Only made-up files were tried so far: check what it reads from a real quote (ADR 0039).
+
+## Next: answers and comparison for price requests
+
+- Back office, Price requests: once a request is sent, type in what each supplier answered: its delivery cost, minimum order, the amount from which delivery is free, days to pay and how long its prices hold, and for each ingredient whether it is available, the pack size, the price of one pack, days to deliver and any alternative. The answers are set side by side with a price per kg, l or piece (only amounts of the same kind are compared), how far each is from your price list today, a total per supplier in whole packs with its delivery cost, the cheapest single supplier for everything and the cheapest mix. "Make draft orders" turns the cheapest mix into one draft order per supplier at the quoted pack and price, with the day the prices hold until in its note (needs Stock on and the right to set up stock); nothing is sent. No price on your price list changes. Migration 0095; the answers are in the backup. Not yet: links to the supplier statistics (price rise, reliability) and reading a supplier's file (ADR 0039).
+
+## Next: price requests to suppliers
+
+- Back office, Price requests (off until you switch it on under Apps; needs food costing): write one list of ingredients, tick the suppliers to ask (the ingredients' own suppliers are ticked for you) and get a clean page for each supplier in Dutch, French or English. Print it, copy its words or open a mail to the supplier's order address; each of the three marks that supplier as asked. Then note who answered, declined or did not answer, and close the request. A page names only its own supplier and shows none of your prices. Nothing is sent by the app, no order is made and no price changes. Migration 0093; the three tables are in the backup (inventory part). Not yet: typing in and comparing the answers, reading a supplier's file, "use these prices" (ADR 0039).
+## Next: guest loyalty, the core
+
+- A new optional part, Loyalty (Apps in the back office; on until switched off). So far only the core and one read route: a programme with points per euro, item or purchase or a stamp card, rewards, a consent log, guests with sealed details, a ledger without purchase content, an adjustment with a note, export and erase of one guest, and a scheduled look that closes cards idle for the months chosen (24 to start). Rights `loyalty read|write|redeem|adjust`. Migration 0094. Not yet: the guest's page, the screen to set it up, scanning at the till, wallets, the till link, promotions, the backup (ADR 0040).
+
+## Next: invoices from an accepted quote
+
+- Back office, Quotes: on a quote the customer accepted (private customers only for now), "Invoices" makes the deposit invoice, when a deposit was asked, and then the invoice for the rest, or one invoice for the whole price. Each is an ordinary invoice of the books (numbered, posted, on the list of what customers owe) with a line for each VAT rate of the quote. Needs Accounting on and the rights to write quotes and books. The books work VAT out from the net amount of each line, so the invoices can differ from the quote by a few cents; the screen says so. An invoice to a company has to be a Peppol file, which is not built yet. Migration 0092 (`quotes.deposit_sale_id`). Not yet: the Peppol file, asking suppliers for prices (ADR 0038).
+
+## Next: turn an accepted quote into work
+
+- Back office, Quotes: on a quote the customer accepted, "Turn into work" makes drafts for the kitchen by one press: a planned batch for each recipe its dishes use (on the day of the event), a parked kitchen order that waits for the event, and draft supplier orders for what the batches need, one per supplier. Nothing is sent or recorded as made or sold, and a second press makes nothing. Needs Stock on, and the rights to plan, order and write quotes. Migration 0091 (`quotes.work`). Not yet: invoices, asking suppliers for prices (ADR 0038).
+
+## Next: a barcode knows its pack
+
+- A product can have several barcodes, and each can now say which pack size it is on (the first pack or one of the other sizes) and which supplier's label it is. Open an ingredient to set them. Codes with nothing said behave as before.
+- In the stock app, when you put a delivery in stock, each scan of a code that knows its pack adds one such pack (a 25 kg sack scanned twice is 50 kg). A code with no pack only picks the item, as before.
+- New in the database: two optional columns on barcodes (migration 0090). They are in the backup file. Dishes get no barcodes.
+
+## Next: quotes in the backup, on Home, and a push
+
+- Quotes (contacts, quotes, lines, the versions that were sent and the answers) are now in the business backup, with the menu part. A restore brings back only what is gone, only into its own business; sent versions come back whole. The customer's address is not backed up: make a new one. On Home, a block "Quotes" says how many wait for an answer and how many accepted ones are not finished (counts only; arrangeable like the others). Whoever may send quotes gets a push when a customer answers from the page ("A customer accepted a quote."): nothing about the customer or money; a tick box under Notifications. Not yet: turning an accepted quote into work, invoices (ADR 0038).
+
+## Next: the customer's page for a quote
+
+- Back office, Quotes: your business details (name, address, VAT number, a line under the quote) are typed once and a copy goes into each version when it is sent. For a sent quote you can make the customer's address (a long private link, shown once, a new one ends the old, or remove it): the customer reads the sent version in Dutch, French or English, and says yes or no with a plain form (no script, no sign-in; at most 30 asks a minute from one address). It never shows a cost. A yes or no from the page is recorded like one typed by staff. Migration 0087 (`quote_links`, only a hash of the secret). Not yet: backup of quotes, Home block, push (ADR 0038).
+
+## Next: quotes for customers
+
+- Back office, Quotes (an optional part, off until switched on under Apps; needs food costing): make an offer for a group, event or catering from the menu's dishes and free lines, with the total worked out per VAT rate (private customers with VAT, businesses without), an optional deposit, a version kept each time it is sent, and the customer's answer recorded by hand. Food cost and margin show only with the cost right. A quote moves no stock and books nothing. New switches "quote read/write/send" (owner, admin, manager). Migration 0086 (`quotes`, `quote_lines`, `quote_versions`, `quote_answers`, `quote_contacts`). Not yet: the customer's own page, backup of quotes, invoices (ADR 0038).
+
+## Next: merge duplicate ingredients
+
+- Phone app, Prices, Look-alikes: next to each look-alike there is "Merge into ...". A look shows what would move (recipe lines, dish parts and add-ons, stock count places with their counts, barcodes, remembered invoice wordings, extra pack sizes, order lines); after a confirmation all of it names the kept ingredient and the other one is archived (its price history stays). It is one save, so it can be undone from the Undo bar or under Changes. Refused when both are counted at the same site, for supplies against food, and for made-recipe stock rows. Needs `price write` and `recipe write`. `POST /api/kitchen/ingredients/merge`; no migration, nothing new in the backup file (it holds the same tables).
+
+## Next: a shelf order for each stock place
+
+- Stock, counting: the items of a place can be put in the order you walk past them ("Set the shelf order of ..." on a stocktake), and counting follows that order from then on. Saved per place (migration 0084, `stock_levels.shelf_pos`); items not placed come after, as before. Anyone who counts stock may set it. It is a layout choice: no stock moves and it is not in the change history.
+
+## Next: look-alike ingredient names
+
+- Phone app, Prices, Look-alikes: lists ingredients whose names use the same words (case, accents, plurals, order and small words ignored), so a name written twice can be found and one archived. Ingredients already grouped together and supplies are left out. Nothing is merged or changed from there.
+
+## Next: narrower pages on a desktop
+
+- **Rows you can follow:** on a wide screen, lists and detail pages in the phone app (recipe lines, Prices, and so on) stop at 840 px instead of 1280 px, so a name and its price are not a screen apart. Phones are unchanged.
+
+## Next: a recipe says which lines have no price
+
+- **Missing prices are named:** a recipe marked "Price missing" now says how many lines lack a price in the list, and its page names each line and why (no price, units that don't match, no quantity), instead of only saying that some lines are marked in a closed list.
+
+## Next: an ingredient has its own yield
+
+- **Yield on the ingredient:** an ingredient can say how much of what you buy is left to use after peeling or trimming ("Usual yield, %", for example 80 for carrots). A recipe line that has no yield of its own now takes it, so the trim loss is typed once and not in every recipe; a line's own yield still wins. The same rule is used for the cost of a recipe and for what is taken from stock. The recipe page says "(from the ingredient)" beside such a line, and the recipe editor says so under an empty yield. Nothing changes for an ingredient without a yield. New migration 0082.
+
+## Next: where an ingredient is used
+
+- **Used in:** the ingredient's page now lists every route from it to what you sell, one whole route per line, for example `Cilantro → Chipotle dip → Snacks - nachos`. Each name opens that recipe or dish. A recipe no dish uses yet is a row of its own. Five rows show at first, the rest sit behind "N more". Cooks see the recipes; dishes show for whoever may read the menu. No prices anywhere in it.
+
+## Next: buttons in a row sit level
+
+- **Cancel no longer sits lower than the button beside it** (Import an invoice, recipe and ingredient forms, Admin, Stock). This was fixed on 18 December (PR 272 and 273); a test now reads every style sheet and fails if a button gets a margin because of the one before it, and a browser test checks the real pages at desk width.
+
+## Next: the timesheets authority is enforced
+
+- **Approving hours stays in your team:** when someone has people reporting to them, they can approve the worked hours only of those they hold the "timesheets" authority over (a main manager holds it; an extra manager only when it is ticked), at any level below them. Anyone else's week is refused with a plain sentence and goes to someone with wider rights: an owner or admin, or a person with nobody reporting to them, is not narrowed. Reading timesheets and every other action are unchanged.
+
+## Next: mail an order to the supplier
+
+- **Email the order:** a supplier can have an email address for orders (the rep or the order desk, on the supplier's page). A draft order for that supplier then has a button "Email to <address>" on the stock app's order screen, where the server has a mail host. The order goes to that saved address only, never to one typed with the order, with the lines, the supplier's article numbers, your note and no prices; it is marked as sent by email and cannot be sent twice. Sharing, printing and downloading work as before. New migration 0081.
+
+## Next: a stock list built for a desk
+
+- **Everything in stock, at a glance:** the stock app's list opens with a line saying how many items there are, what they are worth (for whoever sees prices) and how many are to order, with two choices to show all or only what is to order. Each item also says how much to keep and what to order up to. At a desk, "/" goes to the search box, J and K move down and up the list and Enter opens an item; nothing changes while you are typing.
+
+## Next: tasks that come back by themselves
+
+- Shift planning, Tasks, Repeating tasks: opening, closing and cleaning lists can repeat every day, on chosen weekdays or on one day of the month, from and until the days you give. A timer makes the day's task (today and tomorrow, for the site's own day) and never twice; a day that has passed is never made late, and an archived task makes nothing. Rules are not part of the backup file.
+
+## Next: make up to par
+
+- Stock, Plans to make: a recipe kept ready-made that has an "order up to" amount and is below its minimum (or below par when no minimum is set) is listed under "Below par", with the whole servings that bring it back. One tap makes those plans for today. What open plans will already make counts as on the shelf, so a second tap makes none. Nothing moves stock.
+
+## Next: find and go
+
+- Phone app: Ctrl K (⌘ K on a Mac) opens a box that finds a recipe, an ingredient or a tab by a few letters, with or without accents, and opens it. The lists are asked for when the box first opens.
+
+## Next: announcements and reports by team
+
+- **Announcements to a team:** whoever writes the roster and has people reporting to them can tell their own team (everyone under them, at any level) instead of everyone. Only that team reads it on My shifts and gets the phone notification, and it says "For a team". Someone who plans for everyone chooses between the two; anyone else may only tell their team and take away their own. Announcements stay one way: nobody answers, and nobody is counted as having read one. Older announcements are still for everyone. New migration 0078.
+- **Reports by team:** the attendance figures and the hours file can be cut to your team ("Only my team"), and the Labour card on the roster adds a line for your team's planned week. The team line never shows the site's limits or sales share, and a total over too few paid people still shows no money without the right to read wages.
+
+## Next: timesheets by team
+
+- **Timesheets, My team first:** a manager with people reporting to them sees those people's weeks at the top of the Timesheets list, and a button "Only my team" leaves the others out. Nothing else changes: whoever may approve hours still sees everyone.
+
+## Next: how the till screen looks
+
+- **Till, back office:** under Till, "How the till screen looks" sets, per site, whether Training mode shows as a red band around the screen or a light red background, which of three layouts the till uses, and the order of its working tabs (Order, Tables, Tickets). Managers change it; the till reads it when it syncs. The till contract is 0.6.0: settings carry `trainingDisplay` and `layout`, and each person on the staff list says whether they are a manager (whoever may change devices), so the till can keep its Training switch, Kas and Reports for them. Nothing here changes what the till registers.
+
+## Next: invitation emails
+
+- **Did the email go out?** The Team screen now says, for each invitation, whether its email was sent, failed (with the reason) or could not be tried because the server has no mail host. A failed email can be sent again with one tap; the link works either way.
+- **Dutch and French invitation emails:** when you invite someone you can pick the language of the email (English, Dutch or French); it starts as your own language.
+
+## Next: managers set their own team, and plan for it
+
+- **Roles:** a new right, "Set who reports to whom in their own team" (owners, admins and managers have it; also a small role "Can arrange their team"). Someone who has it can name the managers of people in their own team, not of themselves or of others.
+- **Plans at:** a role can plan for "My team", the people who report to its holder (through every level, by the manager links that carry planning), whatever their positions.
+
+## Next: furniture, equipment and tables from photos
+
+- **Draft from photos:** the draft also lists the furniture and equipment it sees (on the kitchen plan: fridges, ovens, worktops and so on) and the tables with their seats (on the front-of-house plan). A tick box, on to start, adds them to the plan; nothing already there is moved, renamed or removed. New tables are named T1, T2 and so on, for you to rename.
+
+## Next: asks go to the manager first
+
+- **Managers:** when someone asks for days off, an open shift or a swap, the phone notice goes to their manager first (the main manager, or an extra manager who has that authority). If none of their managers may answer, everyone who may answer is told, as before. Anyone with reach can still answer.
+
+## Earlier: draw a room from photos
+
+- **Draft from photos:** on the kitchen plan and on the front-of-house plan, "Draw from photos" takes 3 to 12 photos of the room and draws its walls, doors and windows as a draft, in any shape (L-shapes, angled walls). Measure one wall and type its length to set the size, then keep the draft or throw it away; nothing is on the plan before you keep it, and Undo takes it back. The photos are sent to Anthropic with your business's own key from the invoice reader settings, and are not kept.
+- **Kitchen plan:** walls can be added, pulled by their corner points, and removed; windows are a new kind of furniture; a door or window put down near a wall settles on it and lies along it.
+
+## Next: managers of people, seen in Shifty
+
+- **Managers:** on a person's page (owners and admins) you choose their main manager and any other managers, each with what they decide: shifts, time off, swaps and shift asks, or timesheets. People shows a "Who reports to whom" chart, My shifts shows your own managers and team, and the roster can be filtered to "My team". Nothing yet changes who is asked or who may answer; that comes next.
+
+## Next: managers of people (base)
+
+- **Managers:** the data and rules for a manager of a person are in: one main manager, extra managers who decide only what they are given (shifts, time off, swaps, timesheets), no loops, and the people of an archived manager move up to that manager's own manager. No screen yet; it comes next.
+
+## Next: fixes from the browser test
+
+- **Kitchen stations:** one tap adds the usual stations (Hot kitchen, Grill, Cold kitchen, Pastry, Bar) to a site, in your language; names it already has are skipped, and each can be renamed or removed.
+- **Brand colour:** six digits work without the `#` now, and the hint says so.
+- **Shifty:** the tab bar stays at the bottom of a short page (People with an empty list).
+- **Buttons and links in a row of actions** are spaced by the row itself, so a link and a button always sit level, on a phone and at a desk.
+- **Clock-in kiosk:** a PIN that is too easy to guess is refused when it is typed the first time, not after typing it twice.
+- **Person page (Shifty):** "No PIN yet" gives way at once when a one-time PIN is given or a PIN is cleared.
+- **Picture menus:** a new box lands in free space (a price to the right of its dish's name, other boxes under the lowest one) instead of on top of the others.
+
+## Next: floor plan furniture and zone outlines
+
+- **Furniture (back office, Floor plan):** benches, bars, counters, sofas, plants, doors, stairs and cupboards from a fixed list. A piece is dragged or moved with the arrow keys, resized in percent of its normal size (the proportions stay, it is never reshaped) and turned in degrees. Furniture only shows on the plan and is never bookable.
+- **Zone outlines and picking tables:** a zone can have an outline with corners you drag, add and remove; it shades the zone on the plan. Which tables belong to a zone is set by ticking them in a list ("Outline and tables"), and "Tick the tables inside the outline" ticks those whose middle lies inside it. A zone with no outline works as before. New migration 0073 (`floor_zones.area`, table `floor_items`); both are in every backup file.
+
+## Next: floor plan shapes
+
+- **Reshape tables and draw walls (back office, Floor plan):** a square or rectangular table can be reshaped by its corners: "Reshape by its corners" shows a handle on each corner to drag (or select and use the arrow keys), "Add a corner" puts a new one halfway after the selected one, and "Back to a plain shape" undoes it. A round table is resized by width and height, so it can become an oval (the three size names are gone). Moving or resizing a reshaped table takes its corners along. Walls and divisions are lines through two or more points with a thickness; they only show on the plan and are never bookable. New migration 0072 (`floor_tables.points`, table `floor_walls`); walls and corners are in every backup file.
+
+## Next: edit the words in the app
+
+- **Back office, Texts:** every text of every app in one list, in English beside Dutch or French, with filters for missing and changed texts and a search. A change shows in the apps for everyone in the business the next time they open. "Download as JSON" or CSV exports the changes, and `scripts/apply-texts.mjs` writes them into the locale files.
+
+## Next: floor plan
+
+- **Floor plan (back office, Floor plan):** zones (a terrace, a bar, the main room) and tables with their seats, per site, drawn on a plan. Drag a table to move it, or select it and use the arrow keys (10 at a time, 50 with Shift); a form changes the name, seats, smallest party, zone, shape, size and whether the table may be joined to others. It is the foundation under reservations, which come next, and under table service on the till later. A new switch under Apps ("Floor plan and reservations", on until you switch it off) hides it and closes its routes; what was written stays. New rights `floor read` (front of house, kitchen staff, viewers, managers, owners, admins) and `floor write` (owners, admins, managers), and a small preset "edit_floor_plan". Zones and tables are in every backup file and come back by site and name.
+
+## Next: parked orders for any day
+
+- **Parked orders:** an order can be saved for any day within a year, not only the next 24 hours. The phone form has a "Wanted on" date next to the time, and the saved list says the day when it is not today. Kitchen and prep displays list only parked orders wanted within the next day, so a booking for next week does not crowd "Coming up".
+
+## Next: Dutch review, and words for quantity, stock and site
+
+- **Quantity and amount (all languages):** a text about a quantity says "quantity" ("hoeveelheid", "quantité"); "amount" is only for money. 20 screen texts and 7 server sentences changed, and the CSV of the stock waste and stock numbers reports has a "Quantity" column where it said "Amount".
+- **Dutch:** "stock" instead of "voorraad" and "site" instead of "vestiging" everywhere (screens, server messages, mail and push, built-in names, compounds such as "stocktelling" and "sitenummer").
+- **Dutch review:** the corrections from the first review round (barcodes, API tokens, asks, account and others) are in, with the English texts that were reworded in the same round.
+
+## Next: less extra wait
+
+- **Kitchen display:** when telling front of house about a dish with extra wait, the cook can now take 1, 2 or 5 minutes off (as far as is left), besides clearing it all. Dutch and French texts included.
+
+## Next: Dutch wording fix
+
+- **Dutch:** three texts said "bedrag" (money) where a quantity is meant (the amount of a made, wasted or received item, an add-on, and a part of a dish); they say "hoeveelheid" now.
+
+## Next: built-in names in Dutch and French
+
+- **Dutch and French:** the 14 allergens, the waste reasons and the two starting departments of tasks are shown in the person's language. What is stored and sent stays English, and a name a business typed or changed is shown as it is. The English allergen wording still waits for review before the allergen display is switched on; nothing is switched on here.
+
+## Next: language of a screen, and language choice in Shifty and the back office
+
+- **Screens:** each TV, kitchen display or kiosk can be given its language in the back office (Screens); it opens again once in that language. Left on "the language of the screen's own browser", nothing changes.
+- **Language choice:** Shifty (My shifts) and the back office (overview) now offer the language choice that the phone app has under You.
+
+## Next: French messages from the server, and French mail and notifications
+
+- **French:** the sentences the server sends to a screen (919) and the roster mail and notifications now have French texts, sent in the language each person chose. Drafted for review by native speakers.
+
+## Next: French for Shifty and the back office
+
+- **French:** Shifty (roster, clock, people, checks) and the back office (team, roles, backups, screens, books, till) have French texts, drafted for review by native speakers.
+
+## Next: French for the Stock app
+
+- **French:** the Stock app (counting, orders, plans, numbers) has French texts, drafted for review by native speakers.
+
+## Next: French for the phone app
+
+- **French:** the phone app (recipes, prices, menu, stock, account, sign-in and the rest) has French texts, drafted for review by native speakers.
+
+## Next: French begins
+
+- **French:** the shared words, the arranging of Home and the store screens (TVs and kiosks) have French texts, drafted for review by native speakers. The other apps follow.
+
+## Next: Dutch for the back office
+
+- **Dutch:** the back office (team, roles, backups, books, screens, menus, server settings and the rest) has Dutch texts, drafted for review by native speakers. The server messages, Shifty, the phone app and the other apps already have theirs.
+
+## Next: Dutch for Shifty
+
+- **Dutch:** Shifty (roster, My shifts, clock, checks, tasks, papers) has Dutch texts, drafted for review by native speakers.
+
+## Next: Dutch screens for the phone app, Stock and the store screens
+
+- **Dutch:** the phone app, the Stock app, the store screens (TVs and kiosks) and the shared words now have Dutch texts, drafted for review by native speakers. Pick Dutch under You, Language. Shifty and the back office follow.
+
+## Next: a greeting on the Stock app's Home
+
+- **Stock app:** Home opens with a small greeting by first name and the time of day, as the phone app's Home does.
+
+## Next: roster checks in Dutch
+
+- **Shifty:** the sentences of the roster checks (rest, breaks, students, extras, minors, Dimona) now come with their values, so a screen in Dutch shows them in Dutch. English wording is unchanged.
+- **Dutch:** every server message that was still English is now translated (books, roster checks).
+
 ## Next: roster mail in your own language
 
 - **Mail:** roster mails (new, changed or removed shifts, days off, swaps) are written in the language the person chose under You, Language, as the push notifications already are. A person who chose nothing gets English.

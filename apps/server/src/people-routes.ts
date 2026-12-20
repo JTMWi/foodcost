@@ -1,11 +1,15 @@
 import type { Context, Hono } from "hono";
 import { listLogins } from "@foodcost/auth";
 import { InputError } from "@foodcost/db";
+import { staffOfUser } from "@foodcost/roster";
 import {
   addContract,
   addPerson,
   addPosition,
   addUsualPositions,
+  allManagers,
+  setManagers,
+  teamOf,
   removePositions,
   correctContract,
   getPerson,
@@ -16,6 +20,7 @@ import {
   updatePerson,
   updatePosition,
   type ContractInput,
+  type ManagerInput,
   type PersonInput,
 } from "@foodcost/staff";
 import { type Env, type Kit } from "./route-kit.ts";
@@ -44,6 +49,30 @@ export function peopleRoutes(app: Hono<Env>, k: Kit) {
       listPeople(s, { withContracts: hr(c), today: await todayOf(s), archived: c.req.query("archived") === "1" }),
     );
     return c.json({ people, ...(logins ? { logins } : {}) });
+  });
+  // Who reports to whom (ADR 0036): names and links only, for everyone who may read the people list.
+  app.get("/people/managers", async (c) => {
+    if (!allowed(c, "staff", "read")) return refuse(c);
+    const all = await run(c, (s) => allManagers(s));
+    return c.json({ managers: Object.fromEntries(all) });
+  });
+  app.put("/people/:id/managers", async (c) => {
+    const everyone = allowed(c, "staff", "write");
+    // Whoever arranges teams (`staff arrange`) sets managers only for people in their own team, never for themselves.
+    if (!everyone && !(allowed(c, "staff", "read") && allowed(c, "staff", "arrange"))) return refuse(c);
+    const input = await body<ManagerInput>(c);
+    const ctx = changeContext(c);
+    const id = c.req.param("id");
+    if (!everyone) {
+      const mine = await run(c, async (s) => {
+        const me = await staffOfUser(s, c.get("member").userId);
+        return me && me.id !== id ? (await teamOf(s, me.id)).has(id) : false;
+      });
+      if (!mine) return c.json({ error: "You can only arrange people in your own team." }, 403);
+    }
+    await run(c, (s) => setManagers(s, ctx, id, input));
+    const all = await run(c, (s) => allManagers(s));
+    return c.json({ managers: all.get(id) ?? [] });
   });
   app.get("/people/:id", async (c) => {
     if (!allowed(c, "staff", "read")) return refuse(c);

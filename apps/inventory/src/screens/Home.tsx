@@ -5,6 +5,7 @@ import {
   Button,
   ButtonLink,
   Figure,
+  greeting,
   LinkLine,
   Notice,
   productName,
@@ -32,7 +33,7 @@ interface Takes {
   recent: StocktakeHead[];
 }
 
-export function Home({ company, go }: { company: Company; go: (path: string) => void }) {
+export function Home({ company, go, person }: { company: Company; go: (path: string) => void; person?: string }) {
   const site = useSite(company);
   const [stock, setStock] = useState<StockView | null>(() => cachedStock(company.id, site.siteId));
   const [takes, setTakes] = useState<Takes | null>(() => cached(company.id, `stocktakes${site.siteId ? `.${site.siteId}` : ""}`));
@@ -81,6 +82,7 @@ export function Home({ company, go }: { company: Company; go: (path: string) => 
     <>
       <ScreenHeader kicker={stock ? `${company.name}, ${stock.site.name}` : company.name} title={t("home.inventory")} />
       <Body>
+        {person ? <p className="fc-muted">{greeting(person, new Date().getHours())}</p> : null}
         <SyncBar />
         <SitePicker
           choice={site}

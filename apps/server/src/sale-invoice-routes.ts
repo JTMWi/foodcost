@@ -1,5 +1,5 @@
 import type { Context, Hono } from "hono";
-import { getSeller, invoiceOf, setSeller } from "@foodcost/accounting";
+import { getSeller, invoiceOf, peppolOf, setSeller } from "@foodcost/accounting";
 import type { Env, Kit } from "./route-kit.ts";
 
 /**
@@ -22,5 +22,18 @@ export function saleInvoiceRoutes(app: Hono<Env>, k: Kit) {
   app.get("/books/sales/:id/invoice", async (c) => {
     if (!can(c, "read")) return refuse(c);
     return c.json(await run(c, (s) => invoiceOf(s, c.req.param("id"))));
+  });
+  /**
+   * The Peppol file (UBL) of an issued invoice or credit note, to download and hand to an access point. Nothing is sent from here. When
+   * something Peppol asks for is missing the answer is a 400 that says what to fix. `?reference=` is the customer's own reference.
+   */
+  app.get("/books/sales/:id/peppol", async (c) => {
+    if (!can(c, "read")) return refuse(c);
+    const file = await run(c, (s) => peppolOf(s, c.req.param("id"), c.req.query("reference")));
+    c.header("Content-Type", "application/xml; charset=utf-8");
+    c.header("Content-Disposition", `attachment; filename="${file.filename}"`);
+    c.header("X-Content-Type-Options", "nosniff");
+    c.header("Cache-Control", "private, no-store");
+    return c.body(file.xml);
   });
 }

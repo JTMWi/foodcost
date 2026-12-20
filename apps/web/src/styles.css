@@ -45,9 +45,6 @@
   border-radius: var(--fc-radius-control);
   background: var(--fc-field);
 }
-.fc-actions .fc-button + .fc-button {
-  margin-top: 10px;
-}
 body {
   margin: 0;
 }
@@ -67,9 +64,6 @@ body {
 }
 .fc-block {
   display: block;
-}
-.fc-actions .fc-button--secondary {
-  margin-top: 10px;
 }
 .fc-details {
   margin: 16px 0;
@@ -107,6 +101,21 @@ body {
 .fc-gapicon {
   font-size: 15px;
   line-height: 1;
+}
+/* The two kinds of gap differ in shape and in colour (red: allergens, blue: nutrition); the words always say which.
+   Contrast mode keeps the ink colour, where only the shape tells them apart. */
+.fc-gapicon--allergens {
+  color: var(--fc-bad);
+}
+.fc-gapicon--nutrition {
+  color: #1d4ed8;
+}
+[data-fc-mode="dark"] .fc-gapicon--nutrition {
+  color: #8db3ff;
+}
+[data-fc-mode="contrast"] .fc-gapicon--allergens,
+[data-fc-mode="contrast"] .fc-gapicon--nutrition {
+  color: inherit;
 }
 /* An item's name that opens its editor: a big enough target, underlined so it reads as a link. */
 .fc-namelink {
@@ -805,7 +814,7 @@ body {
 }
 
 .fc-scale {
-  margin-block: var(--fc-space-3, 12px);
+  margin-block: 12px;
 }
 
 /* A dish's food cost against its target, in the Menu list */
@@ -840,4 +849,16 @@ body {
 /* How a dish is served: the words as they were typed, line breaks kept. */
 .fc-served {
   white-space: pre-line;
+}
+
+/* Used in: one whole route per line; a long one wraps rather than scrolls. */
+.fc-route-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.fc-route-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--fc-rule);
+  overflow-wrap: anywhere;
 }

@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { getShift, mayPlan, personInReach, type Target } from "@foodcost/roster";
+import { getShift, mayPlan, personInReach, withTeam, type Reach, type Target } from "@foodcost/roster";
 import type { CompanyScope } from "@foodcost/db";
 import type { Env, Kit } from "./route-kit.ts";
 
@@ -9,14 +9,20 @@ import type { Env, Kit } from "./route-kit.ts";
  * request it is about. A refusal is a 403 that says what is out of reach.
  */
 export function planGuard(k: Kit) {
-  const reachOf = (c: Context<Env>) => c.get("member").access.plan;
+  /** The reach, with the planner's team filled in once a transaction has read it (`asks`). */
+  const resolved = new WeakMap<Context<Env>, Reach>();
+  const reachOf = (c: Context<Env>): Reach => resolved.get(c) ?? c.get("member").access.plan;
   const outside = (c: Context<Env>) => c.json({ error: "That is outside the people and positions you plan for. Ask an owner." }, 403);
   const text = (v: unknown) => (typeof v === "string" && v ? v : null);
 
   /** Asks `check` inside one company transaction; people who plan everyone skip it. */
   const asks = async (c: Context<Env>, check: (s: CompanyScope) => Promise<boolean>): Promise<Response | null> => {
     if (reachOf(c).all) return null;
-    return (await k.run(c, check)) ? null : outside(c);
+    const ok = await k.run(c, async (s) => {
+      resolved.set(c, await withTeam(s, c.get("member").access.plan, c.get("member").userId));
+      return check(s);
+    });
+    return ok ? null : outside(c);
   };
 
   return {

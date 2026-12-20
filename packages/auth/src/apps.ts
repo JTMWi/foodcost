@@ -41,11 +41,51 @@ export interface CompanyApps {
    * appear when both are on. Off until an owner chooses it, and off closes its routes. Data stays.
    */
   accounting: boolean;
+  /**
+   * The floor plan and reservations (ADR 0037): zones and tables with their seats per site, and the bookings staff take by phone.
+   * Stands on nothing, so it runs alone; links to the other parts appear when both are on. Off closes its routes; data stays.
+   */
+  floor: boolean;
+  /**
+   * Quotes for customers (ADR 0038): priced offers for groups, events and catering, from the menu and its costing. Stands on food
+   * costing. Off until an owner chooses it; off closes its routes. Data stays.
+   */
+  quotes: boolean;
+  /**
+   * Price requests to suppliers (ADR 0039): one list of ingredients asked of several suppliers, and what they answer. Stands on food
+   * costing. Off until an owner chooses it; off closes its routes. Data stays.
+   */
+  requests: boolean;
+  /**
+   * Guest loyalty (ADR 0040): a card in the guest's phone that collects points or stamps. Stands on nothing, so it runs alone; links to the
+   * till and the guest's page appear when both are on. On until switched off; off closes its routes. Data stays.
+   */
+  loyalty: boolean;
+  /**
+   * Orders from guests on the web (ADR 0042): a public ordering page per site, whose orders land as kitchen orders. Stands on food
+   * costing and stock. Off until an owner chooses it; off closes its routes and its public pages. Data stays.
+   */
+  online: boolean;
 }
 /** What the install opens with, and so what a business that has not chosen uses. */
 export type StartApp = "kitchen" | "shifts";
 
-export const APP_NAMES = ["kitchen", "stock", "inventory", "shifts", "tasks", "dimona", "screens", "till", "accounting"] as const;
+export const APP_NAMES = [
+  "kitchen",
+  "stock",
+  "inventory",
+  "shifts",
+  "tasks",
+  "dimona",
+  "screens",
+  "till",
+  "accounting",
+  "floor",
+  "quotes",
+  "requests",
+  "loyalty",
+  "online",
+] as const;
 /**
  * What each part stands on. A part is on only while everything it needs is on: stock counts what food costing keeps, the
  * inventory app is a way to count stock, tasks hang on the roster, and a till sells the menu food costing holds.
@@ -61,6 +101,11 @@ export const APP_NEEDS: Record<keyof CompanyApps, readonly (keyof CompanyApps)[]
   screens: [],
   till: ["kitchen"],
   accounting: [],
+  floor: [],
+  quotes: ["kitchen"],
+  requests: ["kitchen"],
+  loyalty: [],
+  online: ["kitchen", "stock"],
 };
 /**
  * The switches that existed before optional parts start on, so a business that never chose keeps everything it had.
@@ -78,6 +123,11 @@ export const appDefaults = (start: StartApp): CompanyApps =>
         screens: true,
         till: false,
         accounting: false,
+        floor: false,
+        quotes: false,
+        requests: false,
+        loyalty: false,
+        online: false,
       }
     : {
         kitchen: true,
@@ -89,6 +139,11 @@ export const appDefaults = (start: StartApp): CompanyApps =>
         screens: true,
         till: true,
         accounting: false,
+        floor: true,
+        quotes: false,
+        requests: false,
+        loyalty: true,
+        online: false,
       };
 
 /** What was chosen, with every part whose need is off switched off (needs of needs too). */
