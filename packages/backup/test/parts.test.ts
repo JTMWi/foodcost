@@ -300,6 +300,7 @@ for (const target of TARGETS) {
           "ingredient_packs",
           "ingredients",
           "invoice_matches",
+          "price_request_answers",
           "price_request_lines",
           "price_request_suppliers",
           "price_requests",

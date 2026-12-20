@@ -23,6 +23,8 @@ const FLOOR = /^\/floor(\/|$)/;
 const QUOTES = /^\/(quotes|quote-contacts)(\/|$)/;
 /** Price requests to suppliers (ADR 0039). They stand on food costing, which `APP_NEEDS` says. */
 const REQUESTS = /^\/price-requests(\/|$)/;
+/** Draft supplier orders from the answers join price requests and stock: they are there only while both are on. */
+const REQUESTS_ORDERS = /^\/price-requests\/[^/]+\/orders(\/|$)/;
 /** Guest loyalty (ADR 0040). Stands on nothing, so it is closed or open whatever else is on. */
 const LOYALTY = /^\/loyalty(\/|$)/;
 /** Accounting (ADR 0035): the books. Stands on nothing, so it is closed or open whatever else is on. */
@@ -46,6 +48,7 @@ export function appsOfPath(path: string): (keyof CompanyApps)[] {
   if (FLOOR.test(p)) return ["floor"];
   if (LOYALTY.test(p)) return ["loyalty"];
   if (QUOTES.test(p)) return ["quotes"];
+  if (REQUESTS_ORDERS.test(p)) return ["requests", "stock"];
   if (REQUESTS.test(p)) return ["requests"];
   if (ACCOUNTING_FROM_TILL.test(p)) return ["accounting", "till"];
   if (ACCOUNTING_FROM_INVOICE.test(p)) return ["accounting", "kitchen"];

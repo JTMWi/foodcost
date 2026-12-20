@@ -1,6 +1,6 @@
 # 0039 Price requests to suppliers
 
-Date: 2026-12-20 · Status: accepted (phase R1, the request and its printed page, built; answers, comparison, files and "use these prices" come next)
+Date: 2026-12-20 · Status: accepted (phases R1 (the request and its printed page) and R2 (typed answers, comparison, draft orders) built; files and "use these prices" come next)
 
 ## Context
 John wants to ask several suppliers for their price on one list of ingredients, record what each answers and compare them with
@@ -24,5 +24,6 @@ what the supplier statistics already say (ADR of 14 December, "Supplier statisti
   rules of migration 0052 were made from a list that must not change after it shipped (`LATER_UNIT_COLUMNS` in `packages/db/src/units.ts`).
 - **Backup:** the three tables travel with the inventory part and come back only into their own business, only what is gone; a supplier
   that is gone is left out and an ingredient that is gone leaves the line with its words.
+- **Answers (phase R2, migration 0095):** `price_request_answers` holds, per supplier and request line, whether it is available, the pack (size, unit, optional name), the price of one pack in cents, days to deliver and an alternative in words; the supplier's terms (delivery cost, minimum order, free delivery from, days to pay, prices hold until) are columns of `price_request_suppliers`. Answers are typed by hand (`source` typed) and only while the request is sent. Unit prices are worked out on read, never stored, and only between amounts of the same kind (weight, volume, pieces). A total counts whole packs plus the delivery cost the supplier asked unless its free-delivery amount is reached; a line a supplier did not price is left out of its total and `complete` says so. The comparison gives the cheapest single supplier that priced everything and the cheapest mix; it ranks nobody and gives no score. `POST /price-requests/:id/orders` (`apps/server/src/price-request-order-routes.ts`, the one place joining requests and stock, needs Stock on and `request write` + `stock setup`) makes one draft order per supplier at the quoted pack and price; nothing is sent. Answers never reach the price history before phase R4.
 - **Not in R1:** typing and comparing answers (R2), reading a supplier's file (R3), "use these prices", a supplier's reply link and the
   Home block (R4).

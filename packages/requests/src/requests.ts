@@ -234,6 +234,11 @@ export async function saveRequest(
           sent_at: null,
           sent_how: null,
           note: null,
+          delivery_cost_cents: null,
+          min_order_cents: null,
+          free_delivery_cents: null,
+          days_to_pay: null,
+          valid_until: null,
         })
         .execute();
   const chosen = new Set(vendors.map((v) => v.id));

@@ -644,6 +644,32 @@ export interface PriceRequestSuppliersTable {
   sent_at: number | null;
   sent_how: "print" | "copied" | "mailto" | null;
   note: string | null;
+  /** What the supplier said about its terms (phase R2); all optional, in cents. */
+  delivery_cost_cents: number | null;
+  min_order_cents: number | null;
+  free_delivery_cents: number | null;
+  days_to_pay: number | null;
+  /** The day its prices hold until. */
+  valid_until: string | null;
+}
+
+/** What one supplier answered for one line of a price request, typed by hand (ADR 0039, phase R2). The pack and its price are as the supplier said them. */
+export interface PriceRequestAnswersTable {
+  id: string;
+  company_id: string;
+  request_id: string;
+  vendor_id: string;
+  line_id: string;
+  available: number;
+  pack_name: string | null;
+  pack_qty: number | null;
+  pack_unit: string | null;
+  pack_price_cents: number | null;
+  lead_time_days: number | null;
+  alternative: string | null;
+  source: "typed";
+  updated_by: string | null;
+  updated_at: number;
 }
 
 /** A priced offer (ADR 0038). `private` shows prices with VAT in them, `business` without. `sale_id` and `plan_ids` are plain data. */
@@ -1998,6 +2024,7 @@ export interface Database {
   price_requests: PriceRequestsTable;
   price_request_lines: PriceRequestLinesTable;
   price_request_suppliers: PriceRequestSuppliersTable;
+  price_request_answers: PriceRequestAnswersTable;
   loyalty_programs: LoyaltyProgramsTable;
   loyalty_program_items: LoyaltyProgramItemsTable;
   loyalty_rewards: LoyaltyRewardsTable;

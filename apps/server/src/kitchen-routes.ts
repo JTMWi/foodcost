@@ -31,6 +31,7 @@ import { loyaltyRoutes } from "./loyalty-routes.ts";
 import { quoteWorkRoutes } from "./quote-work-routes.ts";
 import { quoteInvoiceRoutes } from "./quote-invoice-routes.ts";
 import { priceRequestRoutes } from "./price-request-routes.ts";
+import { priceRequestOrderRoutes } from "./price-request-order-routes.ts";
 import { stationRoutes } from "./station-routes.ts";
 import { tillRoutes } from "./till-routes.ts";
 import { sayOf } from "./say.ts";
@@ -259,6 +260,7 @@ export function kitchenRoutes(
   quoteWorkRoutes(app, kit);
   quoteInvoiceRoutes(app, kit);
   priceRequestRoutes(app, kit);
+  priceRequestOrderRoutes(app, kit);
   menuVersionRoutes(app, kit);
   tillRoutes(app, kit);
 

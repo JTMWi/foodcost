@@ -108,6 +108,24 @@ for (const target of TARGETS) {
             note: null,
           })
           .execute();
+        await s
+          .insertInto("price_request_answers", {
+            id: "an1",
+            request_id: "r1",
+            vendor_id: "v1",
+            line_id: "l1",
+            available: 1,
+            pack_name: "sack",
+            pack_qty: 25,
+            pack_unit: "kg",
+            pack_price_cents: 3000,
+            lead_time_days: 2,
+            alternative: null,
+            source: "typed",
+            updated_by: "u1",
+            updated_at: 4,
+          })
+          .execute();
       });
     }, 60_000);
     afterAll(async () => {
@@ -115,17 +133,20 @@ for (const target of TARGETS) {
     });
     const fileOf = async (c: string) =>
       decodeBackup(await encodeBackup(await withCompany(db, c, (s) => gatherBackup(s, company(c))), ""), []);
-    const count = (t: "price_requests" | "price_request_lines" | "price_request_suppliers") =>
+    const count = (t: "price_requests" | "price_request_lines" | "price_request_suppliers" | "price_request_answers") =>
       withCompany(db, "a", async (s) => (await s.selectFrom(t).select("id").execute()).length);
 
     it("puts them in the file and brings back what is gone, once", async () => {
       const b = await fileOf("a");
       expect(b.tables.price_requests.map((r) => r.id)).toEqual(["r1"]);
-      const again = (t: "price_requests" | "price_request_lines" | "price_request_suppliers", over: Record<string, unknown>) =>
-        b.tables[t].push({ ...b.tables[t][0]!, ...over });
+      const again = (
+        t: "price_requests" | "price_request_lines" | "price_request_suppliers" | "price_request_answers",
+        over: Record<string, unknown>,
+      ) => b.tables[t].push({ ...b.tables[t][0]!, ...over });
       again("price_requests", { id: "r2", number: 2 });
       again("price_request_lines", { id: "l2", request_id: "r2" });
       again("price_request_suppliers", { id: "s2", request_id: "r2" });
+      again("price_request_answers", { id: "an2", request_id: "r2", line_id: "l2" });
       const done = await withCompany(db, "a", (s) => applyBackup(s, ctx(), b, {}, sealer));
       expect(done.requests).toBe(1);
       expect([await count("price_requests"), await count("price_request_lines"), await count("price_request_suppliers")]).toEqual([

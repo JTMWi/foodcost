@@ -71,4 +71,106 @@ describe("the price requests screen", () => {
       vendorIds: ["v1"],
     });
   });
+
+  it("types in an answer by pack and price in cents, and shows the cheapest side by side", async () => {
+    rememberAccess("owner", ["request.read", "request.write", "stock.setup"]);
+    const full = {
+      id: "r1",
+      number: "PR2026-0001",
+      status: "sent",
+      siteId: "s1",
+      title: "Winter",
+      neededBy: null,
+      replyBy: null,
+      note: null,
+      lines: [{ id: "l1", ingredientId: "i1", name: "Flour", qty: 100, unit: "kg", packNote: null }],
+      suppliers: [{ vendorId: "v1", name: "Bakery Supply", status: "sent", note: null, email: null }],
+    };
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/price-requests": {
+        body: [
+          {
+            id: "r1",
+            number: "PR2026-0001",
+            status: "sent",
+            title: "Winter",
+            replyBy: null,
+            lineCount: 1,
+            supplierCount: 1,
+            answeredCount: 0,
+          },
+        ],
+      },
+      "GET /kitchen/price-requests/r1": { body: full },
+      "GET /kitchen/price-requests/r1/answers/v1": {
+        body: {
+          terms: { deliveryCostCents: null, minOrderCents: null, freeDeliveryCents: null, daysToPay: null, validUntil: null },
+          lines: [],
+        },
+      },
+      "PUT /kitchen/price-requests/r1/answers/v1": { body: { ok: true } },
+      "GET /kitchen/price-requests/r1/compare": {
+        body: {
+          lines: [
+            {
+              lineId: "l1",
+              name: "Flour",
+              qty: 100,
+              unit: "kg",
+              todayUnitCents: 130,
+              offers: [
+                {
+                  vendorId: "v1",
+                  available: true,
+                  packQty: 25,
+                  packUnit: "kg",
+                  packPriceCents: 3000,
+                  unitCents: 120,
+                  packs: 4,
+                  lineCents: 12000,
+                  leadTimeDays: null,
+                  alternative: null,
+                  againstTodayPercent: -7.7,
+                  cheapest: true,
+                },
+              ],
+            },
+          ],
+          suppliers: [
+            {
+              vendorId: "v1",
+              name: "Bakery Supply",
+              priced: 1,
+              goodsCents: 12000,
+              deliveryCents: 0,
+              totalCents: 12000,
+              complete: true,
+              belowMinimum: false,
+              freeDelivery: false,
+              terms: { daysToPay: null, validUntil: null },
+            },
+          ],
+          bestSingle: { vendorId: "v1", totalCents: 12000 },
+          bestMix: { picks: { l1: "v1" }, totalCents: 12000, deliveryCents: 0, suppliers: ["v1"], unpriced: [] },
+          mixSavesCents: 0,
+        },
+      },
+    });
+    render(<RequestsScreen role="owner" />);
+    fireEvent.click(await screen.findByText("PR2026-0001 · Winter"));
+    expect(await screen.findByText(/1\.20 per kg · cheapest/)).toBeTruthy();
+    expect(screen.getByText(/4 x 25 kg = 120\.00/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Type in the answer from Bakery Supply" }));
+    fireEvent.change(await screen.findByLabelText("Flour: size of one pack"), { target: { value: "25" } });
+    fireEvent.change(screen.getByLabelText("Flour: price of one pack (euros)"), { target: { value: "30,00" } });
+    fireEvent.change(screen.getByLabelText("Delivery cost (euros)"), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the answer" }));
+    await waitFor(() => expect(server.sent("/kitchen/price-requests/r1/answers/v1").some((c) => c.method === "PUT")).toBe(true));
+    const put = server.sent("/kitchen/price-requests/r1/answers/v1").find((c) => c.method === "PUT")!;
+    expect(put.body).toMatchObject({
+      terms: { deliveryCostCents: 1000 },
+      lines: [{ lineId: "l1", available: true, packQty: 25, packUnit: "kg", packPriceCents: 3000 }],
+    });
+  });
 });
