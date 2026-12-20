@@ -242,6 +242,27 @@ function loginId(raw: unknown): string | null {
   return raw;
 }
 
+/**
+ * Links a login to the person who has its email address, so nobody has to pick it by hand. A login is a member of this
+ * business (it only got in by an invitation sent to that address), and the match is made only when it is clear: the login
+ * has no person yet, and exactly one person without a login, not archived, has that email (capitals do not count).
+ * Returns the person linked, or null when nothing was clear enough to link.
+ */
+export async function linkLoginByEmail(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  login: { userId: string; email: string },
+): Promise<string | null> {
+  const wanted = login.email.trim().toLowerCase();
+  if (!wanted) return null;
+  const rows = await scope.selectFrom("staff").select(["id", "display_name", "email", "user_id", "archived_at"]).execute();
+  if (rows.some((r) => r.user_id === login.userId)) return null;
+  const found = rows.filter((r) => r.user_id == null && r.archived_at == null && r.email?.trim().toLowerCase() === wanted);
+  if (found.length !== 1) return null;
+  await updateRow(scope, ctx, "staff", found[0]!.id, { user_id: login.userId }, `Person ${found[0]!.display_name}`);
+  return found[0]!.id;
+}
+
 export async function addPerson(
   scope: CompanyScope,
   ctx: ChangeContext,

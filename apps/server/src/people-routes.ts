@@ -13,6 +13,7 @@ import {
   removePositions,
   correctContract,
   getPerson,
+  linkLoginByEmail,
   listPeople,
   listPositions,
   removeContract,
@@ -39,6 +40,16 @@ export function peopleRoutes(app: Hono<Env>, k: Kit) {
     if (input.userId == null || input.userId === "") return;
     const logins = await listLogins(db, c.get("member").companyId);
     if (!logins.some((l) => l.userId === input.userId)) throw new InputError("Choose a login from the list.", "userId");
+  }
+
+  /** After a person is saved with an email: the login of this business with that address, if there is one, is linked. */
+  async function linkSaved(c: Context<Env>, input: PersonInput) {
+    if (input.userId || typeof input.email !== "string" || !input.email.trim()) return;
+    const want = input.email.trim().toLowerCase();
+    const logins = (await listLogins(db, c.get("member").companyId)).filter((l) => l.email.trim().toLowerCase() === want);
+    if (logins.length !== 1) return;
+    const ctx = changeContext(c);
+    await run(c, (s) => linkLoginByEmail(s, ctx, logins[0]!));
   }
 
   app.get("/people", async (c) => {
@@ -84,6 +95,7 @@ export function peopleRoutes(app: Hono<Env>, k: Kit) {
     await checkLogin(c, input);
     const ctx = changeContext(c);
     const id = await run(c, async (s) => addPerson(s, ctx, input, { today: await todayOf(s) }));
+    await linkSaved(c, input);
     return c.json(await view(c, id), 201);
   });
   app.put("/people/:id", async (c) => {
@@ -93,6 +105,7 @@ export function peopleRoutes(app: Hono<Env>, k: Kit) {
     const ctx = changeContext(c);
     const id = c.req.param("id");
     await run(c, async (s) => updatePerson(s, ctx, id, input, { today: await todayOf(s) }));
+    await linkSaved(c, input);
     return c.json(await view(c, id));
   });
 
