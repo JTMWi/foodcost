@@ -241,6 +241,8 @@ export const BODY = {
   "POST /quotes/:id/invoice": obj({ step: any, date: any, dueDate: any }),
   "POST /price-requests": obj({ siteId: any, title: any, neededBy: any, replyBy: any, note: any, lines: any, vendorIds: any }),
   "PUT /price-requests/:id": obj({ siteId: any, title: any, neededBy: any, replyBy: any, note: any, lines: any, vendorIds: any }),
+  "PUT /price-requests/:id/answers/:vendorId": obj({ terms: any, lines: any }),
+  "POST /price-requests/:id/orders": obj({ picks: any }),
   "POST /price-requests/:id/send": obj({ vendorIds: any, how: any }),
   "PUT /price-requests/:id/suppliers/:vendorId": obj({ status: any, note: any }),
   "POST /floor/zones": obj({ siteId: any, name: any }),

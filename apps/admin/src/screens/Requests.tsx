@@ -68,7 +68,7 @@ interface Full {
   neededBy: string | null;
   replyBy: string | null;
   note: string | null;
-  lines: { ingredientId: string | null; name: string; qty: number; unit: string; packNote: string | null }[];
+  lines: { id: string; ingredientId: string | null; name: string; qty: number; unit: string; packNote: string | null }[];
   suppliers: { vendorId: string; name: string; status: string; note: string | null; email: string | null }[];
 }
 interface Page {
@@ -141,6 +141,7 @@ export function RequestsScreen({ role = "owner" }: { role?: string }) {
             key={open}
             id={open === "new" ? null : open}
             canWrite={canWrite}
+            canOrder={may(role, "stock", "setup")}
             onChanged={() => setStamp((n) => n + 1)}
             onOpen={setOpen}
             onClose={() => {
@@ -157,12 +158,14 @@ export function RequestsScreen({ role = "owner" }: { role?: string }) {
 function Editor({
   id,
   canWrite,
+  canOrder,
   onChanged,
   onOpen,
   onClose,
 }: {
   id: string | null;
   canWrite: boolean;
+  canOrder: boolean;
   onChanged: () => void;
   onOpen: (id: string) => void;
   onClose: () => void;
@@ -190,6 +193,7 @@ function Editor({
                       ingredients={is!}
                       vendors={vs!}
                       canWrite={canWrite}
+                      canOrder={canOrder}
                       onSaved={(newId) => {
                         onChanged();
                         if (newId !== id) onOpen(newId);
@@ -219,6 +223,7 @@ function Form({
   ingredients,
   vendors,
   canWrite,
+  canOrder,
   onSaved,
   onAfter,
   onClose,
@@ -229,6 +234,7 @@ function Form({
   ingredients: Ingredient[];
   vendors: Vendor[];
   canWrite: boolean;
+  canOrder: boolean;
   onSaved: (id: string) => void;
   onAfter: () => void;
   onClose: () => void;
@@ -383,6 +389,7 @@ function Form({
           </Actions>
         ) : null}
       </form>
+      {r && r.status !== "draft" && r.suppliers.length > 0 ? <Compare r={r} canWrite={canWrite} canOrder={canOrder} /> : null}
       {r && r.suppliers.length > 0 ? (
         <Suppliers
           r={r}
@@ -441,6 +448,7 @@ function Suppliers({
   act: (path: string, body?: unknown, method?: string) => Promise<unknown>;
 }) {
   const [language, setLanguage] = useState("nl");
+  const [answerOf, setAnswerOf] = useState<string | null>(null);
   const page = useRecord<Page | null>(
     () => (pageOf ? api<Page>(`/kitchen/price-requests/${r.id}/page/${pageOf}?language=${language}`) : Promise.resolve(null)),
     `request-page-${r.id}-${pageOf}-${language}`,
@@ -463,6 +471,25 @@ function Suppliers({
               {t("requests.showPage", { name: s.name })}
             </Button>
           </Actions>
+          {canWrite && r.status === "sent" ? (
+            <Actions>
+              <Button variant="secondary" onClick={() => setAnswerOf(answerOf === s.vendorId ? null : s.vendorId)}>
+                {t("requests.typeAnswer", { name: s.name })}
+              </Button>
+            </Actions>
+          ) : null}
+          {answerOf === s.vendorId ? (
+            <AnswerForm
+              key={s.vendorId}
+              r={r}
+              vendorId={s.vendorId}
+              name={s.name}
+              onSaved={() => {
+                setAnswerOf(null);
+                onAfter();
+              }}
+            />
+          ) : null}
           {canWrite && r.status === "sent" ? (
             <SelectField
               label={t("requests.supplierStatus", { name: s.name })}
@@ -549,5 +576,360 @@ function Suppliers({
         </div>
       ))}
     </>
+  );
+}
+
+const euros = (cents: number) => (cents / 100).toFixed(2);
+const toCents = (text: string): number | null => (text.trim() === "" ? null : Math.round(Number(text.replace(",", ".")) * 100));
+const numberOrNull = (text: string): number | null => (text.trim() === "" ? null : Number(text.replace(",", ".")));
+
+interface SavedAnswers {
+  terms: {
+    deliveryCostCents: number | null;
+    minOrderCents: number | null;
+    freeDeliveryCents: number | null;
+    daysToPay: number | null;
+    validUntil: string | null;
+  };
+  lines: {
+    lineId: string;
+    available: boolean;
+    packName: string | null;
+    packQty: number | null;
+    packUnit: string | null;
+    packPriceCents: number | null;
+    leadTimeDays: number | null;
+    alternative: string | null;
+  }[];
+}
+interface Row {
+  lineId: string;
+  available: boolean;
+  packQty: string;
+  packUnit: string;
+  price: string;
+  leadTime: string;
+  alternative: string;
+}
+
+/** What one supplier answered, typed in by hand: its terms, and for each line the pack and the price of one pack. */
+function AnswerForm({ r, vendorId, name, onSaved }: { r: Full; vendorId: string; name: string; onSaved: () => void }) {
+  const saved = useRecord<SavedAnswers>(
+    () => api<SavedAnswers>(`/kitchen/price-requests/${r.id}/answers/${vendorId}`),
+    `answers-${r.id}-${vendorId}`,
+  );
+  return (
+    <RecordGate record={saved}>{(a) => <AnswerFields r={r} vendorId={vendorId} name={name} saved={a!} onSaved={onSaved} />}</RecordGate>
+  );
+}
+
+function AnswerFields({
+  r,
+  vendorId,
+  name,
+  saved,
+  onSaved,
+}: {
+  r: Full;
+  vendorId: string;
+  name: string;
+  saved: SavedAnswers;
+  onSaved: () => void;
+}) {
+  const [delivery, setDelivery] = useState(saved.terms.deliveryCostCents == null ? "" : euros(saved.terms.deliveryCostCents));
+  const [minimum, setMinimum] = useState(saved.terms.minOrderCents == null ? "" : euros(saved.terms.minOrderCents));
+  const [free, setFree] = useState(saved.terms.freeDeliveryCents == null ? "" : euros(saved.terms.freeDeliveryCents));
+  const [daysToPay, setDaysToPay] = useState(saved.terms.daysToPay == null ? "" : String(saved.terms.daysToPay));
+  const [validUntil, setValidUntil] = useState(saved.terms.validUntil ?? "");
+  const [rows, setRows] = useState<Row[]>(
+    r.lines.map((l) => {
+      const a = saved.lines.find((x) => x.lineId === l.id);
+      return {
+        lineId: l.id,
+        available: a ? a.available : true,
+        packQty: a?.packQty == null ? "" : String(a.packQty),
+        packUnit: a?.packUnit ?? l.unit,
+        price: a?.packPriceCents == null ? "" : euros(a.packPriceCents),
+        leadTime: a?.leadTimeDays == null ? "" : String(a.leadTimeDays),
+        alternative: a?.alternative ?? "",
+      };
+    }),
+  );
+  const [error, setError] = useState<string | null>(null);
+  const set = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((x, n) => (n === i ? { ...x, ...patch } : x)));
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    try {
+      await api(`/kitchen/price-requests/${r.id}/answers/${vendorId}`, {
+        method: "PUT",
+        body: {
+          terms: {
+            deliveryCostCents: toCents(delivery),
+            minOrderCents: toCents(minimum),
+            freeDeliveryCents: toCents(free),
+            daysToPay: numberOrNull(daysToPay),
+            validUntil: validUntil || null,
+          },
+          lines: rows.map((x) =>
+            x.available
+              ? {
+                  lineId: x.lineId,
+                  available: true,
+                  packQty: numberOrNull(x.packQty),
+                  packUnit: numberOrNull(x.packQty) == null ? null : x.packUnit,
+                  packPriceCents: toCents(x.price),
+                  leadTimeDays: numberOrNull(x.leadTime),
+                  alternative: x.alternative,
+                }
+              : { lineId: x.lineId, available: false },
+          ),
+        },
+      });
+      onSaved();
+    } catch (err) {
+      setError(said(err));
+    }
+  }
+  return (
+    <form onSubmit={(e) => void save(e)}>
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
+      <h4>{t("requests.answerTitle", { name })}</h4>
+      <TextField label={t("requests.termDelivery")} value={delivery} onChange={setDelivery} inputMode="decimal" />
+      <TextField label={t("requests.termMinimum")} value={minimum} onChange={setMinimum} inputMode="decimal" />
+      <TextField label={t("requests.termFree")} value={free} onChange={setFree} inputMode="decimal" />
+      <TextField label={t("requests.termDaysToPay")} value={daysToPay} onChange={setDaysToPay} inputMode="numeric" />
+      <TextField label={t("requests.termValidUntil")} type="date" value={validUntil} onChange={setValidUntil} />
+      {r.lines.map((l, i) => (
+        <div key={rows[i]!.lineId}>
+          <p className="fc-line__label">{`${l.name} · ${l.qty} ${l.unit}`}</p>
+          <SelectField
+            label={t("requests.answerAvailable", { name: l.name })}
+            value={rows[i]!.available ? "yes" : "no"}
+            onChange={(v) => set(i, { available: v === "yes" })}
+            options={[
+              { value: "yes", label: t("requests.availableYes") },
+              { value: "no", label: t("requests.availableNo") },
+            ]}
+          />
+          {rows[i]!.available ? (
+            <>
+              <TextField
+                label={t("requests.answerPackQty", { name: l.name })}
+                value={rows[i]!.packQty}
+                onChange={(v) => set(i, { packQty: v })}
+                inputMode="decimal"
+              />
+              <SelectField
+                label={t("requests.answerPackUnit", { name: l.name })}
+                value={rows[i]!.packUnit}
+                onChange={(v) => set(i, { packUnit: v })}
+                options={UNITS.map((u) => ({ value: u, label: u }))}
+              />
+              <TextField
+                label={t("requests.answerPrice", { name: l.name })}
+                value={rows[i]!.price}
+                onChange={(v) => set(i, { price: v })}
+                inputMode="decimal"
+              />
+              <TextField
+                label={t("requests.answerLead", { name: l.name })}
+                value={rows[i]!.leadTime}
+                onChange={(v) => set(i, { leadTime: v })}
+                inputMode="numeric"
+              />
+              <TextField
+                label={t("requests.answerAlt", { name: l.name })}
+                value={rows[i]!.alternative}
+                onChange={(v) => set(i, { alternative: v })}
+              />
+            </>
+          ) : null}
+        </div>
+      ))}
+      <Actions>
+        <Button type="submit">{t("requests.saveAnswer")}</Button>
+      </Actions>
+    </form>
+  );
+}
+
+interface Compared {
+  lines: {
+    lineId: string;
+    name: string;
+    qty: number;
+    unit: string;
+    todayUnitCents: number | null;
+    offers: {
+      vendorId: string;
+      available: boolean;
+      packQty: number | null;
+      packUnit: string | null;
+      packPriceCents: number | null;
+      unitCents: number | null;
+      packs: number | null;
+      lineCents: number | null;
+      leadTimeDays: number | null;
+      alternative: string | null;
+      againstTodayPercent: number | null;
+      cheapest: boolean;
+    }[];
+  }[];
+  suppliers: {
+    vendorId: string;
+    name: string;
+    priced: number;
+    goodsCents: number;
+    deliveryCents: number;
+    totalCents: number;
+    complete: boolean;
+    belowMinimum: boolean;
+    freeDelivery: boolean;
+    terms: { daysToPay: number | null; validUntil: string | null };
+  }[];
+  bestSingle: { vendorId: string; totalCents: number } | null;
+  bestMix: { picks: Record<string, string>; totalCents: number; deliveryCents: number; suppliers: string[]; unpriced: string[] } | null;
+  mixSavesCents: number | null;
+}
+
+/** The answers side by side: a row for each line, a column for each supplier, the totals, the cheapest single supplier and the cheapest mix. */
+function Compare({ r, canWrite, canOrder }: { r: Full; canWrite: boolean; canOrder: boolean }) {
+  const [stamp, setStamp] = useState(0);
+  const cmp = useRecord<Compared>(() => api<Compared>(`/kitchen/price-requests/${r.id}/compare`), `compare-${r.id}-${stamp}`);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  async function makeOrders() {
+    setError(null);
+    setMessage(null);
+    try {
+      const done = await api<{ orders: unknown[]; leftOut: string[] }>(`/kitchen/price-requests/${r.id}/orders`, {
+        method: "POST",
+        body: {},
+      });
+      setMessage(t("requests.ordersMade", { count: done.orders.length }));
+      setStamp((n) => n + 1);
+    } catch (err) {
+      setError(said(err));
+    }
+  }
+  return (
+    <RecordGate record={cmp}>
+      {(c) => {
+        const answered = c!.suppliers.some((s) => s.priced > 0);
+        if (!answered) return null;
+        const nameOf = (id: string) => c!.suppliers.find((s) => s.vendorId === id)?.name ?? "";
+        return (
+          <>
+            <h3>{t("requests.compareTitle")}</h3>
+            {message ? <Notice tone="info">{message}</Notice> : null}
+            {error ? (
+              <Notice tone="error" toast>
+                {error}
+              </Notice>
+            ) : null}
+            <table className="bo-request__table">
+              <thead>
+                <tr>
+                  <th>{t("requests.colLine")}</th>
+                  {c!.suppliers.map((s) => (
+                    <th key={s.vendorId}>{s.name}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {c!.lines.map((l) => (
+                  <tr key={l.lineId}>
+                    <td>
+                      {l.name}
+                      <br />
+                      {t("requests.lineAmount", { qty: l.qty, unit: l.unit })}
+                      {l.todayUnitCents != null ? <> · {t("requests.today", { price: euros(l.todayUnitCents), unit: l.unit })}</> : null}
+                    </td>
+                    {c!.suppliers.map((s) => {
+                      const o = l.offers.find((x) => x.vendorId === s.vendorId);
+                      if (!o) return <td key={s.vendorId}>{t("requests.noAnswerCell")}</td>;
+                      if (!o.available) return <td key={s.vendorId}>{t("requests.notAvailable")}</td>;
+                      return (
+                        <td key={s.vendorId}>
+                          {o.unitCents != null
+                            ? t("requests.unitPrice", { price: euros(o.unitCents), unit: l.unit })
+                            : t("requests.notComparable")}
+                          {o.cheapest ? ` · ${t("requests.cheapest")}` : ""}
+                          {o.againstTodayPercent != null ? (
+                            <>
+                              <br />
+                              {t("requests.againstToday", { percent: o.againstTodayPercent })}
+                            </>
+                          ) : null}
+                          {o.lineCents != null ? (
+                            <>
+                              <br />
+                              {t("requests.packsLine", {
+                                packs: o.packs ?? 0,
+                                qty: o.packQty ?? 0,
+                                unit: o.packUnit ?? "",
+                                total: euros(o.lineCents),
+                              })}
+                            </>
+                          ) : null}
+                          {o.alternative ? (
+                            <>
+                              <br />
+                              {o.alternative}
+                            </>
+                          ) : null}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {c!.suppliers.map((s) => (
+              <Line
+                key={s.vendorId}
+                label={t("requests.supplierTotal", { name: s.name, priced: s.priced, lines: c!.lines.length })}
+                sub={[
+                  t("requests.totalParts", { goods: euros(s.goodsCents), delivery: euros(s.deliveryCents) }),
+                  s.complete ? "" : t("requests.notComplete"),
+                  s.belowMinimum ? t("requests.belowMinimum") : "",
+                  s.freeDelivery ? t("requests.freeDeliveryReached") : "",
+                  s.terms.daysToPay != null ? t("requests.daysToPay", { days: s.terms.daysToPay }) : "",
+                  s.terms.validUntil ? t("requests.holdsUntil", { day: s.terms.validUntil }) : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                value={euros(s.totalCents)}
+              />
+            ))}
+            {c!.bestSingle ? (
+              <Line label={t("requests.bestSingle", { name: nameOf(c!.bestSingle.vendorId) })} value={euros(c!.bestSingle.totalCents)} />
+            ) : (
+              <p className="fc-line__sub">{t("requests.noSingle")}</p>
+            )}
+            {c!.bestMix ? (
+              <Line
+                label={t("requests.bestMix", { names: c!.bestMix.suppliers.map(nameOf).join(", ") })}
+                sub={c!.mixSavesCents ? t("requests.mixSaves", { amount: euros(c!.mixSavesCents) }) : undefined}
+                value={euros(c!.bestMix.totalCents)}
+              />
+            ) : null}
+            {canWrite && canOrder && c!.bestMix ? (
+              <Actions>
+                <Button variant="secondary" onClick={() => void makeOrders()}>
+                  {t("requests.makeOrders")}
+                </Button>
+              </Actions>
+            ) : null}
+            <p className="fc-line__sub">{t("requests.compareNote")}</p>
+          </>
+        );
+      }}
+    </RecordGate>
   );
 }

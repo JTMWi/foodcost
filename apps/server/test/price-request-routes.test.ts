@@ -19,6 +19,7 @@ afterAll(async () => {
 describe("the price request routes", () => {
   it("belong to the requests switch, which stands on food costing", async () => {
     for (const p of ["/price-requests", "/price-requests/x/send"]) expect(appsOfPath(p), p).toEqual(["requests"]);
+    expect(appsOfPath("/price-requests/x/orders")).toEqual(["requests", "stock"]);
     const off = await i.call("/price-requests", i.owner);
     expect(off.status).toBe(403);
     expect((await json(off)).appOff).toBe("requests");
@@ -69,6 +70,52 @@ describe("the price request routes", () => {
     expect(copy.status).toBe(201);
     expect((await i.call(`/price-requests/${id}/close`, i.owner, "POST")).status).toBe(200);
     expect((await json(await i.call("/price-requests?status=closed", i.owner))).map((r: { id: string }) => r.id)).toEqual([id]);
+  });
+
+  it("types in answers, compares them and makes draft orders at the quoted pack and price", async () => {
+    const v1 = (await json(await i.call("/vendors", i.owner, "POST", { name: "Mill A" }))).id as string;
+    const v2 = (await json(await i.call("/vendors", i.owner, "POST", { name: "Mill B" }))).id as string;
+    const flour = (await json(await i.call("/ingredients", i.owner, "POST", { name: "Rye flour" }))).id as string;
+    const id = (
+      await json(
+        await i.call("/price-requests", i.owner, "POST", {
+          siteId,
+          title: "Flour",
+          lines: [{ ingredientId: flour, qty: 100, unit: "kg" }],
+          vendorIds: [v1, v2],
+        }),
+      )
+    ).id as string;
+    const lineId = (await json(await i.call(`/price-requests/${id}`, i.owner))).lines[0].id as string;
+    // Not before it is out.
+    expect((await i.call(`/price-requests/${id}/answers/${v1}`, i.owner, "PUT", { lines: [] })).status).toBe(400);
+    await i.call(`/price-requests/${id}/send`, i.owner, "POST", { vendorIds: [v1, v2], how: "print" });
+    const put = (v: string, body: unknown) => i.call(`/price-requests/${id}/answers/${v}`, i.owner, "PUT", body);
+    expect(
+      (
+        await put(v1, {
+          terms: { validUntil: "2099-01-31", deliveryCostCents: 1000 },
+          lines: [{ lineId, packQty: 25, packUnit: "kg", packPriceCents: 3000 }],
+        })
+      ).status,
+    ).toBe(200);
+    expect((await put(v2, { lines: [{ lineId, packQty: 20, packUnit: "kg", packPriceCents: 2200 }] })).status).toBe(200);
+    expect((await put(v2, { lines: [{ lineId, packQty: 20, packUnit: "bucket", packPriceCents: 2200 }] })).status).toBe(400);
+    const saved = await json(await i.call(`/price-requests/${id}/answers/${v1}`, i.owner));
+    expect(saved.terms).toMatchObject({ deliveryCostCents: 1000, validUntil: "2099-01-31" });
+    const cmp = await json(await i.call(`/price-requests/${id}/compare`, i.owner));
+    // 100 kg: Mill A 4 sacks x 30.00 = 120.00 + 10.00 delivery; Mill B 5 x 22.00 = 110.00, no delivery cost given.
+    expect(cmp.bestSingle).toEqual({ vendorId: v2, totalCents: 11000 });
+    expect(cmp.lines[0].offers.find((o: { vendorId: string }) => o.vendorId === v2).cheapest).toBe(true);
+
+    const made = await i.call(`/price-requests/${id}/orders`, i.owner, "POST", {});
+    expect(made.status, await made.clone().text()).toBe(201);
+    const { orders } = await json(made);
+    expect(orders).toHaveLength(1);
+    const order = await json(await i.call(`/stock/orders/${orders[0].orderId}`, i.owner));
+    expect(order).toMatchObject({ status: "draft", vendorId: v2 });
+    expect(order.lines[0]).toMatchObject({ packs: 5, packQty: 20, packUnit: "kg", packPriceCents: 2200 });
+    expect(order.note).toContain("From price request");
   });
 
   it("is for managers and owners only", async () => {

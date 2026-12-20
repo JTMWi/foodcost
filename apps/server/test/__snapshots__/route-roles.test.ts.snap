@@ -188,6 +188,8 @@ GET /price-alerts/threshold: owner admin manager viewer
 GET /price-changes: owner admin manager viewer
 GET /price-requests: owner admin manager
 GET /price-requests/:id: owner admin manager
+GET /price-requests/:id/answers/:vendorId: owner admin manager
+GET /price-requests/:id/compare: owner admin manager
 GET /price-requests/:id/page/:vendorId: owner admin manager
 GET /push: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /push/choices: owner admin manager front_of_house cook kitchen_help chef viewer
@@ -388,6 +390,7 @@ POST /price-requests: owner admin manager
 POST /price-requests/:id/cancel: owner admin manager
 POST /price-requests/:id/close: owner admin manager
 POST /price-requests/:id/copy: owner admin manager
+POST /price-requests/:id/orders: owner admin manager
 POST /price-requests/:id/send: owner admin manager
 POST /push/devices: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /push/forget: owner admin manager front_of_house cook kitchen_help chef viewer
@@ -514,6 +517,7 @@ PUT /people/:id/student-year: owner admin
 PUT /person-settings: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /price-alerts/threshold: owner admin
 PUT /price-requests/:id: owner admin manager
+PUT /price-requests/:id/answers/:vendorId: owner admin manager
 PUT /price-requests/:id/suppliers/:vendorId: owner admin manager
 PUT /push/choices: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /push/settings: owner admin

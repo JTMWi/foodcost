@@ -271,6 +271,7 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   price_requests: { site_id: "sites" },
   price_request_lines: { request_id: "price_requests", ingredient_id: "ingredients" },
   price_request_suppliers: { request_id: "price_requests", vendor_id: "vendors" },
+  price_request_answers: { request_id: "price_requests", line_id: "price_request_lines", vendor_id: "vendors" },
   purchase_orders: { site_id: "sites", vendor_id: "vendors" },
   purchase_order_lines: { order_id: "purchase_orders", ingredient_id: "ingredients" },
   employment_contracts: { staff_id: "staff", site_id: "sites" },
@@ -325,6 +326,7 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   price_requests: ["site_id"],
   price_request_lines: ["request_id"],
   price_request_suppliers: ["request_id", "vendor_id"],
+  price_request_answers: ["request_id", "line_id", "vendor_id"],
   purchase_orders: ["site_id"],
   purchase_order_lines: ["order_id", "ingredient_id"],
   employment_contracts: ["staff_id"],
@@ -362,6 +364,7 @@ const SAME_BUSINESS_ONLY: BackupTable[] = [
   "price_requests",
   "price_request_lines",
   "price_request_suppliers",
+  "price_request_answers",
   "purchase_orders",
   "purchase_order_lines",
   "shift_series",
@@ -1429,6 +1432,7 @@ export async function applyBackup(
   for (const r of p.bak.price_request_lines) {
     if (!requestsBack.has(String(r.request_id)) || present.get("price_request_lines")!.has(String(r.id))) continue;
     await q.insertInto("price_request_lines", { ...r, ingredient_id: has("ingredients", r.ingredient_id) }).execute();
+    present.get("price_request_lines")!.add(String(r.id));
   }
   for (const r of p.bak.price_request_suppliers) {
     if (
@@ -1438,6 +1442,16 @@ export async function applyBackup(
     )
       continue;
     await q.insertInto("price_request_suppliers", r).execute();
+  }
+  for (const r of p.bak.price_request_answers) {
+    if (
+      !requestsBack.has(String(r.request_id)) ||
+      !has("vendors", r.vendor_id) ||
+      !has("price_request_lines", r.line_id) ||
+      present.get("price_request_answers")!.has(String(r.id))
+    )
+      continue;
+    await q.insertInto("price_request_answers", r).execute();
   }
   // The books: only into the business they came from and only while its books hold nothing but the starting chart. A posted
   // entry can never be written again, so there is no merging: either the books are empty here and come back whole, or they stay as

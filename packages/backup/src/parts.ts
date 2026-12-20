@@ -85,6 +85,7 @@ export const TABLE_PART: Record<BackupTable, Part | "base" | "split"> = {
   price_requests: "inventory",
   price_request_lines: "inventory",
   price_request_suppliers: "inventory",
+  price_request_answers: "inventory",
   positions: "shifts",
   staff: "shifts",
   employment_contracts: "shifts",

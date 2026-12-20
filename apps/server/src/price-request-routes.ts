@@ -2,14 +2,18 @@ import type { Hono } from "hono";
 import {
   cancelRequest,
   closeRequest,
+  compareAnswers,
   copyRequest,
   deleteRequest,
+  getAnswers,
   getRequest,
   listRequests,
   markSent,
   requestPage,
+  saveAnswers,
   saveRequest,
   setSupplierStatus,
+  type AnswersInput,
   type RequestInput,
 } from "@foodcost/requests";
 import { type Env, type Kit } from "./route-kit.ts";
@@ -65,6 +69,21 @@ export function priceRequestRoutes(app: Hono<Env>, k: Kit) {
     const input = await body<{ status?: unknown; note?: unknown }>(c);
     await run(c, (s) => setSupplierStatus(s, c.req.param("id"), c.req.param("vendorId"), input));
     return c.json({ ok: true });
+  });
+  // What a supplier answered, typed by hand, and the answers side by side.
+  app.get("/price-requests/:id/answers/:vendorId", async (c) => {
+    if (!allowed(c, "request", "read")) return refuse(c);
+    return c.json(await run(c, (s) => getAnswers(s, c.req.param("id"), c.req.param("vendorId"))));
+  });
+  app.put("/price-requests/:id/answers/:vendorId", async (c) => {
+    if (!allowed(c, "request", "write")) return refuse(c);
+    const input = await body<AnswersInput>(c);
+    await run(c, (s) => saveAnswers(s, c.req.param("id"), c.req.param("vendorId"), input, by(c)));
+    return c.json({ ok: true });
+  });
+  app.get("/price-requests/:id/compare", async (c) => {
+    if (!allowed(c, "request", "read")) return refuse(c);
+    return c.json(await run(c, (s) => compareAnswers(s, c.req.param("id"))));
   });
   app.post("/price-requests/:id/close", async (c) => {
     if (!allowed(c, "request", "write")) return refuse(c);
