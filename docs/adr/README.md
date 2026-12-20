@@ -48,6 +48,8 @@ What ADRs 0004 (Dimona declarations), 0006, 0010 and 0011 (tills) prepared in co
 tables and packages stay, unused, and get no new code until the feature is being built. The decisions stand. See
 "Reserved, not in use yet" in `CLAUDE.md`. Staff and contracts left that list on 11 December 2026 (ADR 0017).
 
+See also [0039](0039-price-requests.md): price requests to suppliers (optional part `requests`, print and copy, nothing sent).
+
 See also [0038](0038-quotes.md): quotes for customers (optional part `quotes`, immutable versions, no sale).
 
-See also [0039](0039-guest-loyalty-card.md): the guest loyalty card (optional part `loyalty`, guest data used only for points and promotions).
+See also [0040](0040-guest-loyalty-card.md): the guest loyalty card (optional part `loyalty`, guest data used only for points and promotions).

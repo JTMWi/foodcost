@@ -147,5 +147,8 @@
   "roles.switch_loyaltyRedeem": "Scan a guest's card and give or spend points",
   "roles.switch_loyaltyAdjust": "Correct a guest's points by hand, with a reason",
   "roles.preset_scanLoyalty": "Can scan a guest's card and give or spend points",
-  "roles.preset_handleQuotes": "Can make, send and answer quotes"
+  "roles.preset_handleQuotes": "Can make, send and answer quotes",
+  "roles.switch_requestRead": "See price requests to suppliers",
+  "roles.switch_requestWrite": "Make and send price requests, and record the answers",
+  "roles.preset_handleRequests": "Can make and send price requests to suppliers"
 }

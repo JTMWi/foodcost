@@ -6,6 +6,9 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 ## Next: the guest loyalty card (core)
 
 - A new optional part, "Guest loyalty card", switched on in the back office, Apps (off until you choose it). It is the base for guests who collect points with a QR code: the rules (points per euro or a stamp card, rewards that cost points, months before unused points expire and idle cards are erased) can be read and saved through `/loyalty/program` by owners, admins and managers. Nothing is shown to guests yet: no join page, no scan at the counter, no wallet card and no till link; those come in the next phases (ADR 0039). What is kept about a guest is used only for points and promotions, and a test fails the build if any other part reads it. New switches `loyalty read|write|redeem|adjust` and the preset "Can scan a guest's card and give or spend points". Migration 0093. Not in the business backup yet, except the rules.
+## Next: price requests to suppliers
+
+- Back office, Price requests (off until you switch it on under Apps; needs food costing): write one list of ingredients, tick the suppliers to ask (the ingredients' own suppliers are ticked for you) and get a clean page for each supplier in Dutch, French or English. Print it, copy its words or open a mail to the supplier's order address; each of the three marks that supplier as asked. Then note who answered, declined or did not answer, and close the request. A page names only its own supplier and shows none of your prices. Nothing is sent by the app, no order is made and no price changes. Migration 0093; the three tables are in the backup (inventory part). Not yet: typing in and comparing the answers, reading a supplier's file, "use these prices" (ADR 0039).
 
 ## Next: invoices from an accepted quote
 

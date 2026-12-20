@@ -3,7 +3,7 @@ import { getProgram, setProgram } from "@foodcost/loyalty";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
- * The guest loyalty card (ADR 0039, phase 1): the rules of the program. Guests' own data has no route yet: the guest page, the scan at the
+ * The guest loyalty card (ADR 0040, phase 1): the rules of the program. Guests' own data has no route yet: the guest page, the scan at the
  * counter and the till come in later phases. Rewards name a dish by its id only; the dish list is read from the menu where it is needed.
  * This file and the files of the later phases are the only ones that may import `@foodcost/loyalty` (`loyalty-purpose.test.ts`).
  */

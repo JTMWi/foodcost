@@ -4,7 +4,7 @@ import type { DbKind } from "../connect.ts";
 import { enableCompanyIsolation } from "./isolation.ts";
 
 /**
- * The guest loyalty card (ADR 0039, phase 1): guests (`loyalty_guests`), the card each holds (`loyalty_cards`), what they agreed to
+ * The guest loyalty card (ADR 0040, phase 1): guests (`loyalty_guests`), the card each holds (`loyalty_cards`), what they agreed to
  * (`loyalty_consents`) and the points they earned and spent (`loyalty_ledger`). These tables are read only by the loyalty package.
  * A first name and an email are sealed; a card's code is kept sealed (so the guest's page can show it) with a hash to look it up by.
  * Erasing a guest keeps the row empty, so the ledger's counts stay but name nobody.

@@ -4,7 +4,7 @@ import { expirePoints } from "./ledger.ts";
 import { getProgram, monthsMs } from "./program.ts";
 
 /**
- * What runs once a night for a business (ADR 0039): unused points expire, then guests with no activity for the idle time are erased.
+ * What runs once a night for a business (ADR 0040): unused points expire, then guests with no activity for the idle time are erased.
  * Guests with an email are warned 30 days before by the mail step of a later phase; until then the erasure happens without a warning,
  * so this stays unwired from the server until that step exists.
  */

@@ -2,7 +2,7 @@ import { InputError, type CompanyScope, type Sealer } from "@foodcost/db";
 import { cleanCode, codeHash, keyHash, newCode, newKey } from "./codes.ts";
 
 /*
- * Guests (ADR 0039). Nothing is required but the one thing a card needs: that the guest agrees to collect points. A first name and an
+ * Guests (ADR 0040). Nothing is required but the one thing a card needs: that the guest agrees to collect points. A first name and an
  * email are optional and sealed. A guest who takes the points consent back, or asks to be deleted, is erased: the card stops working and
  * what names them is gone; the row stays empty so the counts of the ledger stay and name nobody.
  */

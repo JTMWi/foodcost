@@ -93,7 +93,8 @@ import { timedPrices } from "./0089-timed-prices.ts";
 import { barcodePacks } from "./0090-barcode-packs.ts";
 import { quoteWork } from "./0091-quote-work.ts";
 import { quoteInvoices } from "./0092-quote-invoices.ts";
-import { loyalty } from "./0093-loyalty.ts";
+import { priceRequests } from "./0093-price-requests.ts";
+import { loyalty } from "./0094-loyalty.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -208,7 +209,8 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0090-barcode-packs": barcodePacks(),
     "0091-quote-work": quoteWork,
     "0092-quote-invoices": quoteInvoices,
-    "0093-loyalty": loyalty(kind),
+    "0093-price-requests": priceRequests(kind),
+    "0094-loyalty": loyalty(kind),
   });
 }
 

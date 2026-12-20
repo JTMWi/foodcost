@@ -47,6 +47,7 @@ export const PRESETS: readonly Preset[] = [
   small("edit_floor_plan", ["floor.read", "floor.write"]),
   small("scan_loyalty", ["loyalty.read", "loyalty.redeem"]),
   small("handle_quotes", ["quote.read", "quote.write", "quote.send", "price.read", "menu.read"]),
+  small("handle_requests", ["request.read", "request.write", "price.read", "recipe.read"]),
 ];
 
 export function presetOf(key: string): Preset | undefined {

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
 /*
- * What a guest's card holds (ADR 0039). The code in the QR is random and means nothing by itself: it is not a link, so a camera that scans
+ * What a guest's card holds (ADR 0040). The code in the QR is random and means nothing by itself: it is not a link, so a camera that scans
  * someone else's card learns nothing and opens nothing. The page of the guest has a different secret (the key), so seeing a code never
  * opens a page. Only hashes are used to look either up.
  */

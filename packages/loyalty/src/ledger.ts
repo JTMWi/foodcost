@@ -3,7 +3,7 @@ import { consentOf } from "./guests.ts";
 import { getProgram, monthsMs, type Program } from "./program.ts";
 
 /*
- * Points and stamps (ADR 0039). The ledger is only ever added to, and the balance is the sum of it. Each way of changing it has a `ref`
+ * Points and stamps (ADR 0040). The ledger is only ever added to, and the balance is the sum of it. Each way of changing it has a `ref`
  * that is unique, so a sale that is sent twice, or a reward asked for twice, is counted once.
  */
 const DAY = 24 * 3600 * 1000;

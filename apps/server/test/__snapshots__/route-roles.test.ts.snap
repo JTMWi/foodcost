@@ -36,6 +36,7 @@ DELETE /packs/:id: owner admin manager
 DELETE /people/:id/contracts/:contractId: owner admin
 DELETE /people/:id/documents/:documentId: owner admin
 DELETE /people/:id/documents/:documentId/file: owner admin
+DELETE /price-requests/:id: owner admin manager
 DELETE /push/devices/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 DELETE /quotes/:id: owner admin manager
 DELETE /quotes/:id/link: owner admin manager
@@ -186,6 +187,9 @@ GET /positions: owner admin manager chef viewer
 GET /price-alerts: owner admin manager viewer
 GET /price-alerts/threshold: owner admin manager viewer
 GET /price-changes: owner admin manager viewer
+GET /price-requests: owner admin manager
+GET /price-requests/:id: owner admin manager
+GET /price-requests/:id/page/:vendorId: owner admin manager
 GET /push: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /push/choices: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /push/settings: owner admin
@@ -381,6 +385,11 @@ POST /people/:id/documents: owner admin
 POST /positions: owner admin
 POST /positions/delete: owner admin
 POST /positions/usual: owner admin
+POST /price-requests: owner admin manager
+POST /price-requests/:id/cancel: owner admin manager
+POST /price-requests/:id/close: owner admin manager
+POST /price-requests/:id/copy: owner admin manager
+POST /price-requests/:id/send: owner admin manager
 POST /push/devices: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /push/forget: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /push/here: owner admin manager front_of_house cook kitchen_help chef viewer
@@ -506,6 +515,8 @@ PUT /people/:id/national-number: owner admin
 PUT /people/:id/student-year: owner admin
 PUT /person-settings: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /price-alerts/threshold: owner admin
+PUT /price-requests/:id: owner admin manager
+PUT /price-requests/:id/suppliers/:vendorId: owner admin manager
 PUT /push/choices: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /push/settings: owner admin
 PUT /quote-contacts/:id: owner admin manager

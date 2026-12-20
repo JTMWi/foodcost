@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { appsOfPath } from "../src/app-routes.ts";
 import { cleanUp, install, type Install } from "./shift-install.ts";
 
-/* The loyalty program's rules over the routes (ADR 0039, phase 1): a switch of its own that stands on nothing, and rights of their own. */
+/* The loyalty program's rules over the routes (ADR 0040, phase 1): a switch of its own that stands on nothing, and rights of their own. */
 let i: Install;
 const json = async <T = Record<string, any>>(r: Response) => (await r.json()) as T; // eslint-disable-line @typescript-eslint/no-explicit-any
 

@@ -1,7 +1,7 @@
 import { InputError, type CompanyScope } from "@foodcost/db";
 
 /*
- * The rules of a business's program (ADR 0039): one engine. A guest earns units on a sale and a reward costs units. A stamp card is the
+ * The rules of a business's program (ADR 0040): one engine. A guest earns units on a sale and a reward costs units. A stamp card is the
  * same engine with one unit for each sale of at least a minimum. Kept as the company setting `loyalty.program` (in the backup).
  */
 export const PROGRAM_KEY = "loyalty.program";

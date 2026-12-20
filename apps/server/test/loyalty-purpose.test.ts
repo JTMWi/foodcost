@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /*
- * The purpose limit of the guest loyalty card (ADR 0039; John, 19 December 2026): what is kept about a guest is used only for
+ * The purpose limit of the guest loyalty card (ADR 0040; John, 19 December 2026): what is kept about a guest is used only for
  * participation in promotions and loyalty points. It is kept in code, not only in words: this test lists every file that may read
  * guests' tables or import the package, so a report, a price comparison or an AI feature that reaches for them fails the build.
  * A later phase that really needs another file (the guest page, the till link, promotion mail) adds it to this list in the same change.

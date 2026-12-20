@@ -1,4 +1,4 @@
-# 0039 The guest loyalty card
+# 0040 The guest loyalty card
 
 Date: 2026-12-20 · Status: accepted (phase 1, the core, built; the guest page, the scan, wallet cards, the till and promotions come next)
 
@@ -17,7 +17,7 @@ owner holding their own accounts (L1). The rest of L2 to L11 stand as the plan r
 - **Purpose is kept in code.** `packages/loyalty` (`@foodcost/loyalty`) depends on `@foodcost/db` only, and `apps/server/test/loyalty-purpose.test.ts`
   lists every file that may name guests' tables or import the package: a report, a price comparison or an AI feature that reaches for guest
   data fails the build. The paths are `APP_ONLY`, so no API token reaches them. A later phase that needs another file adds it to that list.
-- **Tables** (migration 0093): `loyalty_guests` (first name and email optional and sealed, `last_activity_at`, `closed_at`), `loyalty_cards`
+- **Tables** (migration 0094): `loyalty_guests` (first name and email optional and sealed, `last_activity_at`, `closed_at`), `loyalty_cards`
   (the code sealed so the guest's page can show it again, with a hash to find it by; a second hash for the key in the address of the guest's
   page), `loyalty_consents` (purpose `points` or `promotions`, given or taken back, the version of the words seen, when and how) and
   `loyalty_ledger` (units earned, spent, expired, adjusted or reversed, with a unique `ref` so a resend counts once). No phone number,
