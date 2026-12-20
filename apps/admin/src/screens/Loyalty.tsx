@@ -77,6 +77,7 @@ export function LoyaltyScreen({ role }: { role: string; go: (path: string) => vo
               <>
                 <JoinLink />
                 <ProgramForm start={data.program} canWrite={canWrite} />
+                {may(role, "settings", "write") ? <WalletSection /> : null}
                 <Rewards start={data.rewards} canWrite={canWrite} />
               </>
             ) : null
@@ -114,6 +115,95 @@ function JoinLink() {
         }
       </RecordGate>
     </section>
+  );
+}
+
+interface Wallet {
+  issuerId: string;
+  serviceEmail: string;
+  programName: string;
+  logoUrl: string;
+  colour: string;
+  hasKey: boolean;
+  keyHint: string;
+  ready: boolean;
+}
+
+function WalletSection() {
+  const loaded = useRecord<Wallet>(() => api<Wallet>("/kitchen/loyalty/wallet"), "loyalty-wallet");
+  return <RecordGate record={loaded}>{(w) => (w ? <WalletForm start={w} /> : null)}</RecordGate>;
+}
+
+/** Google Wallet card (ADR 0040, phase 3): the business's own Google details. The key is typed once and never shown again. */
+function WalletForm({ start }: { start: Wallet }) {
+  const [w, setW] = useState({
+    issuerId: start.issuerId,
+    serviceEmail: start.serviceEmail,
+    programName: start.programName,
+    logoUrl: start.logoUrl,
+    colour: start.colour,
+    privateKey: "",
+  });
+  const [saved, setSaved] = useState(start);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const set =
+    <K extends keyof typeof w>(k: K) =>
+    (v: string) => {
+      setW((old) => ({ ...old, [k]: v }));
+      setStatus(null);
+    };
+  async function save(e: FormEvent | null, removeKey = false) {
+    e?.preventDefault();
+    setBusy(true);
+    setError(null);
+    setStatus(null);
+    try {
+      const { privateKey, ...rest } = w;
+      const out = await api<Wallet>("/kitchen/loyalty/wallet", {
+        method: "PUT",
+        body: removeKey ? { ...rest, privateKey: "" } : privateKey.trim() ? { ...rest, privateKey } : rest,
+      });
+      setSaved(out);
+      setW((old) => ({ ...old, privateKey: "" }));
+      setStatus(t("loyalty.walletSaved"));
+    } catch (err) {
+      setError(said(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={(e) => void save(e)} noValidate>
+      <h2>{t("loyalty.walletTitle")}</h2>
+      <p className="fc-line__sub">{t("loyalty.walletHint")}</p>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      <TextField label={t("loyalty.walletIssuer")} value={w.issuerId} onChange={set("issuerId")} inputMode="numeric" />
+      <TextField label={t("loyalty.walletEmail")} value={w.serviceEmail} onChange={set("serviceEmail")} inputMode="email" />
+      <TextField label={t("loyalty.walletName")} value={w.programName} onChange={set("programName")} />
+      <TextField label={t("loyalty.walletLogo")} value={w.logoUrl} onChange={set("logoUrl")} hint={t("loyalty.walletLogoHint")} />
+      <TextField label={t("loyalty.walletColour")} value={w.colour} onChange={set("colour")} />
+      <TextField
+        label={saved.hasKey ? t("loyalty.walletKeyReplace", { hint: saved.keyHint }) : t("loyalty.walletKey")}
+        value={w.privateKey}
+        onChange={set("privateKey")}
+        type="password"
+        hint={t("loyalty.walletKeyHint")}
+      />
+      <p className="fc-line__sub">{saved.ready ? t("loyalty.walletReady") : t("loyalty.walletNotReady")}</p>
+      <div role="status">{status ? <Notice toast>{status}</Notice> : null}</div>
+      <Actions>
+        <Button type="submit" variant="secondary" disabled={busy}>
+          {busy ? t("loyalty.saving") : t("loyalty.save")}
+        </Button>
+        {saved.hasKey ? (
+          <Button variant="secondary" disabled={busy} onClick={() => void save(null, true)}>
+            {t("loyalty.walletRemoveKey")}
+          </Button>
+        ) : null}
+      </Actions>
+    </form>
   );
 }
 

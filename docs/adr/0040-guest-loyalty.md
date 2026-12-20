@@ -60,3 +60,13 @@ birthday reward, a security review.
 ## Questions outside
 For the lawyer: the consent texts, the age limit of 16, the retention time. For the certifier: a reward as a discount on a fiscal receipt and a
 refund after it.
+
+## Wallet cards (phase 3: Google Wallet)
+
+John's answer L1: a plain QR first, then Google Wallet, then Apple Wallet, and the business owner holds the accounts (no hosted issuer).
+
+- The card page shows "Add to Google Wallet" once the business has filled in its Google details (issuer ID, service account email, name, logo address, colour, private key). The link is `https://pay.google.com/gp/v/save/<JWT>`, signed RS256 with `node:crypto` using the owner's own service account key, so there is no dependency and the server calls nothing at Google: the guest's browser takes the card there.
+- The pass is static and carries only the opaque card code (as the QR and the account id) and the business's words. No name, no balance, no email: a lost phone shows nothing, and the guest page stays the only place that shows points. Updating a pass with live points would need calls to Google's API with the owner's key; it is left out until John asks for it.
+- Settings are the company setting `loyalty.wallet` (`settings write`, so owners and admins). The key is sealed with context `company_settings.value:<company>:loyalty.wallet`, saved only after the password again, never answered (only whether one is saved and its last characters) and never in a backup (`BACKED_UP_SETTINGS` is an allow list). Removing the key removes the button.
+- Doubt: the claim layout (`loyaltyClasses`/`loyaltyObjects`, `QR_CODE` barcode, `reviewStatus`) is written from Google's published Wallet pass format and was not tried against a live issuer. Until Google approves the issuer for production, only the test users listed in the Google console can save the card. Whoever sets it up should try one card first.
+- Apple Wallet (a signed `.pkpass`, an Apple developer certificate, about 99 USD a year) comes after this and needs a decision on the signing code.

@@ -16,6 +16,7 @@ import {
   withdrawConsent,
 } from "@foodcost/loyalty";
 import { clientIp } from "./client-ip.ts";
+import { googleSaveLink, walletSigner } from "./loyalty-wallet.ts";
 
 /**
  * The guest's own pages (ADR 0040, phase 2), the same idea as the quote page (ADR 0038): no sign-in and no script; the secret in the
@@ -193,15 +194,19 @@ ${ask(program.birthDateMode, "birthDate", "Birth date", "date")}
       balance: await balanceOf(s, g.guestId),
       rewards: await listRewards(s, true),
       consent: await consentsOf(s, g.guestId),
+      wallet: await walletSigner(s, sealer),
     }));
     const here = cardAddress(g.b.id, code, key);
-    const { program, balance, rewards, consent } = data;
+    const { program, balance, rewards, consent, wallet } = data;
+    const walletLink = wallet ? googleSaveLink(wallet, g.b.id, code) : null;
     return html(
       page(
         `${g.b.name}: your card`,
         `<h1>${esc(g.b.name)}</h1>
 ${notice ? `<p role="status">${esc(notice)}</p>` : ""}
-<div class="card">${qrSvg(code)}<p class="code">${esc(code)}</p><p class="soft">Show this at the till when you pay.</p></div>
+<div class="card">${qrSvg(code)}<p class="code">${esc(code)}</p><p class="soft">Show this at the till when you pay.</p>${
+          walletLink ? `<p><a class="button second" href="${esc(walletLink)}">Add to Google Wallet</a></p>` : ""
+        }</div>
 <p class="soft">Keep this page. It is your card: add it to your phone's home screen or bookmark it. Anyone with this address can see your points, so do not share it.</p>
 <h2>Your points</h2>
 <p class="big">${balance.points} points${program.stampsOn ? ` · ${balance.stamps} of ${program.stampGoal} stamps` : ""}</p>

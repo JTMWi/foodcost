@@ -7,6 +7,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - New optional part "Orders from guests (online)" (back office, Apps; needs food costing and stock). Each site gets an address a guest can use to see the takeaway menu, order for a pickup time and pay when they collect. The order reaches the kitchen like any takeout order, parked until shortly before pickup. Sold-out dishes are refused. Back office, Online orders: switch a site's page on, set the least notice, copy the address, make a new one if it ends up where it should not, and see the latest orders. There is no page for guests to open yet and nothing is paid online (ADR 0042).
 
+## Next: loyalty card in Google Wallet
+
+- A guest can add their loyalty card to Google Wallet from their card page. The business sets it up under Loyalty (issuer ID, service account, logo, key); the key is stored sealed and never shown again. The card holds only the card code, never a name or points.
+
 ## Next: loyalty guests in the backup
 
 - Backups can now hold the loyalty guests as a part of their own (Backups, parts: "Loyalty guests"), and so does a backup of everything. A restore brings back only guests that are gone here, with their points as they were; a guest who was erased here stays erased. A backup file made before an erase still holds that guest until you delete the file.
