@@ -81,6 +81,7 @@ import { taskRecipeRoutes } from "./task-recipe-routes.ts";
 import { taskRoutes } from "./task-routes.ts";
 import { checkRoutes } from "./check-routes.ts";
 import { documentRoutes } from "./document-routes.ts";
+import { myDetailsRoutes } from "./my-details-routes.ts";
 import { needPassword, passwordConfirmations, securityLog, type PasswordConfirmations } from "./session.ts";
 import { serverRoutes, type ServerSettings } from "./server-routes.ts";
 import { screensRoutes } from "./screens-routes.ts";
@@ -234,6 +235,7 @@ export function kitchenRoutes(
   taskRecipeRoutes(app, kit, opts.startApp ?? "kitchen");
   checkRoutes(app, kit, opts.sealer ?? null);
   documentRoutes(app, kit, opts.sealer ?? null);
+  myDetailsRoutes(app, kit, opts.sealer ?? null);
   serverRoutes(app, kit, opts.serverSettings);
   roleRoutes(app, kit);
   teamRoutes(

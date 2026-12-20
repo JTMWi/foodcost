@@ -1,6 +1,6 @@
 # 0043: An invitation that makes the person
 
-Status: accepted (20 Dec 2026, phase 1 of the plan "Invite that creates the person, and the onboarding form"; phases 2 to 4 not built)
+Status: accepted (20 Dec 2026, phases 1 and 2 of the plan "Invite that creates the person, and the onboarding form"; phases 3 and 4 not built)
 
 ## Context
 
@@ -14,10 +14,11 @@ A login (who signs in) and a person (who works here, with positions, shifts and 
 - No person is made while shift planning is off: the invitation is then only a login, as before.
 - New switch `people invite` (owner, admin and manager; preset `invite_people`). It lets someone send these invitations without `settings write` or `hr`: roles only up to what the inviter holds (`checkGive`), positions only inside the reach they plan for. The built-in manager role also gets `invitation create|cancel` in the sign-in library's own table of roles, which that library asks for; its organization routes stay closed. A business's own role with `people invite` and none of the three built-in roles is refused by the library for now.
 - Back office: the Team form has the new fields; someone with `people invite` but not `settings write` gets a page "Invite someone" (`#invite`, `GET /team/invite-options`). Shifty's person form links to `#team/<person id>`, which opens the form with that person chosen.
-- Nothing private goes through an invitation: national number, address and bank account are typed by the person after they have signed in (phase 2, not built).
+- Nothing private goes through an invitation: national number, address and bank account are typed by the person after they have signed in.
+- Phase 2, own details: `GET`/`PUT /my/details` (`apps/server/src/my-details-routes.ts`, any role, `APP_ONLY`, shift planning on). "Me" is the person the login is linked to, never an id from the request. John's rule: a signed-in person sees their own national number, bank account and address with no extra password step (the GKS 2.0 documents ask for a till login and the INSZ of till users, nothing about viewing one's own data). It uses the same cleaners, sealing and contexts as the `hr` routes, so what a person saves is what Dimona and the till read. `PUT` changes only the fields it names (empty takes one away), checks all of them before writing any, and is refused with a plain sentence when the server has no seal key. Every look and save is a security-log line (`my_details.read`, `my_details.changed`) naming the fields and never a value; a login may save 10 times and look 60 times a minute (`429` after). A test reads the security log, the change history and the events for every value saved.
 
 ## Not built
 
-- The "About you" page and the routes it writes (`/my/details`), the "done / not yet" status next to people, and the business setting that makes the details required.
+- The "About you" page that uses those routes, the "done / not yet" status next to people, and the business setting that makes the details required.
 - "Add as a person" for a member who has no person record.
 - A business's own role with `people invite` that holds none of the built-in roles can not yet send an invitation (the sign-in library refuses unknown role names); give such a person the built-in manager role as well, or an owner invites.
