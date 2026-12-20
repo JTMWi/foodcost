@@ -151,3 +151,45 @@ describe("an invitation that makes the person", () => {
     expect((screen.getByLabelText("Their email") as HTMLInputElement).value).toBe("lou@example.com");
   });
 });
+
+describe("a member who is not in the list of people", () => {
+  const member = {
+    id: "m3",
+    userId: "u3",
+    name: "Lena Vos",
+    email: "lena@example.com",
+    role: "cook",
+    roles: ["cook"],
+    you: false,
+    joinedAt: 0,
+  };
+
+  it("can be added as a person with one tap, and the button goes once they are", async () => {
+    let added = false;
+    const server = fakeServer({
+      "GET /kitchen/team": () => ({
+        body: { ...team, shiftsOn: true, members: [{ ...member, person: added ? { id: "p-lena", name: "Lena Vos" } : null }] },
+      }),
+      "GET /kitchen/team/invite-options": { body: options },
+      "POST /kitchen/team/members/m3/person": () => {
+        added = true;
+        return { status: 201, body: { id: "p-lena", name: "Lena Vos", created: true } };
+      },
+    });
+    render(<TeamScreen company="Cafe" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add Lena Vos as a person" }));
+    expect(await screen.findByText("Lena Vos is now in the list of people.")).toBeTruthy();
+    expect(server.sent("/kitchen/team/members/m3/person")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Add Lena Vos as a person" })).toBeNull();
+  });
+
+  it("offers nothing while shift planning is off", async () => {
+    fakeServer({
+      "GET /kitchen/team": { body: { ...team, shiftsOn: false, members: [{ ...member, person: null }] } },
+      "GET /kitchen/team/invite-options": { body: options },
+    });
+    render(<TeamScreen company="Cafe" go={() => {}} />);
+    await screen.findByRole("button", { name: "Change Lena Vos" });
+    expect(screen.queryByRole("button", { name: /as a person/ })).toBeNull();
+  });
+});

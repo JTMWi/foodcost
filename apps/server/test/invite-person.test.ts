@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuth, migrateAuth, type Auth, type AuthConfig } from "@foodcost/auth";
-import { connect, migrateToLatest, type Db } from "@foodcost/db";
+import { connect, migrateToLatest, withCompany, type Db } from "@foodcost/db";
+import { personForLogin } from "@foodcost/staff";
 import { createApp } from "../src/app.ts";
 
 const BASE = "http://localhost:3000";
@@ -192,5 +193,58 @@ describe("an invitation that makes the person (ADR 0043)", () => {
     // Known limit (ADR 0043): the sign-in library refuses a role it does not know, so such a person is still turned away.
     expect(res.status).toBe(403);
     void setRole;
+  });
+});
+
+describe("adding a member who has no person (ADR 0043, phase 4)", () => {
+  type Team = { shiftsOn: boolean; members: { id: string; name: string; email: string; person: { id: string; name: string } | null }[] };
+  const team = async () => {
+    const r = await call("/kitchen/team", owner);
+    const j = await r.json();
+    expect(r.status).toBe(200);
+    return j as Team;
+  };
+
+  it("makes a person for a login that joined while shift planning was off, once", async () => {
+    await call("/kitchen/apps", owner, "PUT", { shifts: false });
+    const made = await json<Invited>(await call("/kitchen/team/invitations", owner, "POST", { email: "lena@example.com", role: "cook" }));
+    expect(made.person).toBeNull();
+    await join(made.link, "lena@example.com", "Lena Vos");
+    await shiftsOn();
+
+    const before = await team();
+    expect(before.shiftsOn).toBe(true);
+    const lena = before.members.find((m) => m.email === "lena@example.com")!;
+    expect(lena.person).toBeNull();
+
+    const added = await call(`/kitchen/team/members/${lena.id}/person`, owner, "POST");
+    expect(added.status).toBe(201);
+    const person = await json<{ id: string; name: string; created: boolean }>(added);
+    expect(person).toMatchObject({ name: "Lena Vos", created: true });
+    expect((await team()).members.find((m) => m.id === lena.id)!.person?.id).toBe(person.id);
+    expect((await people()).find((p) => p.id === person.id)?.email).toBe("lena@example.com");
+
+    // A second tap changes nothing.
+    expect((await call(`/kitchen/team/members/${lena.id}/person`, owner, "POST")).status).toBe(400);
+  });
+
+  it("is refused while shift planning is off", async () => {
+    const m = (await team()).members.find((x) => x.email === "owner@example.com")!;
+    await call("/kitchen/apps", owner, "PUT", { shifts: false });
+    const res = await call(`/kitchen/team/members/${m.id}/person`, owner, "POST");
+    await shiftsOn();
+    expect(res.status).toBe(400);
+  });
+
+  it("joins a person typed in by hand with the same email address instead of making a second one", async () => {
+    const hand = await json<{ id: string }>(
+      await call("/kitchen/people", owner, "POST", { name: "Joanna Peeters", email: "jo@example.com" }),
+    );
+    const ctx = { userId: "test", source: "app" as const, batchId: crypto.randomUUID() };
+    const out = await withCompany(db, companyId, (s) =>
+      personForLogin(s, ctx, { userId: "login-jo", name: "Jo", email: "Jo@Example.com" }, { today: "2026-12-20" }),
+    );
+    expect(out).toMatchObject({ id: hand.id, created: false });
+    expect((await people()).filter((p) => p.email === "jo@example.com")).toHaveLength(1);
   });
 });

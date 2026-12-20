@@ -15,7 +15,7 @@ import {
   getCompanyApps,
 } from "@foodcost/auth";
 import { InputError, withCompany, type Db } from "@foodcost/db";
-import { invitePerson, listPositions, peopleOfInvitations, peopleToInvite, todayOf } from "@foodcost/staff";
+import { invitePerson, personForLogin, listPositions, peopleOfInvitations, peopleToInvite, todayOf } from "@foodcost/staff";
 import type { Mailer } from "@foodcost/mail";
 import { removeDevicesOf } from "@foodcost/push";
 import { inviteLanguage, inviteMailOf, sendInvitationMail, type InviteMailView } from "./invitation-mail.ts";
@@ -42,6 +42,8 @@ export interface TeamMemberView {
   roles: string[];
   joinedAt: number;
   you: boolean;
+  /** The person record joined to this login (ADR 0043), null when there is none. */
+  person: { id: string; name: string } | null;
 }
 export interface InvitationView {
   id: string;
@@ -106,6 +108,16 @@ export function teamRoutes(
         auth.api.listInvitations({ headers: headers(c), query: { organizationId: m.companyId } }),
       ]);
       const now = Date.now();
+      // Who has a person record, and whether this business plans shifts at all (otherwise there is nothing to add them to).
+      const { staffByLogin, shiftsOn } = await withCompany(db, m.companyId, async (s) => ({
+        staffByLogin: new Map(
+          (await s.selectFrom("staff").select(["id", "display_name", "user_id"]).where("user_id", "is not", null).execute()).map((r) => [
+            r.user_id as string,
+            { id: r.id, name: r.display_name },
+          ]),
+        ),
+        shiftsOn: (await getCompanyApps(s, mail.startApp)).shifts,
+      }));
       const people: TeamMemberView[] = members
         .map((x) => ({
           id: x.id,
@@ -116,6 +128,7 @@ export function teamRoutes(
           roles: rolesOf(x.role),
           joinedAt: new Date(x.createdAt).getTime(),
           you: x.userId === m.userId,
+          person: staffByLogin.get(x.userId) ?? null,
         }))
         .sort((a, b) => a.name.localeCompare(b.name));
       const pending = invitations.filter((i) => i.status === "pending" && new Date(i.expiresAt).getTime() > now);
@@ -143,6 +156,7 @@ export function teamRoutes(
       }));
       return c.json({
         mailOn: mail.mailer !== null,
+        shiftsOn,
         members: people,
         invitations: open,
         roles: (await listRoles(db, m.companyId)).map((r) => ({
@@ -385,6 +399,30 @@ export function teamRoutes(
       });
       await h.log(c, "password.reset_by_admin", { userId: out.userId, email: out.email });
       return c.json({ password: out.password });
+    } catch (e) {
+      return fail(c, e);
+    }
+  });
+
+  /** Gives a member who has no person record one (ADR 0043, phase 4), joined to their login. */
+  app.post("/team/members/:id/person", async (c) => {
+    if (!h.allowed(c, "settings", "write")) return h.refuse(c);
+    try {
+      const m = c.get("member");
+      const target = await memberOf(c, c.req.param("id"));
+      const ctx = { userId: m.userId, source: "app" as const, batchId: crypto.randomUUID() };
+      const made = await withCompany(db, m.companyId, async (s) => {
+        if (!(await getCompanyApps(s, mail.startApp)).shifts)
+          throw new InputError("Shift planning is switched off, so there are no people to add them to.");
+        return personForLogin(
+          s,
+          ctx,
+          { userId: target.userId, name: target.user.name, email: target.user.email },
+          { today: await todayOf(s) },
+        );
+      });
+      await h.log(c, "team.person_added", { userId: target.userId, staffId: made.id });
+      return c.json(made, 201);
     } catch (e) {
       return fail(c, e);
     }

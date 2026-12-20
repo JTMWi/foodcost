@@ -571,6 +571,7 @@
   "Send up to 200 counts at a time.": "Send up to 200 counts at a time.",
   "Set up the books first.": "Set up the books first.",
   "Shift planning is switched off for this business.": "Shift planning is switched off for this business.",
+  "Shift planning is switched off, so there are no people to add them to.": "Shift planning is switched off, so there are no people to add them to.",
   "Show each picture for {{SLIDE_SECONDS_MIN}} to {{SLIDE_SECONDS_MAX}} seconds.": "Show each picture for {{SLIDE_SECONDS_MIN}} to {{SLIDE_SECONDS_MAX}} seconds.",
   "Sign in first.": "Sign in first.",
   "Some of those positions are outside the ones you plan for. Ask an owner.": "Some of those positions are outside the ones you plan for. Ask an owner.",

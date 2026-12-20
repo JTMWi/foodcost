@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: add a member as a person
+
+- On the back office Team screen, a member who has a login but no person record (they joined before invitations carried a person, or while shift planning was off) now has a button "Add as a person". It joins a person typed in by hand with the same email address if there is one, otherwise makes a new one from the login's name and email. Nothing is made while shift planning is off. Resending an invitation's mail already existed (ADR 0043, phase 4).
+
 ## Next: the About you page
 
 - A new page "About you" (You, About you, or the link on Home) where a person types their own national number, home address and bank account. Everything is optional and "Later" is always there. Home shows a short reminder while something is missing. In Shifty, People says "Details: done / 2 of 3 / not yet" next to each person and, on a person's page, which of the three they have given, never the values. Owners and admins can switch on "Ask everyone for their details" (People list): the page then has no "Later", and nothing else is blocked. In English, Dutch and French (ADR 0043).

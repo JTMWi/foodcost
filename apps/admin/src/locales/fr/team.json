@@ -83,5 +83,8 @@
   "team.theirManagerHintMe": "Toi, sauf si tu choisis quelqu'un d'autre.",
   "team.theirManagerHintNone": "Personne pour l'instant. Tu peux le définir plus tard sur sa fiche.",
   "team.managerMe": "Moi",
-  "team.managerNobody": "Personne pour l'instant"
+  "team.managerNobody": "Personne pour l'instant",
+  "team.noPerson": "Pas encore dans la liste des personnes, donc impossible de la mettre au planning.",
+  "team.addAsPerson": "Ajouter {{name}} comme personne",
+  "team.personAdded": "{{name}} est maintenant dans la liste des personnes."
 }
