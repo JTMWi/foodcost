@@ -28,6 +28,7 @@ import { menuVersionRoutes } from "./menu-version-routes.ts";
 import { floorRoutes } from "./floor-routes.ts";
 import { quoteRoutes } from "./quote-routes.ts";
 import { quoteWorkRoutes } from "./quote-work-routes.ts";
+import { quoteInvoiceRoutes } from "./quote-invoice-routes.ts";
 import { stationRoutes } from "./station-routes.ts";
 import { tillRoutes } from "./till-routes.ts";
 import { sayOf } from "./say.ts";
@@ -253,6 +254,7 @@ export function kitchenRoutes(
   floorRoutes(app, kit, opts.sealer ?? null);
   quoteRoutes(app, kit);
   quoteWorkRoutes(app, kit);
+  quoteInvoiceRoutes(app, kit);
   menuVersionRoutes(app, kit);
   tillRoutes(app, kit);
 

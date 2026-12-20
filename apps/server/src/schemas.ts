@@ -237,6 +237,7 @@ export const BODY = {
     lines: any,
   }),
   "POST /quotes/:id/answer": obj({ answer: any, name: any, message: any }),
+  "POST /quotes/:id/invoice": obj({ step: any, date: any, dueDate: any }),
   "POST /floor/zones": obj({ siteId: any, name: any }),
   "POST /floor/draft": obj({ siteId: any, room: any, photos: any }),
   "POST /floor/draft/fit": obj({ reading: any, anchor: any }),

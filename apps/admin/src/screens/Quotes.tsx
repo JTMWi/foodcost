@@ -427,6 +427,9 @@ function Form({
       ) : null}
       {q && canSend && q.version > 0 && q.status !== "withdrawn" ? <CustomerLink quoteId={q.id} /> : null}
       {q && canWrite && q.status === "accepted" ? <TurnIntoWork quoteId={q.id} onAfter={onAfterAction} /> : null}
+      {q && canWrite && (q.status === "accepted" || q.status === "done") ? (
+        <InvoiceFromQuote quoteId={q.id} onAfter={onAfterAction} />
+      ) : null}
       {q && canSend ? (
         <Actions>
           {q.status === "draft" || q.status === "sent" ? (
@@ -696,6 +699,84 @@ function TurnIntoWork({ quoteId, onAfter }: { quoteId: string; onAfter: () => vo
                     {t("quotes.workMake")}
                   </Button>
                 </Actions>
+              </>
+            )}
+          </>
+        );
+      }}
+    </RecordGate>
+  );
+}
+
+interface InvoiceStep {
+  totalCents?: number;
+  made: { id: string; number: string | null; totalCents: number | null } | null;
+}
+interface InvoicePreview {
+  may: boolean;
+  audience: string;
+  depositPercent: number | null;
+  deposit: InvoiceStep;
+  rest: InvoiceStep;
+  differenceCents: number;
+}
+
+/** The invoices of an accepted quote: one for the deposit when one was asked, and one for the rest (ADR 0038, phase Q4). */
+function InvoiceFromQuote({ quoteId, onAfter }: { quoteId: string; onAfter: () => void }) {
+  const [stamp, setStamp] = useState(0);
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [error, setError] = useState<string | null>(null);
+  const preview = useRecord<InvoicePreview>(
+    () => api<InvoicePreview>(`/kitchen/quotes/${quoteId}/invoice`),
+    `quote-invoice-${quoteId}-${stamp}`,
+  );
+  const make = (step: "deposit" | "rest") => {
+    setError(null);
+    api(`/kitchen/quotes/${quoteId}/invoice`, { method: "POST", body: { step, date } }).then(
+      () => {
+        setStamp((n) => n + 1);
+        onAfter();
+      },
+      (e: unknown) => setError(said(e)),
+    );
+  };
+  return (
+    <RecordGate record={preview}>
+      {(p) => {
+        if (!p || (!p.may && !p.deposit.made && !p.rest.made)) return null;
+        const deposit = p.depositPercent ? p.deposit : null;
+        const row = (step: "deposit" | "rest", title: string, s: InvoiceStep, ready: boolean) =>
+          s.made ? (
+            <Line key={step} label={title} value={t("quotes.invoiceMade", { number: s.made.number ?? "" })} />
+          ) : s.totalCents == null ? null : (
+            <div key={step}>
+              <Line label={title} value={euros(s.totalCents)} />
+              <Actions>
+                <Button variant="secondary" disabled={!p.may || p.audience !== "private" || !ready} onClick={() => make(step)}>
+                  {step === "deposit" ? t("quotes.invoiceMakeDeposit") : t("quotes.invoiceMakeRest")}
+                </Button>
+              </Actions>
+            </div>
+          );
+        return (
+          <>
+            <h3>{t("quotes.invoiceTitle")}</h3>
+            {error ? (
+              <Notice tone="error" toast>
+                {error}
+              </Notice>
+            ) : null}
+            {p.audience !== "private" ? (
+              <p className="fc-muted">{t("quotes.invoiceCompany")}</p>
+            ) : (
+              <>
+                <p className="fc-line__sub">{t("quotes.invoiceIntro")}</p>
+                <TextField label={t("quotes.invoiceDate")} type="date" value={date} onChange={setDate} />
+                {deposit ? row("deposit", t("quotes.invoiceDeposit", { percent: p.depositPercent ?? 0 }), deposit, true) : null}
+                {row("rest", deposit ? t("quotes.invoiceRest") : t("quotes.invoiceWhole"), p.rest, !deposit || !!deposit.made)}
+                {p.differenceCents ? (
+                  <p className="fc-muted">{t("quotes.invoiceDifference", { cents: Math.abs(p.differenceCents) })}</p>
+                ) : null}
               </>
             )}
           </>

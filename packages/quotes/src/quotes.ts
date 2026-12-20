@@ -108,7 +108,9 @@ export interface Quote {
   /** Edited after the last version was sent: the customer still sees the older one. */
   changedSinceSent: boolean;
   answer: { answer: "accepted" | "declined"; name: string; message: string | null; source: "staff" | "link"; at: number } | null;
+  /** The invoice for the rest (or for everything when no deposit was asked), and the one for the deposit; null until made. */
   saleId: string | null;
+  depositSaleId: string | null;
   planIds: string[];
   /** The draft parked order and supplier orders made from the accepted quote; null until the button was pressed. */
   work: QuoteWork | null;
@@ -158,6 +160,7 @@ type QuoteRow = {
   note: string | null;
   deposit_percent: number | null;
   sale_id: string | null;
+  deposit_sale_id: string | null;
   plan_ids: string | null;
   work: string | null;
   paid_at_till: number;
@@ -311,6 +314,7 @@ export async function saveQuote(
         status: "draft",
         paid_at_till: 0,
         sale_id: null,
+        deposit_sale_id: null,
         plan_ids: null,
         work: null,
         created_by: by.userId,
@@ -407,6 +411,7 @@ async function build(scope: CompanyScope, r: QuoteRow, opts: { withCosts: boolea
     changedSinceSent: !!last && r.updated_at > last.sent_at,
     answer: a ? { answer: a.answer, name: a.name, message: a.message, source: a.source, at: a.answered_at } : null,
     saleId: r.sale_id,
+    depositSaleId: r.deposit_sale_id,
     planIds: r.plan_ids ? (JSON.parse(r.plan_ids) as string[]) : [],
     work: r.work ? (JSON.parse(r.work) as QuoteWork) : null,
     paidAtTill: r.paid_at_till === 1,
@@ -618,6 +623,21 @@ export async function copyQuote(
     undefined,
     now,
   );
+}
+
+/**
+ * Remembers an invoice made from an accepted quote: `deposit` for the deposit, `rest` for the rest (or for the whole price when no deposit
+ * was asked). The invoices are the books' own; only their ids are kept here, one of each kind.
+ */
+export async function markInvoiced(scope: CompanyScope, id: string, kind: "deposit" | "rest", saleId: string): Promise<void> {
+  const row = await loadRow(scope, id);
+  if (row.status !== "accepted" && row.status !== "done") throw new InputError("Only a quote the customer accepted can be invoiced.");
+  if (kind === "deposit" ? row.deposit_sale_id : row.sale_id) throw new InputError("That invoice was made already.");
+  await scope
+    .updateTable("quotes")
+    .set(kind === "deposit" ? { deposit_sale_id: saleId } : { sale_id: saleId })
+    .where("id", "=", id)
+    .execute();
 }
 
 /**

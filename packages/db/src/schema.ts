@@ -629,6 +629,8 @@ export interface QuotesTable {
   /** A share of the total asked in advance, 1 to 100; null = none. */
   deposit_percent: number | null;
   sale_id: string | null;
+  /** The invoice for the deposit (`ledger_sales` id), plain data; null = none. */
+  deposit_sale_id: string | null;
   /** JSON list of production plan ids made from it. */
   plan_ids: string | null;
   paid_at_till: Generated<number>;

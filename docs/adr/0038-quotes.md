@@ -43,6 +43,13 @@ This record covers the customer side, phases Q0 and Q1.
 - The quote remembers what it made (`quotes.plan_ids` and `quotes.work`, migration 0091, plain ids): a second press is refused. Later changes to the quote do not change the work.
 - Not in this phase: the paid-at-till mark and asking suppliers for prices (R phases).
 
+## Phase Q4: invoices from an accepted quote
+- A button on an accepted quote (back office, Quotes, "Invoices"; `GET`/`POST /quotes/:id/invoice`, `apps/server/src/quote-invoice-routes.ts`), never automatic. It needs `quote write` and `books write`, and Accounting switched on. This server file is the only place that joins quotes and books; `@foodcost/accounting` and `@foodcost/quotes` do not know each other.
+- With a deposit (chosen when the quote was made, John 19 Dec) there are two invoices: the deposit invoice first, then the one for the rest; without, one for the whole price. Each is an ordinary `issueSale` invoice (gapless number, posted, on the receivables list) with a line for each VAT rate of the quote, on the sales account of that VAT code. The customer of the books is the one with the contact's name (business name first), or a new one made from the contact. The quote keeps only the ids (`quotes.deposit_sale_id`, migration 0092, and `sale_id` for the rest or the whole price), one of each; a second press is refused.
+- The books work VAT out from the net amount of each line, so each piece is the net amount whose own VAT makes the gross amount the quote asked for (`piecesOf`, pure). Where no whole cent does, a piece is a cent off, so the invoices together can differ from the quote by a few cents; the preview says how many (`differenceCents`) and nothing hides it.
+- **Private customers only.** A quote for a business is refused with a sentence: an invoice to a company has to be a Peppol file (step B of the Peppol plan, John 19 Dec: A first, B when the first company quote comes, C only if companies are invoiced often). Nothing is sent to the customer; the invoice is printed from the books.
+- Not in this phase: the Peppol file, the paid-at-till mark, asking suppliers for prices (R phases).
+
 ## Consequences
 - A new link between quotes and another part gets a case in `optional-parts.test.ts`, and `part-combinations.test.ts` already probes `/quotes`.
 - The seller's own details on the quote (name, address, VAT number) come with the customer's page; until then a quote carries none.
