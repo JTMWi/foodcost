@@ -27,5 +27,7 @@
   "apps.quotes": "Quotes for customers",
   "apps.quotesHint": "Offers for groups, events and catering, with a total worked out per VAT rate. Off until you switch it on; needs food costing. A quote is never a sale: it moves no stock and books nothing. Turning it off hides it and closes its routes; what was written stays.",
   "apps.requests": "Price requests to suppliers",
-  "apps.requestsHint": "One list of ingredients to ask several suppliers about, printed, copied or mailed by you, with a note of who answered. Off until you switch it on; needs food costing. Nothing is sent by itself and no price changes. Turning it off hides it and closes its routes; what was written stays."
+  "apps.requestsHint": "One list of ingredients to ask several suppliers about, printed, copied or mailed by you, with a note of who answered. Off until you switch it on; needs food costing. Nothing is sent by itself and no price changes. Turning it off hides it and closes its routes; what was written stays.",
+  "apps.loyalty": "Guest loyalty",
+  "apps.loyaltyHint": "A card in the guest's phone that collects points or stamps, only for loyalty and promotions the guest agreed to. On until you switch it off. Turning it off closes its routes; what was written stays."
 }

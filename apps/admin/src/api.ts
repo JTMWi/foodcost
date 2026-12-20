@@ -149,4 +149,6 @@ export interface Apps {
   quotes?: boolean;
   /** Price requests to suppliers. Off until a business chooses it, so only `true` means on. */
   requests?: boolean;
+  /** Guest loyalty. Not said = on. */
+  loyalty?: boolean;
 }

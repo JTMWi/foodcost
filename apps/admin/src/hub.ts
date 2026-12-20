@@ -39,6 +39,7 @@ const AREA_PART: Record<string, (apps: Apps) => boolean> = {
   floor: (a) => a.floor !== false,
   quote: (a) => a.kitchen && a.quotes === true,
   request: (a) => a.kitchen && a.requests === true,
+  loyalty: (a) => a.loyalty !== false,
   roster: (a) => a.shifts,
   clock: (a) => a.shifts,
   hr: (a) => a.shifts,

@@ -51,3 +51,5 @@ tables and packages stay, unused, and get no new code until the feature is being
 See also [0039](0039-price-requests.md): price requests to suppliers (optional part `requests`, print and copy, nothing sent).
 
 See also [0038](0038-quotes.md): quotes for customers (optional part `quotes`, immutable versions, no sale).
+
+See also [0040](0040-guest-loyalty.md): guest loyalty (optional part `loyalty`, consent log, sealed details, ledger without purchases).

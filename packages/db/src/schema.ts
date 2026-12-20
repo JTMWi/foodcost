@@ -748,6 +748,91 @@ export interface QuoteAnswersTable {
   answered_at: number;
 }
 
+/** Guest loyalty (ADR 0040): one program per business. */
+export interface LoyaltyProgramsTable {
+  id: string;
+  company_id: string;
+  earn_basis: "euro" | "item" | "purchase";
+  points_per_unit: number;
+  items_scope: "all" | "certain";
+  stamps_on: number;
+  stamp_min_cents: number;
+  stamp_goal: number;
+  expire_months: number;
+  first_name_mode: "off" | "optional" | "required";
+  email_mode: "off" | "optional" | "required";
+  birth_date_mode: "off" | "optional" | "required";
+  share_sites: number;
+  updated_at: number;
+}
+/** The menu items that earn when the program counts certain items only. Plain data: no key into the menu. */
+export interface LoyaltyProgramItemsTable {
+  id: string;
+  company_id: string;
+  menu_item_id: string;
+}
+export interface LoyaltyRewardsTable {
+  id: string;
+  company_id: string;
+  name: string;
+  kind: "item" | "percent";
+  menu_item_id: string | null;
+  percent: number | null;
+  cost: number;
+  unit: "points" | "stamps";
+  active: number;
+  created_at: number;
+}
+/** A guest: only what the guest chose to give, sealed. Erasing blanks it and keeps the number of the guest for the ledger. */
+export interface LoyaltyGuestsTable {
+  id: string;
+  company_id: string;
+  first_name: string | null;
+  email: string | null;
+  birth_date: string | null;
+  joined_at: number;
+  last_activity_at: number;
+  closed_at: number | null;
+  closed_why: "withdrawn" | "expired" | "erased" | null;
+}
+export interface LoyaltyCardsTable {
+  id: string;
+  company_id: string;
+  guest_id: string;
+  code: string;
+  key_hash: string;
+  state: "live" | "replaced";
+  created_at: number;
+  replaced_at: number | null;
+}
+/** What a guest agreed to or withdrew. Append-only. */
+export interface LoyaltyConsentsTable {
+  id: string;
+  company_id: string;
+  guest_id: string;
+  purpose: "points" | "promotions";
+  text_version: number;
+  given: number;
+  how: string;
+  at: number;
+}
+/** Every change of points and stamps. Append-only; the balance is the sum. */
+export interface LoyaltyLedgerTable {
+  id: string;
+  company_id: string;
+  guest_id: string;
+  kind: "earn" | "stamp" | "redeem" | "expire" | "adjust";
+  points: number;
+  stamps: number;
+  sale_id: string | null;
+  site_id: string | null;
+  day: string | null;
+  reward_id: string | null;
+  staff_user_id: string | null;
+  note: string | null;
+  at: number;
+}
+
 /** The customer's address for a quote: only a hash of its secret is kept. */
 export interface QuoteLinksTable {
   id: string;
@@ -1940,6 +2025,13 @@ export interface Database {
   price_request_lines: PriceRequestLinesTable;
   price_request_suppliers: PriceRequestSuppliersTable;
   price_request_answers: PriceRequestAnswersTable;
+  loyalty_programs: LoyaltyProgramsTable;
+  loyalty_program_items: LoyaltyProgramItemsTable;
+  loyalty_rewards: LoyaltyRewardsTable;
+  loyalty_guests: LoyaltyGuestsTable;
+  loyalty_cards: LoyaltyCardsTable;
+  loyalty_consents: LoyaltyConsentsTable;
+  loyalty_ledger: LoyaltyLedgerTable;
   quote_links: QuoteLinksTable;
   gift_cards: GiftCardsTable;
   gift_card_moves: GiftCardMovesTable;

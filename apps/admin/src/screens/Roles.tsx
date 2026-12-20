@@ -53,6 +53,10 @@ const SWITCH_WORDS = (): Record<string, string> => ({
   "quote.send": t("roles.switch_quoteSend"),
   "request.read": t("roles.switch_requestRead"),
   "request.write": t("roles.switch_requestWrite"),
+  "loyalty.read": t("roles.switch_loyaltyRead"),
+  "loyalty.write": t("roles.switch_loyaltyWrite"),
+  "loyalty.redeem": t("roles.switch_loyaltyRedeem"),
+  "loyalty.adjust": t("roles.switch_loyaltyAdjust"),
   "floor.read": t("roles.switch_floorRead"),
   "floor.write": t("roles.switch_floorWrite"),
 });
@@ -83,6 +87,8 @@ const PRESET_WORDS = (): Record<string, string> => ({
   keep_books: t("roles.preset_keepBooks"),
   handle_quotes: t("roles.preset_handleQuotes"),
   handle_requests: t("roles.preset_handleRequests"),
+  run_loyalty: t("roles.preset_runLoyalty"),
+  take_loyalty: t("roles.preset_takeLoyalty"),
   edit_floor_plan: t("roles.preset_editFloorPlan"),
 });
 const LEVEL_WORDS = (): Record<string, string> => ({

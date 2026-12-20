@@ -145,5 +145,11 @@
   "roles.preset_handleQuotes": "Can make, send and answer quotes",
   "roles.switch_requestRead": "See price requests to suppliers",
   "roles.switch_requestWrite": "Make and send price requests, and record the answers",
-  "roles.preset_handleRequests": "Can make and send price requests to suppliers"
+  "roles.preset_handleRequests": "Can make and send price requests to suppliers",
+  "roles.switch_loyaltyRead": "See the loyalty program and guests' balances",
+  "roles.switch_loyaltyWrite": "Set the loyalty program and its rewards",
+  "roles.switch_loyaltyRedeem": "Take a reward and credit a sale to a guest's card",
+  "roles.switch_loyaltyAdjust": "Correct a guest's balance by hand, with a note",
+  "roles.preset_runLoyalty": "Can run the loyalty program",
+  "roles.preset_takeLoyalty": "Can take a reward and credit a sale to a card"
 }
