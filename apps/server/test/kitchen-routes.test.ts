@@ -508,7 +508,17 @@ describe("kitchen API", () => {
 
   it("makes a backup of parts, with what they need, and refuses a part it does not know", async () => {
     const info = (await (await call("/backups", owner)).json()) as { parts: { id: string; needs: string[] }[] };
-    expect(info.parts.map((p) => p.id)).toEqual(["inventory", "stock", "recipes", "menu", "production", "shifts", "tasks", "books"]);
+    expect(info.parts.map((p) => p.id)).toEqual([
+      "inventory",
+      "stock",
+      "recipes",
+      "menu",
+      "production",
+      "shifts",
+      "tasks",
+      "books",
+      "loyalty",
+    ]);
     expect(info.parts.find((p) => p.id === "menu")!.needs).toEqual(["recipes", "inventory"]);
     expect((await call("/backups", cook, "POST", { parts: ["recipes"] })).status).toBe(403);
     for (const parts of [["accounts"], [], "recipes", [1]]) expect((await call("/backups", owner, "POST", { parts })).status).toBe(400);
@@ -520,8 +530,8 @@ describe("kitchen API", () => {
     // Compared like any backup: the answer says which parts the file holds.
     const cmp = (await (await call(`/backups/files/${file.name}/compare`, owner, "POST", {})).json()) as { info: { parts: string[] } };
     expect(cmp.info.parts).toEqual(["inventory", "recipes"]);
-    // All eight parts is a backup of everything.
-    const all = await call("/backups", owner, "POST", { parts: ["stock", "menu", "production", "tasks", "books"] });
+    // All nine parts is a backup of everything.
+    const all = await call("/backups", owner, "POST", { parts: ["stock", "menu", "production", "tasks", "books", "loyalty"] });
     const whole = (await all.json()) as { name: string; kind: string };
     expect(whole.kind).toBe("manual");
     expect((await call("/confirm-password", owner, "POST", { password: PASSWORD })).status).toBe(200);
@@ -856,7 +866,17 @@ describe("audit scenarios", () => {
     const cmp = await json<Cmp>(call(`/backups/files/${whole.name}/compare`, owner, "POST", {}));
     expect(cmp.info.parts).toBeNull();
     expect(cmp.chosen).toBeNull();
-    expect(cmp.choose.map((p) => p.id)).toEqual(["inventory", "stock", "recipes", "menu", "production", "shifts", "tasks", "books"]);
+    expect(cmp.choose.map((p) => p.id)).toEqual([
+      "inventory",
+      "stock",
+      "recipes",
+      "menu",
+      "production",
+      "shifts",
+      "tasks",
+      "books",
+      "loyalty",
+    ]);
     expect(cmp.onlyHere).toEqual({ ingredient: 1, recipe: 1 });
 
     for (const parts of [["accounts"], []])
@@ -883,7 +903,7 @@ describe("audit scenarios", () => {
     // All the parts there are is the whole file again.
     const again = await json<Cmp>(call(`/backups/files/${whole.name}/compare`, owner, "POST", {}));
     const all = await json<Cmp>(
-      call("/backups/restore/parts", owner, "POST", { id: again.id, parts: ["stock", "menu", "production", "tasks", "books"] }),
+      call("/backups/restore/parts", owner, "POST", { id: again.id, parts: ["stock", "menu", "production", "tasks", "books", "loyalty"] }),
     );
     expect(all.chosen).toBeNull();
     expect(all.onlyHere).toEqual({ recipe: 1 });

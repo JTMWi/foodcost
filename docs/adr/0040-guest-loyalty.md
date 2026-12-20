@@ -43,8 +43,17 @@ personal data of guests (a first name, an email address, a birth date), so the s
 - **Back office** `Loyalty` (program, rewards, join link and QR) and the phone app's `#loyalty` (scan or type the code, credit, reward, sign up).
 - Rewards given at the till are booked, not applied: the cook takes them off the bill by hand until the till link exists.
 
+## Backup (phase 2b)
+The seven tables are the backup part `loyalty` (ninth part; a backup of everything holds it, a backup of recipes or prices never does), written by
+`gatherBackup` and restored only by `packages/backup/src/loyalty-restore.ts`. The rules: only into the business the file came from; a guest that
+has a row here, even a blank erased one, is never touched, so an erased guest does not come back; a guest with no row comes back whole (details,
+cards, consents, ledger), so a balance is the same sum and a spent balance stays spent; the program and rewards come back only while none are set
+up here; a detail this server's key cannot open comes back empty and the restore says so. A backup file made before an erasure still holds that
+guest's details until the file is pruned (nightly files by the number kept); for a request to erase that must reach the files too, delete the
+older files in the back office, Backups. `loyalty-restore.ts` is the one allowed exception in the purpose test.
+
 ## Not built
-Backup and restore of the guest tables (still `NOT_BACKED_UP`; the nightly copy of the whole database holds them), Google and Apple Wallet,
+Google and Apple Wallet,
 the lookup and the reward as a discount at our own till (needs the certifier's answer, till ADR 0011 questions), promotions and email, the
 birthday reward, a security review.
 

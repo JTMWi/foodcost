@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: loyalty guests in the backup
+
+- Backups can now hold the loyalty guests as a part of their own (Backups, parts: "Loyalty guests"), and so does a backup of everything. A restore brings back only guests that are gone here, with their points as they were; a guest who was erased here stays erased. A backup file made before an erase still holds that guest until you delete the file.
+
 ## Next: loyalty cards at the till and for guests
 
 - A guest can join through a page the business prints as a QR, and keeps a card (a QR of a code) on their phone. Points are the only thing it is used for.

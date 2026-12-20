@@ -80,6 +80,8 @@ describe("purpose", () => {
     const users = [...files("apps"), ...files("packages")].filter(
       (f) =>
         !f.startsWith(join("packages", "loyalty")) &&
+        // The backup copies and restores the tables as a part of its own (its restore rules are in this one file); no report reads them.
+        f !== join("packages", "backup", "src", "loyalty-restore.ts") &&
         !f.includes("migrations") &&
         !/schema\.ts$|tables\.ts$/.test(f) &&
         !/\.test\.tsx?$/.test(f) &&
