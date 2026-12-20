@@ -75,6 +75,7 @@ GET /backups/locations/:id/files: owner admin
 GET /backups/locations/:id/files/:name: owner admin
 GET /barcodes: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /barcodes/lookup: owner admin manager cook kitchen_help chef
+GET /barcodes/scale-labels: owner admin manager cook kitchen_help chef
 GET /barcodes/services: owner admin manager cook kitchen_help chef
 GET /books: owner admin
 GET /books/accounts: owner admin
@@ -489,6 +490,7 @@ PUT /backups/encryption: owner admin
 PUT /backups/keep: owner admin
 PUT /backups/upload: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /barcodes/:id: owner admin manager
+PUT /barcodes/scale-labels: owner admin
 PUT /barcodes/services: owner admin
 PUT /books/accounts/:id: owner admin
 PUT /books/customers/:id: owner admin

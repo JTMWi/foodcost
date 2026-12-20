@@ -51,4 +51,19 @@ describe("barcode services", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/^Saved\./));
   });
+
+  it("saves how the label scale writes its codes", async () => {
+    const server = fakeServer({
+      "GET /kitchen/barcodes/services": { body: services },
+      "GET /kitchen/barcodes/scale-labels": { body: { enabled: false, valueDigits: 5, editable: true } },
+      "PUT /kitchen/barcodes/scale-labels": { body: { enabled: true, valueDigits: 4, editable: true } },
+    });
+    render(<BarcodeServicesForm go={() => {}} />);
+    fireEvent.change(await screen.findByLabelText("Read label codes"), { target: { value: "yes" } });
+    fireEvent.change(screen.getByLabelText("Weight on the label"), { target: { value: "4" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save label scale" }));
+    const puts = () => server.sent("/kitchen/barcodes/scale-labels").filter((c) => c.method === "PUT");
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0]!.body).toEqual({ enabled: true, valueDigits: 4 });
+  });
 });
