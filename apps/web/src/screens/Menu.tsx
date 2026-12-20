@@ -197,9 +197,6 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
             onOpen={() => go(`menu/${m.id}`)}
             label={<strong>{m.name}</strong>}
             sub={m.category ?? ""}
-            {...(costs
-              ? { status: over(m) ? ("bad" as const) : !m.main || m.incompleteComponents ? ("attention" as const) : ("good" as const) }
-              : {})}
             value={
               !costs ? (
                 ""
