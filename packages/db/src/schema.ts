@@ -605,6 +605,34 @@ export interface QuoteContactsTable {
   archived_at: number | null;
   created_at: number;
 }
+/** The public ordering page of a site (ADR 0042): `code` is the secret part of its address. */
+export interface OnlinePagesTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  code: string;
+  enabled: number;
+  /** The least notice, in minutes, between ordering and pickup. */
+  lead_minutes: number;
+  created_at: number;
+  updated_at: number;
+}
+/** What a guest sent from the page; the kitchen order it became is `kitchen_order_id` (plain data). */
+export interface GuestOrdersTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  page_id: string;
+  kitchen_order_id: string;
+  /** The guest's own code to look at the order again. */
+  code: string;
+  name: string;
+  phone: string | null;
+  note: string | null;
+  ready_at: number;
+  pay_status: "at_pickup";
+  created_at: number;
+}
 /** A list of ingredients sent to several suppliers for prices (ADR 0039). Ingredient and supplier ids are plain data. */
 export interface PriceRequestsTable {
   id: string;
@@ -2024,6 +2052,8 @@ export interface Database {
   quote_lines: QuoteLinesTable;
   quote_versions: QuoteVersionsTable;
   quote_answers: QuoteAnswersTable;
+  online_pages: OnlinePagesTable;
+  guest_orders: GuestOrdersTable;
   price_requests: PriceRequestsTable;
   price_request_lines: PriceRequestLinesTable;
   price_request_suppliers: PriceRequestSuppliersTable;

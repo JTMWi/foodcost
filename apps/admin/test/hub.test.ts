@@ -31,6 +31,13 @@ describe("what the back office offers", () => {
     expect(ids("owner", { ...apps, kitchen: false, requests: true }).some((g) => g.startsWith("requests"))).toBe(false);
   });
 
+  it("shows Online orders only where the part is on and food costing and stock are on, for whoever changes settings", () => {
+    expect(ids("owner", { ...apps, online: true })).toContain("online: online");
+    expect(ids("owner").some((g) => g.startsWith("online"))).toBe(false);
+    expect(ids("owner", { ...apps, stock: false, online: true }).some((g) => g.startsWith("online"))).toBe(false);
+    expect(ids("owner", { ...apps, kitchen: false, online: true }).some((g) => g.startsWith("online"))).toBe(false);
+  });
+
   it("shows Quotes only where the part is on and food costing is on", () => {
     expect(ids("owner", { ...apps, quotes: true })).toContain("quotes: quotes");
     expect(ids("owner").some((g) => g.startsWith("quotes"))).toBe(false);

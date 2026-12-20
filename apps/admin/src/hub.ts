@@ -40,6 +40,7 @@ const AREA_PART: Record<string, (apps: Apps) => boolean> = {
   quote: (a) => a.kitchen && a.quotes === true,
   request: (a) => a.kitchen && a.requests === true,
   loyalty: (a) => a.loyalty !== false,
+  online: (a) => a.kitchen && a.stock !== false && a.online === true,
   roster: (a) => a.shifts,
   clock: (a) => a.shifts,
   hr: (a) => a.shifts,
@@ -83,6 +84,10 @@ export function groupsFor({ role, apps, keeper }: Who): Group[] {
     { id: "floor", entries: may("floor", "read") && apps.floor !== false ? [here("floorPlan"), here("kitchenPlan")] : [] },
     { id: "quotes", entries: may("quote", "read") && apps.kitchen && apps.quotes === true ? [here("quotes")] : [] },
     { id: "requests", entries: may("request", "read") && apps.kitchen && apps.requests === true ? [here("requests")] : [] },
+    {
+      id: "online",
+      entries: may("settings", "write") && apps.kitchen && apps.stock !== false && apps.online === true ? [here("online")] : [],
+    },
     { id: "loyalty", entries: may("loyalty", "read") && apps.loyalty !== false ? [here("loyalty")] : [] },
     { id: "books", entries: may("books", "read") && apps.accounting === true ? [here("books")] : [] },
     { id: "business", entries: manages ? [here("business"), here("apps"), here("notifications"), here("texts")] : [] },

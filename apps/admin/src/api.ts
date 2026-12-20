@@ -151,4 +151,6 @@ export interface Apps {
   requests?: boolean;
   /** Guest loyalty. Not said = on. */
   loyalty?: boolean;
+  /** Ordering by guests through a page of the business. Off until a business chooses it, so only `true` means on. */
+  online?: boolean;
 }

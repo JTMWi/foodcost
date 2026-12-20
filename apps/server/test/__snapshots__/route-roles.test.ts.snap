@@ -173,6 +173,9 @@ GET /my/timesheet: owner admin manager front_of_house cook kitchen_help chef vie
 GET /nutrition/detail: owner admin manager
 GET /nutrition/search: owner admin manager
 GET /nutrition/settings: owner admin manager
+GET /online/orders: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /online/orders/:code: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /online/pages: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /open-on: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /options: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /orders/history: owner admin manager front_of_house cook kitchen_help chef
@@ -388,6 +391,7 @@ POST /my/swaps/:id/decline: owner admin manager front_of_house cook kitchen_help
 POST /my/swaps/:id/take: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /my/time-off: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /nutrition/test: owner admin manager
+POST /online/pages/:siteId/replace: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /orders: owner admin manager front_of_house cook kitchen_help chef
 POST /orders/:id/park-again: owner admin manager front_of_house cook kitchen_help chef
 POST /orders/:id/release: owner admin manager front_of_house cook kitchen_help chef
@@ -522,6 +526,7 @@ PUT /my/mail: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /my/pin: owner admin manager front_of_house cook kitchen_help chef
 PUT /my/timesheet/remark: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /nutrition/settings: owner admin
+PUT /online/pages/:siteId: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /open-on: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /options: owner admin
 PUT /orders/:id/ready-at: owner admin manager front_of_house cook kitchen_help chef

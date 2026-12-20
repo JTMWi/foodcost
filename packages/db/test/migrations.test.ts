@@ -161,6 +161,7 @@ describe("pendingMigrations", () => {
         "0094-loyalty",
         "0095-price-request-answers",
         "0096-price-request-use",
+        "0097-online-orders",
       ],
       isNew: false,
       unknown: [],
