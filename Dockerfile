@@ -27,6 +27,7 @@ COPY packages/mail/package.json packages/mail/
 COPY packages/accounting/package.json packages/accounting/
 COPY packages/floor/package.json packages/floor/
 COPY packages/quotes/package.json packages/quotes/
+COPY packages/loyalty/package.json packages/loyalty/
 COPY packages/push/package.json packages/push/
 COPY packages/media/package.json packages/media/
 COPY packages/till/package.json packages/till/
@@ -61,6 +62,7 @@ COPY --from=build /src/packages/mail/package.json packages/mail/
 COPY --from=build /src/packages/accounting/package.json packages/accounting/
 COPY --from=build /src/packages/floor/package.json packages/floor/
 COPY --from=build /src/packages/quotes/package.json packages/quotes/
+COPY --from=build /src/packages/loyalty/package.json packages/loyalty/
 COPY --from=build /src/packages/push/package.json packages/push/
 COPY --from=build /src/packages/media/package.json packages/media/
 COPY --from=build /src/packages/till/package.json packages/till/
@@ -90,6 +92,7 @@ COPY --from=build /src/packages/mail/src packages/mail/src
 COPY --from=build /src/packages/accounting/src packages/accounting/src
 COPY --from=build /src/packages/floor/src packages/floor/src
 COPY --from=build /src/packages/quotes/src packages/quotes/src
+COPY --from=build /src/packages/loyalty/src packages/loyalty/src
 COPY --from=build /src/packages/push/src packages/push/src
 COPY --from=build /src/packages/media/src packages/media/src
 COPY --from=build /src/packages/till/src packages/till/src

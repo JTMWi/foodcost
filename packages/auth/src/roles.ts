@@ -28,6 +28,7 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
  * managers have both; front of house and kitchen staff read.
  * `quote` (ADR 0038): `read` sees the quotes with their prices, `write` makes and changes them, `send` sends one to the customer and records the answer.
  * Owners, admins and managers have all three; nobody who is kept from prices has any, and a business gives them to others through a role of its own.
+ * `loyalty` (ADR 0039): `read` sees the program, the guests' balances and the log; `write` sets the program and the rewards; `redeem` takes a reward at the till and credits a sale; `adjust` corrects a balance by hand, with a note. Owners, admins and managers have all four; a business gives `redeem` to others through a role of its own.
  * `roles` (read, write) is who sees and edits the roles themselves: owners write, admins read.
  * Shift planning (ADR 0017) adds three: `roster` (read everyone's shifts, plan them, publish, and override a
  * block with a reason), `task` (see and set tasks) and `clock` (clock in and out; correct someone's times).
@@ -58,6 +59,7 @@ export const statements = {
   books: ["read", "write", "close"],
   floor: ["read", "write"],
   quote: ["read", "write", "send"],
+  loyalty: ["read", "write", "redeem", "adjust"],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -84,6 +86,7 @@ const adminRights = {
   books: ["read", "write", "close"],
   floor: ["read", "write"],
   quote: ["read", "write", "send"],
+  loyalty: ["read", "write", "redeem", "adjust"],
 } as const;
 
 const kitchenStaff = {
@@ -128,6 +131,7 @@ export const roles = {
     order: ["read", "sendback", "book"],
     floor: ["read", "write"],
     quote: ["read", "write", "send"],
+    loyalty: ["read", "write", "redeem", "adjust"],
   }),
   // Front of house (John, 2026-12-13): serves guests. Sees the menu, recipes (for allergens), stock and today's orders, marks a dish sent
   // back, clocks in. No prices, costs or stock counts.

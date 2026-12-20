@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: guest loyalty, the core
+
+- A new optional part, Loyalty (Apps in the back office; on until switched off). So far only the core and one read route: a programme with points per euro, item or purchase or a stamp card, rewards, a consent log, guests with sealed details, a ledger without purchase content, an adjustment with a note, export and erase of one guest, and a scheduled look that closes cards idle for the months chosen (24 to start). Rights `loyalty read|write|redeem|adjust`. Migration 0093. Not yet: the guest's page, the screen to set it up, scanning at the till, wallets, the till link, promotions, the backup (ADR 0039).
+
 ## Next: invoices from an accepted quote
 
 - Back office, Quotes: on a quote the customer accepted (private customers only for now), "Invoices" makes the deposit invoice, when a deposit was asked, and then the invoice for the rest, or one invoice for the whole price. Each is an ordinary invoice of the books (numbered, posted, on the list of what customers owe) with a line for each VAT rate of the quote. Needs Accounting on and the rights to write quotes and books. The books work VAT out from the net amount of each line, so the invoices can differ from the quote by a few cents; the screen says so. An invoice to a company has to be a Peppol file, which is not built yet. Migration 0092 (`quotes.deposit_sale_id`). Not yet: the Peppol file, asking suppliers for prices (ADR 0038).

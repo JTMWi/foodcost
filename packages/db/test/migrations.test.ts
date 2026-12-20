@@ -157,6 +157,7 @@ describe("pendingMigrations", () => {
         "0090-barcode-packs",
         "0091-quote-work",
         "0092-quote-invoices",
+        "0093-loyalty",
       ],
       isNew: false,
       unknown: [],

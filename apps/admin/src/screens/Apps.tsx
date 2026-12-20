@@ -60,6 +60,7 @@ export function AppsScreen({ onChanged }: { onChanged: () => void }) {
         {choice("accounting", t("apps.accounting"), t("apps.accountingHint"))}
         {apps?.kitchen ? choice("quotes", t("apps.quotes"), t("apps.quotesHint")) : null}
         {choice("floor", t("apps.floor"), t("apps.floorHint"))}
+        {choice("loyalty", t("apps.loyalty"), t("apps.loyaltyHint"))}
       </Body>
     </>
   );

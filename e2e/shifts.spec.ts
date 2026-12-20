@@ -44,6 +44,7 @@ test("food costing is closed behind the screens too", async () => {
     accounting: false,
     floor: false,
     quotes: false,
+    loyalty: false,
   });
   const recipes = await page.request.get("/api/kitchen/recipes");
   expect(recipes.status()).toBe(403);

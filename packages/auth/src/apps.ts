@@ -51,6 +51,11 @@ export interface CompanyApps {
    * costing. Off until an owner chooses it; off closes its routes. Data stays.
    */
   quotes: boolean;
+  /**
+   * Guest loyalty (ADR 0039): a card in the guest's phone that collects points or stamps. Stands on nothing, so it runs alone; links to the
+   * till and the guest's page appear when both are on. On until switched off; off closes its routes. Data stays.
+   */
+  loyalty: boolean;
 }
 /** What the install opens with, and so what a business that has not chosen uses. */
 export type StartApp = "kitchen" | "shifts";
@@ -67,6 +72,7 @@ export const APP_NAMES = [
   "accounting",
   "floor",
   "quotes",
+  "loyalty",
 ] as const;
 /**
  * What each part stands on. A part is on only while everything it needs is on: stock counts what food costing keeps, the
@@ -85,6 +91,7 @@ export const APP_NEEDS: Record<keyof CompanyApps, readonly (keyof CompanyApps)[]
   accounting: [],
   floor: [],
   quotes: ["kitchen"],
+  loyalty: [],
 };
 /**
  * The switches that existed before optional parts start on, so a business that never chose keeps everything it had.
@@ -104,6 +111,7 @@ export const appDefaults = (start: StartApp): CompanyApps =>
         accounting: false,
         floor: false,
         quotes: false,
+        loyalty: false,
       }
     : {
         kitchen: true,
@@ -117,6 +125,7 @@ export const appDefaults = (start: StartApp): CompanyApps =>
         accounting: false,
         floor: true,
         quotes: false,
+        loyalty: true,
       };
 
 /** What was chosen, with every part whose need is off switched off (needs of needs too). */

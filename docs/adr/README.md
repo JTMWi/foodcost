@@ -49,3 +49,5 @@ tables and packages stay, unused, and get no new code until the feature is being
 "Reserved, not in use yet" in `CLAUDE.md`. Staff and contracts left that list on 11 December 2026 (ADR 0017).
 
 See also [0038](0038-quotes.md): quotes for customers (optional part `quotes`, immutable versions, no sale).
+
+See also [0039](0039-guest-loyalty.md): guest loyalty (optional part `loyalty`, consent log, sealed details, ledger without purchases).
