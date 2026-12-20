@@ -7,6 +7,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - New optional part "Orders from guests (online)" (back office, Apps; needs food costing and stock). Each site gets an address a guest can use to see the takeaway menu, order for a pickup time and pay when they collect. The order reaches the kitchen like any takeout order, parked until shortly before pickup. Sold-out dishes are refused. Back office, Online orders: switch a site's page on, set the least notice, copy the address, make a new one if it ends up where it should not, and see the latest orders. There is no page for guests to open yet and nothing is paid online (ADR 0042).
 
+## Next: Peppol file for company invoices
+
+- Back office, Books, Sales: an invoice page has "Download Peppol file" (also for credit notes). It writes the invoice as a Peppol BIS Billing 3.0 file (UBL 2.1) for you to hand to your Peppol access point; Foodcost sends nothing. The file is refused, with what to fix, when the seller or the customer lacks a Belgian VAT number or an address (street on the first line, postcode and town on the last), when a line has no VAT, or when the VAT per rate differs by a cent from the invoice. Company quotes can now be invoiced (deposit and rest) once the contact has a Belgian VAT number. The file was not yet checked with the official Peppol validation rules or an access point: try one invoice with yours before you rely on it (ADR 0035).
+
 ## Next: loyalty card in Google Wallet
 
 - A guest can add their loyalty card to Google Wallet from their card page. The business sets it up under Loyalty (issuer ID, service account, logo, key); the key is stored sealed and never shown again. The card holds only the card code, never a name or points.

@@ -13,3 +13,4 @@ export * from "./vat.ts";
 export * from "./wages.ts";
 export * from "./year-end.ts";
 export * from "./till-cash.ts";
+export * from "./peppol.ts";

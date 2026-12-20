@@ -88,7 +88,7 @@
   "An ingredient that stands for a made recipe can't be merged. It follows its recipe.": "An ingredient that stands for a made recipe can't be merged. It follows its recipe.",
   "An invoice has at most 50 lines.": "An invoice has at most 50 lines.",
   "An invoice like this one was already applied on {{v1}}. If it is a different delivery, confirm that and apply again.": "An invoice like this one was already applied on {{v1}}. If it is a different delivery, confirm that and apply again.",
-  "An invoice to a company has to be a Peppol file, which is not built yet. Make this invoice by hand in the books, or wait for the Peppol step.": "An invoice to a company has to be a Peppol file, which is not built yet. Make this invoice by hand in the books, or wait for the Peppol step.",
+  "An invoice to a company goes out as a Peppol file, which needs its Belgian VAT number, like BE0123456789. Add it to the quote's contact first.": "An invoice to a company goes out as a Peppol file, which needs its Belgian VAT number, like BE0123456789. Add it to the quote's contact first.",
   "An order can be parked for at most a year ahead.": "An order can be parked for at most a year ahead.",
   "An order has at most 300 lines.": "An order has at most 300 lines.",
   "An order has at most {{LINES_MAX}} lines.": "An order has at most {{LINES_MAX}} lines.",

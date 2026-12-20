@@ -752,7 +752,7 @@ function InvoiceFromQuote({ quoteId, onAfter }: { quoteId: string; onAfter: () =
             <div key={step}>
               <Line label={title} value={euros(s.totalCents)} />
               <Actions>
-                <Button variant="secondary" disabled={!p.may || p.audience !== "private" || !ready} onClick={() => make(step)}>
+                <Button variant="secondary" disabled={!p.may || !ready} onClick={() => make(step)}>
                   {step === "deposit" ? t("quotes.invoiceMakeDeposit") : t("quotes.invoiceMakeRest")}
                 </Button>
               </Actions>
@@ -766,11 +766,10 @@ function InvoiceFromQuote({ quoteId, onAfter }: { quoteId: string; onAfter: () =
                 {error}
               </Notice>
             ) : null}
-            {p.audience !== "private" ? (
-              <p className="fc-muted">{t("quotes.invoiceCompany")}</p>
-            ) : (
+            {
               <>
                 <p className="fc-line__sub">{t("quotes.invoiceIntro")}</p>
+                {p.audience !== "private" ? <p className="fc-muted">{t("quotes.invoiceCompany")}</p> : null}
                 <TextField label={t("quotes.invoiceDate")} type="date" value={date} onChange={setDate} />
                 {deposit ? row("deposit", t("quotes.invoiceDeposit", { percent: p.depositPercent ?? 0 }), deposit, true) : null}
                 {row("rest", deposit ? t("quotes.invoiceRest") : t("quotes.invoiceWhole"), p.rest, !deposit || !!deposit.made)}
@@ -778,7 +777,7 @@ function InvoiceFromQuote({ quoteId, onAfter }: { quoteId: string; onAfter: () =
                   <p className="fc-muted">{t("quotes.invoiceDifference", { cents: Math.abs(p.differenceCents) })}</p>
                 ) : null}
               </>
-            )}
+            }
           </>
         );
       }}

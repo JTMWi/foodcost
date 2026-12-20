@@ -114,3 +114,19 @@ A new part `books` (letter `b`) joins the seven backup parts, so a hand-made bac
 ## The invoice as a document
 
 A sales invoice is shown as a page from what the books already hold: the lines are the posted entry's lines that carry a VAT code (description, net amount, VAT from the rate on that date). No new table. The seller's details are the company setting `books.seller` (`invoice.ts`: `getSeller`, `setSeller`, `invoiceOf`), part of the books in the backup. The page is printed or saved as PDF by the person; mailing it waits until the mailer can carry an attachment. Amounts only: no quantity or unit price, no structured payment message.
+
+## The Peppol file (amendment, 20 December, John: "Go ahead and build that")
+
+An issued invoice or credit note can be downloaded as a Peppol file (`peppol.ts`; `GET /books/sales/:id/peppol`, `books read`; `?reference=` sets the buyer reference, default the invoice number). Foodcost sends nothing and is no access point (step B of the plan: A the printed invoice for private customers, B this file, C an access point only if companies are invoiced often). Choices:
+
+- Format: Peppol BIS Billing 3.0 in UBL 2.1. Customization `urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0`, profile `urn:fdc:peppol.eu:2017:poacc:billing:01:1.0`. Invoice type 380, credit note 381 (its own `CreditNote` root).
+- Addressing: scheme `0208` (the Belgian enterprise number: the ten digits of the BE VAT number) for both parties. Foreign customers and other schemes are not built.
+- Addresses are typed as free text, so the file reads them: the street on the first lines, the postcode and town on the last ("1000 Brussels"). An address that does not read that way is refused with a sentence.
+- One line per invoice line with quantity 1 (unit C62) and the net amount; the books hold no quantity or unit price. VAT category S only. A line without VAT is refused (it needs an exemption reason that is not built).
+- VAT is worked out again per rate (net times percent, rounded). The books round VAT per line, so the two can differ by a cent; the file is then refused with a message rather than written wrong. Issue the invoice again with a cent moved.
+- Payment: bank transfer (code 30) with the seller's IBAN and the invoice number as the payment reference; without an IBAN, code 1 (not defined).
+- The buyer reference (required by the Belgian profile) defaults to the invoice number.
+- Company quotes (ADR 0038) are invoiced once the contact has a Belgian VAT number.
+
+**Not verified:** the file was written from our own reading of the specification and tested only against our own checks. It was not run through the official Peppol/EN 16931 validation rules (schematron) or sent through an access point. Before relying on it, validate one real invoice with your access point's validator and tell us what it says.
+
