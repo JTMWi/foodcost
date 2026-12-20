@@ -36,6 +36,7 @@ const ScreensScreen = later(() => import("./screens/Screens.tsx").then((m) => m.
 const BooksScreen = later(() => import("./screens/Books.tsx").then((m) => m.BooksScreen));
 const QuotesScreen = later(() => import("./screens/Quotes.tsx").then((m) => m.QuotesScreen));
 const LoyaltyScreen = later(() => import("./screens/Loyalty.tsx").then((m) => m.LoyaltyScreen));
+const OnlineScreen = later(() => import("./screens/Online.tsx").then((m) => m.OnlineScreen));
 const RequestsScreen = later(() => import("./screens/Requests.tsx").then((m) => m.RequestsScreen));
 const FloorPlanScreen = later(() => import("./screens/FloorPlan.tsx").then((m) => m.FloorPlanScreen));
 const KitchenPlanScreen = later(() => import("./screens/KitchenPlan.tsx").then((m) => m.KitchenPlanScreen));
@@ -66,6 +67,7 @@ const words = () => ({
     floor: t("app.group_floor"),
     quotes: t("app.group_quotes"),
     requests: t("app.group_requests"),
+    online: t("app.group_online"),
     loyalty: t("app.group_loyalty"),
     staff: t("app.group_staff"),
     screens: t("app.group_screens"),
@@ -87,6 +89,7 @@ const words = () => ({
     books: [t("app.books"), t("app.booksHint")],
     quotes: [t("app.quotes"), t("app.quotesHint")],
     requests: [t("app.requests"), t("app.requestsHint")],
+    online: [t("app.online"), t("app.onlineHint")],
     loyalty: [t("app.loyalty"), t("app.loyaltyHint")],
     floorPlan: [t("app.floorPlan"), t("app.floorPlanHint")],
     kitchenPlan: [t("app.kitchenPlan"), t("app.kitchenPlanHint")],
@@ -227,6 +230,7 @@ export function App() {
     else if (section === "menus") screen = <MenusScreen role={company.role} go={go} />;
     else if (section === "quotes") screen = <QuotesScreen role={company.role} go={go} />;
     else if (section === "requests") screen = <RequestsScreen />;
+    else if (section === "online") screen = <OnlineScreen />;
     else if (section === "loyalty") screen = <LoyaltyScreen role={company.role} go={go} />;
     else if (section === "floorPlan") screen = <FloorPlanScreen role={company.role} go={go} />;
     else if (section === "kitchenPlan") screen = <KitchenPlanScreen role={company.role} go={go} />;

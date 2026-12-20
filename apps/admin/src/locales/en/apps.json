@@ -26,6 +26,8 @@
   "apps.screensHint": "Paired screens: kitchen and prep displays, menus on screens, pictures and the clock kiosk. Turning it off closes them; each screen stays paired and says it is switched off.",
   "apps.quotes": "Quotes for customers",
   "apps.quotesHint": "Offers for groups, events and catering, with a total worked out per VAT rate. Off until you switch it on; needs food costing. A quote is never a sale: it moves no stock and books nothing. Turning it off hides it and closes its routes; what was written stays.",
+  "apps.online": "Orders from guests (online)",
+  "apps.onlineHint": "A page for each site where guests choose dishes and a pickup time and pay at pickup. Orders reach the kitchen like any takeout order. Off until you switch it on; needs food costing and stock. Turning it off closes the pages; what was ordered stays.",
   "apps.requests": "Price requests to suppliers",
   "apps.requestsHint": "One list of ingredients to ask several suppliers about, printed, copied or mailed by you, with a note of who answered. Off until you switch it on; needs food costing. Nothing is sent by itself and no price changes. Turning it off hides it and closes its routes; what was written stays.",
   "apps.loyalty": "Guest loyalty",

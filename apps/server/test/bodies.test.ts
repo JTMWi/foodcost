@@ -213,7 +213,9 @@ beforeAll(async () => {
   ids.order = await made("/stock/orders", { lines: [{ ingredientId: ids.ingredient, packs: 1, packQty: 25, packUnit: "kg" }] });
   ids.plan = await made("/stock/production", { recipeId: ids.recipe, day: "2031-01-04", servings: 2 });
   // Shift planning is off in an install for food costing until the business switches it on.
-  expect((await call("PUT", "/apps", { shifts: true, tasks: true, accounting: true, quotes: true, requests: true })).status).toBe(200);
+  expect(
+    (await call("PUT", "/apps", { shifts: true, tasks: true, accounting: true, quotes: true, requests: true, online: true })).status,
+  ).toBe(200);
   ids.site = await made("/sites", { name: "Second" });
   ids.position = await made("/positions", { name: "Cook" });
   ids.person = await made("/people", { name: "Bo" });

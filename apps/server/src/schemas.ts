@@ -204,6 +204,7 @@ export const BODY = {
   "POST /quote-contacts": obj({ name: any, business: any, vatNumber: any, email: any, phone: any, address: any, language: any }),
   "PUT /quote-contacts/:id": obj({ name: any, business: any, vatNumber: any, email: any, phone: any, address: any, language: any }),
   "POST /quote-contacts/:id/archive": obj({ archived: any }),
+  "PUT /online/pages/:siteId": obj({ enabled: any, leadMinutes: any }),
   "PUT /loyalty/program": obj({
     earnBasis: any,
     pointsPerUnit: any,

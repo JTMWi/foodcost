@@ -53,3 +53,5 @@ See also [0039](0039-price-requests.md): price requests to suppliers (optional p
 See also [0038](0038-quotes.md): quotes for customers (optional part `quotes`, immutable versions, no sale).
 
 See also [0040](0040-guest-loyalty.md): guest loyalty (optional part `loyalty`, consent log, sealed details, ledger without purchases).
+
+See also [0042](0042-online-orders.md): orders from guests (optional part `online`, secret address per site, pay at pickup, nothing paid online yet).
