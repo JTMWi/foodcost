@@ -1,6 +1,7 @@
 {
   "recipes.noPriceYet": "Pas encore de prix",
   "recipes.unitsDonTMatchThePrice": "Les unités ne correspondent pas au prix",
+  "recipes.unitsDifferFix": "La recette utilise {{unit}} mais le prix est par {{priceUnit}}. Indiquez ce que pèse l'ingrédient, ou utilisez {{priceUnit}} dans la recette.",
   "recipes.unknownUnit": "Unité inconnue",
   "recipes.recipeMissing": "Recette manquante",
   "recipes.recipeUsesItself": "La recette s'utilise elle-même",

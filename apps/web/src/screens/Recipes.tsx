@@ -58,6 +58,7 @@ interface RecipeLineView {
   note: string | null;
   costCents?: number | null;
   problem?: string;
+  priceUnit?: string;
   /** Only while the business has the allergen display on. */
   allergens?: LineAllergens;
   /** What the line lacks: unchecked allergens, nutrition left out of the numbers. */
@@ -74,6 +75,13 @@ interface RecipeView {
   totals?: { totalCents: number; incompleteLines: number; perServingCents: number | null };
   labels: LabelView;
 }
+
+/** Why a line has no cost, in words that say what to change. */
+const whyMissing = (l: RecipeLineView): string => {
+  if (l.problem === "units_differ" && l.priceUnit)
+    return t("recipes.unitsDifferFix", { unit: unitShort(l.unit), priceUnit: unitShort(l.priceUnit) });
+  return PROBLEM()[l.problem ?? ""] ?? t("recipes.noPrice");
+};
 
 const PROBLEM = (): Record<string, string> => ({
   no_price: t("recipes.noPriceYet"),
@@ -278,7 +286,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
               {r.lines
                 .filter((l) => l.costCents == null)
                 .map((l) => (
-                  <li key={l.id}>{t("recipes.missingLine", { name: l.name, why: PROBLEM()[l.problem ?? ""] ?? t("recipes.noPrice") })}</li>
+                  <li key={l.id}>{t("recipes.missingLine", { name: l.name, why: whyMissing(l) })}</li>
                 ))}
             </ul>
           </Notice>
@@ -305,17 +313,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
                       ),
                     }
                   : {})}
-                value={
-                  totals ? (
-                    l.costCents == null ? (
-                      <Missing>{PROBLEM()[l.problem ?? ""] ?? t("recipes.noPrice")}</Missing>
-                    ) : (
-                      money(l.costCents * f, currency)
-                    )
-                  ) : (
-                    ""
-                  )
-                }
+                value={totals ? l.costCents == null ? <Missing>{whyMissing(l)}</Missing> : money(l.costCents * f, currency) : ""}
               />
             ))
           }

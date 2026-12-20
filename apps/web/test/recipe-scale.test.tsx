@@ -205,7 +205,7 @@ describe("a recipe with unpriced lines", () => {
       lines: [
         soup.lines[0],
         { ...soup.lines[1]!, id: "w", name: "Water", costCents: null, problem: "no_price" },
-        { ...soup.lines[1]!, id: "x", name: "Oil", costCents: null, problem: "units_differ" },
+        { ...soup.lines[1]!, id: "x", name: "Oil", costCents: null, problem: "units_differ", priceUnit: "kg" },
       ],
     };
     fakeServer({
@@ -214,6 +214,6 @@ describe("a recipe with unpriced lines", () => {
     });
     render(<RecipeDetail id="soup" currency="EUR" role="owner" go={() => {}} />);
     expect(await screen.findByText("Water: No price yet")).toBeTruthy();
-    expect(screen.getByText("Oil: Units don't match the price")).toBeTruthy();
+    expect(screen.getByText(/Oil: The recipe uses .* but the price is per kg\. Add what it weighs/)).toBeTruthy();
   });
 });

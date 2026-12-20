@@ -1,6 +1,7 @@
 {
   "recipes.noPriceYet": "Nog geen prijs",
   "recipes.unitsDonTMatchThePrice": "Eenheden komen niet overeen met de prijs",
+  "recipes.unitsDifferFix": "Het recept gebruikt {{unit}}, maar de prijs is per {{priceUnit}}. Vul in hoeveel het weegt bij het ingrediënt, of gebruik {{priceUnit}} in het recept.",
   "recipes.unknownUnit": "Onbekende eenheid",
   "recipes.recipeMissing": "Recept ontbreekt",
   "recipes.recipeUsesItself": "Recept gebruikt zichzelf",
