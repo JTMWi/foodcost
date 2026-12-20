@@ -1,0 +1,352 @@
+import { useState, type FormEvent } from "react";
+import {
+  Actions,
+  Body,
+  Button,
+  copyText,
+  Line,
+  Notice,
+  RecordGate,
+  ScreenHeader,
+  SelectField,
+  TextField,
+  textsOf,
+  useRecord,
+} from "@foodcost/ui";
+import { api, may } from "../api.ts";
+import en from "../locales/en/loyalty.json";
+
+const t = textsOf("admin", en);
+const said = (e: unknown) => (e instanceof Error && e.message ? e.message : t("loyalty.failed"));
+
+type Mode = "off" | "optional" | "required";
+interface Program {
+  earnBasis: "euro" | "item" | "purchase";
+  pointsPerUnit: number;
+  stampsOn: boolean;
+  stampMinCents: number;
+  stampGoal: number;
+  expireMonths: number;
+  firstNameMode: Mode;
+  emailMode: Mode;
+  birthDateMode: Mode;
+  shareSites: boolean;
+}
+interface Reward {
+  id: string;
+  name: string;
+  kind: "item" | "percent";
+  menuItemId: string | null;
+  percent: number | null;
+  cost: number;
+  unit: "points" | "stamps";
+  active: boolean;
+}
+interface Loaded {
+  program: Program;
+  rewards: Reward[];
+}
+interface Dish {
+  id: string;
+  name: string;
+}
+
+const modeOptions = () => [
+  { value: "off" as const, label: t("loyalty.mode_off") },
+  { value: "optional" as const, label: t("loyalty.mode_optional") },
+  { value: "required" as const, label: t("loyalty.mode_required") },
+];
+const unitWord = (u: "points" | "stamps") => (u === "stamps" ? t("loyalty.unit_stamps") : t("loyalty.unit_points"));
+const cents = (euros: string) => Math.round(Number(euros.replace(",", ".")) * 100);
+
+/**
+ * The guest loyalty card (ADR 0040, phase 2): where guests get a card, how a sale earns, which details are asked for, and the rewards.
+ * Whoever may write sets it; whoever may read sees it. The scan at the till is in the phone app.
+ */
+export function LoyaltyScreen({ role }: { role: string; go: (path: string) => void }) {
+  const loaded = useRecord<Loaded>(() => api<Loaded>("/kitchen/loyalty/program"), "loyalty-program");
+  const canWrite = may(role, "loyalty", "write");
+  return (
+    <>
+      <ScreenHeader kicker={t("loyalty.backOffice")} title={t("loyalty.title")} />
+      <Body>
+        <p className="fc-line__sub">{t("loyalty.intro")}</p>
+        <RecordGate record={loaded}>
+          {(data) =>
+            data ? (
+              <>
+                <JoinLink />
+                <ProgramForm start={data.program} canWrite={canWrite} />
+                <Rewards start={data.rewards} canWrite={canWrite} />
+              </>
+            ) : null
+          }
+        </RecordGate>
+      </Body>
+    </>
+  );
+}
+
+function JoinLink() {
+  const link = useRecord<{ url: string; qr: string }>(() => api("/kitchen/loyalty/join-link"), "loyalty-link");
+  const [status, setStatus] = useState<string | null>(null);
+  return (
+    <section>
+      <h2>{t("loyalty.joinTitle")}</h2>
+      <p className="fc-line__sub">{t("loyalty.joinHint")}</p>
+      <RecordGate record={link}>
+        {(l) =>
+          l ? (
+            <>
+              <img src={l.qr} alt={t("loyalty.qrAlt")} width={200} height={200} />
+              <TextField label={t("loyalty.joinLink")} value={l.url} onChange={() => undefined} />
+              <Actions>
+                <Button
+                  variant="secondary"
+                  onClick={() => void copyText(l.url).then((ok) => setStatus(ok ? t("loyalty.copied") : t("loyalty.copyFailed")))}
+                >
+                  {t("loyalty.copyLink")}
+                </Button>
+              </Actions>
+              <div role="status">{status ? <Notice toast>{status}</Notice> : null}</div>
+            </>
+          ) : null
+        }
+      </RecordGate>
+    </section>
+  );
+}
+
+function ProgramForm({ start, canWrite }: { start: Program; canWrite: boolean }) {
+  const [p, setP] = useState({
+    earnBasis: start.earnBasis,
+    pointsPerUnit: String(start.pointsPerUnit),
+    stampsOn: start.stampsOn ? "on" : "off",
+    stampGoal: String(start.stampGoal),
+    stampMin: (start.stampMinCents / 100).toFixed(2),
+    expireMonths: String(start.expireMonths),
+    firstNameMode: start.firstNameMode,
+    emailMode: start.emailMode,
+    birthDateMode: start.birthDateMode,
+    shareSites: start.shareSites ? "shared" : "each",
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const set =
+    <K extends keyof typeof p>(k: K) =>
+    (v: (typeof p)[K]) => {
+      setP((old) => ({ ...old, [k]: v }));
+      setStatus(null);
+    };
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setStatus(null);
+    try {
+      await api("/kitchen/loyalty/program", {
+        method: "PUT",
+        body: {
+          earnBasis: p.earnBasis,
+          pointsPerUnit: Number(p.pointsPerUnit),
+          stampsOn: p.stampsOn === "on",
+          stampGoal: Number(p.stampGoal),
+          stampMinCents: cents(p.stampMin),
+          expireMonths: Number(p.expireMonths),
+          firstNameMode: p.firstNameMode,
+          emailMode: p.emailMode,
+          birthDateMode: p.birthDateMode,
+          shareSites: p.shareSites === "shared",
+        },
+      });
+      setStatus(t("loyalty.saved"));
+    } catch (err) {
+      setError(said(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={save} noValidate>
+      <h2>{t("loyalty.programTitle")}</h2>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      <SelectField
+        label={t("loyalty.earnBasis")}
+        value={p.earnBasis}
+        onChange={set("earnBasis")}
+        options={[
+          { value: "euro" as const, label: t("loyalty.basis_euro") },
+          { value: "item" as const, label: t("loyalty.basis_item") },
+          { value: "purchase" as const, label: t("loyalty.basis_purchase") },
+        ]}
+      />
+      <TextField label={t("loyalty.pointsPerUnit")} value={p.pointsPerUnit} onChange={set("pointsPerUnit")} inputMode="numeric" />
+      <SelectField
+        label={t("loyalty.stamps")}
+        value={p.stampsOn}
+        onChange={set("stampsOn")}
+        options={[
+          { value: "off", label: t("loyalty.stampsOff") },
+          { value: "on", label: t("loyalty.stampsOn") },
+        ]}
+      />
+      {p.stampsOn === "on" ? (
+        <>
+          <TextField label={t("loyalty.stampGoal")} value={p.stampGoal} onChange={set("stampGoal")} inputMode="numeric" />
+          <TextField label={t("loyalty.stampMin")} value={p.stampMin} onChange={set("stampMin")} inputMode="decimal" />
+        </>
+      ) : null}
+      <TextField
+        label={t("loyalty.expireMonths")}
+        value={p.expireMonths}
+        onChange={set("expireMonths")}
+        inputMode="numeric"
+        hint={t("loyalty.expireHint")}
+      />
+      <SelectField label={t("loyalty.firstName")} value={p.firstNameMode} onChange={set("firstNameMode")} options={modeOptions()} />
+      <SelectField label={t("loyalty.email")} value={p.emailMode} onChange={set("emailMode")} options={modeOptions()} />
+      <SelectField label={t("loyalty.birthDate")} value={p.birthDateMode} onChange={set("birthDateMode")} options={modeOptions()} />
+      <p className="fc-line__sub">{t("loyalty.detailsHint")}</p>
+      <SelectField
+        label={t("loyalty.shareSites")}
+        value={p.shareSites}
+        onChange={set("shareSites")}
+        options={[
+          { value: "shared", label: t("loyalty.shared") },
+          { value: "each", label: t("loyalty.perSite") },
+        ]}
+      />
+      <div role="status">{status ? <Notice toast>{status}</Notice> : null}</div>
+      {canWrite ? (
+        <Actions>
+          <Button type="submit" variant="secondary" disabled={busy}>
+            {busy ? t("loyalty.saving") : t("loyalty.save")}
+          </Button>
+        </Actions>
+      ) : null}
+    </form>
+  );
+}
+
+function Rewards({ start, canWrite }: { start: Reward[]; canWrite: boolean }) {
+  const [list, setList] = useState(start);
+  const [error, setError] = useState<string | null>(null);
+  const dishes = useRecord<Dish[]>(() => api<Dish[]>("/kitchen/menu").catch(() => []), "loyalty-dishes");
+  const [f, setF] = useState({ name: "", kind: "percent", percent: "100", menuItemId: "", cost: "10", unit: "points" });
+  const [busy, setBusy] = useState(false);
+  const dishName = (id: string | null) => (dishes.status === "ready" ? (dishes.value?.find((d) => d.id === id)?.name ?? "") : "");
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const made = await api<Reward>("/kitchen/loyalty/rewards", {
+        method: "POST",
+        body: {
+          name: f.name,
+          kind: f.kind,
+          ...(f.kind === "percent" ? { percent: Number(f.percent) } : { menuItemId: f.menuItemId }),
+          cost: Number(f.cost),
+          unit: f.unit,
+        },
+      });
+      setList((old) => [...old, made]);
+      setF((old) => ({ ...old, name: "" }));
+    } catch (err) {
+      setError(said(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function toggle(r: Reward) {
+    setError(null);
+    try {
+      const changed = await api<Reward>(`/kitchen/loyalty/rewards/${r.id}`, { method: "PUT", body: { active: !r.active } });
+      setList((old) => old.map((x) => (x.id === r.id ? changed : x)));
+    } catch (err) {
+      setError(said(err));
+    }
+  }
+  return (
+    <section>
+      <h2>{t("loyalty.rewardsTitle")}</h2>
+      <p className="fc-line__sub">{t("loyalty.rewardsHint")}</p>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {list.length ? (
+        list.map((r) => (
+          <Line
+            key={r.id}
+            label={r.name}
+            sub={[
+              r.kind === "percent"
+                ? t("loyalty.rewardPercent", { percent: r.percent })
+                : t("loyalty.rewardItem", { name: dishName(r.menuItemId) }),
+              t("loyalty.rewardCost", { cost: r.cost, unit: unitWord(r.unit) }),
+              r.active ? "" : t("loyalty.rewardOff"),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            value={
+              canWrite ? (
+                <Button variant="secondary" onClick={() => void toggle(r)}>
+                  {r.active ? t("loyalty.switchOff") : t("loyalty.switchOn")}
+                </Button>
+              ) : null
+            }
+          />
+        ))
+      ) : (
+        <p className="fc-line__sub">{t("loyalty.noRewards")}</p>
+      )}
+      {canWrite ? (
+        <form onSubmit={add} noValidate>
+          <h3>{t("loyalty.newReward")}</h3>
+          <TextField label={t("loyalty.rewardName")} value={f.name} onChange={(v) => setF({ ...f, name: v })} />
+          <SelectField
+            label={t("loyalty.rewardKind")}
+            value={f.kind}
+            onChange={(v) => setF({ ...f, kind: v })}
+            options={[
+              { value: "percent", label: t("loyalty.kind_percent") },
+              { value: "item", label: t("loyalty.kind_item") },
+            ]}
+          />
+          {f.kind === "percent" ? (
+            <TextField
+              label={t("loyalty.rewardPercentField")}
+              value={f.percent}
+              onChange={(v) => setF({ ...f, percent: v })}
+              inputMode="numeric"
+            />
+          ) : (
+            <SelectField
+              label={t("loyalty.rewardDish")}
+              value={f.menuItemId}
+              onChange={(v) => setF({ ...f, menuItemId: v })}
+              options={[
+                { value: "", label: t("loyalty.chooseDish") },
+                ...(dishes.status === "ready" ? (dishes.value ?? []).map((d) => ({ value: d.id, label: d.name })) : []),
+              ]}
+            />
+          )}
+          <TextField label={t("loyalty.rewardCostField")} value={f.cost} onChange={(v) => setF({ ...f, cost: v })} inputMode="numeric" />
+          <SelectField
+            label={t("loyalty.rewardUnit")}
+            value={f.unit}
+            onChange={(v) => setF({ ...f, unit: v })}
+            options={[
+              { value: "points", label: t("loyalty.unit_points") },
+              { value: "stamps", label: t("loyalty.unit_stamps") },
+            ]}
+          />
+          <Actions>
+            <Button type="submit" variant="secondary" disabled={busy}>
+              {t("loyalty.addReward")}
+            </Button>
+          </Actions>
+        </form>
+      ) : null}
+    </section>
+  );
+}

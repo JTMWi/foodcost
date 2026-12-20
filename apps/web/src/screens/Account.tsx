@@ -17,7 +17,7 @@ import {
   type Appearance,
   textsOf,
 } from "@foodcost/ui";
-import { api, entersBackOffice, runsBusiness, seesCosts, type Apps, type Me } from "../api.ts";
+import { api, entersBackOffice, runsBusiness, seesCosts, takesLoyalty, type Apps, type Me } from "../api.ts";
 import { BackupNotice } from "./BackupNotice.tsx";
 import { NutritionChoice, OpenOnChoice } from "../personal.tsx";
 import en from "../locales/en/account.json";
@@ -129,6 +129,15 @@ export function Account({ me, apps, onSignedOut, onSwitched }: { me: Me; apps: A
             <p className="fc-line__sub">{t("account.everySaveToRecipesPricesAnd")}</p>
             <Actions>
               <ButtonLink href="#account/changes">{t("account.changes")}</ButtonLink>
+            </Actions>
+          </>
+        ) : null}
+        {me.activeCompany && apps.loyalty !== false && takesLoyalty(me.activeCompany.role) ? (
+          <>
+            <h2 className="fc-h2">{t("account.loyalty")}</h2>
+            <p className="fc-line__sub">{t("account.loyaltyHint")}</p>
+            <Actions>
+              <ButtonLink href="#loyalty">{t("account.loyalty")}</ButtonLink>
             </Actions>
           </>
         ) : null}
