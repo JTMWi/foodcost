@@ -30,8 +30,11 @@ export interface Pairing {
 export type PairingState = { state: "waiting" } | { state: "expired" } | { state: "paired"; token: string };
 
 export interface TillClient {
-  /** Asks for a code to show. Needs no token. */
-  pair(): Promise<Pairing>;
+  /**
+   * Asks for a code to show. Needs no token. `registered: false` (0.10.0) says that this hub is a till that is not a registered
+   * cash register: Foodcost then keeps the site's fiscal mode as it is and sends the hub no national numbers. Left out: registered.
+   */
+  pair(options?: { registered?: boolean }): Promise<Pairing>;
   /** Whether the code was typed yet. The token is in the answer exactly once: keep it. */
   poll(secret: string): Promise<PairingState>;
   site(token: string): Promise<TillSettings>;
@@ -69,7 +72,11 @@ export function tillClient(server: string, fetcher: Fetch = (url, init) => fetch
     return answer as T;
   }
   return {
-    pair: () => call<Pairing>("/pair", { method: "POST" }),
+    pair: (options) =>
+      call<Pairing>("/pair", {
+        method: "POST",
+        ...(options?.registered === undefined ? {} : { body: { registered: options.registered } }),
+      }),
     poll: (secret) => call<PairingState>("/pair/poll", { method: "POST", body: { secret } }),
     site: (token) => call<TillSettings>("/site", { token }),
     menu: (token, number) => call<MenuVersion | null>(`/menu/${number}`, { token }, null),

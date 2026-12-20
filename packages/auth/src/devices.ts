@@ -421,7 +421,11 @@ function newCode(): string {
 const normalCode = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 /** A screen that is not paired shows this code; `secret` stays on the screen and is how it collects its token. Old rows are swept. */
-export async function startPairing(db: Db, now: number = Date.now()): Promise<{ code: string; secret: string; expiresAt: number }> {
+export async function startPairing(
+  db: Db,
+  now: number = Date.now(),
+  opts: { registered?: boolean } = {},
+): Promise<{ code: string; secret: string; expiresAt: number }> {
   await db.kysely.deleteFrom("device_pairings").where("expires_at", "<", now).execute();
   const secret = randomBytes(32).toString("base64url");
   const expiresAt = now + PAIRING_MINUTES * 60_000;
@@ -439,6 +443,7 @@ export async function startPairing(db: Db, now: number = Date.now()): Promise<{ 
           company_id: null,
           device_id: null,
           token: null,
+          till_registered: opts.registered === undefined ? null : opts.registered ? 1 : 0,
         })
         .execute();
       return { code, secret, expiresAt };
@@ -550,6 +555,8 @@ export interface TillRow {
   createdAt: number;
   /** True: this till receives staff members' national numbers (off until someone who may read them switches it on). */
   nationalNumbers: boolean;
+  /** False: the hub said it is not a registered cash register (a site with no duty to use one). */
+  registered: boolean;
 }
 
 /** The till hubs of a business that are still enrolled (ADR 0011): at most one per site. */
@@ -570,6 +577,7 @@ export async function listTills(db: Db, companyId: string): Promise<TillRow[]> {
     lastSeenAt: r.last_seen_at == null ? null : Number(r.last_seen_at),
     createdAt: Number(r.created_at),
     nationalNumbers: parseConfig(r.config).nationalNumbers === true,
+    registered: parseConfig(r.config).registered !== false,
   }));
 }
 
@@ -587,6 +595,8 @@ export async function setTillNationalNumbers(db: Db, companyId: string, deviceId
       .where("revoked_at", "is", null)
       .executeTakeFirst();
     if (!hub) return false;
+    if (on && parseConfig(hub.config).registered === false)
+      throw new InputError("This till is not a registered cash register: it is never sent staff members' national numbers.");
     const config = { ...parseConfig(hub.config), nationalNumbers: on };
     await s
       .updateTable("devices")
@@ -626,13 +636,26 @@ export async function claimTill(
   if (site.hasHub) throw new InputError("This site already has a till. Remove that one first.", "siteId");
   const row = await db.kysely
     .selectFrom("device_pairings")
-    .select(["id", "device_id"])
+    .select(["id", "device_id", "till_registered"])
     .where("code_hash", "=", hash(normalCode(input.code)))
     .where("expires_at", ">", now)
     .executeTakeFirst();
   if (!row || row.device_id)
     throw new InputError("That code isn't on a till right now. Check the code, or restart the till's set-up to get a new one.", "code");
+  // A hub that says it is not a registered cash register leaves the site's fiscal mode alone: such a till is for a site with no duty
+  // to use a registered one, so it never turns a site into an "own_till" site and never gets national numbers.
+  const unregistered = row.till_registered === 0;
+  if (unregistered && site.fiscal_mode === "own_till")
+    throw new InputError("This site was set up for a registered till. A site has one kind of till.", "siteId");
   const { deviceId, token } = await addDevice(db, companyId, { siteId: site.id, kind: "pos", name: input.name }, now);
+  if (unregistered)
+    await withCompany(db, companyId, (s) =>
+      s
+        .updateTable("devices")
+        .set({ config: JSON.stringify({ registered: false }) })
+        .where("id", "=", deviceId)
+        .execute(),
+    );
   const won = await db.kysely
     .updateTable("device_pairings")
     .set({ company_id: companyId, device_id: deviceId, token })
@@ -643,7 +666,7 @@ export async function claimTill(
     await revokeDevice(db, companyId, deviceId, now);
     throw new InputError("That code was just used for something else.", "code");
   }
-  if (site.fiscal_mode !== "own_till")
+  if (!unregistered && site.fiscal_mode !== "own_till")
     await withCompany(db, companyId, (s) => s.updateTable("sites").set({ fiscal_mode: "own_till" }).where("id", "=", site.id).execute());
   return { deviceId };
 }

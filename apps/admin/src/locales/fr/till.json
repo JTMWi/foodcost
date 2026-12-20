@@ -67,6 +67,7 @@
   "till.publishedSame": "Le menu est le même que la version {{number}}, donc aucune nouvelle version n'a été créée.",
   "till.numbersOn": "Cette caisse reçoit les numéros de registre national des membres du personnel.",
   "till.numbersOff": "Cette caisse ne reçoit pas les numéros de registre national.",
+  "till.notRegistered": "Cette caisse n'est pas une caisse enregistreuse enregistrée. Elle est pour un site qui n'a pas à en utiliser une, et ne reçoit jamais de numéros nationaux.",
   "till.numbersHint": "Une caisse enregistreuse doit nommer la personne derrière chaque ticket par son numéro de registre national. N'active ceci que pour une vraie caisse de confiance : elle reçoit alors le numéro de tout le personnel de la liste. Chaque envoi de numéros est inscrit dans le journal de sécurité.",
   "till.numbersTurnOn": "Envoyer les numéros de registre national",
   "till.numbersTurnOnNamed": "Envoyer les numéros de registre national à {{name}}",

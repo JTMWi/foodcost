@@ -67,6 +67,7 @@
   "till.publishedSame": "De kaart is dezelfde als versie {{number}}, dus er werd geen nieuwe versie gemaakt.",
   "till.numbersOn": "Deze kassa ontvangt de rijksregisternummers van personeelsleden.",
   "till.numbersOff": "Deze kassa ontvangt geen rijksregisternummers.",
+  "till.notRegistered": "Deze kassa is geen geregistreerde kassa. Ze is voor een vestiging die er geen moet gebruiken, en krijgt nooit rijksregisternummers.",
   "till.numbersHint": "Een geregistreerde kassa moet de persoon achter elk ticket noemen met zijn rijksregisternummer. Zet dit alleen aan voor een echte kassa die je vertrouwt: ze ontvangt dan het nummer van iedereen in de personeelslijst. Elke keer dat nummers verstuurd worden, komt in het beveiligingslogboek.",
   "till.numbersTurnOn": "Rijksregisternummers sturen",
   "till.numbersTurnOnNamed": "Rijksregisternummers sturen naar {{name}}",

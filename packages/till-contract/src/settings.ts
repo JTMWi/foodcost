@@ -45,6 +45,12 @@ export interface TillSettings {
    * working tabs. Absent from an older server: the till uses `standard` and its own tab order.
    */
   layout?: TillLayout;
+  /**
+   * Optional (0.10.0). Whether the site's till is a registered cash register (a fiscal data module signs its sales). Absent
+   * means true, which is what every server before 0.10.0 means. False: the till was enrolled as one that is not registered, for
+   * a site with no duty to use one; such a hub is sent no national numbers.
+   */
+  registered?: boolean;
 }
 export interface TillLayout {
   preset: "standard" | "ticket_left" | "large_products";
@@ -89,6 +95,7 @@ export const tillSettingsSchema: Schema = {
     currency: { type: "string", pattern: "^[A-Z]{3}$" },
     latestMenuVersion: { type: ["integer", "null"], minimum: 1 },
     trainingDisplay: { type: "string", enum: ["band", "background"] },
+    registered: { type: "boolean" },
     layout: {
       type: "object",
       additionalProperties: false,
