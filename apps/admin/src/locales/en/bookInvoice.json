@@ -1,6 +1,7 @@
 {
   "bookInvoice.failed": "That did not work. Try again.",
   "bookInvoice.back": "Back to the invoices",
+  "bookInvoice.peppol": "Download Peppol file",
   "bookInvoice.print": "Print or save as PDF",
   "bookInvoice.invoice": "Invoice {{number}}",
   "bookInvoice.credit": "Credit note {{number}}",

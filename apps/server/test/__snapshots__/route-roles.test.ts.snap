@@ -98,6 +98,7 @@ GET /books/reports/ledger: owner admin
 GET /books/reports/trial: owner admin
 GET /books/sales: owner admin
 GET /books/sales/:id/invoice: owner admin
+GET /books/sales/:id/peppol: owner admin
 GET /books/seller: owner admin
 GET /books/suppliers: owner admin
 GET /books/suppliers/:vendorId: owner admin

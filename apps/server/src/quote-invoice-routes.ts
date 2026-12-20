@@ -19,8 +19,8 @@ import { type Env, type Kit } from "./route-kit.ts";
  * Invoices from an accepted quote (ADR 0038, phase Q4), by a button and never by themselves. One or two invoices, chosen when the quote
  * was made: with a deposit, an invoice for the deposit and later one for the rest; without, one for the whole price. Each is an ordinary
  * invoice of the books (`issueSale`: numbered, posted, on the receivables list), with a line for each VAT rate of the quote, so the
- * invoices together add up to the quote. For a private customer only: an invoice to a company has to be a Peppol file (ADR 0038), which
- * comes with the next step. This server file is the only place that joins quotes and books.
+ * invoices together add up to the quote. For a company the contact needs a Belgian VAT number; the invoice is then downloaded as a Peppol file
+ * from the books (`GET /books/sales/:id/peppol`, ADR 0035). This server file is the only place that joins quotes and books.
  */
 export type Step = "deposit" | "rest";
 export interface Piece {
@@ -130,9 +130,10 @@ export function quoteInvoiceRoutes(app: Hono<Env>, k: Kit) {
         const date = typeof input.date === "string" && input.date ? input.date : today();
         const q = await getQuote(s, c.req.param("id"), { withCosts: false, today: today() });
         if (q.status !== "accepted" && q.status !== "done") throw new InputError("Only a quote the customer accepted can be invoiced.");
-        if (q.audience !== "private")
+        // A company is invoiced as a Peppol file (ADR 0035, amendment): it needs the VAT number to address the file.
+        if (q.audience !== "private" && !/^BE\s?\d{4}[\s.]?\d{3}[\s.]?\d{3}$/i.test((q.contact.vatNumber ?? "").trim()))
           throw new InputError(
-            "An invoice to a company has to be a Peppol file, which is not built yet. Make this invoice by hand in the books, or wait for the Peppol step.",
+            "An invoice to a company goes out as a Peppol file, which needs its Belgian VAT number, like BE0123456789. Add it to the quote's contact first.",
           );
         const { deposit, rest } = piecesOf(q);
         if (step === "deposit" && !deposit) throw new InputError("This quote asks for no deposit.", "step");

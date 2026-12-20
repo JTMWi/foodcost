@@ -26,8 +26,19 @@ afterAll(async () => {
   cleanUp();
 });
 
-async function accepted(opts: { audience?: string; depositPercent?: number | null } = {}) {
-  const contact = (await json<{ id: string }>(await i.call("/quote-contacts", i.owner, "POST", { name: "Eva" }))).id;
+async function accepted(opts: { audience?: string; depositPercent?: number | null; company?: boolean } = {}) {
+  const contact = (
+    await json<{ id: string }>(
+      await i.call(
+        "/quote-contacts",
+        i.owner,
+        "POST",
+        opts.company
+          ? { name: "Eva", business: "Bakkerij Jan", vatNumber: "BE0999999999", address: "Marktplein 5\n9000 Gent" }
+          : { name: "Eva" },
+      ),
+    )
+  ).id;
   const made = await i.call("/quotes", i.owner, "POST", {
     contactId: contact,
     siteId,
@@ -81,11 +92,42 @@ describe("invoices from an accepted quote", () => {
     expect(Math.abs(made.totalCents - quote.totals.totalCents)).toBeLessThanOrEqual(2);
   });
 
-  it("refuses a company, a quote that was not accepted, and a reader without book rights", async () => {
+  it("invoices a company that has a VAT number, and the invoice can be downloaded as a Peppol file", async () => {
+    expect(
+      (
+        await i.call("/books/seller", i.owner, "PUT", {
+          name: "Chez Test",
+          address: "Rue Haute 1\n1000 Brussels",
+          vatNumber: "BE0123456749",
+          iban: "BE68539007547034",
+        })
+      ).status,
+    ).toBe(200);
+    const id = await accepted({ audience: "business", company: true });
+    const made = await json(await i.call(`/quotes/${id}/invoice`, i.owner, "POST", { step: "rest", date: "2027-02-01" }));
+    expect(made.number).toBeTruthy();
+    const file = await i.call(`/books/sales/${made.saleId}/peppol`, i.owner);
+    expect(file.status).toBe(200);
+    expect(file.headers.get("content-type")).toContain("xml");
+    expect(file.headers.get("content-disposition")).toContain("attachment");
+    const xml = await file.text();
+    expect(xml).toContain("<cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>");
+    expect(xml).toContain("0999999999");
+  });
+
+  it("refuses a Peppol file for a private customer, and says what is missing", async () => {
+    const id = await accepted();
+    const made = await json(await i.call(`/quotes/${id}/invoice`, i.owner, "POST", { step: "rest", date: "2027-02-01" }));
+    const refused = await i.call(`/books/sales/${made.saleId}/peppol`, i.owner);
+    expect(refused.status).toBe(400);
+    expect((await json(refused)).error).toContain("Belgian VAT number");
+  });
+
+  it("refuses a company without a VAT number, a quote that was not accepted, and a reader without book rights", async () => {
     const company = await accepted({ audience: "business" });
     const refused = await i.call(`/quotes/${company}/invoice`, i.owner, "POST", { step: "rest", date: "2027-02-01" });
     expect(refused.status).toBe(400);
-    expect((await json(refused)).error).toContain("Peppol");
+    expect((await json(refused)).error).toContain("VAT number");
     const contact = (await json<{ id: string }>(await i.call("/quote-contacts", i.owner, "POST", { name: "Bo" }))).id;
     const draft = (
       await json<{ id: string }>(
