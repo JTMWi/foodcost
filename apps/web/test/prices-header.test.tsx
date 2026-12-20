@@ -55,3 +55,28 @@ describe("Prices buttons", () => {
     expect(screen.queryByText(/No price \(/)).toBeNull();
   });
 });
+
+describe("Prices list gaps", () => {
+  it("marks ingredients without nutrition or checked allergens and filters by them", async () => {
+    const full = {
+      ...ingredient("a", "Flour", 250),
+      nutrition: { energyKcal: 340 },
+      allergens: { contains: [], mayContain: [], diet: [] },
+      allergenCheck: {},
+    };
+    const bare = { ...ingredient("b", "Salt", 100), nutrition: null, allergens: null, allergenCheck: {} };
+    fakeServer({
+      "GET /kitchen/ingredients": { body: [full, bare] },
+      "GET /kitchen/price-alerts": { body: { ingredients: [], recipes: [], menuItems: [] } },
+    });
+    render(<PriceList currency="EUR" role="owner" go={vi.fn()} />);
+    await screen.findByText("Flour");
+    expect(screen.getAllByRole("img", { name: "Nutrition information missing" })).toHaveLength(1);
+    expect(screen.getAllByRole("img", { name: "Allergens not checked" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "No nutrition (1)" }));
+    expect(screen.queryByText("Flour")).toBeNull();
+    expect(screen.getByText("Salt")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Allergens not checked (1)" }));
+    expect(screen.getByText("Salt")).toBeTruthy();
+  });
+});

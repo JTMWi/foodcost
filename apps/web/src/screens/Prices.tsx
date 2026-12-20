@@ -21,6 +21,7 @@ import {
 } from "@foodcost/ui";
 import { api, ApiError, confirmsAllergens, editsPrices, errorText, readsReports, seesCosts, seesPrices } from "../api.ts";
 import { NutritionLookup } from "./Nutrition.tsx";
+import { GapIcons } from "./Labels.tsx";
 import type { Suggestion } from "./AllergenSuggestions.tsx";
 import { IngredientBarcodes } from "./Barcodes.tsx";
 import { OtherPacks } from "./OtherPacks.tsx";
@@ -88,18 +89,30 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
   const [items, setItems] = useState<Ingredient[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<"all" | "missing">("all");
+  const [filter, setFilter] = useState<"all" | "missing" | "nutrition" | "allergens">("all");
   useEffect(() => {
     api<Ingredient[]>("/kitchen/ingredients").then(setItems, (e: Error) => setError(e.message));
   }, []);
   // Someone who gets no prices sees the names only: nothing is "missing" for them, and nothing is marked.
   const prices = seesPrices(role);
   const missing = prices ? (items?.filter((i) => i.pack?.priceCents == null).length ?? 0) : 0;
+  // What is still missing about an ingredient: food only (supplies go in no recipe), allergens only while the business has the display on.
+  const gapsOf = (i: Ingredient) => ({
+    nutrition: i.kind === "food" && !NUTRIENTS.some((k) => typeof i.nutrition?.[k] === "number"),
+    allergens: i.kind === "food" && i.allergenCheck !== undefined && i.allergens == null,
+  });
+  const noNutrition = items?.filter((i) => gapsOf(i).nutrition).length ?? 0;
+  const noAllergens = items?.filter((i) => gapsOf(i).allergens).length ?? 0;
+  const allergenDisplay = !!items?.some((i) => i.allergenCheck !== undefined);
   const shown = useMemo(
     () =>
       (items ?? [])
         .filter((i) => i.name.toLowerCase().includes(q.trim().toLowerCase()))
-        .filter((i) => filter === "all" || i.pack?.priceCents == null),
+        .filter((i) => {
+          if (filter === "all") return true;
+          if (filter === "missing") return i.pack?.priceCents == null;
+          return gapsOf(i)[filter];
+        }),
     [items, q, filter],
   );
   return (
@@ -150,25 +163,28 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
         ) : null}
         {seesCosts(role) ? <PriceAlertNotice go={go} /> : null}
         <TextField label={t("prices.findAnIngredient")} type="search" value={q} onChange={setQ} />
-        {prices ? (
-          <FilterChips
-            label={t("prices.show")}
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: "all", label: t("prices.all") },
-              { value: "missing", label: t("prices.noPrice", { missing }) },
-            ]}
-          />
-        ) : null}
+        <FilterChips
+          label={t("prices.show")}
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: t("prices.all") },
+            ...(prices ? [{ value: "missing" as const, label: t("prices.noPrice", { missing }) }] : []),
+            { value: "nutrition" as const, label: t("prices.noNutrition", { count: noNutrition }) },
+            ...(allergenDisplay ? [{ value: "allergens" as const, label: t("prices.allergensNotChecked", { count: noAllergens }) }] : []),
+          ]}
+        />
         <div className="fc-list--tight">
           {shown.map((i) => (
             <LinkLine
               key={i.id}
               href={`#prices/${i.id}`}
               onOpen={() => go(`prices/${i.id}`)}
-              {...(prices ? { status: i.pack?.priceCents == null ? ("attention" as const) : ("good" as const) } : {})}
-              label={<strong>{i.name}</strong>}
+              label={
+                <>
+                  <strong>{i.name}</strong> <GapIcons gaps={gapsOf(i)} />
+                </>
+              }
               sub={
                 [
                   i.kind === "supply" ? "supply" : null,
