@@ -11,6 +11,7 @@
   "notify.backup": "Een nachtelijke backup die mislukt is",
   "notify.orderdue": "Een bestelling die vandaag weg moet",
   "notify.allergen": "Ingrediënten waarvan de allergenen een tweede blik nodig hebben",
+  "notify.quote": "Een klant heeft op een offerte geantwoord",
   "notify.news": "Een mededeling van mijn manager",
   "notify.saved": "Bewaard.",
   "notify.notSaved": "Dat kon niet bewaard worden. Controleer de verbinding en probeer opnieuw.",

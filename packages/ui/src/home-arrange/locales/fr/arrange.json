@@ -31,5 +31,6 @@
   "arrange.blockLowStock": "S'épuise",
   "arrange.blockOrders": "Commandes",
   "arrange.blockSold": "Vendu aujourd'hui",
-  "arrange.blockSupplierPrices": "Prix des fournisseurs"
+  "arrange.blockSupplierPrices": "Prix des fournisseurs",
+  "arrange.blockQuotes": "Devis"
 }

@@ -75,6 +75,12 @@ export const TABLE_PART: Record<BackupTable, Part | "base" | "split"> = {
   display_slides: "menu",
   production_plans: "production",
   production_plan_shares: "production",
+  // Quotes name dishes and sites; they travel with the menu part (which brings recipes and inventory along).
+  quote_contacts: "menu",
+  quotes: "menu",
+  quote_lines: "menu",
+  quote_versions: "menu",
+  quote_answers: "menu",
   positions: "shifts",
   staff: "shifts",
   employment_contracts: "shifts",

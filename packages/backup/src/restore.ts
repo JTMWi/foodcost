@@ -263,6 +263,10 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   invoice_matches: { ingredient_id: "ingredients" },
   production_plans: { recipe_id: "recipes", site_id: "sites", staff_id: "staff", assignment_id: "task_assignments" },
   production_plan_shares: { plan_id: "production_plans", site_id: "sites" },
+  quotes: { site_id: "sites", contact_id: "quote_contacts" },
+  quote_lines: { quote_id: "quotes", menu_item_id: "menu_items" },
+  quote_versions: { quote_id: "quotes" },
+  quote_answers: { quote_id: "quotes", version_id: "quote_versions" },
   purchase_orders: { site_id: "sites", vendor_id: "vendors" },
   purchase_order_lines: { order_id: "purchase_orders", ingredient_id: "ingredients" },
   employment_contracts: { staff_id: "staff", site_id: "sites" },
@@ -310,6 +314,10 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   invoice_matches: ["ingredient_id"],
   production_plans: ["recipe_id", "site_id"],
   production_plan_shares: ["plan_id", "site_id"],
+  quotes: ["site_id", "contact_id"],
+  quote_lines: ["quote_id"],
+  quote_versions: ["quote_id"],
+  quote_answers: ["quote_id", "version_id"],
   purchase_orders: ["site_id"],
   purchase_order_lines: ["order_id", "ingredient_id"],
   employment_contracts: ["staff_id"],
@@ -339,6 +347,11 @@ const SAME_BUSINESS_ONLY: BackupTable[] = [
   "dimona_declarations",
   "production_plans",
   "production_plan_shares",
+  "quote_contacts",
+  "quotes",
+  "quote_lines",
+  "quote_versions",
+  "quote_answers",
   "purchase_orders",
   "purchase_order_lines",
   "shift_series",
@@ -911,6 +924,8 @@ export interface RestoreResult {
   orders: number;
   /** Planned production that was gone and is back. */
   plans: number;
+  /** Quotes that were gone and are back (with their lines, sent versions and answers). */
+  quotes?: number;
   /** Kept papers of suppliers that were gone and are back. */
   papers?: number;
   /** Posted and draft entries of the books that came back (the books were empty here). */
@@ -1360,6 +1375,36 @@ export async function applyBackup(
       continue;
     await q.insertInto("production_plan_shares", r).execute();
   }
+  // Quotes are a record of this business too: one that is gone comes back whole, with the versions that were sent (written once,
+  // never changed) and the answers. A line of a dish that is gone keeps its name and price and names no dish. Plain statements,
+  // not in the change history; a quote that is here is never touched.
+  for (const r of p.bak.quote_contacts) {
+    if (present.get("quote_contacts")!.has(String(r.id))) continue;
+    await q.insertInto("quote_contacts", r).execute();
+    present.get("quote_contacts")!.add(String(r.id));
+  }
+  const quotesBack = new Set<string>();
+  for (const r of p.bak.quotes) {
+    if (present.get("quotes")!.has(String(r.id)) || !has("sites", r.site_id) || !has("quote_contacts", r.contact_id)) continue;
+    await q.insertInto("quotes", r).execute();
+    present.get("quotes")!.add(String(r.id));
+    quotesBack.add(String(r.id));
+    result.quotes = (result.quotes ?? 0) + 1;
+  }
+  for (const r of p.bak.quote_lines) {
+    if (!quotesBack.has(String(r.quote_id)) || present.get("quote_lines")!.has(String(r.id))) continue;
+    await q.insertInto("quote_lines", { ...r, menu_item_id: has("menu_items", r.menu_item_id) }).execute();
+  }
+  for (const r of p.bak.quote_versions) {
+    if (!quotesBack.has(String(r.quote_id)) || present.get("quote_versions")!.has(String(r.id))) continue;
+    await q.insertInto("quote_versions", r).execute();
+    present.get("quote_versions")!.add(String(r.id));
+  }
+  for (const r of p.bak.quote_answers) {
+    if (!quotesBack.has(String(r.quote_id)) || !has("quote_versions", r.version_id) || present.get("quote_answers")!.has(String(r.id)))
+      continue;
+    await q.insertInto("quote_answers", r).execute();
+  }
   // The books: only into the business they came from and only while its books hold nothing but the starting chart. A posted
   // entry can never be written again, so there is no merging: either the books are empty here and come back whole, or they stay as
   // they are. Written with plain statements, not in the change history (Undo leaves them; the safety copy holds them).
@@ -1436,6 +1481,7 @@ export async function applyBackup(
     !result.orders &&
     !result.plans &&
     !result.papers &&
+    !result.quotes &&
     !result.books &&
     !result.priceChanges &&
     !result.kept

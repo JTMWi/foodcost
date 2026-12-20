@@ -119,6 +119,52 @@ export async function queueAllergenPushes(scope: CompanyScope, checkers: string[
   return n;
 }
 
+/**
+ * "A customer answered a quote" to the people who send quotes, once per answer. Only that it was accepted or declined: never the
+ * customer, the number, a price or a message (the screen says that).
+ */
+export async function queueQuoteAnswerPushes(
+  scope: CompanyScope,
+  senders: string[],
+  quoteId: string,
+  answer: "accepted" | "declined",
+  at: number,
+): Promise<number> {
+  let n = 0;
+  for (const userId of senders) {
+    const queued = await queuePush(
+      scope,
+      {
+        userId,
+        kind: "quote",
+        ...said(S("Quote answered"), answer === "accepted" ? S("A customer accepted a quote.") : S("A customer declined a quote.")),
+        url: "/admin/#quotes",
+        tag: "quote",
+        key: `quote:${quoteId}:${answer}:${at}:${userId}`,
+      },
+      at,
+    );
+    if (queued) n++;
+  }
+  return n;
+}
+
+/** After a customer answers from the page: tells the people who send quotes. Never fails the answer. */
+export async function tellQuoteSenders(
+  db: Db,
+  companyId: string,
+  quoteId: string,
+  answer: "accepted" | "declined",
+  at = Date.now(),
+): Promise<void> {
+  try {
+    const people = await noticePeople(db, companyId);
+    await withCompany(db, companyId, (s) => queueQuoteAnswerPushes(s, people.senders, quoteId, answer, at));
+  } catch {
+    // The customer's answer is saved; a push that could not be queued is not worth an error page.
+  }
+}
+
 /** After the scheduled look at the allergen records: tells one business's checkers how many ingredients it marked. */
 export async function tellAllergenCheckers(db: Db, companyId: string, count: number, at: number): Promise<number> {
   if (count <= 0) return 0;

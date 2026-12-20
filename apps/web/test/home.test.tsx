@@ -107,7 +107,7 @@ describe("Home", () => {
     expect(raised?.getAttribute("href")).toBe("#prices/supplier-prices");
     expect(screen.getByText("In the last 30 days: Metro, Bakker Jan.")).toBeTruthy();
     // 09:30 is the tenth hour of the day.
-    expect(server.sent("/kitchen/home")[0]?.path).toBe("/kitchen/home?hours=10");
+    expect(server.sent("/kitchen/home")[0]?.path).toBe("/kitchen/home?hours=10&today=2026-12-14");
   });
 
   it("shows a student's hours against the limit, planned shifts apart, and warns near and over it", async () => {
@@ -227,6 +227,7 @@ describe("arranging Home", () => {
         "orders",
         "sold",
         "supplier-prices",
+        "quotes",
         "hours",
         "student",
         "extra-days",

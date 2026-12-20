@@ -85,8 +85,9 @@ export async function answerFromLink(
   input: { answer?: unknown; name?: unknown; message?: unknown },
   today: string,
   now = Date.now(),
-): Promise<void> {
+): Promise<{ quoteId: string; answer: "accepted" | "declined" }> {
   const q = await rowOf(scope, secret);
   if (!q) throw new InputError("This address is not valid.");
-  await answerQuote(scope, q.id, input, { userId: null, source: "link" }, today, now);
+  const answer = await answerQuote(scope, q.id, input, { userId: null, source: "link" }, today, now);
+  return { quoteId: q.id, answer };
 }

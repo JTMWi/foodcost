@@ -4,6 +4,7 @@ import { getCompanyApps, type StartApp } from "@foodcost/auth";
 import { InputError, withCompany, type Db } from "@foodcost/db";
 import { answerFromLink, pageOf, QUOTE_PAGE_CSS, renderQuotePage, splitQuoteToken } from "@foodcost/quotes";
 import { clientIp } from "./client-ip.ts";
+import { tellQuoteSenders } from "./kitchen-pushes.ts";
 
 /**
  * The customer's page for a quote (ADR 0038, phase Q2), the same idea as the calendar address (ADR 0026): no sign-in, the secret in the
@@ -73,11 +74,12 @@ export function quotePageRoutes(app: Hono<Any>, deps: { db: Db; startApp: StartA
       message: typeof form.message === "string" ? form.message : undefined,
     };
     let failed: string | null = null;
+    let answered: { quoteId: string; answer: "accepted" | "declined" } | null = null;
     const done = await withCompany(db, t.companyId, async (s) => {
       if (!(await getCompanyApps(s, startApp)).quotes) return false;
       if (!(await pageOf(s, t.secret, today()))) return false;
       try {
-        await answerFromLink(s, t.secret, input, today());
+        answered = await answerFromLink(s, t.secret, input, today());
       } catch (e) {
         if (!(e instanceof InputError)) throw e;
         failed = e.message;
@@ -85,6 +87,13 @@ export function quotePageRoutes(app: Hono<Any>, deps: { db: Db; startApp: StartA
       return true;
     }).catch(() => false);
     if (!done) return miss(c);
+    if (answered)
+      await tellQuoteSenders(
+        db,
+        t.companyId,
+        (answered as { quoteId: string }).quoteId,
+        (answered as { answer: "accepted" | "declined" }).answer,
+      );
     if (failed) {
       const page = await open(token);
       return page ? show(page, token, failed, 400) : miss(c);

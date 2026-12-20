@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import { getCompanyApps, type StartApp } from "@foodcost/auth";
 import { kitchenHome } from "@foodcost/stock";
+import { quotesHome } from "@foodcost/quotes";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -12,16 +13,25 @@ export function homeRoutes(app: Hono<Env>, k: Kit, startApp: StartApp = "kitchen
   const { allowed, run } = k;
   app.get("/home", async (c) => {
     // With stock switched off (ADR 0034) nothing runs low and no supplier order waits: only what was sold and the suppliers' prices are left.
-    const stockOn = (await run(c, (s) => getCompanyApps(s, startApp))).stock;
+    const apps = await run(c, (s) => getCompanyApps(s, startApp));
+    const stockOn = apps.stock;
     const reads = stockOn && allowed(c, "stock", "read");
     const may = { stock: reads, orders: reads, sold: allowed(c, "order", "read") };
     // Who reads the supplier report (never a cook) also gets "N suppliers raised prices".
     const suppliers = allowed(c, "report", "read") && allowed(c, "price", "read") && allowed(c, "cost", "read");
-    if (!may.stock && !may.sold && !suppliers) return c.json({ kitchen: null });
+    // Quotes (ADR 0038): counts for who may read them, while the part is on.
+    const quotesOn = apps.quotes && allowed(c, "quote", "read");
+    if (!may.stock && !may.sold && !suppliers && !quotesOn) return c.json({ kitchen: null });
     // The phone says how many hours the day has had, so "today" is the person's own day.
     const hours = Math.min(Math.max(Math.ceil(Number(c.req.query("hours")) || 12), 1), 24);
     const kitchen = await run(c, (s) => kitchenHome(s, { ...may, suppliers, hours }));
+    // "Today" is the person's own day when the phone says it; anything else is the server's.
+    const asked = c.req.query("today") ?? "";
+    const today = /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : new Date().toISOString().slice(0, 10);
+    const quotes = quotesOn ? await run(c, (s) => quotesHome(s, today)) : null;
     // "Sold" and "suppliers" are empty both when there is nothing and when the person may not see them, so say which they may arrange on Home.
-    return c.json({ kitchen: { ...kitchen, may: { sold: may.sold, suppliers } } });
+    return c.json({
+      kitchen: { ...kitchen, ...(quotesOn ? { quotes } : {}), may: { sold: may.sold, suppliers, ...(quotesOn ? { quotes: true } : {}) } },
+    });
   });
 }

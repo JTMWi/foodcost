@@ -25,6 +25,7 @@
   "notifications.backup": "Een nachtelijke backup die mislukte",
   "notifications.orderdue": "Een bestelling die vandaag moet vertrekken",
   "notifications.allergen": "Ingrediënten waarvan de allergenen een tweede blik nodig hebben",
+  "notifications.quote": "Een klant heeft op een offerte geantwoord",
   "notifications.saved": "Bewaard.",
   "notifications.notSaved": "Dat kon niet bewaard worden. Probeer opnieuw."
 }

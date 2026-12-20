@@ -30,6 +30,7 @@ const links: HomeLinks = {
   orders: "#orders",
   sold: "#sold",
   suppliers: "#suppliers",
+  quotes: "#quotes",
 };
 const personal: HomeData = {
   me: { id: "p1", name: "Ann" },
@@ -52,6 +53,8 @@ const kitchen: KitchenData = {
   orders: { waiting: 1, drafts: 0 },
   sold: { entries: 3, dishes: 5 },
   suppliers: { raised: 1, names: ["Dairy Co"] },
+  quotes: { waiting: 2, accepted: 1, soon: 1 },
+  may: { sold: true, suppliers: true, quotes: true },
 };
 
 /** The label each block starts with, to read the order off the page. */
@@ -69,6 +72,7 @@ const FIRST_WORDS: Record<(typeof HOME_DEFAULT)[number], RegExp> = {
   orders: /^1 order is on its way/,
   sold: /^5 dishes sold today/,
   "supplier-prices": /^1 supplier raised prices/,
+  quotes: /^2 quotes wait for an answer/,
 };
 const placeOf = (text: string, re: RegExp) => text.search(new RegExp(re.source.replace(/^\^/, "\n"), re.flags));
 
@@ -112,6 +116,7 @@ describe("Home's blocks", () => {
     expect(Object.keys(drawnBlocks({ personal: { ...personal, me: null }, kitchen }, links)).sort()).toEqual([
       "low-stock",
       "orders",
+      "quotes",
       "sold",
       "supplier-prices",
     ]);
@@ -174,7 +179,7 @@ describe("the blocks a person can arrange", () => {
     // No staff record and no kitchen answer: nothing to arrange.
     expect(availableBlocks({ personal: { ...personal, me: null } }, links)).toEqual([]);
     // Without a link to the supplier report (shift planning has none) that block is not offered.
-    expect(availableBlocks({ kitchen }, { ...links, suppliers: undefined })).toEqual(["low-stock", "orders", "sold"]);
+    expect(availableBlocks({ kitchen }, { ...links, suppliers: undefined })).toEqual(["low-stock", "orders", "sold", "quotes"]);
   });
 });
 

@@ -517,7 +517,7 @@ export async function answerQuote(
   by: { userId: string | null; source: "staff" | "link" },
   today: string,
   now = Date.now(),
-): Promise<void> {
+): Promise<"accepted" | "declined"> {
   const row = await loadRow(scope, id);
   if (row.status !== "sent") throw new InputError("Only a quote that was sent can be answered.");
   const version = await latestVersion(scope, id);
@@ -544,6 +544,7 @@ export async function answerQuote(
     })
     .execute();
   await scope.updateTable("quotes").set({ status: answer, updated_at: row.updated_at }).where("id", "=", id).execute();
+  return answer;
 }
 
 export async function withdrawQuote(scope: CompanyScope, id: string): Promise<void> {

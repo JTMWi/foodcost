@@ -40,6 +40,7 @@ export interface HomeLinks {
   orders?: string;
   sold?: string;
   suppliers?: string;
+  quotes?: string;
 }
 // The arranging screen is fetched when someone asks for it.
 const ArrangeHome = lazy(() => import("./home-arrange"));
@@ -203,7 +204,7 @@ function plannerBlocks(data: PlannerData, links: HomeLinks): Drawn {
  * never a price (ADR 0013). A part with nothing in it is not drawn.
  */
 function kitchenBlocks(data: KitchenData, links: HomeLinks): Drawn {
-  const { low, orders, sold, suppliers } = data;
+  const { low, orders, sold, suppliers, quotes } = data;
   const reminders = (data.orderBy ?? []).map((r) => (
     <LinkLine
       key={r.vendorId}
@@ -264,6 +265,27 @@ function kitchenBlocks(data: KitchenData, links: HomeLinks): Drawn {
           }
         />
       ) : null,
+    quotes:
+      quotes && links.quotes ? (
+        <LinkLine
+          href={links.quotes}
+          label={
+            quotes.waiting > 0
+              ? t("home.quotesWaiting", { count: quotes.waiting })
+              : quotes.soon > 0
+                ? t("home.quotesSoon", { count: quotes.accepted, soon: quotes.soon })
+                : t("home.quotesAccepted", { count: quotes.accepted })
+          }
+          value=""
+          sub={
+            quotes.waiting > 0 && quotes.accepted > 0
+              ? quotes.soon > 0
+                ? t("home.quotesSoon", { count: quotes.accepted, soon: quotes.soon })
+                : t("home.quotesAccepted", { count: quotes.accepted })
+              : undefined
+          }
+        />
+      ) : null,
   };
 }
 
@@ -297,6 +319,7 @@ export function availableBlocks(sources: HomeSources, links: HomeLinks): HomeBlo
     orders: kitchen?.orders != null,
     sold: kitchen != null && (kitchen.may?.sold ?? kitchen.sold != null),
     "supplier-prices": kitchen != null && !!links.suppliers && (kitchen.may?.suppliers ?? kitchen.suppliers != null),
+    quotes: kitchen != null && !!links.quotes && !!kitchen.may?.quotes,
   };
   return HOME_DEFAULT.filter((id) => has[id]);
 }
