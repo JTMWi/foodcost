@@ -248,7 +248,7 @@ export function kitchenRoutes(
       passwordAgain,
       log: (c, kind, detail) => log(c, kind, (detail ?? null) as SecurityEvent["detail"]),
     },
-    { mailer: kit.mailer, productName: kit.productName },
+    { mailer: kit.mailer, productName: kit.productName, startApp: opts.startApp },
   );
 
   priceRoutes(app, kit);

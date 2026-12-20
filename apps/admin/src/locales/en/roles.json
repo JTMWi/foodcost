@@ -143,6 +143,8 @@
   "roles.switch_quoteWrite": "Make and change quotes",
   "roles.switch_quoteSend": "Send quotes and record the customer's answer",
   "roles.preset_handleQuotes": "Can make, send and answer quotes",
+  "roles.switch_teamInvite": "Invite people to join, and add them to the team",
+  "roles.preset_invitePeople": "Can invite people to join",
   "roles.switch_requestRead": "See price requests to suppliers",
   "roles.switch_requestWrite": "Make and send price requests, and record the answers",
   "roles.preset_handleRequests": "Can make and send price requests to suppliers",

@@ -11,8 +11,11 @@ import {
   teamErrorFrom,
   type Access,
   type Auth,
+  type StartApp,
+  getCompanyApps,
 } from "@foodcost/auth";
 import { InputError, withCompany, type Db } from "@foodcost/db";
+import { invitePerson, listPositions, peopleOfInvitations, peopleToInvite, todayOf } from "@foodcost/staff";
 import type { Mailer } from "@foodcost/mail";
 import { removeDevicesOf } from "@foodcost/push";
 import { inviteLanguage, inviteMailOf, sendInvitationMail, type InviteMailView } from "./invitation-mail.ts";
@@ -22,7 +25,7 @@ import { sayOf } from "./say.ts";
 type Member = { userId: string; companyId: string; role: string; access: Access };
 type Env = { Variables: { member: Member } & SessionVars };
 interface Helpers {
-  allowed: (c: Context<Env>, resource: "settings", action: string) => boolean;
+  allowed: (c: Context<Env>, resource: "settings" | "people", action: string) => boolean;
   refuse: (c: Context<Env>) => Response;
   body: <T>(c: Context<Env>) => Promise<T>;
   /** Null when the password was typed in the last 10 minutes; otherwise the answer that asks for it. */
@@ -49,6 +52,8 @@ export interface InvitationView {
   link: string;
   /** How the invitation's mail went (see `InviteMailView`). */
   mail: InviteMailView;
+  /** The person the invitation is for (ADR 0043); null for one made without a person. */
+  person: { id: string; name: string } | null;
 }
 
 /** Link an invited person opens: the phone app's join screen. */
@@ -69,7 +74,7 @@ export function teamRoutes(
   auth: Auth,
   baseURL: string,
   h: Helpers,
-  mail: { mailer: Mailer | null; productName: string } = { mailer: null, productName: "Foodcost" },
+  mail: { mailer: Mailer | null; productName: string; startApp?: StartApp } = { mailer: null, productName: "Foodcost" },
 ) {
   /** The names an invitation mail needs: who invites and which business. */
   const senderOf = async (c: Context<Env>) => {
@@ -120,6 +125,12 @@ export function teamRoutes(
         pending.map((i) => i.id),
         mail.mailer !== null,
       );
+      const persons = await withCompany(db, m.companyId, (s) =>
+        peopleOfInvitations(
+          s,
+          pending.map((i) => i.id),
+        ),
+      );
       const open: InvitationView[] = pending.map((i) => ({
         id: i.id,
         email: i.email,
@@ -128,6 +139,7 @@ export function teamRoutes(
         expiresAt: new Date(i.expiresAt).getTime(),
         link: invitationLink(baseURL, i.id),
         mail: noted.get(i.id)!,
+        person: persons.get(i.id) ?? null,
       }));
       return c.json({
         mailOn: mail.mailer !== null,
@@ -145,9 +157,60 @@ export function teamRoutes(
     }
   });
 
+  /** Whoever may send invitations: owners and admins (`settings write`), and anyone a business gave `team invite` (ADR 0043). */
+  const mayInvite = (c: Context<Env>) => h.allowed(c, "settings", "write") || h.allowed(c, "people", "invite");
+
+  /** What the invite form offers: the roles this person may give, the people with no way to sign in yet, and the positions in their reach. */
+  app.get("/team/invite-options", async (c) => {
+    if (!mayInvite(c)) return h.refuse(c);
+    const m = c.get("member");
+    try {
+      const roles = (await listRoles(db, m.companyId)).map((r) => ({
+        key: r.key,
+        name: r.name,
+        builtIn: r.builtIn,
+        canGive: (r.key !== "owner" || m.access.isOwner) && r.switches.every((s) => m.access.switches.has(s)),
+      }));
+      const { people, positions, everyone } = await withCompany(db, m.companyId, async (s) => ({
+        people: await peopleToInvite(s),
+        positions: await listPositions(s),
+        everyone: await s
+          .selectFrom("staff")
+          .select(["id", "display_name", "user_id"])
+          .where("archived_at", "is", null)
+          .orderBy("display_name")
+          .execute(),
+      }));
+      const reach = m.access.plan;
+      return c.json({
+        mailOn: mail.mailer !== null,
+        roles,
+        people,
+        // Who the new person may report to, and which of them is the inviter (the default).
+        managers: everyone.map((p) => ({ id: p.id, name: p.display_name })),
+        me: everyone.find((p) => p.user_id === m.userId)?.id ?? null,
+        // Someone who plans only some positions can only put new people in those.
+        positions: positions.filter((p) => reach.all || reach.positions.includes(p.id)).map((p) => ({ id: p.id, name: p.name })),
+      });
+    } catch (e) {
+      return fail(c, e);
+    }
+  });
+
   app.post("/team/invitations", async (c) => {
-    if (!h.allowed(c, "settings", "write")) return h.refuse(c);
-    const input = await h.body<{ email?: unknown; role?: unknown; roles?: unknown; language?: unknown }>(c);
+    if (!mayInvite(c)) return h.refuse(c);
+    const input = await h.body<{
+      email?: unknown;
+      role?: unknown;
+      roles?: unknown;
+      language?: unknown;
+      name?: unknown;
+      phone?: unknown;
+      positionIds?: unknown;
+      staffId?: unknown;
+      newPerson?: unknown;
+      managerId?: unknown;
+    }>(c);
     try {
       const email = String(input.email ?? "")
         .trim()
@@ -159,15 +222,46 @@ export function teamRoutes(
         const again = h.passwordAgain(c);
         if (again) return again;
       }
+      const m = c.get("member");
+      // Without `staff write`, new people can only be put in the positions the inviter plans for.
+      if (
+        Array.isArray(input.positionIds) &&
+        !m.access.plan.all &&
+        input.positionIds.some((p) => !m.access.plan.positions.includes(String(p)))
+      )
+        throw new InputError("Some of those positions are outside the ones you plan for. Ask an owner.", "positionIds");
       // The sign-in library only knows its own role names: it makes the invitation, then our own write sets the roles.
       const made = await auth.api.createInvitation({
         headers: headers(c),
-        body: { email, role: "cook", organizationId: c.get("member").companyId },
+        body: { email, role: "cook", organizationId: m.companyId },
       });
+      let person: { id: string; name: string } | null = null;
       try {
-        await setInvitationRoles(db, c.get("member").companyId, made.id, give.keys);
+        await setInvitationRoles(db, m.companyId, made.id, give.keys);
+        const ctx = { userId: m.userId, source: "app" as const, batchId: crypto.randomUUID() };
+        // Without shift planning there are no person records to make: the invitation is only a login, as before.
+        const shiftsOn = (await withCompany(db, m.companyId, (s) => getCompanyApps(s, mail.startApp))).shifts;
+        if (shiftsOn)
+          person = await withCompany(db, m.companyId, async (s) =>
+            invitePerson(
+              s,
+              ctx,
+              {
+                invitationId: made.id,
+                invitedBy: m.userId,
+                email,
+                name: input.name,
+                phone: input.phone,
+                positionIds: input.positionIds,
+                staffId: input.staffId,
+                newPerson: input.newPerson,
+                managerId: input.managerId,
+              },
+              { today: await todayOf(s) },
+            ),
+          );
       } catch (e) {
-        // Never leave the invitation behind with the role it was made with: that may be more than was meant.
+        // Never leave the invitation behind with the role it was made with, or without the person it was for.
         await auth.api.cancelInvitation({ headers: headers(c), body: { invitationId: made.id } }).catch(() => undefined);
         throw e;
       }
@@ -175,7 +269,6 @@ export function teamRoutes(
       // The mail is a courtesy: whatever happens to it, the invitation stands and the link is on the screen.
       let noted: InviteMailView = { status: "off", reason: null, language: null, at: null };
       if (mail.mailer) {
-        const m = c.get("member");
         noted = await sendInvitationMail(db, mail.mailer, {
           companyId: m.companyId,
           id: made.id,
@@ -195,6 +288,7 @@ export function teamRoutes(
           expiresAt: new Date(made.expiresAt).getTime(),
           link,
           mail: noted,
+          person,
         },
         201,
       );

@@ -274,9 +274,15 @@ export function PersonForm({
               />
               <p className="fc-muted">{t("people.aLoginLetsThisPersonSee")}</p>
               <p className="fc-muted">{t("people.loginNotInList")}</p>
-              <ButtonLink href="/admin/#team" variant="secondary">
-                {t("people.inviteUnderTeam")}
-              </ButtonLink>
+              {id !== null && !userId ? (
+                <ButtonLink href={`/admin/#team/${id}`} variant="secondary">
+                  {t("people.inviteThisPerson")}
+                </ButtonLink>
+              ) : (
+                <ButtonLink href="/admin/#team" variant="secondary">
+                  {t("people.inviteUnderTeam")}
+                </ButtonLink>
+              )}
               <Actions>
                 <Button type="submit" disabled={busy}>
                   {id === null ? t("people.addThisPerson") : t("people.save")}

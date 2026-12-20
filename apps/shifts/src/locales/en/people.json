@@ -29,7 +29,7 @@
   "people.noLogin": "No login",
   "people.login": "Login of this person",
   "people.aLoginLetsThisPersonSee": "Choose the account this person signs in with. They then see their own shifts under My shifts, and can ask for open shifts and days off. Your own account is in the list too: choose it when this person is you. Without a login the person can still be planned.",
-  "people.loginNotInList": "Logins link to the person with the same email address by themselves, once the person has joined by invitation. If the addresses differ, choose the login here. Someone who has no account gets one by invitation: invite their email address in the back office, Team.",
+  "people.loginNotInList": "Logins link to the person with the same email address by themselves, once the person has joined by invitation. If the addresses differ, choose the login here. Someone who has no account gets one by invitation: an invitation made from here keeps this person, so nothing has to be linked by hand.",
   "people.inviteUnderTeam": "Invite someone under Team",
   "people.addThisPerson": "Add this person",
   "people.save": "Save",
@@ -69,5 +69,6 @@
   "people.dimonaLead": "What is to be declared for this person from two weeks ago to three months ahead, and what you have marked as filed.",
   "people.dimonaAll": "Dimona list for everyone",
   "people.hourlyWageOptional": "Gross hourly wage in euros (optional)",
-  "people.hourlyWageHint": "Only owners and admins see this. It appears in no list, export or notice."
+  "people.hourlyWageHint": "Only owners and admins see this. It appears in no list, export or notice.",
+  "people.inviteThisPerson": "Invite this person to sign in"
 }

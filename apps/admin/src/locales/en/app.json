@@ -91,5 +91,7 @@
   "app.onlineHint": "Each site's ordering page for guests: switch it on, set the notice, and see what came in.",
   "app.group_requests": "Price requests",
   "app.requests": "Price requests",
-  "app.requestsHint": "Ask several suppliers for their prices on one list of ingredients, and keep track of who answered."
+  "app.requestsHint": "Ask several suppliers for their prices on one list of ingredients, and keep track of who answered.",
+  "app.invite": "Invite someone",
+  "app.inviteHint": "Invite a person with a link. They are added to the people list and fill in their own details."
 }

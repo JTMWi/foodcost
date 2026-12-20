@@ -150,6 +150,7 @@ describe("team with several roles", () => {
     };
     const server = fakeServer({
       "GET /kitchen/team": { body: team },
+      "GET /kitchen/team/invite-options": { body: { mailOn: false, roles: team.roles, people: [], positions: [], managers: [], me: null } },
       "POST /kitchen/team/invitations": {
         status: 201,
         body: {
