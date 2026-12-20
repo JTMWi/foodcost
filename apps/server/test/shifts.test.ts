@@ -61,6 +61,7 @@ describe("an install for food costing", () => {
       floor: true,
       quotes: false,
       requests: false,
+      loyalty: true,
       till: true,
     });
     expect((await call("/recipes", owner)).status).toBe(200);
@@ -89,6 +90,7 @@ describe("an install for food costing", () => {
       floor: true,
       quotes: false,
       requests: false,
+      loyalty: true,
       till: true,
     });
     expect((await call("/people", owner)).status).toBe(200);
@@ -108,6 +110,7 @@ describe("an install for food costing", () => {
       floor: true,
       quotes: false,
       requests: false,
+      loyalty: true,
       till: false,
     });
     for (const path of ["/recipes", "/ingredients", "/menu", "/stock", "/stocktakes", "/vendors", "/price-changes", "/invoices"]) {
@@ -137,6 +140,7 @@ describe("an install for food costing", () => {
       floor: true,
       quotes: false,
       requests: false,
+      loyalty: true,
       till: true,
     });
     expect((await call("/recipes", owner)).status).toBe(200);
@@ -173,6 +177,7 @@ describe("an install for shift planning alone", () => {
       floor: false,
       quotes: false,
       requests: false,
+      loyalty: false,
       till: false,
     });
     for (const who of [owner, manager, cook])

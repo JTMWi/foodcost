@@ -133,6 +133,7 @@ GET /invoices/:id/file: owner admin manager
 GET /invoices/settings: owner admin manager
 GET /invoices/suppliers: owner admin manager
 GET /language: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /loyalty/program: owner admin manager
 GET /mail/settings: owner admin
 GET /menu: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /menu-logo: owner admin manager viewer

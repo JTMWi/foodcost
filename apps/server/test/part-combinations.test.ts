@@ -4,15 +4,29 @@ import { appsOfPath } from "../src/app-routes.ts";
 import { cleanUp, install, type Install } from "./shift-install.ts";
 
 /*
- * Every combination of the switches (John, 2026-12-16: "Every combination"). Eleven switches close routes or parts: food costing,
- * stock, the Stock app, the till, shift planning, tasks, store screens, accounting, the floor plan, quotes and price requests. That is 2,048 ways to
- * set them; the 512 with food costing and shift planning both off are refused, and the other 1,536 are each saved here and asked for
- * one route per part. What a part stands on (`APP_NEEDS`) leaves 592 different results among them: 25 for food costing with its
+ * Every combination of the switches (John, 2026-12-16: "Every combination"). Twelve switches close routes or parts: food costing,
+ * stock, the Stock app, the till, shift planning, tasks, store screens, accounting, the floor plan, quotes, price requests and guest loyalty. That is 4,096 ways to
+ * set them; the 1,024 with food costing and shift planning both off are refused, and the other 3,072 are each saved here and asked for
+ * one route per part. What a part stands on (`APP_NEEDS`) leaves 1,184 different results among them: 25 for food costing with its
  * add-ons, quotes and price requests, times 3 for shift planning with tasks, times 2 for store screens, times 2 for accounting, times 2 for the
- * floor plan, less the 8 with neither food costing nor shift planning.
+ * floor plan, times 2 for loyalty, less the 16 with neither food costing nor shift planning.
  */
-type Part = "kitchen" | "stock" | "inventory" | "till" | "shifts" | "tasks" | "screens" | "accounting" | "floor" | "quotes" | "requests";
-const PARTS: Part[] = ["kitchen", "stock", "inventory", "till", "shifts", "tasks", "screens", "accounting", "floor", "quotes", "requests"];
+type Part =
+  "kitchen" | "stock" | "inventory" | "till" | "shifts" | "tasks" | "screens" | "accounting" | "floor" | "quotes" | "requests" | "loyalty";
+const PARTS: Part[] = [
+  "kitchen",
+  "stock",
+  "inventory",
+  "till",
+  "shifts",
+  "tasks",
+  "screens",
+  "accounting",
+  "floor",
+  "quotes",
+  "requests",
+  "loyalty",
+];
 type Chosen = Record<Part, boolean>;
 
 /** One route per part, and one that stands on two parts. Each is checked against `appsOfPath` below. */
@@ -27,6 +41,7 @@ const PROBES: { path: string; parts: Part[] }[] = [
   { path: "/floor", parts: ["floor"] },
   { path: "/quotes", parts: ["quotes"] },
   { path: "/price-requests", parts: ["requests"] },
+  { path: "/loyalty/program", parts: ["loyalty"] },
   { path: "/menus", parts: ["kitchen", "screens"] },
 ];
 
@@ -55,22 +70,32 @@ describe("every combination of the switches", () => {
     expect([...new Set(PROBES.flatMap((p) => p.parts))].sort()).toEqual(PARTS.filter((p) => p !== "inventory").sort());
   });
 
-  it("refuses the 512 with food costing and shift planning both off, and changes nothing", async () => {
+  it("refuses the 1,024 with food costing and shift planning both off, and changes nothing", async () => {
     const before = await (await server.call("/apps", server.owner)).json();
     const refused = every().filter((c) => !c.kitchen && !c.shifts);
-    expect(refused).toHaveLength(512);
+    expect(refused).toHaveLength(1024);
     for (const c of refused) expect((await server.call("/apps", server.owner, "PUT", c)).status, words(c)).toBe(400);
     expect(await (await server.call("/apps", server.owner)).json()).toEqual(before);
   });
 
-  // In twenty-four tests, so that none comes near the time limit of one test.
-  for (const [kitchen, shifts, floor, quotes, requests] of [true, false]
+  // In forty-eight tests, so that none comes near the time limit of one test.
+  for (const [kitchen, shifts, floor, quotes, requests, loyalty] of [true, false]
     .flatMap((k) => [true, false].map((sh) => [k, sh] as const))
     .filter(([k, sh]) => k || sh)
-    .flatMap(([k, sh]) => [true, false].flatMap((f) => [true, false].flatMap((q) => [true, false].map((r) => [k, sh, f, q, r] as const)))))
-    it(`saves and follows each one with food costing ${kitchen ? "on" : "off"}, shift planning ${shifts ? "on" : "off"}, the floor plan ${floor ? "on" : "off"}, quotes ${quotes ? "on" : "off"} and price requests ${requests ? "on" : "off"}`, async () => {
+    .flatMap(([k, sh]) =>
+      [true, false].flatMap((f) =>
+        [true, false].flatMap((q) => [true, false].flatMap((r) => [true, false].map((l) => [k, sh, f, q, r, l] as const))),
+      ),
+    ))
+    it(`saves and follows each one with food costing ${kitchen ? "on" : "off"}, shift planning ${shifts ? "on" : "off"}, the floor plan ${floor ? "on" : "off"}, quotes ${quotes ? "on" : "off"} price requests ${requests ? "on" : "off"} and loyalty ${loyalty ? "on" : "off"}`, async () => {
       const mine = every().filter(
-        (c) => c.kitchen === kitchen && c.shifts === shifts && c.floor === floor && c.quotes === quotes && c.requests === requests,
+        (c) =>
+          c.kitchen === kitchen &&
+          c.shifts === shifts &&
+          c.floor === floor &&
+          c.quotes === quotes &&
+          c.requests === requests &&
+          c.loyalty === loyalty,
       );
       expect(mine).toHaveLength(64);
       for (const chosen of mine) {
@@ -97,14 +122,14 @@ describe("every combination of the switches", () => {
       }
     });
 
-  it("leaves 592 different results", () => {
+  it("leaves 1,184 different results", () => {
     const results = new Set(
       every()
         .filter((c) => c.kitchen || c.shifts)
         .map((c) => PARTS.map((p) => (on(c, p) ? "1" : "0")).join("")),
     );
     // Quotes and price requests stand on food costing: 25 ways for food costing with its add-ons (1 off, 6 on x quotes x requests).
-    // Both off is refused, so the 25 x 3 x 2 x 2 x 2 = 600 lose the 8 where neither food costing nor shift planning is on.
-    expect(results.size).toBe(592);
+    // Both off is refused, so the 25 x 3 x 2 x 2 x 2 x 2 = 1,200 lose the 16 where neither food costing nor shift planning is on.
+    expect(results.size).toBe(1184);
   });
 });

@@ -1,0 +1,275 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { InputError, sealerFromKey, withCompany, type Db } from "@foodcost/db";
+import { TARGETS } from "@foodcost/db/testing";
+import {
+  adjustBalance,
+  balanceOf,
+  closeGuest,
+  consentsOf,
+  earnFromSale,
+  eraseGuest,
+  exportGuest,
+  expireIdle,
+  getProgram,
+  giveConsent,
+  guestOfCode,
+  guestOfKey,
+  guestsWhoAgreed,
+  joinGuest,
+  listRewards,
+  pointsFor,
+  PROGRAM_DEFAULTS,
+  redeemReward,
+  replaceCard,
+  reverseSale,
+  saveProgram,
+  saveReward,
+  withdrawConsent,
+  type Sale,
+} from "../src/index.ts";
+import { world } from "./setup.ts";
+
+const NOW = Date.UTC(2026, 11, 20, 10);
+const DAY = 24 * 3600_000;
+const sealer = sealerFromKey(Buffer.alloc(32, 7).toString("base64"));
+const sale = (id: string, cents: number, over: Partial<Sale> = {}): Sale => ({
+  saleId: id,
+  siteId: "a-site",
+  day: "2026-12-20",
+  totalCents: cents,
+  lines: [{ menuItemId: "lasagne", quantity: 1, cents }],
+  ...over,
+});
+
+for (const target of TARGETS) {
+  describe(`loyalty on ${target.name}`, () => {
+    let db: Db;
+    let close: () => Promise<void>;
+    const a = <T>(fn: Parameters<typeof withCompany<T>>[2]) => withCompany(db, "a", fn);
+    const b = <T>(fn: Parameters<typeof withCompany<T>>[2]) => withCompany(db, "b", fn);
+    const refused = async (p: Promise<unknown>) => {
+      const err = await p.then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(err, String(err)).toBeInstanceOf(InputError);
+      return (err as InputError).message;
+    };
+    beforeAll(async () => {
+      ({ db, close } = await world(target));
+    });
+    afterAll(async () => close());
+
+    it("starts with the standard program and saves only what was sent", async () => {
+      expect(await a((s) => getProgram(s))).toEqual(PROGRAM_DEFAULTS);
+      const saved = await a((s) => saveProgram(s, { pointsPerUnit: 2, expireMonths: 18 }, NOW));
+      expect(saved).toMatchObject({ pointsPerUnit: 2, expireMonths: 18, earnBasis: "euro", emailMode: "optional" });
+      expect(await a((s) => getProgram(s))).toEqual(saved);
+      expect(await b((s) => getProgram(s))).toEqual(PROGRAM_DEFAULTS); // another business is untouched
+      await a((s) => saveProgram(s, { pointsPerUnit: 1, expireMonths: 24 }, NOW));
+      expect(await refused(a((s) => saveProgram(s, { expireMonths: 1 })))).toContain("months");
+      expect(await refused(a((s) => saveProgram(s, { itemsScope: "certain" })))).toContain("at least one menu item");
+    });
+
+    it("works out the points of a sale under each way of earning", () => {
+      const lines = [
+        { menuItemId: "lasagne", quantity: 2, cents: 2450 },
+        { menuItemId: "cola", quantity: 1, cents: 350 },
+        { menuItemId: null, quantity: 1, cents: -100 },
+      ];
+      const p = { ...PROGRAM_DEFAULTS };
+      expect(pointsFor({ ...p, earnBasis: "euro" }, { lines })).toBe(28); // 2450 + 350 = 28.00; a discount line earns nothing off
+      expect(pointsFor({ ...p, earnBasis: "euro", pointsPerUnit: 2 }, { lines })).toBe(56);
+      expect(pointsFor({ ...p, earnBasis: "item" }, { lines })).toBe(4);
+      expect(pointsFor({ ...p, earnBasis: "purchase", pointsPerUnit: 5 }, { lines })).toBe(5);
+      expect(pointsFor({ ...p, itemsScope: "certain", itemIds: ["cola"] }, { lines })).toBe(3);
+    });
+
+    let guest = { guestId: "", code: "", key: "" };
+    it("makes a card only for a guest who agreed to points, and asks for what the program asks", async () => {
+      expect(await refused(a((s) => joinGuest(s, sealer, { firstName: "Mia" }, NOW)))).toContain("agree to collect points");
+      await a((s) => saveProgram(s, { emailMode: "required", birthDateMode: "optional" }, NOW));
+      expect(await refused(a((s) => joinGuest(s, sealer, { points: true }, NOW)))).toBe("Type your email address.");
+      expect(await refused(a((s) => joinGuest(s, sealer, { points: true, email: "nope" }, NOW)))).toBe("Check the email address.");
+      expect(await refused(a((s) => joinGuest(s, sealer, { points: true, email: "m@x.be", birthDate: "2015-01-01" }, NOW)))).toContain(
+        "16 or older",
+      );
+      await a((s) => saveProgram(s, { firstNameMode: "off" }, NOW));
+      expect(await refused(a((s) => joinGuest(s, sealer, { points: true, email: "m@x.be", firstName: "Mia" }, NOW)))).toContain(
+        "does not ask",
+      );
+      await a((s) => saveProgram(s, { firstNameMode: "optional", emailMode: "optional", birthDateMode: "off" }, NOW));
+
+      guest = await a((s) => joinGuest(s, sealer, { points: true, promotions: false, firstName: " Mia ", email: "mia@example.com" }, NOW));
+      expect(guest.code).toMatch(/^FC1-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/);
+      expect(await a((s) => consentsOf(s, guest.guestId))).toEqual({ points: true, promotions: false });
+      // The details are sealed in the table and only the sealed text is there.
+      const raw = await a((s) =>
+        s.selectFrom("loyalty_guests").select(["first_name", "email"]).where("id", "=", guest.guestId).executeTakeFirstOrThrow(),
+      );
+      expect(raw.first_name).not.toContain("Mia");
+      expect(raw.email).not.toContain("example.com");
+    });
+
+    it("opens a card by its code and its page by its key, the same answer for every wrong try, and only in its own business", async () => {
+      expect(await a((s) => guestOfCode(s, guest.code.toLowerCase()))).toMatchObject({ guestId: guest.guestId });
+      expect(await a((s) => guestOfCode(s, "FC1-AAAA-AAAA-AAAA"))).toBeNull();
+      expect(await b((s) => guestOfCode(s, guest.code))).toBeNull();
+      expect(await a((s) => guestOfKey(s, guest.code, guest.key))).toBe(guest.guestId);
+      expect(await a((s) => guestOfKey(s, guest.code, "wrong"))).toBeNull();
+      expect(await b((s) => guestOfKey(s, guest.code, guest.key))).toBeNull();
+    });
+
+    it("credits a sale once, gives one stamp a day, and takes it back on a refund", async () => {
+      await a((s) => saveProgram(s, { stampsOn: true, stampMinCents: 1000, stampGoal: 5 }, NOW));
+      const first = await a((s) => earnFromSale(s, { guestId: guest.guestId, sale: sale("s1", 2450), staffUserId: "u1" }, NOW));
+      expect(first).toEqual({ points: 24, stamps: 1, again: false });
+      expect(
+        await a((s) => earnFromSale(s, { guestId: guest.guestId, sale: sale("s1", 2450), staffUserId: "u1" }, NOW + 1000)),
+      ).toMatchObject({ points: 24, stamps: 1, again: true });
+      const second = await a((s) => earnFromSale(s, { guestId: guest.guestId, sale: sale("s2", 1500), staffUserId: "u1" }, NOW + 2000));
+      expect(second).toEqual({ points: 15, stamps: 0, again: false }); // no second stamp the same day
+      expect(await a((s) => balanceOf(s, guest.guestId))).toEqual({ points: 39, stamps: 1 });
+      const small = await a((s) =>
+        earnFromSale(s, { guestId: guest.guestId, sale: sale("s3", 500, { day: "2026-12-21" }), staffUserId: null }, NOW + DAY),
+      );
+      expect(small).toEqual({ points: 5, stamps: 0, again: false }); // under the minimum for a stamp
+      expect(await a((s) => reverseSale(s, { guestId: guest.guestId, saleId: "s1", staffUserId: "u1" }, NOW + 3000))).toEqual({
+        points: -24,
+        stamps: -1,
+      });
+      expect(await a((s) => reverseSale(s, { guestId: guest.guestId, saleId: "s1", staffUserId: "u1" }, NOW + 4000))).toEqual({
+        points: 0,
+        stamps: 0,
+      });
+      expect(await a((s) => balanceOf(s, guest.guestId))).toEqual({ points: 20, stamps: 0 });
+    });
+
+    it("never stores what was bought", async () => {
+      const rows = await a((s) => s.selectFrom("loyalty_ledger").selectAll().where("guest_id", "=", guest.guestId).execute());
+      expect(rows.length).toBeGreaterThan(0);
+      expect(JSON.stringify(rows)).not.toContain("lasagne");
+    });
+
+    it("takes a reward only for a card that can pay for it", async () => {
+      const reward = await a((s) =>
+        saveReward(s, { name: "Free dessert", kind: "item", menuItemId: "tiramisu", cost: 50 }, undefined, NOW),
+      );
+      expect(
+        await refused(a((s) => redeemReward(s, { guestId: guest.guestId, rewardId: reward.id, siteId: "a-site", staffUserId: "u1" }, NOW))),
+      ).toBe("This guest has 20 points and the reward costs 50.");
+      const cheap = await a((s) => saveReward(s, { name: "10% off", kind: "percent", percent: 10, cost: 15 }, undefined, NOW));
+      const out = await a((s) =>
+        redeemReward(s, { guestId: guest.guestId, rewardId: cheap.id, siteId: "a-site", staffUserId: "u1" }, NOW + 5000),
+      );
+      expect(out.balance).toEqual({ points: 5, stamps: 0 });
+      await a((s) => saveReward(s, { active: false }, cheap.id));
+      expect((await a((s) => listRewards(s, true))).map((r) => r.name)).toEqual(["Free dessert"]);
+      expect(
+        await refused(a((s) => redeemReward(s, { guestId: guest.guestId, rewardId: cheap.id, siteId: null, staffUserId: "u1" }))),
+      ).toBe("That reward is not on offer.");
+    });
+
+    it("corrects a balance only with a note and a person", async () => {
+      expect(
+        await refused(a((s) => adjustBalance(s, { guestId: guest.guestId, points: 10, siteId: null, note: "", staffUserId: "u1" }))),
+      ).toContain("Say why");
+      expect(
+        await refused(
+          a((s) => adjustBalance(s, { guestId: guest.guestId, points: 10, siteId: null, note: "Forgot to scan", staffUserId: null })),
+        ),
+      ).toContain("signed in");
+      const done = await a((s) =>
+        adjustBalance(s, { guestId: guest.guestId, points: 10, siteId: null, note: "Forgot to scan", staffUserId: "u1" }, NOW + 6000),
+      );
+      expect(done.points).toBe(15);
+    });
+
+    it("keeps one balance per site when the business asks for it", async () => {
+      await a((s) => saveProgram(s, { shareSites: false }));
+      await a((s) =>
+        adjustBalance(s, { guestId: guest.guestId, points: 7, siteId: "a-site", note: "Other site test", staffUserId: "u1" }, NOW + 7000),
+      );
+      expect((await a((s) => balanceOf(s, guest.guestId, "a-site"))).points).toBe(12); // 24 + 15 + 5 - 24 - 15 + 7 at the site; the 10 typed without a site is not counted here
+      expect((await a((s) => balanceOf(s, guest.guestId, "elsewhere"))).points).toBe(0);
+      await a((s) => saveProgram(s, { shareSites: true }));
+    });
+
+    it("refuses to change or remove a line of the ledger or of the consent log", async () => {
+      for (const table of ["loyalty_ledger", "loyalty_consents"] as const) {
+        await expect(a((s) => s.updateTable(table).set({ at: 1 }).where("guest_id", "=", guest.guestId).execute())).rejects.toThrow(
+          /append-only/,
+        );
+        await expect(a((s) => s.deleteFrom(table).where("guest_id", "=", guest.guestId).execute())).rejects.toThrow(/append-only/);
+      }
+    });
+
+    it("keeps promotions to the guests who agreed, and stops them when the guest takes it back", async () => {
+      expect(await a((s) => guestsWhoAgreed(s, "promotions"))).toEqual([]);
+      await a((s) => giveConsent(s, guest.guestId, "promotions", "page", NOW + 8000));
+      expect(await a((s) => guestsWhoAgreed(s, "promotions"))).toEqual([guest.guestId]);
+      expect(await b((s) => guestsWhoAgreed(s, "promotions"))).toEqual([]);
+      await a((s) => withdrawConsent(s, guest.guestId, "promotions", "page", NOW + 9000));
+      expect(await a((s) => guestsWhoAgreed(s, "promotions"))).toEqual([]);
+      expect(await a((s) => consentsOf(s, guest.guestId))).toEqual({ points: true, promotions: false });
+    });
+
+    it("gives a lost phone a new card and stops the old one", async () => {
+      const fresh = await a((s) => replaceCard(s, guest.guestId, NOW + 10_000));
+      expect(await a((s) => guestOfCode(s, guest.code))).toBeNull();
+      expect(await a((s) => guestOfKey(s, guest.code, guest.key))).toBeNull();
+      expect(await a((s) => guestOfKey(s, fresh.code, fresh.key))).toBe(guest.guestId);
+      guest = { guestId: guest.guestId, ...fresh };
+    });
+
+    it("tells a guest everything held about them, in the guest's own words", async () => {
+      const all = await a((s) => exportGuest(s, sealer, guest.guestId));
+      expect(all.guest).toMatchObject({ firstName: "Mia", email: "mia@example.com", birthDate: null, closedAt: null });
+      expect(all.consents.map((c) => `${c.purpose}:${c.given}`)).toEqual(["points:true", "promotions:true", "promotions:false"]);
+      expect(all.ledger.map((l) => l.kind)).toContain("redeem");
+      expect(JSON.stringify(all)).not.toContain("lasagne");
+    });
+
+    it("lets the points go and closes the card after the months without a visit, and warns no one it does not have to", async () => {
+      const other = await a((s) => joinGuest(s, sealer, { points: true, firstName: "Tom" }, NOW));
+      await a((s) => earnFromSale(s, { guestId: other.guestId, sale: sale("t1", 3000), staffUserId: null }, NOW));
+      expect(await a((s) => expireIdle(s, NOW + 20 * 31 * DAY))).toBe(0); // under 24 months
+      const closed = await a((s) => expireIdle(s, NOW + 25 * 31 * DAY));
+      expect(closed).toBe(2); // Mia and Tom: neither came back
+      expect(await a((s) => balanceOf(s, other.guestId))).toEqual({ points: 0, stamps: 0 });
+      const row = await a((s) => s.selectFrom("loyalty_guests").selectAll().where("id", "=", other.guestId).executeTakeFirstOrThrow());
+      expect(row).toMatchObject({ first_name: null, email: null, closed_why: "expired" });
+      expect(await a((s) => guestOfCode(s, other.code))).toBeNull();
+      expect(await refused(a((s) => earnFromSale(s, { guestId: other.guestId, sale: sale("t2", 1000), staffUserId: null })))).toBe(
+        "This card is closed.",
+      );
+      expect(await a((s) => expireIdle(s, NOW + 26 * 31 * DAY))).toBe(0);
+    });
+
+    it("erases a guest on request and keeps the ledger without a name", async () => {
+      const one = await a((s) => joinGuest(s, sealer, { points: true, promotions: true, firstName: "Eve", email: "eve@example.com" }, NOW));
+      await a((s) => earnFromSale(s, { guestId: one.guestId, sale: sale("e1", 1000), staffUserId: null }, NOW));
+      await a((s) => eraseGuest(s, one.guestId, "request", NOW + 1000));
+      const row = await a((s) => s.selectFrom("loyalty_guests").selectAll().where("id", "=", one.guestId).executeTakeFirstOrThrow());
+      expect(row).toMatchObject({ first_name: null, email: null, birth_date: null, closed_why: "erased" });
+      expect(await a((s) => consentsOf(s, one.guestId))).toEqual({ points: false, promotions: false });
+      expect(await a((s) => guestsWhoAgreed(s, "promotions"))).toEqual([]);
+      expect((await a((s) => exportGuest(s, sealer, one.guestId))).guest.email).toBeNull();
+    });
+
+    it("closes the card when points are withdrawn", async () => {
+      const one = await a((s) => joinGuest(s, sealer, { points: true, email: "w@example.com" }, NOW));
+      await a((s) => withdrawConsent(s, one.guestId, "points", "page", NOW + 1000));
+      expect(await a((s) => guestOfCode(s, one.code))).toBeNull();
+      const row = await a((s) =>
+        s.selectFrom("loyalty_guests").select(["email", "closed_why"]).where("id", "=", one.guestId).executeTakeFirstOrThrow(),
+      );
+      expect(row).toEqual({ email: null, closed_why: "withdrawn" });
+      await a((s) => closeGuest(s, one.guestId, "expired", "expiry", NOW + 2000)); // closing again keeps the first reason
+      const again = await a((s) =>
+        s.selectFrom("loyalty_guests").select("closed_why").where("id", "=", one.guestId).executeTakeFirstOrThrow(),
+      );
+      expect(again.closed_why).toBe("withdrawn");
+    });
+  });
+}
