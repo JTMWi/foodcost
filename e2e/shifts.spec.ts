@@ -283,7 +283,7 @@ test("someone sees their published shifts, confirms them, asks for an open shift
 
   await page.getByRole("button", { name: "When I can work and days off" }).click();
   await page.getByLabel("When", { exact: true }).selectOption("week");
-  await page.getByLabel("Day of the week").selectOption({ label: "Sunday" });
+  await page.getByLabel("Sunday", { exact: true }).check();
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText("Can't work every Sunday", { exact: true })).toBeVisible();
   const far = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
