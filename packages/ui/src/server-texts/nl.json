@@ -919,5 +919,7 @@
   "{{where}}: choose price, name, sold-out mark, description, allergens, note or header.": "{{where}}: kies prijs, naam, uitverkocht-markering, beschrijving, allergenen, opmerking of titel.",
   "{{where}}: type the words of the note, or remove the box.": "{{where}}: typ de woorden van de opmerking, of verwijder het vak.",
   "Choose 1 to 12 station names.": "Kies 1 tot 12 namen voor stations.",
-  "Some of those positions are outside the ones you plan for. Ask an owner.": "Sommige van die functies vallen buiten de functies die je plant. Vraag het aan een eigenaar."
+  "Some of those positions are outside the ones you plan for. Ask an owner.": "Sommige van die functies vallen buiten de functies die je plant. Vraag het aan een eigenaar.",
+  "Nothing to save: send at least one detail.": "Er is niets om op te slaan: stuur minstens één gegeven mee.",
+  "Too many tries. Wait a minute and try again.": "Te veel pogingen. Wacht een minuut en probeer het opnieuw."
 }
