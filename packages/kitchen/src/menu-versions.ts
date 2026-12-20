@@ -8,11 +8,13 @@ import {
   problems,
   type MenuProduct,
   type MenuVersion,
+  type TimedPrice,
 } from "@foodcost/till-contract";
 import { getCourses } from "./courses.ts";
 import { InputError } from "./errors.ts";
 import { dishLabels } from "./labels.ts";
 import { labelPart, loadPriceBook } from "./pricebook.ts";
+import { daysOf } from "./timed-prices.ts";
 
 /**
  * Numbered menu versions (ADR 0011): the menu of one site as a till imports it, in the till contract's shape. Publishing copies
@@ -75,6 +77,7 @@ export async function draftMenuVersion(
     .execute();
   const ids = items.map((m) => m.id);
   const prices = ids.length ? await scope.selectFrom("menu_item_prices").selectAll().where("menu_item_id", "in", ids).execute() : [];
+  const timed = ids.length ? await scope.selectFrom("menu_timed_prices").selectAll().where("menu_item_id", "in", ids).execute() : [];
   const parts = ids.length
     ? await scope.selectFrom("menu_item_components").selectAll().where("menu_item_id", "in", ids).orderBy("position").execute()
     : [];
@@ -97,6 +100,30 @@ export async function draftMenuVersion(
   const courses = await getCourses(scope);
   const book = await loadPriceBook(scope);
 
+  /** A dish's timed prices as the contract has them: VAT code of the usual price of that channel, gross like the usual price; none for a typed price. */
+  const timedOf = (menuItemId: string, openPrice: boolean): TimedPrice[] =>
+    openPrice
+      ? []
+      : timed
+          .filter((t) => t.menu_item_id === menuItemId)
+          .flatMap((t) => {
+            const base = prices.find((p) => p.menu_item_id === menuItemId && p.channel === t.channel);
+            const code = base ? vatCode(opts.country, base.vat_percent, base.vat_code) : null;
+            if (!base || code === null) return [];
+            return [
+              {
+                id: t.id,
+                label: t.label,
+                channel: t.channel,
+                days: daysOf(t.days),
+                fromMinute: Number(t.from_minute),
+                untilMinute: Number(t.until_minute),
+                priceCents: opts.pricesIncludeTax ? Number(t.price_cents) : grossFromNet(Number(t.price_cents), base.vat_percent),
+                vatCode: code,
+              },
+            ];
+          })
+          .sort((a, b) => a.fromMinute - b.fromMinute || (a.id < b.id ? -1 : 1));
   const products: MenuProduct[] = [];
   const leftOut: LeftOut[] = [];
   const channelOrder = ["dine_in", "takeaway", "delivery"];
@@ -142,6 +169,7 @@ export async function draftMenuVersion(
         mayContain: labels.allergens.mayContain,
       },
       prices: priced.map((p) => ({ channel: p.channel, priceCents: p.priceCents, vatCode: p.vatCode! })),
+      ...(timedOf(m.id, m.open_price === 1).length ? { timedPrices: timedOf(m.id, m.open_price === 1) } : {}),
     });
   }
   // Only the departments a product names: a till has no use for the others.

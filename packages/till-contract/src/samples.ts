@@ -6,7 +6,7 @@ import type { TillStaff } from "./staff.ts";
 
 /** One sample per message. Both sides test against these; the product codes are those of the official GKS test restaurant's style. */
 export const sampleMenuVersion: MenuVersion = {
-  contract: "0.8.0",
+  contract: "0.9.0",
   siteId: "site-1",
   number: 3,
   publishedAt: 1_765_780_000_000,
@@ -55,6 +55,18 @@ export const sampleMenuVersion: MenuVersion = {
       plateMinutes: null,
       allergens: { known: true, contains: [], mayContain: [] },
       prices: [{ channel: "dine_in", priceCents: 450, vatCode: "A" }],
+      timedPrices: [
+        {
+          id: "happy",
+          label: "Happy hour",
+          channel: "dine_in",
+          days: [5, 6, 7],
+          fromMinute: 1020,
+          untilMinute: 1140,
+          priceCents: 300,
+          vatCode: "A",
+        },
+      ],
     },
     {
       id: "dish-of-the-day",
@@ -76,7 +88,7 @@ export const sampleMenuVersion: MenuVersion = {
 };
 
 export const sampleTillSettings: TillSettings = {
-  contract: "0.8.0",
+  contract: "0.9.0",
   companyId: "company-1",
   companyName: "Bistro BV",
   vatNumber: "BE0123456749",

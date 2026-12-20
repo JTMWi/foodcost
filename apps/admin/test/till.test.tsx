@@ -37,6 +37,23 @@ const base = {
     body: { display: { trainingDisplay: "band", layout: { preset: "standard", tabs: ["order", "tables", "tickets"] } } },
   },
   "PUT /kitchen/tills/display": { body: { display: {} } },
+  "GET /kitchen/tills/timed-prices": {
+    body: {
+      prices: [
+        {
+          id: "t1",
+          menuItemId: "m3",
+          dishName: "Steak",
+          label: "Lunch",
+          channel: "dine_in",
+          days: [1, 2, 3, 4, 5],
+          from: "11:30",
+          until: "14:00",
+          priceCents: 1900,
+        },
+      ],
+    },
+  },
   "GET /kitchen/tills/gift-cards": {
     body: {
       mayChange: true,
@@ -50,6 +67,36 @@ const base = {
 const all = () => rememberAccess("owner", ["device.read", "device.write", "menu.write"]);
 
 describe("the Till screen", () => {
+  it("lists timed prices, adds one beside the dish's others, and removes one", async () => {
+    all();
+    const server = fakeServer({
+      ...base,
+      "PUT /kitchen/tills/products/m3/timed-prices": { body: { prices: [] } },
+    });
+    render(<TillScreen role="owner" go={() => {}} />);
+    expect(await screen.findByText("Steak: Lunch")).toBeTruthy();
+    expect(screen.getByText("Mon, Tue, Wed, Thu, Fri, 11:30 to 14:00, Dine in")).toBeTruthy();
+    fireEvent.change(await screen.findByLabelText(/^Dish/), { target: { value: "m3" } });
+    fireEvent.change(screen.getByLabelText("Name", { exact: true }), { target: { value: "Happy hour" } });
+    fireEvent.change(screen.getByLabelText("Price", { exact: true }), { target: { value: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add the timed price" }));
+    expect(await screen.findByText("Type a price like 3 or 3.50.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Price", { exact: true }), { target: { value: "15,5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add the timed price" }));
+    expect(await screen.findByText(/Happy hour is saved/)).toBeTruthy();
+    const put = server.sent("/kitchen/tills/products/m3/timed-prices").find((c) => c.method === "PUT");
+    // The one it had goes back with its id, so the server leaves it alone; the new one has none.
+    expect(put?.body).toEqual({
+      prices: [
+        { id: "t1", label: "Lunch", channel: "dine_in", days: [1, 2, 3, 4, 5], from: "11:30", until: "14:00", priceCents: 1900 },
+        { label: "Happy hour", channel: "dine_in", days: [1, 2, 3, 4, 5], from: "17:00", until: "19:00", priceCents: 1550 },
+      ],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Remove Lunch from Steak" }));
+    expect(await screen.findByText(/Lunch is removed/)).toBeTruthy();
+    expect(server.sent("/kitchen/tills/products/m3/timed-prices").filter((c) => c.method === "PUT")[1]?.body).toEqual({ prices: [] });
+  });
+
   it("lists gift cards with what is left, makes one with the amount in cents and shows its code once", async () => {
     all();
     const server = fakeServer({

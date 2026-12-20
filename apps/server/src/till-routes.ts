@@ -2,7 +2,16 @@ import type { Hono } from "hono";
 import { claimTill, listTills, revokeDevice, setTillNationalNumbers } from "@foodcost/auth";
 import { InputError } from "@foodcost/db";
 import { issueGiftCard, listGiftCards, voidGiftCard } from "@foodcost/stock";
-import { getTillDisplay, listDepartments, saveDepartments, setTillDisplay, setTillFields, tillDishes } from "@foodcost/kitchen";
+import {
+  getTillDisplay,
+  listDepartments,
+  listTimedPrices,
+  setTimedPrices,
+  saveDepartments,
+  setTillDisplay,
+  setTillFields,
+  tillDishes,
+} from "@foodcost/kitchen";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -25,6 +34,16 @@ export function tillRoutes(app: Hono<Env>, k: Kit) {
       setTillFields(s, { menuItemId: c.req.param("id"), productCode: input.productCode, departmentId: input.departmentId }),
     );
     return c.json({ ok: true });
+  });
+  // Timed prices such as a happy hour (contract 0.9.0): notes the next menu version is made from. Nothing a till sells at changes until it is published.
+  app.get("/tills/timed-prices", async (c) => {
+    if (!allowed(c, "menu", "write")) return refuse(c);
+    return c.json({ prices: await run(c, (s) => listTimedPrices(s)) });
+  });
+  app.put("/tills/products/:id/timed-prices", async (c) => {
+    if (!allowed(c, "menu", "write")) return refuse(c);
+    const input = await body<{ prices?: unknown }>(c);
+    return c.json({ prices: await run(c, (s) => setTimedPrices(s, c.req.param("id"), input.prices)) });
   });
   app.put("/tills/departments", async (c) => {
     if (!allowed(c, "menu", "write")) return refuse(c);
