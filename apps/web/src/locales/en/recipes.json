@@ -1,6 +1,7 @@
 {
   "recipes.noPriceYet": "No price yet",
   "recipes.unitsDonTMatchThePrice": "Units don't match the price",
+  "recipes.unitsDifferFix": "The recipe uses {{unit}} but the price is per {{priceUnit}}. Add what it weighs on the ingredient, or use {{priceUnit}} in the recipe.",
   "recipes.unknownUnit": "Unknown unit",
   "recipes.recipeMissing": "Recipe missing",
   "recipes.recipeUsesItself": "Recipe uses itself",
@@ -19,6 +20,9 @@
   "recipes.priceMissing": "Price missing",
   "recipes.perServing": "per serving",
   "recipes.foodCostPercent": "{{percent}}% food cost",
+  "recipes.noFoodCost_no_dish": "Not sold as a dish yet",
+  "recipes.noFoodCost_no_price": "The dish has no price yet",
+  "recipes.noFoodCost_mixed": "Part of a dish with other parts",
   "recipes.noRecipesYet": "No recipes yet.",
   "recipes.nothingMatches": "Nothing matches \"{{q}}\".",
   "recipes.addARecipe": "Add a recipe",

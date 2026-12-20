@@ -351,6 +351,8 @@ export interface RecipeView {
     /** Left out for roles that may not see costs. */
     costCents?: number | null;
     problem?: CostProblem;
+    /** With `units_differ`: the unit the price is for, so the screen can say what does not fit. */
+    priceUnit?: string;
     /** Only while the allergen display is switched on (ADR 0028). Shown to every role. */
     allergens?: LineAllergens;
     /** What the line lacks: allergens nobody checked, nutrition left out of the numbers. Shown to every role. */
@@ -422,6 +424,10 @@ export async function getRecipe(scope: CompanyScope, id: string, opts: { withCos
     const c = line.kind === "recipe" ? subRecipeCost(book, line, {}, [id]) : ingredientLineCost(book, line);
     vl.costCents = c.cents;
     if (c.cents == null) vl.problem = c.problem;
+    if (c.problem === "units_differ" && line.kind === "ingredient") {
+      const unit = book.pack(line.ref)?.packUnit;
+      if (unit) vl.priceUnit = unit;
+    }
   });
   return view;
 }
