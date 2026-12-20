@@ -23,7 +23,7 @@ import type { Company } from "../App.tsx";
 import { packsAndLoose, plural, qty } from "../format.ts";
 import { cached, keep } from "../offline.ts";
 import { scanAmount } from "../pack-scan.ts";
-import { readScaleLabel, type ScaleLabelFormat } from "@foodcost/till-contract";
+import { readScaleLabel, type ScaleLabelFormat } from "@foodcost/till-contract/scale-label";
 import { cachedStock, keepStock, useSite } from "../site.ts";
 import { SitePicker } from "../SitePicker.tsx";
 import en from "../locales/en/movement.json";

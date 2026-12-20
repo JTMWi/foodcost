@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import {
   Actions,
   Body,
@@ -22,6 +22,8 @@ import { BarcodeInput, Ean13 } from "./Scanner.tsx";
 import en from "../locales/en/barcodes.json";
 
 const t = textsOf("web", en);
+// Its own chunk: the first script of the phone app is close to its size budget.
+const ScaleLabelsForm = lazy(() => import("./ScaleLabels.tsx").then((m) => ({ default: m.ScaleLabelsForm })));
 
 /** Barcodes on ingredients, scanning in the stock room, and the barcode services (ported from the old app). */
 interface Barcode {
@@ -803,7 +805,11 @@ export function BarcodeServicesForm({ go }: { go: (path: string) => void }) {
             </Actions>
           </form>
         )}
-        {editable ? <ScaleLabelsForm /> : null}
+        {editable ? (
+          <Suspense fallback={null}>
+            <ScaleLabelsForm />
+          </Suspense>
+        ) : null}
         <Actions>
           <Button variant="secondary" onClick={() => go("stock/scan")}>
             {t("barcodes.backToScanning")}
@@ -811,67 +817,5 @@ export function BarcodeServicesForm({ go }: { go: (path: string) => void }) {
         </Actions>
       </Body>
     </>
-  );
-}
-
-/** How the business's label scale writes its codes (ADR 0041): on or off, and how many digits the weight takes. */
-function ScaleLabelsForm() {
-  const [on, setOn] = useState<boolean | null>(null);
-  const [digits, setDigits] = useState("5");
-  const [saved, setSaved] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    api<{ enabled: boolean; valueDigits: number }>("/kitchen/barcodes/scale-labels").then(
-      (r) => {
-        setOn(r.enabled);
-        setDigits(String(r.valueDigits));
-      },
-      (e) => setError(errorText(e)),
-    );
-  }, []);
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSaved(null);
-    try {
-      await api("/kitchen/barcodes/scale-labels", { method: "PUT", body: { enabled: on === true, valueDigits: Number(digits) } });
-      setSaved(t("barcodes.labelScaleSaved"));
-    } catch (err) {
-      setError(errorText(err));
-    }
-  }
-  if (on === null) return error ? <Notice tone="error">{error}</Notice> : null;
-  return (
-    <form onSubmit={save} noValidate>
-      <fieldset className="fc-lineedit">
-        <legend>{t("barcodes.labelScale")}</legend>
-        <p className="fc-muted">{t("barcodes.labelScaleHelp")}</p>
-        <SelectField
-          label={t("barcodes.readLabelCodes")}
-          value={on ? "yes" : "no"}
-          onChange={(v) => setOn(v === "yes")}
-          options={[
-            { value: "yes", label: t("barcodes.yes") },
-            { value: "no", label: t("barcodes.no") },
-          ]}
-        />
-        <SelectField
-          label={t("barcodes.weightDigits")}
-          value={digits}
-          onChange={setDigits}
-          options={[
-            { value: "5", label: t("barcodes.digitsOfGrams", { count: 5 }) },
-            { value: "4", label: t("barcodes.digitsOfGrams", { count: 4 }) },
-          ]}
-        />
-        {error ? <Notice tone="error">{error}</Notice> : null}
-        {saved ? <Notice toast>{saved}</Notice> : null}
-        <Actions>
-          <Button type="submit" variant="secondary">
-            {t("barcodes.saveLabelScale")}
-          </Button>
-        </Actions>
-      </fieldset>
-    </form>
   );
 }
