@@ -32,6 +32,7 @@ import { screenMenuRoutes } from "./screen-menu-routes.ts";
 import { screenOrdersRoutes } from "./screen-orders-routes.ts";
 import { screenRecipeRoutes } from "./screen-recipe-routes.ts";
 import { clientIp, proxyWatcher, withClientIp } from "./client-ip.ts";
+import { loyaltyPageRoutes } from "./loyalty-page-routes.ts";
 import { quotePageRoutes } from "./quote-page-routes.ts";
 import type { AppVersion } from "./version.ts";
 import { passwordConfirmations, securityLog, sessionGuard, type SessionVars } from "./session.ts";
@@ -324,6 +325,7 @@ export function createApp({
   });
 
   quotePageRoutes(app, { db, startApp, trustedProxies });
+  loyaltyPageRoutes(app, { db, startApp: startApp ?? "kitchen", sealer, baseURL, trustedProxies });
 
   app.get("/api/me", async (c) => {
     const headers = c.req.raw.headers;

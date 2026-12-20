@@ -83,6 +83,7 @@ export function groupsFor({ role, apps, keeper }: Who): Group[] {
     { id: "floor", entries: may("floor", "read") && apps.floor !== false ? [here("floorPlan"), here("kitchenPlan")] : [] },
     { id: "quotes", entries: may("quote", "read") && apps.kitchen && apps.quotes === true ? [here("quotes")] : [] },
     { id: "requests", entries: may("request", "read") && apps.kitchen && apps.requests === true ? [here("requests")] : [] },
+    { id: "loyalty", entries: may("loyalty", "read") && apps.loyalty !== false ? [here("loyalty")] : [] },
     { id: "books", entries: may("books", "read") && apps.accounting === true ? [here("books")] : [] },
     { id: "business", entries: manages ? [here("business"), here("apps"), here("notifications"), here("texts")] : [] },
     {
