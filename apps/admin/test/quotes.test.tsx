@@ -111,4 +111,60 @@ describe("the quotes screen", () => {
     await waitFor(() => expect(server.sent("/kitchen/quotes/q1/link").some((c) => c.method === "POST")).toBe(true));
     expect(await screen.findByText(/http.*\/api\/quote\/abc\.def/)).toBeTruthy();
   });
+
+  it("turns an accepted quote into work by one press and says what was made", async () => {
+    rememberAccess("owner", ["quote.read", "quote.write", "quote.send"]);
+    const full = {
+      id: "q2",
+      number: "Q2026-0002",
+      status: "accepted",
+      contact: { id: "c1", name: "Ann" },
+      siteId: "s1",
+      audience: "private",
+      service: "served",
+      title: null,
+      eventDay: "2027-01-10",
+      guests: 4,
+      note: null,
+      depositPercent: null,
+      depositCents: 0,
+      lines: [],
+      totals: { netCents: 0, vatCents: 0, totalCents: 0 },
+      version: 1,
+      changedSinceSent: false,
+    };
+    let pressed = false;
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/quotes": {
+        body: [
+          { id: "q2", number: "Q2026-0002", status: "accepted", contactName: "Ann", title: null, eventDay: "2027-01-10", totalCents: 0 },
+        ],
+      },
+      "GET /kitchen/quotes/q2": { body: full },
+      "GET /kitchen/quotes/q2/link": { body: { exists: false, createdAt: null } },
+      "GET /kitchen/quotes/q2/work": () => ({
+        body: {
+          may: true,
+          stockOn: true,
+          done: pressed,
+          eventDay: "2027-01-10",
+          plans: [{ recipeId: "r1", name: "Dough", servings: 4 }],
+          notPlanned: [],
+          parkedOrder: true,
+          made: pressed ? { planIds: ["p1"], orderId: "o1", supplierOrderIds: ["s1"] } : null,
+        },
+      }),
+      "POST /kitchen/quotes/q2/work": () => {
+        pressed = true;
+        return { body: { planIds: ["p1"], orderId: "o1", supplierOrderIds: ["s1"], notes: [] } };
+      },
+    });
+    render(<QuotesScreen role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Q2026-0002/ }));
+    expect(await screen.findByText("Dough")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Turn into work" }));
+    await waitFor(() => expect(server.sent("/kitchen/quotes/q2/work").some((c) => c.method === "POST")).toBe(true));
+    expect(await screen.findByText(/Made: planned batches 1, draft supplier orders 1/)).toBeTruthy();
+  });
 });

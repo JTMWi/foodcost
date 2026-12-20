@@ -36,6 +36,13 @@ This record covers the customer side, phases Q0 and Q1.
 - **Home**: a block `quotes` (counts only: waiting for an answer, accepted and not finished, events within a week) for whoever may read quotes while the part is on; it links to the back office.
 - **Push**: kind `quote`, to everyone who may send quotes, once per answer from the page: only "A customer accepted/declined a quote." (never a name, number or price). Phone only, with a tick box.
 
+## Phase Q3: turning an accepted quote into work
+- A button on an accepted quote (back office, Quotes, "Turn into work"; `GET`/`POST /quotes/:id/work`, `apps/server/src/quote-work-routes.ts`), never automatic. It needs `quote write`, `stock setup` and `order book`, and Stock switched on.
+- It makes **drafts only**, all things the kitchen can change or remove on their own: a planned batch for each recipe the dishes use (servings = the dish's part of the recipe times the quantity, on the day of the event, noted "For quote ..."); a parked kitchen order with the dishes, waiting until a little before the event (needs the day and the time of the event, and the event within a year); and draft supplier orders, one per supplier, from the order suggestions that name one of those plans (whole supplier packs, as everywhere).
+- Nothing is sent to a supplier, nothing is recorded as made or sold, and no stock moves. A dish made of plain ingredients only has no recipe to plan and is said so.
+- The quote remembers what it made (`quotes.plan_ids` and `quotes.work`, migration 0091, plain ids): a second press is refused. Later changes to the quote do not change the work.
+- Not in this phase: the paid-at-till mark and asking suppliers for prices (R phases).
+
 ## Consequences
 - A new link between quotes and another part gets a case in `optional-parts.test.ts`, and `part-combinations.test.ts` already probes `/quotes`.
 - The seller's own details on the quote (name, address, VAT number) come with the customer's page; until then a quote carries none.

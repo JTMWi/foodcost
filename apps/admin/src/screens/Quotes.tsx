@@ -426,6 +426,7 @@ function Form({
         </Actions>
       ) : null}
       {q && canSend && q.version > 0 && q.status !== "withdrawn" ? <CustomerLink quoteId={q.id} /> : null}
+      {q && canWrite && q.status === "accepted" ? <TurnIntoWork quoteId={q.id} onAfter={onAfterAction} /> : null}
       {q && canSend ? (
         <Actions>
           {q.status === "draft" || q.status === "sent" ? (
@@ -611,6 +612,92 @@ function CustomerLink({ quoteId }: { quoteId: string }) {
                 </Button>
               ) : null}
             </Actions>
+          </>
+        );
+      }}
+    </RecordGate>
+  );
+}
+
+interface WorkPreview {
+  may: boolean;
+  stockOn: boolean;
+  done: boolean;
+  eventDay: string | null;
+  plans: { recipeId: string; name: string; servings: number }[];
+  notPlanned: string[];
+  parkedOrder: boolean;
+  made: { planIds: string[]; orderId: string | null; supplierOrderIds: string[] } | null;
+}
+interface WorkMade {
+  planIds: string[];
+  orderId: string | null;
+  supplierOrderIds: string[];
+  notes: string[];
+}
+
+/** An accepted quote becomes drafts by one press: planned batches, a parked kitchen order and supplier orders. Nothing is sent or booked as sold. */
+function TurnIntoWork({ quoteId, onAfter }: { quoteId: string; onAfter: () => void }) {
+  const [stamp, setStamp] = useState(0);
+  const [made, setMade] = useState<WorkMade | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const preview = useRecord<WorkPreview>(() => api<WorkPreview>(`/kitchen/quotes/${quoteId}/work`), `quote-work-${quoteId}-${stamp}`);
+  return (
+    <RecordGate record={preview}>
+      {(p) => {
+        if (!p) return null;
+        if (!p.may && !p.done) return null;
+        const counts = made ?? (p.made ? { ...p.made, notes: [] } : null);
+        return (
+          <>
+            <h3>{t("quotes.workTitle")}</h3>
+            {error ? (
+              <Notice tone="error" toast>
+                {error}
+              </Notice>
+            ) : null}
+            {counts ? (
+              <>
+                <p className="fc-line__sub">
+                  {t("quotes.workMade", { plans: counts.planIds.length, orders: counts.supplierOrderIds.length })}{" "}
+                  {counts.orderId ? t("quotes.workMadeParked") : t("quotes.workMadeNoParked")}
+                </p>
+                {counts.notes.map((n) => (
+                  <p key={n} className="fc-muted">
+                    {n}
+                  </p>
+                ))}
+              </>
+            ) : (
+              <>
+                <p className="fc-line__sub">{t("quotes.workIntro")}</p>
+                {p.plans.map((pl) => (
+                  <Line key={pl.recipeId} label={pl.name} value={t("quotes.workServings", { count: pl.servings })} />
+                ))}
+                {p.notPlanned.length ? <p className="fc-muted">{t("quotes.workNotPlanned", { names: p.notPlanned.join(", ") })}</p> : null}
+                {!p.eventDay ? <p className="fc-muted">{t("quotes.workNoDay")}</p> : null}
+                {!p.stockOn ? <p className="fc-muted">{t("quotes.workNoStock")}</p> : null}
+                <Actions>
+                  <Button
+                    variant="secondary"
+                    disabled={!p.eventDay || !p.stockOn}
+                    onClick={() => {
+                      setError(null);
+                      api<WorkMade>(`/kitchen/quotes/${quoteId}/work`, { method: "POST" }).then(
+                        (r) => {
+                          setMade(r);
+                          setStamp((n) => n + 1);
+                          onAfter();
+                        },
+                        (e: unknown) => setError(said(e)),
+                      );
+                    }}
+                  >
+                    {t("quotes.workMake")}
+                  </Button>
+                </Actions>
+              </>
+            )}
           </>
         );
       }}

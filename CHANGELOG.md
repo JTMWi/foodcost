@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: turn an accepted quote into work
+
+- Back office, Quotes: on a quote the customer accepted, "Turn into work" makes drafts for the kitchen by one press: a planned batch for each recipe its dishes use (on the day of the event), a parked kitchen order that waits for the event, and draft supplier orders for what the batches need, one per supplier. Nothing is sent or recorded as made or sold, and a second press makes nothing. Needs Stock on, and the rights to plan, order and write quotes. Migration 0091 (`quotes.work`). Not yet: invoices, asking suppliers for prices (ADR 0038).
+
 ## Next: a barcode knows its pack
 
 - A product can have several barcodes, and each can now say which pack size it is on (the first pack or one of the other sizes) and which supplier's label it is. Open an ingredient to set them. Codes with nothing said behave as before.

@@ -632,6 +632,8 @@ export interface QuotesTable {
   /** JSON list of production plan ids made from it. */
   plan_ids: string | null;
   paid_at_till: Generated<number>;
+  /** JSON `{ orderId, supplierOrderIds }`: the draft work made from an accepted quote (plans are in `plan_ids`). */
+  work: string | null;
   created_by: string | null;
   created_at: number;
   updated_at: number;

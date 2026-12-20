@@ -84,5 +84,16 @@
   "quotes.linkRemove": "Remove the address",
   "quotes.linkCopied": "The address is copied. Send it to the customer.",
   "quotes.linkMade": "The address is made. Copy it from the field and send it to the customer.",
-  "quotes.linkRemoved": "The address is removed. The customer can no longer open the page."
+  "quotes.linkRemoved": "The address is removed. The customer can no longer open the page.",
+  "quotes.workTitle": "Turn into work",
+  "quotes.workIntro": "This makes drafts only, that the kitchen can change or remove: a planned batch for each recipe, a parked kitchen order that waits for the event, and draft supplier orders for what the batches need. Nothing is sent to a supplier or recorded as made or sold.",
+  "quotes.workServings_one": "{{count}} serving",
+  "quotes.workServings_other": "{{count}} servings",
+  "quotes.workNotPlanned": "No batch is planned for {{names}}: no recipe to make.",
+  "quotes.workNoDay": "Add the day of the event to the quote first.",
+  "quotes.workNoStock": "Switch Stock on under Apps first.",
+  "quotes.workMake": "Turn into work",
+  "quotes.workMadeParked": "A parked kitchen order waits for the event.",
+  "quotes.workMadeNoParked": "No parked kitchen order was made.",
+  "quotes.workMade": "Made: planned batches {{plans}}, draft supplier orders {{orders}}."
 }

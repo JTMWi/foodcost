@@ -205,6 +205,7 @@ export const COLUMNS = {
     sale_id: true,
     plan_ids: true,
     paid_at_till: true,
+    work: true,
     created_by: true,
     created_at: true,
     updated_at: true,

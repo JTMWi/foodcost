@@ -110,6 +110,8 @@ export interface Quote {
   answer: { answer: "accepted" | "declined"; name: string; message: string | null; source: "staff" | "link"; at: number } | null;
   saleId: string | null;
   planIds: string[];
+  /** The draft parked order and supplier orders made from the accepted quote; null until the button was pressed. */
+  work: QuoteWork | null;
   paidAtTill: boolean;
   createdAt: number;
   updatedAt: number;
@@ -127,6 +129,11 @@ export interface QuoteListItem {
 }
 
 const pad = (n: number) => String(n).padStart(4, "0");
+/** What one press of "Turn into work" made: ids only. */
+export interface QuoteWork {
+  orderId: string | null;
+  supplierOrderIds: string[];
+}
 export const numberLabel = (year: number, n: number) => `Q${year}-${pad(n)}`;
 export const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const isIsoDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
@@ -152,6 +159,7 @@ type QuoteRow = {
   deposit_percent: number | null;
   sale_id: string | null;
   plan_ids: string | null;
+  work: string | null;
   paid_at_till: number;
   created_at: number;
   updated_at: number;
@@ -304,6 +312,7 @@ export async function saveQuote(
         paid_at_till: 0,
         sale_id: null,
         plan_ids: null,
+        work: null,
         created_by: by.userId,
         created_at: now,
         ...header,
@@ -399,6 +408,7 @@ async function build(scope: CompanyScope, r: QuoteRow, opts: { withCosts: boolea
     answer: a ? { answer: a.answer, name: a.name, message: a.message, source: a.source, at: a.answered_at } : null,
     saleId: r.sale_id,
     planIds: r.plan_ids ? (JSON.parse(r.plan_ids) as string[]) : [],
+    work: r.work ? (JSON.parse(r.work) as QuoteWork) : null,
     paidAtTill: r.paid_at_till === 1,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
@@ -608,4 +618,19 @@ export async function copyQuote(
     undefined,
     now,
   );
+}
+
+/**
+ * Remembers what an accepted quote was turned into. Once: a second press is refused, so the same quote never makes its work twice
+ * (the plans and orders themselves can be changed or removed on their own).
+ */
+export async function markWork(scope: CompanyScope, id: string, made: { planIds: string[]; work: QuoteWork }): Promise<void> {
+  const row = await loadRow(scope, id);
+  if (row.status !== "accepted") throw new InputError("Only a quote the customer accepted can be turned into work.");
+  if (row.plan_ids || row.work) throw new InputError("This quote was turned into work already.");
+  await scope
+    .updateTable("quotes")
+    .set({ plan_ids: JSON.stringify(made.planIds), work: JSON.stringify(made.work), updated_at: row.updated_at })
+    .where("id", "=", id)
+    .execute();
 }
