@@ -9,6 +9,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Phone app, Account, Loyalty cards: scan or type a card, credit what the guest paid, give a reward, or sign a guest up with their yes.
 - Back office, Loyalty: the program, the rewards and the join link. Guest data is still not in the backup file; the nightly copy of the whole database holds it.
 
+## Next: use the quoted prices
+
+- Back office, Price requests: "Use these prices" puts the pack and price each supplier quoted (the cheapest mix, as in the comparison) on your price list. It first shows how many ingredients, recipes and dishes it would change and changes nothing until you press Use; you can undo it under Changes. A second press is refused unless you confirm. "Make draft orders" has the same guard, so two sets of orders are not made by accident. Migration 0096.
+
 ## Next: read a supplier's quote file
 
 - Back office, Price requests: on a supplier's answer form, "Read a quote file" takes the supplier's quote (PDF, photo, CSV or Excel), fills in the pack and price of each line it can match to your list by name, and fills the delivery cost from a transport line. You check every line before you save; nothing is saved by reading, and no price on your price list changes. The file is kept under the supplier's papers. Lines the file does not have, and lines in the file you did not ask for, are listed. Only made-up files were tried so far: check what it reads from a real quote (ADR 0039).

@@ -404,6 +404,7 @@ POST /price-requests/:id/copy: owner admin manager
 POST /price-requests/:id/orders: owner admin manager
 POST /price-requests/:id/read/:vendorId: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /price-requests/:id/send: owner admin manager
+POST /price-requests/:id/use-prices: owner admin manager
 POST /push/devices: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /push/forget: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /push/here: owner admin manager front_of_house cook kitchen_help chef viewer

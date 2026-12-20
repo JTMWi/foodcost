@@ -62,6 +62,9 @@ export interface PriceRequest {
   neededBy: string | null;
   replyBy: string | null;
   note: string | null;
+  /** When draft orders were made from the answers, and when the quoted prices were put on the price list; null until then. */
+  ordersMadeAt: number | null;
+  pricesUsedAt: number | null;
   lines: RequestLine[];
   suppliers: RequestSupplier[];
   createdAt: number;
@@ -109,6 +112,8 @@ type Row = {
   note: string | null;
   created_at: number;
   updated_at: number;
+  orders_made_at: number | null;
+  prices_used_at: number | null;
 };
 
 async function loadRow(scope: CompanyScope, id: string): Promise<Row> {
@@ -316,6 +321,8 @@ async function build(scope: CompanyScope, r: Row): Promise<PriceRequest> {
     neededBy: r.needed_by,
     replyBy: r.reply_by,
     note: r.note,
+    ordersMadeAt: r.orders_made_at == null ? null : Number(r.orders_made_at),
+    pricesUsedAt: r.prices_used_at == null ? null : Number(r.prices_used_at),
     lines: lines.map((l) => ({
       id: l.id,
       ingredientId: l.ingredient_id,

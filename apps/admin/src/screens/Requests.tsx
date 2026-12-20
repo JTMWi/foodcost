@@ -68,6 +68,8 @@ interface Full {
   neededBy: string | null;
   replyBy: string | null;
   note: string | null;
+  ordersMadeAt?: number | null;
+  pricesUsedAt?: number | null;
   lines: { id: string; ingredientId: string | null; name: string; qty: number; unit: string; packNote: string | null }[];
   suppliers: { vendorId: string; name: string; status: string; note: string | null; email: string | null }[];
 }
@@ -142,6 +144,7 @@ export function RequestsScreen({ role = "owner" }: { role?: string }) {
             id={open === "new" ? null : open}
             canWrite={canWrite}
             canOrder={may(role, "stock", "setup")}
+            canPrice={may(role, "price", "write")}
             onChanged={() => setStamp((n) => n + 1)}
             onOpen={setOpen}
             onClose={() => {
@@ -159,6 +162,7 @@ function Editor({
   id,
   canWrite,
   canOrder,
+  canPrice,
   onChanged,
   onOpen,
   onClose,
@@ -166,6 +170,7 @@ function Editor({
   id: string | null;
   canWrite: boolean;
   canOrder: boolean;
+  canPrice: boolean;
   onChanged: () => void;
   onOpen: (id: string) => void;
   onClose: () => void;
@@ -194,6 +199,7 @@ function Editor({
                       vendors={vs!}
                       canWrite={canWrite}
                       canOrder={canOrder}
+                      canPrice={canPrice}
                       onSaved={(newId) => {
                         onChanged();
                         if (newId !== id) onOpen(newId);
@@ -224,6 +230,7 @@ function Form({
   vendors,
   canWrite,
   canOrder,
+  canPrice,
   onSaved,
   onAfter,
   onClose,
@@ -235,6 +242,7 @@ function Form({
   vendors: Vendor[];
   canWrite: boolean;
   canOrder: boolean;
+  canPrice: boolean;
   onSaved: (id: string) => void;
   onAfter: () => void;
   onClose: () => void;
@@ -389,7 +397,9 @@ function Form({
           </Actions>
         ) : null}
       </form>
-      {r && r.status !== "draft" && r.suppliers.length > 0 ? <Compare r={r} canWrite={canWrite} canOrder={canOrder} /> : null}
+      {r && r.status !== "draft" && r.suppliers.length > 0 ? (
+        <Compare r={r} canWrite={canWrite} canOrder={canOrder} canPrice={canPrice} />
+      ) : null}
       {r && r.suppliers.length > 0 ? (
         <Suppliers
           r={r}
@@ -870,21 +880,62 @@ interface Compared {
   mixSavesCents: number | null;
 }
 
+interface UsePreview {
+  summary: { ingredients: number; recipes: number; menuItems: number; recipesCostUp: number; recipesCostDown: number };
+  leftOut: string[];
+}
+
 /** The answers side by side: a row for each line, a column for each supplier, the totals, the cheapest single supplier and the cheapest mix. */
-function Compare({ r, canWrite, canOrder }: { r: Full; canWrite: boolean; canOrder: boolean }) {
+function Compare({ r, canWrite, canOrder, canPrice }: { r: Full; canWrite: boolean; canOrder: boolean; canPrice: boolean }) {
   const [stamp, setStamp] = useState(0);
   const cmp = useRecord<Compared>(() => api<Compared>(`/kitchen/price-requests/${r.id}/compare`), `compare-${r.id}-${stamp}`);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [again, setAgain] = useState(false);
+  const [ordersDone, setOrdersDone] = useState(r.ordersMadeAt != null);
+  const [pricesDone, setPricesDone] = useState(r.pricesUsedAt != null);
+  const [usage, setUsage] = useState<UsePreview | null>(null);
+  const [setSupplier, setSetSupplier] = useState(false);
   async function makeOrders() {
     setError(null);
     setMessage(null);
+    if (ordersDone && !again) {
+      setAgain(true);
+      setMessage(t("requests.ordersAgain"));
+      return;
+    }
     try {
       const done = await api<{ orders: unknown[]; leftOut: string[] }>(`/kitchen/price-requests/${r.id}/orders`, {
         method: "POST",
-        body: {},
+        body: again ? { again: true } : {},
       });
       setMessage(t("requests.ordersMade", { count: done.orders.length }));
+      setAgain(false);
+      setOrdersDone(true);
+      setStamp((n) => n + 1);
+    } catch (err) {
+      setError(said(err));
+    }
+  }
+  async function previewUse() {
+    setError(null);
+    setMessage(null);
+    try {
+      setUsage(await api<UsePreview>(`/kitchen/price-requests/${r.id}/use-prices`, { method: "POST", body: { dryRun: true } }));
+    } catch (err) {
+      setError(said(err));
+    }
+  }
+  async function applyUse() {
+    setError(null);
+    try {
+      const done = await api<UsePreview>(`/kitchen/price-requests/${r.id}/use-prices`, {
+        method: "POST",
+        body: { setSupplier, ...(pricesDone ? { again: true } : {}) },
+      });
+      setMessage(t("requests.pricesUsed", { count: done.summary.ingredients }));
+      setUsage(null);
+      setPricesDone(true);
       setStamp((n) => n + 1);
     } catch (err) {
       setError(said(err));
@@ -995,9 +1046,47 @@ function Compare({ r, canWrite, canOrder }: { r: Full; canWrite: boolean; canOrd
             {canWrite && canOrder && c!.bestMix ? (
               <Actions>
                 <Button variant="secondary" onClick={() => void makeOrders()}>
-                  {t("requests.makeOrders")}
+                  {t(again ? "requests.makeOrdersAgain" : "requests.makeOrders")}
                 </Button>
               </Actions>
+            ) : null}
+            {canWrite && canPrice && c!.bestMix ? (
+              <>
+                {pricesDone ? <p className="fc-line__sub">{t("requests.pricesUsedBefore")}</p> : null}
+                {usage ? (
+                  <>
+                    <h4>{t("requests.useTitle")}</h4>
+                    <p className="fc-line__sub">
+                      {t("requests.useEffect", {
+                        count: usage.summary.ingredients,
+                        recipes: usage.summary.recipes,
+                        up: usage.summary.recipesCostUp,
+                        down: usage.summary.recipesCostDown,
+                        dishes: usage.summary.menuItems,
+                      })}
+                    </p>
+                    {usage.leftOut.length ? (
+                      <p className="fc-line__sub">{t("requests.useLeftOut", { names: usage.leftOut.join(", ") })}</p>
+                    ) : null}
+                    <label>
+                      <input type="checkbox" checked={setSupplier} onChange={(e) => setSetSupplier(e.target.checked)} />{" "}
+                      {t("requests.useSetSupplier")}
+                    </label>
+                    <Actions>
+                      <Button onClick={() => void applyUse()}>{t("requests.useApply")}</Button>
+                      <Button variant="secondary" onClick={() => setUsage(null)}>
+                        {t("requests.useCancel")}
+                      </Button>
+                    </Actions>
+                  </>
+                ) : (
+                  <Actions>
+                    <Button variant="secondary" onClick={() => void previewUse()}>
+                      {t("requests.usePrices")}
+                    </Button>
+                  </Actions>
+                )}
+              </>
             ) : null}
             <p className="fc-line__sub">{t("requests.compareNote")}</p>
           </>

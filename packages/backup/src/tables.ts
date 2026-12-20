@@ -258,6 +258,8 @@ export const COLUMNS = {
     created_by: true,
     created_at: true,
     updated_at: true,
+    orders_made_at: true,
+    prices_used_at: true,
   }),
   price_request_lines: c<"price_request_lines">({
     id: true,
