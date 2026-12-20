@@ -105,6 +105,6 @@
   "quotes.invoiceMakeDeposit": "Make the deposit invoice",
   "quotes.invoiceMakeRest": "Make the invoice",
   "quotes.invoiceMade": "Invoice {{number}} is made.",
-  "quotes.invoiceCompany": "An invoice to a company has to be a Peppol file, which is not built yet. Make this one by hand in the books for now.",
+  "quotes.invoiceCompany": "This is a company quote: its contact needs a Belgian VAT number and an address. Each invoice can then be downloaded as a Peppol file from the invoice page. Foodcost sends nothing itself.",
   "quotes.invoiceDifference": "The invoices together differ from the quote by {{cents}} cent(s): the books work VAT out from the net amount of each line."
 }

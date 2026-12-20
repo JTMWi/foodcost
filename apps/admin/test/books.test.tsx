@@ -340,6 +340,53 @@ describe("the Books screen", () => {
     expect(screen.getByRole("button", { name: "Print or save as PDF" })).toBeTruthy();
   });
 
+  it("asks for the Peppol file of an invoice and shows what is missing when it is refused", async () => {
+    rememberAccess("owner", ["books.read", "books.write", "books.close"]);
+    const sale = {
+      id: "s1",
+      customerName: "Catering Co",
+      number: "2031/0001",
+      dueDate: "2031-02-04",
+      kind: "invoice",
+      totalCents: 12100,
+      openCents: 12100,
+    };
+    const doc = {
+      kind: "invoice",
+      number: "2031/0001",
+      date: "2031-01-05",
+      dueDate: "2031-02-04",
+      seller: { name: "Mine BV", address: "Main St 1", vatNumber: "BE0987654321", iban: "", email: "", phone: "", footer: "" },
+      sellerComplete: true,
+      customer: { name: "Catering Co", vatNumber: null, address: null },
+      lines: [],
+      vat: [],
+      netCents: 0,
+      vatCents: 0,
+      totalCents: 0,
+      receivedCents: 0,
+      openCents: 0,
+      note: null,
+    };
+    const server = fakeServer({
+      ...open,
+      "GET /kitchen/books/takings": { body: { days: [] } },
+      "GET /kitchen/books/sales": { body: { sales: [sale] } },
+      "GET /kitchen/books/receivables": { body: { rows: [], totals: { openCents: 0 } } },
+      "GET /kitchen/books/customers": { body: { customers: [] } },
+      "GET /kitchen/books/accounts": { body: { accounts: [] } },
+      "GET /kitchen/books/sales/s1/invoice": { body: doc },
+      "GET /kitchen/books/sales/s1/peppol": { status: 400, body: { error: "The customer needs a Belgian VAT number." } },
+    });
+    render(<BooksScreen role="owner" go={() => {}} />);
+    await screen.findByText("No entries in this year yet.");
+    fireEvent.click(screen.getByRole("button", { name: "Sales" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show invoice 2031/0001" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Download Peppol file" }));
+    expect(await screen.findByText("The customer needs a Belgian VAT number.")).toBeTruthy();
+    expect(server.sent("/kitchen/books/sales/s1/peppol")).toHaveLength(1);
+  });
+
   it("books a bank line on a suggestion or an account, and sets one aside", async () => {
     rememberAccess("owner", ["books.read", "books.write", "books.close"]);
     const line = (id: string, message: string, amountCents: number, suggestions: unknown[]) => ({

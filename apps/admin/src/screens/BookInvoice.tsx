@@ -39,11 +39,37 @@ export function InvoiceView({ saleId, onClose }: { saleId: string; onClose: () =
   const [version, setVersion] = useState(0);
   const doc = useRecord<Doc>(() => api(`/kitchen/books/sales/${saleId}/invoice`), `book-invoice-${saleId}-${version}`);
   const [editing, setEditing] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  /** The Peppol file: asked for as a download; a refusal says what the invoice lacks. */
+  const peppol = async () => {
+    setProblem(null);
+    try {
+      const res = await fetch(`/api/kitchen/books/sales/${saleId}/peppol`, { credentials: "same-origin" });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        setProblem(body?.error || t("bookInvoice.failed"));
+        return;
+      }
+      const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "invoice.xml";
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setProblem(t("bookInvoice.failed"));
+    }
+  };
   return (
     <>
+      {problem ? <Notice tone="error">{problem}</Notice> : null}
       <Actions>
         <Button variant="secondary" onClick={onClose}>
           {t("bookInvoice.back")}
+        </Button>
+        <Button variant="secondary" onClick={() => void peppol()}>
+          {t("bookInvoice.peppol")}
         </Button>
         <Button onClick={() => window.print()}>{t("bookInvoice.print")}</Button>
       </Actions>
