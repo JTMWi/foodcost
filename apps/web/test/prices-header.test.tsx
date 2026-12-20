@@ -31,7 +31,7 @@ describe("Prices buttons", () => {
       ["Add an ingredient", "prices/new"],
       ["Import an invoice", "prices/invoices"],
       ["Vendors", "prices/vendors"],
-      ["Price changes", "prices/changes"],
+      ["View price changes", "prices/changes"],
       ["Supplier price changes", "prices/supplier-prices"],
     ] as const) {
       fireEvent.click(within(bar).getByRole("button", { name }));
@@ -48,7 +48,7 @@ describe("Prices buttons", () => {
     const bar = container.querySelector("header")!.nextElementSibling as HTMLElement;
     expect(within(bar).getByRole("button", { name: "Vendors" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add an ingredient" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Price changes" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "View price changes" })).toBeNull();
     // A cook gets no prices from the server: the list shows the names, and nothing reads as a missing price.
     expect(screen.getByText("1 ingredient", { exact: true })).toBeTruthy();
     expect(screen.queryByText("No price yet")).toBeNull();

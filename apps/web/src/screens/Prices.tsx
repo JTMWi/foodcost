@@ -22,6 +22,7 @@ import {
 import { api, ApiError, confirmsAllergens, editsPrices, errorText, readsReports, seesCosts, seesPrices } from "../api.ts";
 import { NutritionLookup } from "./Nutrition.tsx";
 import { GapIcons } from "./Labels.tsx";
+import { BarcodeInput } from "./Scanner.tsx";
 import type { Suggestion } from "./AllergenSuggestions.tsx";
 import { IngredientBarcodes } from "./Barcodes.tsx";
 import { OtherPacks } from "./OtherPacks.tsx";
@@ -144,7 +145,7 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
             </Button>
             {seesCosts(role) ? (
               <Button variant="secondary" onClick={() => go("prices/changes")}>
-                {t("prices.priceChanges")}
+                {t("prices.viewPriceChanges")}
               </Button>
             ) : null}
             {seesCosts(role) && seesPrices(role) && readsReports(role) ? (
@@ -291,6 +292,34 @@ function IngredientFormBody({
   const [filled, setFilled] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  // A barcode typed or scanned on a new ingredient: saved with it, in one go (the ingredient is made through the barcode route).
+  const [newCode, setNewCode] = useState<string | null>(null);
+  const [looking, setLooking] = useState(false);
+
+  async function takeCode(code: string) {
+    setLooking(true);
+    setErrors((e) => ({ ...e, code: "" }));
+    try {
+      const found = await api<{ known: boolean; barcode?: { ingredient?: string }; product?: { name: string; category: string } | null }>(
+        `/kitchen/barcodes/lookup?code=${encodeURIComponent(code)}`,
+      );
+      if (found.known) {
+        setErrors((e) => ({ ...e, code: t("prices.barcodeAlreadyUsed", { ingredient: found.barcode?.ingredient ?? "" }) }));
+        return;
+      }
+      setNewCode(code);
+      // What a barcode service knows only fills what is still empty.
+      if (found.product) {
+        if (!name.trim() && found.product.name) setName(found.product.name);
+        if (!category.trim() && found.product.category) setCategory(found.product.category);
+      }
+    } catch {
+      // No lookup (a service is down, or the code is not one): the code is still kept and saved with the ingredient.
+      setNewCode(code);
+    } finally {
+      setLooking(false);
+    }
+  }
 
   useEffect(() => {
     api<{ id: string; name: string }[]>("/kitchen/vendors").then(setVendors, () => {});
@@ -336,6 +365,7 @@ function IngredientFormBody({
     };
     try {
       if (id) await api(`/kitchen/ingredients/${id}`, { method: "PATCH", body });
+      else if (newCode) await api("/kitchen/barcodes", { method: "POST", body: { code: newCode, create: body } });
       else await api("/kitchen/ingredients", { method: "POST", body });
       go("prices");
     } catch (err) {
@@ -345,7 +375,7 @@ function IngredientFormBody({
           ? "price"
           : field === "pack.qty"
             ? "qty"
-            : field === "name" || field === "kind" || field?.startsWith("nutrition.") || field?.startsWith("allergens")
+            : field === "name" || field === "kind" || field === "code" || field?.startsWith("nutrition.") || field?.startsWith("allergens")
               ? field
               : "form";
       setErrors({ [key]: err instanceof Error ? err.message : t("prices.somethingWentWrong") });
@@ -366,6 +396,19 @@ function IngredientFormBody({
             </Notice>
           ) : null}
           {id ? null : <p>{t("prices.onlyTheNameIsNeededPrice")}</p>}
+          {id || !editsPrices(role) ? null : newCode ? (
+            <>
+              <p>{t("prices.barcodeWillBeSaved", { code: newCode })}</p>
+              <Button variant="secondary" onClick={() => setNewCode(null)}>
+                {t("prices.removeTheBarcode")}
+              </Button>
+            </>
+          ) : (
+            <>
+              <BarcodeInput label={t("prices.barcodeOptional")} onCode={(c) => void takeCode(c)} busy={looking} />
+              {errors.code ? <Notice tone="error">{errors.code}</Notice> : null}
+            </>
+          )}
           <TextField label={t("prices.name")} value={name} onChange={setName} error={errors.name} required />
           <TextField
             label={t("prices.priceOfOnePack")}
