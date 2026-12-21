@@ -847,6 +847,7 @@ export const COLUMNS = {
     email_mode: true,
     birth_date_mode: true,
     share_sites: true,
+    birthday_points: true,
     updated_at: true,
   }),
   loyalty_program_items: c<"loyalty_program_items">({ id: true, menu_item_id: true }),
@@ -953,6 +954,8 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
     "a repeat rule is a setting of the running business, and a restore into another business has no site or task of the same ids to point it at; the tasks it already made are in the backup with the tasks part",
   mail_outbox: "mail waiting to go out or already sent belongs to the server and its mail host; a restore must not send old mail again",
   invitation_mail: "how the mail of an open invitation went; invitations are not in the backup file, so neither is this",
+  invitation_people:
+    "which person an open invitation is for; invitations are not in the backup file, so neither is this (the person is, and an invitation then joins by email address)",
   shift_requests: "a question about one open shift, answered within days; the shift it led to is in the backup",
   menu_fonts: "a font added by name is fetched again by typing the name; until then a restored menu that names it shows the standard font",
   menu_font_files: "the files of an added font, fetched again with the font",

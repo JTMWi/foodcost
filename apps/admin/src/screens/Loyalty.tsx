@@ -31,6 +31,7 @@ interface Program {
   emailMode: Mode;
   birthDateMode: Mode;
   shareSites: boolean;
+  birthdayPoints: number;
 }
 interface Reward {
   id: string;
@@ -219,6 +220,7 @@ function ProgramForm({ start, canWrite }: { start: Program; canWrite: boolean })
     emailMode: start.emailMode,
     birthDateMode: start.birthDateMode,
     shareSites: start.shareSites ? "shared" : "each",
+    birthdayPoints: String(start.birthdayPoints),
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -248,6 +250,7 @@ function ProgramForm({ start, canWrite }: { start: Program; canWrite: boolean })
           emailMode: p.emailMode,
           birthDateMode: p.birthDateMode,
           shareSites: p.shareSites === "shared",
+          birthdayPoints: p.birthDateMode === "off" ? 0 : Number(p.birthdayPoints),
         },
       });
       setStatus(t("loyalty.saved"));
@@ -298,6 +301,15 @@ function ProgramForm({ start, canWrite }: { start: Program; canWrite: boolean })
       <SelectField label={t("loyalty.email")} value={p.emailMode} onChange={set("emailMode")} options={modeOptions()} />
       <SelectField label={t("loyalty.birthDate")} value={p.birthDateMode} onChange={set("birthDateMode")} options={modeOptions()} />
       <p className="fc-line__sub">{t("loyalty.detailsHint")}</p>
+      {p.birthDateMode !== "off" ? (
+        <TextField
+          label={t("loyalty.birthdayPoints")}
+          value={p.birthdayPoints}
+          onChange={set("birthdayPoints")}
+          inputMode="numeric"
+          hint={t("loyalty.birthdayHint")}
+        />
+      ) : null}
       <SelectField
         label={t("loyalty.shareSites")}
         value={p.shareSites}

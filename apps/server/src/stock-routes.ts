@@ -210,10 +210,10 @@ export function stockRoutes(app: Hono<Env>, k: Kit) {
       const lost = r.skipped.find((x) => x.reason === "units_differ");
       if (ingredientId && !r.duplicate && !r.moves.length && !r.short.length && lost && r.skipped.every((x) => x.reason === "units_differ"))
         throw new InputError(
-          `${lost.name} is kept in a unit that ${unit ?? "that unit"} can't be converted to, so nothing was taken off. Use the unit it is kept in, or add what it weighs under Prices.`,
+          `${lost.name} is kept in a unit that ${unit ?? "that unit"} can't be converted to, so nothing was taken off. Use the unit it is kept in, or add what it weighs under Ingredients.`,
           "unit",
           {
-            key: "{{name}} is kept in a unit that {{v1}} can't be converted to, so nothing was taken off. Use the unit it is kept in, or add what it weighs under Prices.",
+            key: "{{name}} is kept in a unit that {{v1}} can't be converted to, so nothing was taken off. Use the unit it is kept in, or add what it weighs under Ingredients.",
             values: { name: lost.name, v1: unit ?? "that unit" },
           },
         );

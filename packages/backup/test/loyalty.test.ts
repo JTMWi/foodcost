@@ -62,6 +62,7 @@ for (const target of TARGETS) {
             email_mode: "off",
             birth_date_mode: "off",
             share_sites: 1,
+            birthday_points: 0,
             updated_at: 1,
           })
           .execute();

@@ -74,7 +74,8 @@ export function Figure({ value, caption }: { value: string; caption?: ReactNode 
 
 export type Status = "good" | "bad" | "attention";
 
-export function StatusMark({ status }: { status: Status }) {
+export function StatusMark({ status, label }: { status: Status; label?: string }) {
+  if (label) return <span className={`fc-mark fc-mark--${status}`} role="img" aria-label={label} title={label} />;
   return <span className={`fc-mark fc-mark--${status}`} aria-hidden="true" />;
 }
 
@@ -83,17 +84,19 @@ export function Line({
   sub,
   value,
   status,
+  statusLabel,
   total,
 }: {
   label: ReactNode;
   sub?: ReactNode;
   value: ReactNode;
   status?: Status;
+  statusLabel?: string;
   total?: boolean;
 }) {
   return (
     <div className={total ? "fc-line fc-line--total" : "fc-line"}>
-      {status ? <StatusMark status={status} /> : null}
+      {status ? <StatusMark status={status} {...(statusLabel ? { label: statusLabel } : {})} /> : null}
       <span className="fc-line__label">
         {label}
         {sub ? <span className="fc-line__sub">{sub}</span> : null}
@@ -373,6 +376,7 @@ export function LinkLine({
   sub,
   value,
   status,
+  statusLabel,
   onOpen,
 }: {
   href: string;
@@ -380,6 +384,7 @@ export function LinkLine({
   sub?: ReactNode;
   value: ReactNode;
   status?: Status;
+  statusLabel?: string;
   onOpen?: () => void;
 }) {
   return (
@@ -393,7 +398,7 @@ export function LinkLine({
         }
       }}
     >
-      <Line label={label} sub={sub} value={value} {...(status ? { status } : {})} />
+      <Line label={label} sub={sub} value={value} {...(status ? { status } : {})} {...(statusLabel ? { statusLabel } : {})} />
     </a>
   );
 }

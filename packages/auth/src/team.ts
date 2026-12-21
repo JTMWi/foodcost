@@ -56,6 +56,15 @@ export async function invitationInfo(db: Db, id: string, now: number = Date.now(
   return { email: r.email, role: r.role, companyName: r.company, inviterName: r.inviter ?? "", expiresAt, roleNames };
 }
 
+/** The invitations of one business that this address has accepted (newest first): which of them named a person is a company table's to say. */
+export async function acceptedInvitationIds(db: Db, companyId: string, email: string): Promise<string[]> {
+  const { rows } = await sql<{ id: string }>`
+    select id from invitations
+    where "organizationId" = ${companyId} and lower(email) = ${email.trim().toLowerCase()} and status = 'accepted'
+    order by "expiresAt" desc limit 20`.execute(db.kysely);
+  return rows.map((r) => r.id);
+}
+
 /** Whether an account exists for this address (only asked for the address an open invitation names). */
 export async function accountExists(db: Db, email: string): Promise<boolean> {
   const { rows } = await sql<{

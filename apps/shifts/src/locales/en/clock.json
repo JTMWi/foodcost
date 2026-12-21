@@ -69,6 +69,7 @@
   "clock.back": "Back to the day",
   "clock.code": "Code from the screen at the site",
   "clock.codeHint": "Six digits that change every 30 seconds. Or scan the square code on that screen with your phone's camera.",
+  "clock.justIn": "You clocked in a moment ago. Tap Clock out if you meant to leave.",
   "clock.tagRead": "Door tag read. Tap Clock in.",
   "clock.locating": "Checking where you are…",
   "clock.outsideNote": "Clocked in from outside the site",

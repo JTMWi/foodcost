@@ -150,6 +150,8 @@ export interface PeopleList {
 /** What /me said the person's roles allow (`rememberAccess`), else a guess from the role name; the server's can() decides. */
 export const seesPeople = (role: string) =>
   mayDo(role, "staff", "read", () => role === "owner" || role === "admin" || role === "manager" || role === "viewer");
+/** Business settings (`settings write`): owners and admins. */
+export const changesSettings = (role: string) => mayDo(role, "settings", "write", () => role === "owner" || role === "admin");
 /** Planning and publishing the roster: owners, admins and managers. Viewers read it. */
 export const plansRoster = (role: string) =>
   mayDo(role, "roster", "write", () => role === "owner" || role === "admin" || role === "manager");

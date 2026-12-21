@@ -5,7 +5,7 @@
   "apps.on": "Aan",
   "apps.off": "Uit",
   "apps.foodCosting": "Food costing",
-  "apps.foodCostingHint": "Recepten, prijzen en de kaart: de tabbladen Recepten, Prijzen en Kaart. Stock en de kassa zijn uitbreidingen ervan.",
+  "apps.foodCostingHint": "Recepten, prijzen en de kaart: de tabbladen Ingrediënten, Recepten en Kaart. Stock en de kassa zijn uitbreidingen ervan.",
   "apps.stock": "Stock (uitbreiding van food costing)",
   "apps.stockHint": "Stockplaatsen, tellen, verplaatsingen, afval, leveranciersbestellingen en geplande batches: het tabblad Stock. Uitzetten verbergt en sluit het; tellingen en stock blijven, en wat verkocht wordt wordt nog steeds genoteerd.",
   "apps.stockApp": "Stock-app (deel van stock)",
@@ -21,5 +21,5 @@
   "apps.accounting": "Boekhouding (de boeken)",
   "apps.accountingHint": "Dubbele boekhouding met een rekeningstelsel, dagboeken en boekjaren, in de back office onder Boeken. Uit tot je ze aanzet. Uitzetten verbergt de boeken en sluit hun routes; wat geschreven werd blijft.",
   "apps.screens": "Winkelschermen",
-  "apps.screensHint": "Gekoppelde schermen: keuken- en prepschermen, kaarten op schermen, afbeeldingen en de clock-kiosk. Uitzetten sluit ze; elk scherm blijft gekoppeld en zegt dat het uitstaat."
+  "apps.screensHint": "Gekoppelde schermen: keuken- en prepschermen, kaarten op schermen, afbeeldingen en de klokkiosk. Uitzetten sluit ze; elk scherm blijft gekoppeld en zegt dat het uitstaat."
 }

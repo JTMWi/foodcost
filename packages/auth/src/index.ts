@@ -108,6 +108,7 @@ export { BACK_OFFICE_TWO_STEP, entrantsWithoutTwoStep, getBackOfficeTwoStep, has
 export { APP_NAMES, APP_NEEDS, appDefaults, withNeeds, getCompanyApps, setCompanyApps, type CompanyApps, type StartApp } from "./apps.ts";
 export {
   accountExists,
+  acceptedInvitationIds,
   invitationInfo,
   RESET_LINK_MINUTES,
   resetLinkForEmail,

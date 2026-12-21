@@ -40,5 +40,7 @@
   "account.openBackOffice": "Ouvrir le back office",
   "account.frontOfHouse": "Salle (sans prix)",
   "account.notifications": "Notifications",
-  "account.noticesOnThisPhone": "Reçois une notification sur ce téléphone quand quelque chose demande ton attention, même quand l'appli est fermée."
+  "account.noticesOnThisPhone": "Reçois une notification sur ce téléphone quand quelque chose demande ton attention, même quand l'appli est fermée.",
+  "account.aboutYou": "À propos de toi",
+  "account.aboutYouHint": "Ton numéro national, ton adresse et ton compte bancaire pour le dossier de ton employeur. Tu les saisis toi-même."
 }

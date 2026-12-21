@@ -18,6 +18,8 @@ interface Card {
   firstName: string | null;
   balance: { points: number; stamps: number };
   rewards: Reward[];
+  /** The points on offer for the guest's birthday, or null (no reward, not their birthday time, or already given this year). */
+  birthday: { points: number } | null;
 }
 
 /** At the till: scan a guest's card, credit what they paid, give a reward, or sign a guest up. */
@@ -68,6 +70,16 @@ export function LoyaltyScan() {
       await api("/kitchen/loyalty/redeem", { method: "POST", body: { code, rewardId: r.id } });
       await open(code);
       setMessage({ tone: "info", text: t("loyaltyScan.given", { name: r.name }) });
+    } catch (e) {
+      setMessage({ tone: "error", text: errorText(e) });
+    }
+  }
+  async function birthday() {
+    if (!code) return;
+    try {
+      await api("/kitchen/loyalty/birthday", { method: "POST", body: { code } });
+      await open(code);
+      setMessage({ tone: "info", text: t("loyaltyScan.birthdayGiven") });
     } catch (e) {
       setMessage({ tone: "error", text: errorText(e) });
     }
@@ -147,6 +159,17 @@ export function LoyaltyScan() {
             <Actions>
               <Button onClick={() => void credit()}>{t("loyaltyScan.credit")}</Button>
             </Actions>
+            {card.birthday ? (
+              <Line
+                label={t("loyaltyScan.birthday")}
+                sub={t("loyaltyScan.birthdayPoints", { points: card.birthday.points })}
+                value={
+                  <Button variant="secondary" onClick={() => void birthday()}>
+                    {t("loyaltyScan.birthdayGive")}
+                  </Button>
+                }
+              />
+            ) : null}
             <h2 className="fc-h2">{t("loyaltyScan.rewards")}</h2>
             {card.rewards.length ? (
               card.rewards.map((r) => (

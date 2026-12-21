@@ -6,6 +6,7 @@ import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import {
   accountExists,
+  acceptedInvitationIds,
   getCompanyApps,
   invitationInfo,
   loadAccess,
@@ -16,6 +17,7 @@ import {
   type StartApp,
 } from "@foodcost/auth";
 import { withCompany, type Db, type Sealer } from "@foodcost/db";
+import { linkInvitedLogin, linkLoginByEmail } from "@foodcost/staff";
 import { INVOICE_MAX_BYTES, PHOTOS_REQUEST_MAX } from "@foodcost/importer";
 import { getNumberFormat, IMAGE_MAX_BYTES } from "@foodcost/kitchen";
 import { LOGO_MAX_BYTES, PDF_MAX_BYTES } from "@foodcost/media";
@@ -339,6 +341,18 @@ export function createApp({
     const active = member ? companies.find((co) => co.id === member.organizationId) : undefined;
     // What the person may do, from all their roles: the screens only hide buttons by it, the routes decide (ADR 0027).
     const access = active && member ? await loadAccess(db, active.id, member.role) : null;
+    // Someone who has just joined by invitation is linked to the person with their email address, when that is clear.
+    // Never allowed to stop the app from opening.
+    // The invitation names its person when a manager made them together (ADR 0043); the email address is the fallback.
+    if (active && member) {
+      const ctx = { userId: user.id, source: "system" as const, batchId: crypto.randomUUID() };
+      // The sign-in library's own table is not company data, so it is read here, never inside the company transaction.
+      const ids = await acceptedInvitationIds(db, active.id, user.email).catch(() => [] as string[]);
+      await withCompany(db, active.id, async (s) => {
+        if (ids.length && (await linkInvitedLogin(s, ctx, { userId: user.id }, async () => ids))) return;
+        await linkLoginByEmail(s, ctx, { userId: user.id, email: user.email });
+      }).catch(() => undefined);
+    }
     return c.json({
       user: { id: user.id, name: user.name, email: user.email, twoFactorEnabled: Boolean(user.twoFactorEnabled) },
       companies: companies.map((co) => ({ id: co.id, name: co.name })),

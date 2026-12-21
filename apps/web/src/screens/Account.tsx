@@ -143,6 +143,17 @@ export function Account({ me, apps, onSignedOut, onSwitched }: { me: Me; apps: A
         ) : null}
         {me.activeCompany ? (
           <>
+            {apps.shifts ? (
+              <>
+                <h2 className="fc-h2">{t("account.aboutYou")}</h2>
+                <p className="fc-line__sub">{t("account.aboutYouHint")}</p>
+                <Actions>
+                  <ButtonLink href="#welcome" variant="secondary">
+                    {t("account.aboutYou")}
+                  </ButtonLink>
+                </Actions>
+              </>
+            ) : null}
             <h2 className="fc-h2">{t("account.notifications")}</h2>
             <p className="fc-line__sub">{t("account.noticesOnThisPhone")}</p>
             <Actions>

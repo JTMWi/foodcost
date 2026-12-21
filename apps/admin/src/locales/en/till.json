@@ -67,6 +67,7 @@
   "till.publishedSame": "The menu is the same as version {{number}}, so no new version was made.",
   "till.numbersOn": "This till receives staff members' national numbers.",
   "till.numbersOff": "This till does not receive national numbers.",
+  "till.notRegistered": "This till is not a registered cash register. It is for a site with no duty to use one, and it is never sent national numbers.",
   "till.numbersHint": "A registered till must name the person behind every ticket by their national number. Switch this on only for a real till you trust: it then receives the number of everyone on the staff list. Each time numbers are sent is written in the security log.",
   "till.numbersTurnOn": "Send national numbers",
   "till.numbersTurnOnNamed": "Send national numbers to {{name}}",

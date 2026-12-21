@@ -733,7 +733,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
 
   return (
     <>
-      <ScreenHeader kicker={t("invoices.prices")} title={t("invoices.importAnInvoice")} />
+      <ScreenHeader kicker={t("invoices.ingredients")} title={t("invoices.importAnInvoice")} />
       <Body>
         <p className="fc-lead">{t("invoices.readASupplierSInvoiceOr")}</p>
         {error ? (
@@ -910,7 +910,7 @@ export function InvoiceHistory({ go }: { go: (path: string) => void }) {
   }, []);
   return (
     <>
-      <ScreenHeader kicker={t("invoices.prices")} title={t("invoices.earlierInvoices")} />
+      <ScreenHeader kicker={t("invoices.ingredients")} title={t("invoices.earlierInvoices")} />
       <Body>
         {error ? (
           <Notice tone="error" toast>
@@ -1084,7 +1084,7 @@ export function SupplierComparison({ currency, role, go }: { currency: string; r
     ) : null;
   return (
     <>
-      <ScreenHeader kicker={t("invoices.prices")} title={t("invoices.compareSuppliers")} />
+      <ScreenHeader kicker={t("invoices.ingredients")} title={t("invoices.compareSuppliers")} />
       <Body>
         <p className="fc-lead">{t("invoices.compareLead")}</p>
         {error ? (

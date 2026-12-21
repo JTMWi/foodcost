@@ -66,7 +66,10 @@ export function tillV1Routes(
   // A hub that is not enrolled asks for a code, shows it, and asks every few seconds whether it was typed in.
   app.post("/pair", async (c) => {
     if (over(`pair:${opts.ip(c) ?? "?"}`, 30)) return tooMany(c);
-    return c.json({ ...(await startPairing(db, now())), contract: CONTRACT_VERSION });
+    // Contract 0.10.0: a hub that is not a registered cash register says so here; no body, or anything else, means registered.
+    const input = (await c.req.json().catch(() => ({}))) as { registered?: unknown };
+    const registered = input.registered === false ? false : true;
+    return c.json({ ...(await startPairing(db, now(), { registered })), contract: CONTRACT_VERSION });
   });
   app.post("/pair/poll", async (c) => {
     if (over(`poll:${opts.ip(c) ?? "?"}`, 90)) return tooMany(c);
@@ -136,6 +139,7 @@ export function tillV1Routes(
         latestMenuVersion: latest?.info.number ?? null,
         trainingDisplay: display.trainingDisplay,
         layout: display.layout,
+        ...(hub.config.registered === false ? { registered: false } : {}),
       };
     });
     return c.json(settings);
@@ -162,7 +166,7 @@ export function tillV1Routes(
    */
   app.get("/staff", async (c) => {
     const hub = c.get("hub");
-    const withNumbers = hub.config.nationalNumbers === true && !!opts.sealer;
+    const withNumbers = hub.config.nationalNumbers === true && hub.config.registered !== false && !!opts.sealer;
     // Who may enter the till's manager places is read from the logins before the company transaction is opened.
     const managers = new Set((await noticePeople(db, hub.companyId)).tillManagers);
     const answer = await withCompany(db, hub.companyId, async (s): Promise<TillStaff> => {

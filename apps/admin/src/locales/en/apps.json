@@ -5,7 +5,7 @@
   "apps.on": "On",
   "apps.off": "Off",
   "apps.foodCosting": "Food costing",
-  "apps.foodCostingHint": "Recipes, prices and the menu: the Recipes, Prices and Menu tabs. Stock and the till are add-ons of it.",
+  "apps.foodCostingHint": "Recipes, prices and the menu: the Ingredients, Recipes and Menu tabs. Stock and the till are add-ons of it.",
   "apps.stock": "Stock (add-on for food costing)",
   "apps.stockHint": "Stock places, counting, moves, waste, supplier orders and planned batches: the Stock tab. Turning it off hides and closes it; counts and stock stay, and what is sold is still written down.",
   "apps.stockApp": "Stock app (part of stock)",

@@ -8,7 +8,7 @@
   "priceHistory.enterAPercentageAbove0For": "Vul een percentage boven 0 in, bijvoorbeeld 10.",
   "priceHistory.savedRisesOfOrMoreAre": "Bewaard. Stijgingen van {{thresholdPercent}}% of meer worden gemarkeerd.",
   "priceHistory.somethingWentWrong": "Er ging iets mis.",
-  "priceHistory.prices": "Prijzen",
+  "priceHistory.prices": "Ingrediënten",
   "priceHistory.priceChanges": "Prijswijzigingen",
   "priceHistory.period": "Periode",
   "priceHistory.30Days": "30 dagen",

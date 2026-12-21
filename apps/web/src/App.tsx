@@ -31,6 +31,7 @@ const t = textsOf("web", en);
  * The four tabs, sign-in and the recipe and price forms stay in the first file.
  */
 const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
+const AddSeveral = later(() => import("./screens/AddSeveral.tsx").then((m) => m.AddSeveral));
 const LookAlikes = later(() => import("./screens/LookAlikes.tsx").then((m) => m.LookAlikes));
 const QuickFind = later(() => import("./screens/QuickFind.tsx").then((m) => m.QuickFind));
 const StockUse = later(() => import("./screens/StockUse.tsx").then((m) => m.StockUse));
@@ -46,6 +47,7 @@ const BookOrder = later(() => import("./screens/BookOrder.tsx").then((m) => m.Bo
 const PasswordScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.PasswordScreen));
 const TwoStepScreen = later(() => import("./screens/SignInSettings.tsx").then((m) => m.TwoStepScreen));
 const ApiTokens = later(() => import("./screens/ApiTokens.tsx").then((m) => m.ApiTokens));
+const Welcome = later(() => import("./screens/Welcome.tsx").then((m) => m.Welcome));
 const Notifications = later(() => import("./screens/Notifications.tsx").then((m) => m.Notifications));
 const AllergenList = later(() => import("./screens/AllergenList.tsx").then((m) => m.AllergenList));
 const ImportScreen = later(() => import("./screens/Import.tsx").then((m) => m.ImportScreen));
@@ -76,8 +78,8 @@ const NAV = (apps: Apps, role: string) => [
   ...(apps.kitchen
     ? [
         { id: "home", label: t("app.home"), href: "#home" },
-        { id: "recipes", label: t("app.recipes"), href: "#recipes" },
         { id: "prices", label: t("app.prices"), href: "#prices" },
+        { id: "recipes", label: t("app.recipes"), href: "#recipes" },
         { id: "menu", label: t("app.menu"), href: "#menu" },
         // Stock is a part of its own (ADR 0034). Without it the orders for the kitchen, which sit under Stock, get the tab.
         ...(apps.stock !== false
@@ -282,7 +284,7 @@ export function App() {
     const { role, currency } = me.activeCompany;
     const [asked = "home", id, action, from] = path.split("/");
     // Without food costing its screens don't exist here: every other address shows You.
-    const section = apps.kitchen ? asked : "account";
+    const section = asked === "welcome" ? "welcome" : apps.kitchen ? asked : "account";
     const isNew = id === "new";
     let screen;
     if (section === "home") {
@@ -303,6 +305,8 @@ export function App() {
       screen = <SupplierComparison currency={currency} role={role} go={go} />;
     } else if (section === "prices" && id === "invoice-readers") {
       screen = <InvoiceReaderSettings go={go} />;
+    } else if (section === "prices" && id === "several") {
+      screen = <AddSeveral currency={currency} go={go} />;
     } else if (section === "prices" && id === "similar") {
       screen = <LookAlikes go={go} role={role} />;
     } else if (section === "prices" && id === "changes") {
@@ -361,6 +365,8 @@ export function App() {
         );
     } else if (section === "account" && id === "api-tokens") {
       screen = <ApiTokens />;
+    } else if (section === "welcome") {
+      screen = <Welcome go={go} />;
     } else if (section === "account" && id === "notifications") {
       screen = <Notifications />;
     } else if (section === "account" && id === "password") {

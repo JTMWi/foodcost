@@ -10,6 +10,7 @@ import {
   correctContract,
   currentContract,
   getPerson,
+  linkLoginByEmail,
   listPeople,
   listPositions,
   listSites,
@@ -483,6 +484,19 @@ for (const target of TARGETS) {
       await expect(withCompany(db, "b", (s) => removePositions(s, ctx(), { ids: ["nope"] }))).rejects.toThrow(
         "aren't in the list any more",
       );
+    });
+
+    it("links a login to the one person with its email, and only when that is clear", async () => {
+      const a = await inA((s) => addPerson(s, ctx(), { name: "Lena", email: "Lena@Example.com" }, opts));
+      await inA((s) => addPerson(s, ctx(), { name: "Twin 1", email: "twin@example.com" }, opts));
+      await inA((s) => addPerson(s, ctx(), { name: "Twin 2", email: "twin@example.com" }, opts));
+      // two people share the address: nothing is guessed
+      expect(await inA((s) => linkLoginByEmail(s, ctx(), { userId: "u-twin", email: "twin@example.com" }))).toBeNull();
+      expect(await inA((s) => linkLoginByEmail(s, ctx(), { userId: "u-none", email: "nobody@example.com" }))).toBeNull();
+      expect(await inA((s) => linkLoginByEmail(s, ctx(), { userId: "u-lena", email: "lena@example.COM" }))).toBe(a);
+      expect((await inA((s) => getPerson(s, a, { withContracts: false, today: TODAY }))).userId).toBe("u-lena");
+      // already linked: a second look changes nothing
+      expect(await inA((s) => linkLoginByEmail(s, ctx(), { userId: "u-lena", email: "lena@example.com" }))).toBeNull();
     });
   });
 }

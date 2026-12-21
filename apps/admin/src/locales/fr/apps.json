@@ -5,7 +5,7 @@
   "apps.on": "Activé",
   "apps.off": "Désactivé",
   "apps.foodCosting": "Calcul des coûts",
-  "apps.foodCostingHint": "Recettes, prix et menu : les onglets Recettes, Prix et Menu. Stock et la caisse en sont des modules complémentaires.",
+  "apps.foodCostingHint": "Recettes, prix et menu : les onglets Ingrédients, Recettes et Menu. Stock et la caisse en sont des modules complémentaires.",
   "apps.stock": "Stock (module complémentaire du calcul des coûts)",
   "apps.stockHint": "Emplacements de stock, comptage, déplacements, déchets, commandes aux fournisseurs et lots planifiés : l'onglet Stock. Le désactiver le masque et le ferme ; les comptages et le stock restent, et ce qui est vendu reste enregistré.",
   "apps.stockApp": "Appli Stock (partie de stock)",

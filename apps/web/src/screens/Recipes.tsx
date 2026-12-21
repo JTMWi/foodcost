@@ -19,7 +19,6 @@ import {
   useAttemptId,
   couldNotTellIfSaved,
   unitShort,
-  numberFormatter,
 } from "@foodcost/ui";
 import { newStep, PhotoEditor, PhotoGallery, StepPhoto, StepsEditor, type StepDraft } from "./Photos.tsx";
 import { api, ApiError, costReportHref, countsStock, editsPrices, editsRecipes, givesTasks, plansProduction, seesCosts } from "../api.ts";
@@ -76,13 +75,6 @@ interface RecipeView {
   totals?: { totalCents: number; incompleteLines: number; perServingCents: number | null };
   labels: LabelView;
 }
-
-const noFoodCost = (why: "no_dish" | "no_price" | "mixed"): string =>
-  why === "no_dish"
-    ? t("recipes.noFoodCost_no_dish")
-    : why === "no_price"
-      ? t("recipes.noFoodCost_no_price")
-      : t("recipes.noFoodCost_mixed");
 
 /** Why a line has no cost, in words that say what to change. */
 const whyMissing = (l: RecipeLineView): string => {
@@ -148,7 +140,12 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
             onOpen={() => go(`recipes/${r.id}`)}
             label={<strong>{r.name}</strong>}
             sub={t("recipes.servings", { servings: qty(r.servings) })}
-            {...(seesCosts(role) ? { status: r.incompleteLines ? ("attention" as const) : ("good" as const) } : {})}
+            {...(seesCosts(role)
+              ? {
+                  status: r.incompleteLines ? ("attention" as const) : ("good" as const),
+                  statusLabel: r.incompleteLines ? t("recipes.priceIncomplete") : t("recipes.priceComplete"),
+                }
+              : {})}
             value={
               seesCosts(role) ? (
                 r.incompleteLines ? (
@@ -160,13 +157,6 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
                   <>
                     {money(r.perServingCents, currency)}
                     <span className="fc-line__sub">{t("recipes.perServing")}</span>
-                    {r.foodCostPercent != null ? (
-                      <span className="fc-line__sub">
-                        {t("recipes.foodCostPercent", { percent: numberFormatter({ maximumFractionDigits: 1 }).format(r.foodCostPercent) })}
-                      </span>
-                    ) : r.foodCostWhy ? (
-                      <span className="fc-line__sub">{noFoodCost(r.foodCostWhy)}</span>
-                    ) : null}
                   </>
                 )
               ) : (

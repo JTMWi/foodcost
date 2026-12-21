@@ -875,7 +875,7 @@
   "{{name}} is a supply, not food, so it can't go into a recipe.": "{{name}} est une fourniture, pas de la nourriture, il ne peut donc pas entrer dans une recette.",
   "{{name}} is already in a group. Change that on the ingredient itself.": "{{name}} est déjà dans un groupe. Change cela sur l'ingrédient lui-même.",
   "{{name}} is counted in {{unit}}; choose a unit like that.": "{{name}} est compté en {{unit}} ; choisis une unité de ce genre.",
-  "{{name}} is kept in a unit that {{v1}} can't be converted to, so nothing was taken off. Use the unit it is kept in, or add what it weighs under Prices.": "{{name}} est gardé dans une unité en laquelle {{v1}} ne peut pas être converti, donc rien n'a été retiré. Utilise l'unité dans laquelle il est gardé, ou ajoute son poids sous Prix.",
+  "{{name}} is kept in a unit that {{v1}} can't be converted to, so nothing was taken off. Use the unit it is kept in, or add what it weighs under Ingredients.": "{{name}} est gardé dans une unité en laquelle {{v1}} ne peut pas être converti, donc rien n'a été retiré. Utilise l'unité dans laquelle il est gardé, ou ajoute son poids sous Ingrédients.",
   "{{name}} is made here, so it has no supplier to compare.": "{{name}} est préparé ici, il n'a donc pas de fournisseur à comparer.",
   "{{name}} is made here: add its recipe to the dish instead.": "{{name}} est préparé ici : ajoute plutôt sa recette au plat.",
   "{{name}} is made here: add its recipe to this one instead.": "{{name}} est préparé ici : ajoute plutôt sa recette à celle-ci.",
@@ -918,5 +918,9 @@
   "{{where}}: choose left, centre or right.": "{{where}} : choisis gauche, centre ou droite.",
   "{{where}}: choose price, name, sold-out mark, description, allergens, note or header.": "{{where}} : choisis prix, nom, marque d'épuisement, description, allergènes, note ou en-tête.",
   "{{where}}: type the words of the note, or remove the box.": "{{where}} : tape les mots de la note, ou supprime le cadre.",
-  "Choose 1 to 12 station names.": "Choisis 1 à 12 noms de postes."
+  "Choose 1 to 12 station names.": "Choisis 1 à 12 noms de postes.",
+  "Some of those positions are outside the ones you plan for. Ask an owner.": "Certains de ces postes sont en dehors de ceux que tu planifies. Demande à un propriétaire.",
+  "Shift planning is switched off, so there are no people to add them to.": "La planification est désactivée : il n'y a pas de liste de personnes où les ajouter.",
+  "Nothing to save: send at least one detail.": "Rien à enregistrer : envoie au moins une information.",
+  "Too many tries. Wait a minute and try again.": "Trop d'essais. Attends une minute et réessaie."
 }

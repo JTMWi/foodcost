@@ -72,5 +72,7 @@
   "app.stations": "Postes de cuisine",
   "app.stationsHint": "Les postes de ta cuisine, comme les pâtes ou les desserts, et lequel prépare chaque plat, pour qu'une commande aille au bon écran de cuisine.",
   "app.menus": "Menus sur écrans",
-  "app.menusHint": "Compose ton menu pour une TV : un style, des couleurs, une police et ton logo, avec des horaires pour le déjeuner et le dîner."
+  "app.menusHint": "Compose ton menu pour une TV : un style, des couleurs, une police et ton logo, avec des horaires pour le déjeuner et le dîner.",
+  "app.invite": "Inviter quelqu'un",
+  "app.inviteHint": "Invite une personne avec un lien. Elle est ajoutée à la liste des personnes et remplit ses propres informations."
 }
