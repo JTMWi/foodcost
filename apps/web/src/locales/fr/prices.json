@@ -8,7 +8,7 @@
   "prices.withoutAPrice_one": "{{count}} ingrédient, {{missing}} sans prix",
   "prices.withoutAPrice_other": "{{count}} ingrédients, {{missing}} sans prix",
   "prices.loading": "Chargement…",
-  "prices.prices": "Prix",
+  "prices.prices": "Ingrédients",
   "prices.findAnIngredient": "Chercher un ingrédient",
   "prices.show": "Afficher",
   "prices.all": "Tous",

@@ -23,7 +23,7 @@ describe("Prices buttons", () => {
     const { container } = render(<PriceList currency="EUR" role="owner" go={go} />);
     await screen.findByText("Flour");
     const header = container.querySelector("header")!;
-    expect(within(header).getByRole("heading", { name: "Prices" })).toBeTruthy();
+    expect(within(header).getByRole("heading", { name: "Ingredients" })).toBeTruthy();
     expect(within(header).getByText("2 ingredients, 1 without a price")).toBeTruthy();
     const bar = header.nextElementSibling as HTMLElement;
     expect(bar.className).toBe("fc-header__tools");

@@ -1,5 +1,5 @@
 {
-  "supplierStats.prices": "Prijzen",
+  "supplierStats.prices": "Ingrediënten",
   "supplierStats.title": "Prijswijzigingen van leveranciers",
   "supplierStats.lead": "Hoeveel de prijzen van elke leverancier bewogen, per kg, liter of stuk. Een nieuwe verpakkingsgrootte tegen dezelfde prijs per kg is geen wijziging, en een product dat naar een andere leverancier ging telt die dag voor geen van beide.",
   "supplierStats.period": "Periode",
@@ -21,7 +21,7 @@
   "supplierStats.showProducts": "Producten van {{name}}",
   "supplierStats.fromTo": "{{from}} → {{to}} per {{per}}",
   "supplierStats.unchanged": "{{price}} per {{per}}, onveranderd",
-  "supplierStats.nothingYet": "Nog geen enkel ingrediënt heeft een prijs. Voeg prijzen toe onder Prijzen, of importeer een factuur, en de wijzigingen verschijnen hier.",
+  "supplierStats.nothingYet": "Nog geen enkel ingrediënt heeft een prijs. Voeg prijzen toe onder Ingrediënten, of importeer een factuur, en de wijzigingen verschijnen hier.",
   "supplierStats.download": "De prijswijzigingen downloaden (CSV)",
   "supplierStats.compare": "Leveranciers vergelijken op hetzelfde product",
   "supplierStats.backToPrices": "Terug naar prijzen",

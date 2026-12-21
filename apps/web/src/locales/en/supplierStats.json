@@ -1,5 +1,5 @@
 {
-  "supplierStats.prices": "Prices",
+  "supplierStats.prices": "Ingredients",
   "supplierStats.title": "Supplier price changes",
   "supplierStats.lead": "How much each supplier's prices moved, per kg, litre or piece. A new pack size at the same price per kg is no change, and a product that moved to another supplier counts for neither on that day.",
   "supplierStats.period": "Period",
@@ -21,7 +21,7 @@
   "supplierStats.showProducts": "Products of {{name}}",
   "supplierStats.fromTo": "{{from}} → {{to}} per {{per}}",
   "supplierStats.unchanged": "{{price}} per {{per}}, unchanged",
-  "supplierStats.nothingYet": "No ingredient has a price yet. Add prices under Prices, or import an invoice, and the changes will show here.",
+  "supplierStats.nothingYet": "No ingredient has a price yet. Add prices under Ingredients, or import an invoice, and the changes will show here.",
   "supplierStats.download": "Download the price changes (CSV)",
   "supplierStats.compare": "Compare suppliers on the same product",
   "supplierStats.backToPrices": "Back to prices",

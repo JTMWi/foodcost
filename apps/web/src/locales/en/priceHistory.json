@@ -8,7 +8,7 @@
   "priceHistory.enterAPercentageAbove0For": "Enter a percentage above 0, for example 10.",
   "priceHistory.savedRisesOfOrMoreAre": "Saved. Rises of {{thresholdPercent}}% or more are flagged.",
   "priceHistory.somethingWentWrong": "Something went wrong.",
-  "priceHistory.prices": "Prices",
+  "priceHistory.prices": "Ingredients",
   "priceHistory.priceChanges": "Price changes",
   "priceHistory.period": "Period",
   "priceHistory.30Days": "30 days",

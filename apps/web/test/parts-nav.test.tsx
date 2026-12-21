@@ -48,7 +48,7 @@ const tabs = async () => {
 describe("the tabs of the phone app", () => {
   it("shows Stock while stock is on, also when the answer does not name it", async () => {
     show({});
-    expect(await tabs()).toEqual(["Home:#home", "Recipes:#recipes", "Prices:#prices", "Menu:#menu", "Stock:#stock", "Admin:#account"]);
+    expect(await tabs()).toEqual(["Home:#home", "Ingredients:#prices", "Recipes:#recipes", "Menu:#menu", "Stock:#stock", "Admin:#account"]);
   });
 
   it("shows Orders in its place with stock off, and opens the orders for an old link to a stock screen", async () => {
@@ -56,8 +56,8 @@ describe("the tabs of the phone app", () => {
     show({ stock: false, inventory: false });
     expect(await tabs()).toEqual([
       "Home:#home",
+      "Ingredients:#prices",
       "Recipes:#recipes",
-      "Prices:#prices",
       "Menu:#menu",
       "Orders:#stock/orders",
       "Admin:#account",
