@@ -77,8 +77,8 @@ const NAV = (apps: Apps, role: string) => [
   ...(apps.kitchen
     ? [
         { id: "home", label: t("app.home"), href: "#home" },
-        { id: "recipes", label: t("app.recipes"), href: "#recipes" },
         { id: "prices", label: t("app.prices"), href: "#prices" },
+        { id: "recipes", label: t("app.recipes"), href: "#recipes" },
         { id: "menu", label: t("app.menu"), href: "#menu" },
         // Stock is a part of its own (ADR 0034). Without it the orders for the kitchen, which sit under Stock, get the tab.
         ...(apps.stock !== false

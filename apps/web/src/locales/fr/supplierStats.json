@@ -1,5 +1,5 @@
 {
-  "supplierStats.prices": "Prix",
+  "supplierStats.prices": "Ingrédients",
   "supplierStats.title": "Variations de prix des fournisseurs",
   "supplierStats.lead": "De combien les prix de chaque fournisseur ont bougé, par kg, litre ou pièce. Une nouvelle taille d'emballage au même prix au kg n'est pas un changement, et un produit passé chez un autre fournisseur ne compte pour aucun des deux ce jour-là.",
   "supplierStats.period": "Période",
@@ -21,7 +21,7 @@
   "supplierStats.showProducts": "Produits de {{name}}",
   "supplierStats.fromTo": "{{from}} → {{to}} par {{per}}",
   "supplierStats.unchanged": "{{price}} par {{per}}, inchangé",
-  "supplierStats.nothingYet": "Aucun ingrédient n'a encore de prix. Ajoute des prix sous Prix, ou importe une facture, et les changements s'afficheront ici.",
+  "supplierStats.nothingYet": "Aucun ingrédient n'a encore de prix. Ajoute des prix sous Ingrédients, ou importe une facture, et les changements s'afficheront ici.",
   "supplierStats.download": "Télécharger les changements de prix (CSV)",
   "supplierStats.compare": "Comparer les fournisseurs sur le même produit",
   "supplierStats.backToPrices": "Retour aux prix",

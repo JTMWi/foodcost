@@ -8,7 +8,7 @@
   "prices.withoutAPrice_one": "{{count}} ingredient, {{missing}} without a price",
   "prices.withoutAPrice_other": "{{count}} ingredients, {{missing}} without a price",
   "prices.loading": "Loading…",
-  "prices.prices": "Prices",
+  "prices.prices": "Ingredients",
   "prices.findAnIngredient": "Find an ingredient",
   "prices.show": "Show",
   "prices.all": "All",

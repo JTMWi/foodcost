@@ -1122,7 +1122,7 @@
   "{{name}} is already in a group. Change that on the ingredient itself.": "{{name}} is already in a group. Change that on the ingredient itself.",
   "{{name}} is counted in {{unit}}; choose a unit like that.": "{{name}} is counted in {{unit}}; choose a unit like that.",
   "{{name}} is in the list twice.": "{{name}} is in the list twice.",
-  "{{name}} is kept in a unit that {{v1}} can't be converted to, so nothing was taken off. Use the unit it is kept in, or add what it weighs under Prices.": "{{name}} is kept in a unit that {{v1}} can't be converted to, so nothing was taken off. Use the unit it is kept in, or add what it weighs under Prices.",
+  "{{name}} is kept in a unit that {{v1}} can't be converted to, so nothing was taken off. Use the unit it is kept in, or add what it weighs under Ingredients.": "{{name}} is kept in a unit that {{v1}} can't be converted to, so nothing was taken off. Use the unit it is kept in, or add what it weighs under Ingredients.",
   "{{name}} is made here, so it has no supplier to compare.": "{{name}} is made here, so it has no supplier to compare.",
   "{{name}} is made here: add its recipe to the dish instead.": "{{name}} is made here: add its recipe to the dish instead.",
   "{{name}} is made here: add its recipe to this one instead.": "{{name}} is made here: add its recipe to this one instead.",

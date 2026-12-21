@@ -1,5 +1,5 @@
 {
-  "vendors.prices": "Prix",
+  "vendors.prices": "Ingrédients",
   "vendors.vendors": "Fournisseurs",
   "vendors.items_one": "{{count}} article",
   "vendors.items_other": "{{count}} articles",

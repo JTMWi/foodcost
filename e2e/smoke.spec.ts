@@ -28,7 +28,7 @@ test("sign up, create a business, add an ingredient", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Recipes" })).toBeVisible();
   await expect(page.getByText("No recipes yet.")).toBeVisible();
 
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Prices" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Ingredients" }).click();
   await expect(page.getByText("No ingredients yet. Add the first thing you buy.")).toBeVisible();
   await page.getByRole("button", { name: "Add an ingredient" }).click();
 

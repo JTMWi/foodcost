@@ -8,7 +8,7 @@
   "prices.withoutAPrice_one": "{{count}} ingrediënt, {{missing}} zonder prijs",
   "prices.withoutAPrice_other": "{{count}} ingrediënten, {{missing}} zonder prijs",
   "prices.loading": "Laden…",
-  "prices.prices": "Prijzen",
+  "prices.prices": "Ingrediënten",
   "prices.findAnIngredient": "Zoek een ingrediënt",
   "prices.show": "Tonen",
   "prices.all": "Alles",

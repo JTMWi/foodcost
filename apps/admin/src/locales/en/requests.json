@@ -45,7 +45,7 @@
   "requests.copyText": "Copy the words",
   "requests.copyFailed": "Copying did not work. Select the words and copy them by hand.",
   "requests.mail": "Open a mail",
-  "requests.noEmail": "This supplier has no order address. Add one under Prices to open a mail from here.",
+  "requests.noEmail": "This supplier has no order address. Add one under Ingredients to open a mail from here.",
   "requests.markedSent": "Marked as sent.",
   "requests.close": "Close this request",
   "requests.cancel": "Cancel this request",
