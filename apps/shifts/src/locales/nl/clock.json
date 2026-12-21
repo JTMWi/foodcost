@@ -29,7 +29,7 @@
   "clock.status.missed": "Nooit binnengekomen",
   "clock.status.absent": "Weg: {{kind}}",
   "clock.stillIn": "Nog erin, lang na de shift. Controleer het uitklokken.",
-  "clock.fromDay": "Geclockt op {{day}} en nooit uit.",
+  "clock.fromDay": "Ingeklokt op {{day}} en nooit uit.",
   "clock.noShift": "Geen shift gepland",
   "clock.shiftTimes": "Shift {{times}}",
   "clock.timesheets": "Tijdsregistraties",
