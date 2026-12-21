@@ -62,7 +62,7 @@ describe("a card at the till", () => {
   it("shows staff the first name and the balance, and nothing else", async () => {
     const r = await send(`/loyalty/card?code=${encodeURIComponent(code.toLowerCase())}`, i.manager);
     expect(r.status).toBe(200);
-    expect(Object.keys(r.json).sort()).toEqual(["balance", "firstName", "rewards", "stampGoal"]);
+    expect(Object.keys(r.json).sort()).toEqual(["balance", "birthday", "firstName", "rewards", "stampGoal"]);
     expect(r.json.firstName).toBe("Mia");
     expect(r.json.balance).toEqual({ points: 0, stamps: 0 });
     expect((await send("/loyalty/card?code=FC1-NOPE-NOPE-NOPE", i.manager)).status).toBe(400);
@@ -116,6 +116,27 @@ describe("a card at the till", () => {
     expect((await send("/confirm-password", i.owner, "POST", { password: PASSWORD })).status).toBe(200);
     expect((await send("/loyalty/guest/erase", i.owner, "POST", { code })).status).toBe(200);
     expect((await send(`/loyalty/card?code=${code}`, i.manager)).status).toBe(400);
+  });
+});
+
+describe("the birthday reward", () => {
+  it("is offered around the birthday, given once a year, and never shows the birth date", async () => {
+    expect((await send("/loyalty/program", i.owner, "PUT", { birthdayPoints: 30 })).status).toBe(400); // the birth date is not asked yet
+    expect((await send("/loyalty/program", i.owner, "PUT", { birthDateMode: "optional", birthdayPoints: 30 })).status).toBe(200);
+    const now = new Date();
+    const born = `${now.getUTCFullYear() - 30}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-${String(Math.min(now.getUTCDate(), 28)).padStart(2, "0")}`;
+    const joined = await send("/loyalty/guests", i.manager, "POST", { firstName: "Bo", birthDate: born, points: true });
+    expect(joined.status).toBe(201);
+    const card = await send(`/loyalty/card?code=${joined.json.code}`, i.manager);
+    expect(card.json.birthday).toEqual({ points: 30 });
+    expect(JSON.stringify(card.json)).not.toContain(born);
+    expect((await send("/loyalty/birthday", i.cook, "POST", { code: joined.json.code })).status).toBe(403);
+    const given = await send("/loyalty/birthday", i.manager, "POST", { code: joined.json.code });
+    expect(given.status).toBe(200);
+    expect(given.json.balance.points).toBe(30);
+    expect((await send("/loyalty/birthday", i.manager, "POST", { code: joined.json.code })).status).toBe(400);
+    expect((await send(`/loyalty/card?code=${joined.json.code}`, i.manager)).json.birthday).toBeNull();
+    await send("/loyalty/program", i.owner, "PUT", { birthdayPoints: 0, birthDateMode: "off" });
   });
 });
 

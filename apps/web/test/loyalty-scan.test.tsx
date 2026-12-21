@@ -65,4 +65,24 @@ describe("loyalty scan", () => {
     expect(server.sent("/kitchen/loyalty/guests")[0]!.body).toMatchObject({ firstName: "Ann", points: true, promotions: false });
     expect(await screen.findByText("Card of Ann")).toBeTruthy();
   });
+
+  it("offers the birthday points only when the card says so, and gives them once", async () => {
+    let offer: { points: number } | null = { points: 25 };
+    const server = fakeServer({
+      "GET /kitchen/loyalty/card": () => ({ body: { ...card(0), birthday: offer } }),
+      "POST /kitchen/loyalty/birthday": () => {
+        offer = null;
+        return { status: 200, body: { balance: { points: 25, stamps: 0 } } };
+      },
+    });
+    render(<LoyaltyScan />);
+    fireEvent.change(screen.getByLabelText("Card code"), { target: { value: "FC1-AAAA-BBBB-CCCC" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find" }));
+    expect(await screen.findByText("It is around this guest's birthday")).toBeTruthy();
+    expect(screen.getByText("25 points, once a year")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Give birthday points" }));
+    await waitFor(() => expect(server.sent("/kitchen/loyalty/birthday")).toHaveLength(1));
+    expect(server.sent("/kitchen/loyalty/birthday")[0]!.body).toEqual({ code: "FC1-AAAA-BBBB-CCCC" });
+    await waitFor(() => expect(screen.queryByText("It is around this guest's birthday")).toBeNull());
+  });
 });

@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: birthday points on the loyalty card
+
+- Under Loyalty you can now set birthday points (0 means none). A guest who told their birth date gets the offer at the till once a year, within a week of their birthday: scanning their card shows "It is around this guest's birthday" and a button to give the points. The birth date is never shown to staff, only the points on offer. The birth date must be asked for before a birthday reward can be set.
+
 ## Next: a till that is not a registered cash register
 
 - A till hub can now say, when it asks for its code, that it is not a registered cash register (till contract 0.10.0). Typing its code in the back office, under Till, then leaves the site's fiscal mode as it is (a site that was set up for a registered till refuses it), the hub's settings say `registered: false`, and it is never sent staff members' national numbers, whatever the switch says. The Till page names such a hub. Nothing changes for a hub that says nothing.

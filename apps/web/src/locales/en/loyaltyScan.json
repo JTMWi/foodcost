@@ -28,5 +28,9 @@
   "loyaltyScan.agree": "The guest agreed",
   "loyaltyScan.join": "Make the card",
   "loyaltyScan.joined": "Card made. Show this code once; the guest keeps it in their wallet or on paper: {{code}}",
-  "loyaltyScan.start": "Sign a guest up instead"
+  "loyaltyScan.start": "Sign a guest up instead",
+  "loyaltyScan.birthday": "It is around this guest's birthday",
+  "loyaltyScan.birthdayPoints": "{{points}} points, once a year",
+  "loyaltyScan.birthdayGive": "Give birthday points",
+  "loyaltyScan.birthdayGiven": "Birthday points given. Wish them a happy birthday."
 }

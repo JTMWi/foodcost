@@ -794,6 +794,7 @@ export interface LoyaltyProgramsTable {
   email_mode: "off" | "optional" | "required";
   birth_date_mode: "off" | "optional" | "required";
   share_sites: number;
+  birthday_points: number;
   updated_at: number;
 }
 /** The menu items that earn when the program counts certain items only. Plain data: no key into the menu. */
@@ -852,7 +853,7 @@ export interface LoyaltyLedgerTable {
   id: string;
   company_id: string;
   guest_id: string;
-  kind: "earn" | "stamp" | "redeem" | "expire" | "adjust";
+  kind: "earn" | "stamp" | "redeem" | "expire" | "adjust" | "birthday";
   points: number;
   stamps: number;
   sale_id: string | null;

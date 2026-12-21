@@ -24,6 +24,8 @@ export interface Program {
   birthDateMode: Mode;
   /** One balance across the sites, or one per site. */
   shareSites: boolean;
+  /** Points a guest gets once a year around their birthday; 0 = no birthday reward. Needs the birth date to be asked. */
+  birthdayPoints: number;
 }
 
 export const PROGRAM_DEFAULTS: Program = {
@@ -39,6 +41,7 @@ export const PROGRAM_DEFAULTS: Program = {
   emailMode: "optional",
   birthDateMode: "off",
   shareSites: true,
+  birthdayPoints: 0,
 };
 
 const whole = (v: unknown, min: number, max: number, field: string, what: string): number => {
@@ -69,6 +72,7 @@ export async function getProgram(scope: CompanyScope): Promise<Program> {
     emailMode: row.email_mode,
     birthDateMode: row.birth_date_mode,
     shareSites: row.share_sites === 1,
+    birthdayPoints: row.birthday_points,
   };
 }
 
@@ -94,11 +98,15 @@ export async function saveProgram(scope: CompanyScope, input: Record<string, unk
   if (input.birthDateMode !== undefined)
     next.birthDateMode = choice(input.birthDateMode, MODES, "birthDateMode", "whether the birth date is asked");
   if (input.shareSites !== undefined) next.shareSites = input.shareSites === true;
+  if (input.birthdayPoints !== undefined)
+    next.birthdayPoints = whole(input.birthdayPoints, 0, 100_000, "birthdayPoints", "the points for a birthday (0 for none)");
   if (input.itemIds !== undefined) {
     if (!Array.isArray(input.itemIds) || input.itemIds.some((i) => typeof i !== "string" || !i))
       throw new InputError("Choose the items from the menu.", "itemIds");
     next.itemIds = [...new Set(input.itemIds as string[])].sort();
   }
+  if (next.birthdayPoints > 0 && next.birthDateMode === "off")
+    throw new InputError("To give a birthday reward, ask for the birth date first (optional or required).", "birthdayPoints");
   if (next.itemsScope === "certain" && next.itemIds.length === 0)
     throw new InputError("Choose at least one menu item that earns, or let every item earn.", "itemIds");
 
@@ -114,6 +122,7 @@ export async function saveProgram(scope: CompanyScope, input: Record<string, unk
     email_mode: next.emailMode,
     birth_date_mode: next.birthDateMode,
     share_sites: next.shareSites ? 1 : 0,
+    birthday_points: next.birthdayPoints,
     updated_at: now,
   };
   const exists = await scope.selectFrom("loyalty_programs").select("id").executeTakeFirst();

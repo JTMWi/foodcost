@@ -1,4 +1,4 @@
-import { InputError, type CompanyScope } from "@foodcost/db";
+import { InputError, type CompanyScope, type Sealer } from "@foodcost/db";
 import { closeGuest, consentsOf } from "./guests.ts";
 import { getProgram, listRewards, type Program, type Reward } from "./program.ts";
 
@@ -291,4 +291,88 @@ export async function expireIdle(scope: CompanyScope, now = Date.now()): Promise
     await closeGuest(scope, g.id, "expired", "expiry", now);
   }
   return idle.length;
+}
+
+/** Days either side of the birthday on which the reward may be given. */
+export const BIRTHDAY_WINDOW_DAYS = 7;
+
+/** The birthday of a birth date ("1990-04-23") in a year; 29 February falls on 28 February in a year without one. Pure. */
+export function birthdayIn(birthDate: string, year: number): number | null {
+  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(birthDate);
+  if (!m) return null;
+  const month = +m[1]!;
+  let day = +m[2]!;
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  if (month === 2 && day === 29 && !leap) day = 28;
+  return Date.UTC(year, month - 1, day);
+}
+
+export interface BirthdayOffer {
+  points: number;
+}
+
+/**
+ * Whether a guest may get the birthday reward today: the program gives one, the guest told their birth date, the birthday is within a week
+ * either way, and none was given for this year (the ledger's own once-a-year rule holds even if this is asked twice). The birth date is opened
+ * here for this one question and never leaves: the answer is only the points.
+ */
+export async function birthdayDue(scope: CompanyScope, sealer: Sealer, guestId: string, now = Date.now()): Promise<BirthdayOffer | null> {
+  const program = await getProgram(scope);
+  if (program.birthdayPoints <= 0) return null;
+  const guest = await scope
+    .selectFrom("loyalty_guests")
+    .select(["id", "birth_date", "closed_at"])
+    .where("id", "=", guestId)
+    .executeTakeFirst();
+  if (!guest || guest.closed_at !== null || guest.birth_date === null) return null;
+  const born = sealer.open(guest.birth_date, `loyalty_guests.birth_date:${guest.id}`);
+  const today = new Date(now);
+  const midnight = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+  // This year's birthday, or the one next to the turn of the year (a January guest in late December, and the reverse).
+  const near = [today.getUTCFullYear() - 1, today.getUTCFullYear(), today.getUTCFullYear() + 1].some((y) => {
+    const b = birthdayIn(born, y);
+    return b !== null && Math.abs(b - midnight) <= BIRTHDAY_WINDOW_DAYS * 86_400_000;
+  });
+  if (!near) return null;
+  const year = String(today.getUTCFullYear());
+  const given = await scope
+    .selectFrom("loyalty_ledger")
+    .select("id")
+    .where("guest_id", "=", guestId)
+    .where("kind", "=", "birthday")
+    .where("day", "=", year)
+    .executeTakeFirst();
+  return given ? null : { points: program.birthdayPoints };
+}
+
+/** Gives the birthday points, once for a year. Refused when it is not the guest's birthday time or was given already. */
+export async function giveBirthday(
+  scope: CompanyScope,
+  sealer: Sealer,
+  input: { guestId: string; siteId: string | null; staffUserId: string | null },
+  now = Date.now(),
+): Promise<Balance> {
+  await liveGuest(scope, input.guestId);
+  if (!(await consentsOf(scope, input.guestId)).points) throw new InputError("This guest has not agreed to collect points.");
+  const offer = await birthdayDue(scope, sealer, input.guestId, now);
+  if (!offer) throw new InputError("There is no birthday reward to give this guest now.");
+  await scope
+    .insertInto("loyalty_ledger", {
+      id: crypto.randomUUID(),
+      guest_id: input.guestId,
+      kind: "birthday",
+      points: offer.points,
+      stamps: 0,
+      sale_id: null,
+      site_id: input.siteId,
+      // The year: the ledger's unique index on guest, kind and day then lets one birthday line in per year.
+      day: String(new Date(now).getUTCFullYear()),
+      reward_id: null,
+      staff_user_id: input.staffUserId,
+      note: "Birthday",
+      at: now,
+    })
+    .execute();
+  await scope.updateTable("loyalty_guests").set({ last_activity_at: now }).where("id", "=", input.guestId).execute();
+  return balanceOf(scope, input.guestId, input.siteId);
 }
