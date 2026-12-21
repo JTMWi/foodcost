@@ -40,6 +40,7 @@ const call = (method: string, path: string, body: unknown) => send(method, path,
 
 /** Bodies that are right, so that one wrong field at a time reaches the code behind the shape. */
 const good = (): Record<string, unknown> => ({
+  "POST /ingredients/bulk": { items: [{ name: "Salt", pack: { priceCents: 100, qty: 1, unit: "kg" } }] },
   "POST /ingredients": { name: "Salt", pack: { priceCents: 100, qty: 1, unit: "kg" } },
   "PATCH /ingredients/:id": { name: "Flour T55", pack: { priceCents: 1300, qty: 25, unit: "kg" } },
   "POST /vendors": { name: "Mill" },

@@ -18,6 +18,7 @@
   "prices.noPriceYet": "No price yet",
   "prices.noIngredientsYetAddTheFirst": "No ingredients yet. Add the first thing you buy.",
   "prices.nothingMatchesTryFewerLetters": "Nothing matches \"{{q}}\". Try fewer letters.",
+  "prices.addSeveral": "Add several",
   "prices.addAnIngredient": "Add an ingredient",
   "prices.importAnInvoice": "Import an invoice",
   "prices.vendors": "Vendors",

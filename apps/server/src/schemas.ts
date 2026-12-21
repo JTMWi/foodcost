@@ -474,6 +474,7 @@ export const BODY = {
   "POST /timesheets/:staffId/reopen": obj({ week: any }),
 
   "POST /ingredients": ingredient,
+  "POST /ingredients/bulk": obj({ items: list(ingredient, 200) }),
   "PATCH /ingredients/:id": ingredient,
   "POST /tasks/repeats": repeatRule,
   "PUT /tasks/repeats/:id": repeatRule,

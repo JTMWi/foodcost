@@ -16,6 +16,7 @@
   "prices.noPriceYet": "Pas encore de prix",
   "prices.noIngredientsYetAddTheFirst": "Pas encore d'ingrédients. Ajoute le premier produit que tu achètes.",
   "prices.nothingMatchesTryFewerLetters": "Rien ne correspond à « {{q}} ». Essaie avec moins de lettres.",
+  "prices.addSeveral": "Ajouter plusieurs",
   "prices.addAnIngredient": "Ajouter un ingrédient",
   "prices.importAnInvoice": "Importer une facture",
   "prices.vendors": "Fournisseurs",
