@@ -105,5 +105,7 @@
   "recipes.ingredients_one": "{{count}} ingredient",
   "recipes.ingredients_other": "{{count}} ingredients",
   "recipes.yieldFromIngredient": "Yield {{yieldPercent}}% (from the ingredient)",
-  "recipes.yieldUsesIngredient": "Left empty, this line uses the ingredient's yield of {{yieldPercent}}%. Type a number to use another one here."
+  "recipes.yieldUsesIngredient": "Left empty, this line uses the ingredient's yield of {{yieldPercent}}%. Type a number to use another one here.",
+  "recipes.priceComplete": "Price complete",
+  "recipes.priceIncomplete": "Price incomplete"
 }

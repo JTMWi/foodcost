@@ -102,5 +102,7 @@
   "recipes.ingredients_one": "{{count}} ingrediënt",
   "recipes.ingredients_other": "{{count}} ingrediënten",
   "recipes.yieldFromIngredient": "Rendement {{yieldPercent}}% (van het ingrediënt)",
-  "recipes.yieldUsesIngredient": "Leeg gelaten gebruikt deze regel het rendement van het ingrediënt: {{yieldPercent}}%. Vul een getal in om hier een ander te gebruiken."
+  "recipes.yieldUsesIngredient": "Leeg gelaten gebruikt deze regel het rendement van het ingrediënt: {{yieldPercent}}%. Vul een getal in om hier een ander te gebruiken.",
+  "recipes.priceComplete": "Prijs compleet",
+  "recipes.priceIncomplete": "Prijs onvolledig"
 }

@@ -148,7 +148,12 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
             onOpen={() => go(`recipes/${r.id}`)}
             label={<strong>{r.name}</strong>}
             sub={t("recipes.servings", { servings: qty(r.servings) })}
-            {...(seesCosts(role) ? { status: r.incompleteLines ? ("attention" as const) : ("good" as const) } : {})}
+            {...(seesCosts(role)
+              ? {
+                  status: r.incompleteLines ? ("attention" as const) : ("good" as const),
+                  statusLabel: r.incompleteLines ? t("recipes.priceIncomplete") : t("recipes.priceComplete"),
+                }
+              : {})}
             value={
               seesCosts(role) ? (
                 r.incompleteLines ? (
