@@ -194,20 +194,21 @@ export function loyaltyRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
   app.post("/loyalty/adjust", async (c) => {
     if (!allowed(c, "loyalty", "adjust")) return refuse(c);
     const input = await body<Record<string, unknown>>(c);
-    return c.json(
-      await run(c, async (s) => {
-        const g = await guestOf(s, input.code);
-        const balance = await adjustBalance(s, {
-          guestId: g.guestId,
-          points: typeof input.points === "number" ? input.points : 0,
-          stamps: typeof input.stamps === "number" ? input.stamps : 0,
-          siteId: typeof input.siteId === "string" && input.siteId ? input.siteId : null,
-          note: input.note,
-          staffUserId: userOf(c),
-        });
-        return { balance };
-      }),
-    );
+    const out = await run(c, async (s) => {
+      const g = await guestOf(s, input.code);
+      const balance = await adjustBalance(s, {
+        guestId: g.guestId,
+        points: typeof input.points === "number" ? input.points : 0,
+        stamps: typeof input.stamps === "number" ? input.stamps : 0,
+        siteId: typeof input.siteId === "string" && input.siteId ? input.siteId : null,
+        note: input.note,
+        staffUserId: userOf(c),
+      });
+      return { balance };
+    });
+    // A hand correction is the one change to a balance that no sale or reward explains: it is also written to the security log.
+    await log(c, "loyalty.balance_adjusted");
+    return c.json(out);
   });
 
   /** A lost phone: the old code and page stop working and the new ones are shown once. */

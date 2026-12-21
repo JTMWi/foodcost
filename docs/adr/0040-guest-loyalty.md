@@ -61,6 +61,25 @@ a common year, the turn of the year is handled) and none was given for this year
 one in per year even if two phones try at once. The birth date is opened from its seal inside `birthdayDue` for that one question and never
 leaves: the answer is only the points, and a test checks the answer holds no birth date.
 
+## Security review (21 December 2026)
+Read: the guest's public pages (`loyalty-page-routes.ts`), the staff routes, the ledger and guest code, the wallet signer, the backup restore.
+Held up: the page escapes every typed value and sends no script; the card's secret is 256 bits and compared in constant time, the code 60 bits, with
+the same 404 for every failure and a limit per address; the secret is the only credential so a forged form from another site can do nothing
+(no cookie rides along); every page sends `no-store` and no referrer; details are sealed and opened only for the export and the one birthday
+question; the ledger and consent log refuse changes; no report reads the tables; the wallet card holds only the code.
+Changed now: a hand correction of a balance is also written to the security log (`loyalty.balance_adjusted`).
+Open, for John to decide (none is a way in from outside; they are about staff and about what the lawyer must say):
+1. **L4 is not built**: John agreed that a reward above a set value needs the guest to confirm on their own page. Today anyone with
+   `loyalty redeem` who has the code (a photo of the QR is enough) can spend points. Needs a threshold setting and a confirm button on the card page.
+2. **L7 is not built**: no alarm yet for a person who credits or redeems oddly (many credits to one card, credits of round large sums, a card
+   used by the same person every day). The ledger already holds who did what, so the alarm can read the ledger only, as agreed.
+3. **Promotions need a double opt-in** before any mail is sent: the join form takes any email address, so a stranger can tick the box for
+   someone else. Phase 5 must send a confirmation link first and treat an unconfirmed box as no.
+4. **Age**: with the birth date not asked, the 16-year limit is only a sentence on the page. A lawyer should say whether that is enough.
+5. **The birthday offer tells staff** that the guest's birthday is within seven days. That is the least that makes the reward work by hand;
+   switching the reward off (0 points) removes it.
+6. A client address that cannot be told (no proxy set up, `unknown`) shares one bucket for the limits; set `TRUSTED_PROXIES` on a server behind a proxy.
+
 ## Not built
 Google and Apple Wallet,
 the lookup and the reward as a discount at our own till (needs the certifier's answer, till ADR 0011 questions), promotions and email, the
