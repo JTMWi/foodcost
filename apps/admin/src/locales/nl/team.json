@@ -59,7 +59,7 @@
   "team.makeAResetLink": "Of maak een link om een nieuw wachtwoord te kiezen",
   "team.rolesFor": "Rollen voor {{name}}",
   "team.frontOfHouse": "Zaal (geen prijzen)",
-  "team.frontOfHouseHint": "Bedient gasten: ziet de kaart, recepten en de bestellingen van vandaag, markeert een gerecht als door een gast teruggestuurd, clockt in. Ziet nooit prijzen of kosten, en telt geen stock.",
+  "team.frontOfHouseHint": "Bedient gasten: ziet de kaart, recepten en de bestellingen van vandaag, markeert een gerecht als door een gast teruggestuurd, klokt in. Ziet nooit prijzen of kosten, en telt geen stock.",
   "team.mailLanguage": "Taal van de mail",
   "team.mailLanguageOwn": "Zoals die van jou",
   "team.mailSentTo": "De mail is verstuurd naar {{email}}.",
