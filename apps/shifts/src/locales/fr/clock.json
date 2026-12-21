@@ -69,6 +69,7 @@
   "clock.back": "Retour à la journée",
   "clock.code": "Code de l'écran du site",
   "clock.codeHint": "Six chiffres qui changent toutes les 30 secondes. Ou scanne le QR code de cet écran avec la caméra de ton téléphone.",
+  "clock.justIn": "Tu viens de pointer l'arrivée. Appuie sur Pointer le départ si tu pars.",
   "clock.tagRead": "Badge de porte lu. Touche Pointer l'arrivée.",
   "clock.locating": "Vérification de l'endroit où tu es…",
   "clock.outsideNote": "Pointé depuis l'extérieur du site",

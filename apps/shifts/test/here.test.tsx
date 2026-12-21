@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MyClock } from "../src/clocking.ts";
-import { forgetPlace, keptCode, keptTag, takePlaceLink } from "../src/here.ts";
+import { forgetPlace, keptCode, keptTag, takeGo, takePlaceLink } from "../src/here.ts";
 import { ClockCard } from "../src/screens/ClockCard.tsx";
 import { fakeServer } from "./server.ts";
 
@@ -83,6 +83,7 @@ describe("the clock card at a site with place rules", () => {
   it("sends a kept tag with its site, and says it was read", async () => {
     window.location.hash = "#tag/site-main-1.AbCdEfGh12345678";
     takePlaceLink();
+    takeGo(); // the tap's own go-ahead is used up, so only the button sends
     const server = fakeServer({
       "GET /kitchen/my/clock": { body: card({ tag: true }) },
       "POST /kitchen/my/clock": { body: { status: {} } },
@@ -92,6 +93,51 @@ describe("the clock card at a site with place rules", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clock in" }));
     await waitFor(() => expect(server.sent("/kitchen/my/clock").some((c) => c.method === "POST")).toBe(true));
     expect(posted(server).place).toEqual({ tag: "AbCdEfGh12345678", tagSite: "site-main-1" });
+  });
+
+  it("clocks in by itself, once, on a tap of the tag", async () => {
+    window.location.hash = "#tag/site-main-1.AbCdEfGh12345678";
+    takePlaceLink();
+    const server = fakeServer({
+      "GET /kitchen/my/clock": { body: card({ tag: true }) },
+      "POST /kitchen/my/clock": { body: { status: {} } },
+    });
+    render(<ClockCard />);
+    await waitFor(() => expect(server.sent("/kitchen/my/clock").filter((c) => c.method === "POST")).toHaveLength(1));
+    expect(posted(server)).toMatchObject({
+      action: "in",
+      siteId: "site-main-1",
+      place: { tag: "AbCdEfGh12345678", tagSite: "site-main-1" },
+    });
+    expect(takeGo()).toBeNull();
+  });
+
+  it("clocks out on a tap when in for a while, and asks about open tasks first", async () => {
+    window.location.hash = "#tag/site-main-1.AbCdEfGh12345678";
+    takePlaceLink();
+    const data = card({ tag: true });
+    data.status = { ...data.status!, status: "in", since: Date.now() - 3 * 3_600_000, siteId: "site-main-1" };
+    data.openTasks = 2;
+    const server = fakeServer({
+      "GET /kitchen/my/clock": { body: data },
+      "POST /kitchen/my/clock": { body: { status: {} } },
+    });
+    render(<ClockCard />);
+    expect(await screen.findByText("You have 2 tasks still open today. Were they done?")).toBeTruthy();
+    expect(server.sent("/kitchen/my/clock").some((c) => c.method === "POST")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Not yet. Clock out" }));
+    await waitFor(() => expect(posted(server)).toMatchObject({ action: "out", tasksDone: false }));
+  });
+
+  it("does not undo a clock-in made a moment ago by a second tap", async () => {
+    window.location.hash = "#tag/site-main-1.AbCdEfGh12345678";
+    takePlaceLink();
+    const data = card({ tag: true });
+    data.status = { ...data.status!, status: "in", since: Date.now() - 20_000, siteId: "site-main-1" };
+    const server = fakeServer({ "GET /kitchen/my/clock": { body: data }, "POST /kitchen/my/clock": { body: { status: {} } } });
+    render(<ClockCard />);
+    expect(await screen.findByText(/You clocked in a moment ago/)).toBeTruthy();
+    expect(server.sent("/kitchen/my/clock").some((c) => c.method === "POST")).toBe(false);
   });
 
   it("reads the position once at the tap where the circle is used, and sends it only then", async () => {
