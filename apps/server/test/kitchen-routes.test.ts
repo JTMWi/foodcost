@@ -136,6 +136,28 @@ describe("kitchen API", () => {
     expect((await call("/vendors", cook)).status).toBe(403);
   });
 
+  it("adds several ingredients in one save, refuses all of them when one line is wrong, and undoes them together", async () => {
+    const items = [{ name: "Bulk saffron" }, { name: "Bulk olive oil", pack: { priceCents: 3250, qty: 5, unit: "l" } }];
+    const res = await call("/ingredients/bulk", owner, "POST", { items });
+    expect(res.status).toBe(201);
+    const { ids, batchId } = await res.json();
+    expect(ids).toHaveLength(2);
+    const names = async () => (await (await call("/ingredients", owner)).json()).map((x: { name: string }) => x.name);
+    expect(await names()).toEqual(expect.arrayContaining(["Bulk saffron", "Bulk olive oil"]));
+
+    // One wrong line (a name that is taken) saves none and names the line.
+    const bad = await call("/ingredients/bulk", owner, "POST", { items: [{ name: "Bulk new one" }, { name: "Bulk saffron" }] });
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error).toMatch(/^Line 2 \(Bulk saffron\)/);
+    expect(await names()).not.toContain("Bulk new one");
+
+    // A cook may not change prices, so may not add in bulk.
+    expect((await call("/ingredients/bulk", cook, "POST", { items: [{ name: "Cook bulk" }] })).status).toBe(403);
+
+    expect((await call(`/history/${batchId}/undo`, owner, "POST")).status).toBe(200);
+    expect(await names()).not.toContain("Bulk saffron");
+  });
+
   it("lets a cook edit a recipe, and the owner undo it", async () => {
     const res = await call(`/recipes/${bread}`, cook, "PUT", {
       name: "Bread",

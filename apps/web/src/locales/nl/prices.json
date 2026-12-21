@@ -16,6 +16,7 @@
   "prices.noPriceYet": "Nog geen prijs",
   "prices.noIngredientsYetAddTheFirst": "Nog geen ingrediënten. Voeg het eerste toe dat je koopt.",
   "prices.nothingMatchesTryFewerLetters": "Niets komt overeen met \"{{q}}\". Probeer minder letters.",
+  "prices.addSeveral": "Meerdere toevoegen",
   "prices.addAnIngredient": "Een ingrediënt toevoegen",
   "prices.importAnInvoice": "Een factuur importeren",
   "prices.vendors": "Leveranciers",

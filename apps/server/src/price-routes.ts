@@ -18,7 +18,11 @@ import {
   mergePreview,
 } from "@foodcost/kitchen";
 import { memberNames } from "@foodcost/auth";
+import { InputError } from "@foodcost/db";
 import { type Env, type Kit } from "./route-kit.ts";
+
+/** Most ingredients one save of "Add several" takes. */
+const BULK_MAX = 200;
 
 /** Price list: ingredients and vendors. */
 export function priceRoutes(app: Hono<Env>, k: Kit) {
@@ -66,6 +70,29 @@ export function priceRoutes(app: Hono<Env>, k: Kit) {
     const ctx = changeContext(c);
     const id = await run(c, (s) => createIngredient(s, ctx, input, { mayConfirm: allowed(c, "allergen", "confirm") }));
     return c.json({ id, batchId: ctx.batchId }, 201);
+  });
+  /** Several ingredients in one save (one batch, so one Undo takes them all back); all or none, and a refusal names the line. */
+  app.post("/ingredients/bulk", async (c) => {
+    if (!allowed(c, "price", "write")) return refuse(c);
+    const sent = await body<{ items?: IngredientInput[] }>(c);
+    const items = sent.items ?? [];
+    if (items.length === 0) throw new InputError("Add at least one ingredient.", "items");
+    if (items.length > BULK_MAX) throw new InputError(`Add at most ${BULK_MAX} ingredients at a time.`, "items");
+    const ctx = changeContext(c);
+    const mayConfirm = allowed(c, "allergen", "confirm");
+    const ids = await run(c, async (s) => {
+      const made: string[] = [];
+      for (const [n, item] of items.entries()) {
+        try {
+          made.push(await createIngredient(s, ctx, item, { mayConfirm }));
+        } catch (e) {
+          if (e instanceof InputError) throw new InputError(`Line ${n + 1}${item.name ? ` (${item.name})` : ""}: ${e.message}`, "items");
+          throw e;
+        }
+      }
+      return made;
+    });
+    return c.json({ ids, batchId: ctx.batchId }, 201);
   });
   app.patch("/ingredients/:id", async (c) => {
     if (!allowed(c, "price", "write")) return refuse(c);

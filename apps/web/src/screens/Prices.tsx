@@ -131,6 +131,11 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
           <>
             {editsPrices(role) ? <Button onClick={() => go("prices/new")}>{t("prices.addAnIngredient")}</Button> : null}
             {editsPrices(role) ? (
+              <Button variant="secondary" onClick={() => go("prices/several")}>
+                {t("prices.addSeveral")}
+              </Button>
+            ) : null}
+            {editsPrices(role) ? (
               <Button variant="secondary" onClick={() => go("prices/invoices")}>
                 {t("prices.importAnInvoice")}
               </Button>
