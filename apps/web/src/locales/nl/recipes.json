@@ -16,10 +16,6 @@
   "recipes.servings": "{{servings}} porties",
   "recipes.priceMissing": "Prijs ontbreekt",
   "recipes.perServing": "per portie",
-  "recipes.foodCostPercent": "{{percent}}% foodcost",
-  "recipes.noFoodCost_no_dish": "Nog geen gerecht",
-  "recipes.noFoodCost_no_price": "Gerecht heeft nog geen prijs",
-  "recipes.noFoodCost_mixed": "Deel van een gerecht met andere delen",
   "recipes.noRecipesYet": "Nog geen recepten.",
   "recipes.nothingMatches": "Niets komt overeen met \"{{q}}\".",
   "recipes.addARecipe": "Een recept toevoegen",
@@ -102,5 +98,7 @@
   "recipes.ingredients_one": "{{count}} ingrediënt",
   "recipes.ingredients_other": "{{count}} ingrediënten",
   "recipes.yieldFromIngredient": "Rendement {{yieldPercent}}% (van het ingrediënt)",
-  "recipes.yieldUsesIngredient": "Leeg gelaten gebruikt deze regel het rendement van het ingrediënt: {{yieldPercent}}%. Vul een getal in om hier een ander te gebruiken."
+  "recipes.yieldUsesIngredient": "Leeg gelaten gebruikt deze regel het rendement van het ingrediënt: {{yieldPercent}}%. Vul een getal in om hier een ander te gebruiken.",
+  "recipes.priceComplete": "Prijs compleet",
+  "recipes.priceIncomplete": "Prijs onvolledig"
 }

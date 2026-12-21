@@ -7,7 +7,7 @@
   "notify.asks": "Aanvragen die op mijn antwoord wachten (verlofdagen, open shifts, ruilen)",
   "notify.task": "Een taak die aan mij gegeven is",
   "notify.tasklate": "Een taak die niet op tijd begonnen is",
-  "notify.notclocked": "Iemand die niet geclockt heeft",
+  "notify.notclocked": "Iemand die niet ingeklokt heeft",
   "notify.backup": "Een nachtelijke backup die mislukt is",
   "notify.orderdue": "Een bestelling die vandaag weg moet",
   "notify.allergen": "Ingrediënten waarvan de allergenen een tweede blik nodig hebben",
