@@ -2,10 +2,16 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, Line, Notice, SelectField, TextField, couldNotTellIfSaved, textsOf, useAttemptId } from "@foodcost/ui";
 import { api, ApiError, problemOf } from "../api.ts";
 import { duration, timeOfDay, type MyClock } from "../clocking.ts";
-import { forgetPlace, keptCode, keptTag, readPosition } from "../here.ts";
+import { forgetPlace, keptCode, keptTag, readPosition, takeGo } from "../here.ts";
 import en from "../locales/en/clock.json";
 
 const t = textsOf("shifts", en);
+const JUST_IN_MS = 2 * 60_000;
+/** Runs the tag tap once, when the card first shows. */
+function OnTagTap({ run }: { run: () => void }) {
+  useEffect(run, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, on mount; takeGo hands the tap out only once
+  return null;
+}
 type Action = "in" | "break_start" | "break_end" | "out";
 
 /**
@@ -20,6 +26,7 @@ export function ClockCard() {
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState(() => keptCode());
   const [locating, setLocating] = useState(false);
+  const [justIn, setJustIn] = useState(false);
   const attempt = useAttemptId();
 
   const load = useCallback(async () => {
@@ -39,17 +46,18 @@ export function ClockCard() {
   if (!data?.me || !data.status || !data.canClock) return null;
   const { status, sites = [], openTasks = 0 } = data;
 
-  async function send(action: Action, tasksDone?: boolean) {
+  async function send(action: Action, tasksDone?: boolean, siteOverride?: string) {
+    const chosen = siteOverride ?? site;
     setBusy(true);
     setError(null);
-    const sent = { action, ...(action === "in" && site ? { siteId: site } : {}), ...(tasksDone === undefined ? {} : { tasksDone }) };
+    const sent = { action, ...(action === "in" && chosen ? { siteId: chosen } : {}), ...(tasksDone === undefined ? {} : { tasksDone }) };
     // What shows the person is at the site is gathered at the tap and sent with it; nothing is kept. A position is read only where
     // the site asks for one.
-    const here = sites.find((s) => s.id === (site || sites[0]?.id))?.place;
+    const here = sites.find((s) => s.id === (chosen || sites[0]?.id))?.place;
     let place: Record<string, unknown> | undefined;
     if (action === "in" && here?.own === "place") {
-      const tag = keptTag(site || sites[0]?.id || "");
-      place = { ...(code.trim() ? { code: code.trim() } : {}), ...(tag ? { tag, tagSite: site || sites[0]?.id } : {}) };
+      const tag = keptTag(chosen || sites[0]?.id || "");
+      place = { ...(code.trim() ? { code: code.trim() } : {}), ...(tag ? { tag, tagSite: chosen || sites[0]?.id } : {}) };
       if (here.circle) {
         setLocating(true);
         const at = await readPosition();
@@ -78,10 +86,25 @@ export function ClockCard() {
     }
   }
   const clockOut = () => (openTasks > 0 ? setAsking(true) : void send("out"));
+  // A tap on a door tag (once): clock in when out, clock out when in. Right after clocking in, a second tap only says so, so a
+  // double tap does not undo itself. On a break nothing happens by itself.
+  const onTag = () => {
+    const go = takeGo();
+    if (!go || !sites.some((s) => s.id === go.site && s.place?.tag)) return;
+    if (status.status === "out") {
+      setSite(go.site);
+      void send("in", undefined, go.site);
+    } else if (status.status === "in") {
+      if (Date.now() - (status.since ?? 0) < JUST_IN_MS) setJustIn(true);
+      else clockOut();
+    }
+  };
 
   return (
     <section aria-label={t("clock.title")} className="sh-news">
       <h2 className="fc-h2">{t("clock.title")}</h2>
+      <OnTagTap run={onTag} />
+      {justIn ? <Notice>{t("clock.justIn")}</Notice> : null}
       {error ? (
         <Notice tone="error" toast>
           {error}

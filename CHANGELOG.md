@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: one tap on the door tag
+
+- Shifty: a tap of the NFC tag at the door now clocks the person in, or out, by itself. Before, it only got My shifts ready and the person still pressed Clock in. Clocking out still asks about tasks left open that day. A second tap within two minutes of clocking in does nothing but say so, and a tap on a break does nothing. The tag counts only at a site whose rules list the tag, and the person must be signed in on that phone (the tap waits five minutes for a sign-in). Clocking out is still allowed from anywhere.
+
 ## Next: orders from guests
 
 - New optional part "Orders from guests (online)" (back office, Apps; needs food costing and stock). Each site gets an address a guest can use to see the takeaway menu, order for a pickup time and pay when they collect. The order reaches the kitchen like any takeout order, parked until shortly before pickup. Sold-out dishes are refused. Back office, Online orders: switch a site's page on, set the least notice, copy the address, make a new one if it ends up where it should not, and see the latest orders. There is no page for guests to open yet and nothing is paid online (ADR 0042).

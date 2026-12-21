@@ -69,6 +69,7 @@
   "clock.back": "Terug naar de dag",
   "clock.code": "Code van het scherm in de site",
   "clock.codeHint": "Zes cijfers die elke 30 seconden veranderen. Of scan de vierkante code op dat scherm met de camera van je telefoon.",
+  "clock.justIn": "Je hebt net ingeklokt. Tik op Clock out als je weggaat.",
   "clock.tagRead": "Deurtag gelezen. Tik op Clock in.",
   "clock.locating": "Je locatie wordt gecontroleerd…",
   "clock.outsideNote": "Van buiten de site geclockt",
