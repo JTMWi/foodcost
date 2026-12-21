@@ -138,6 +138,7 @@ GET /language: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /loyalty/card: owner admin manager
 GET /loyalty/guest: owner admin manager
 GET /loyalty/join-link: owner admin manager
+GET /loyalty/odd-activity: owner admin
 GET /loyalty/program: owner admin manager
 GET /loyalty/wallet: owner admin
 GET /mail/settings: owner admin

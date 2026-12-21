@@ -80,6 +80,7 @@ export function LoyaltyScreen({ role }: { role: string; go: (path: string) => vo
                 <ProgramForm start={data.program} canWrite={canWrite} />
                 {may(role, "settings", "write") ? <WalletSection /> : null}
                 <Rewards start={data.rewards} canWrite={canWrite} />
+                {may(role, "settings", "write") ? <OddActivity /> : null}
               </>
             ) : null
           }
@@ -449,6 +450,56 @@ function Rewards({ start, canWrite }: { start: Reward[]; canWrite: boolean }) {
           </Actions>
         </form>
       ) : null}
+    </section>
+  );
+}
+
+interface Odd {
+  rule: "many_credits_one_card" | "large_credit" | "many_rewards" | "many_corrections";
+  by: string | null;
+  card: string | null;
+  count: number;
+  points: number;
+  from: number;
+  to: number;
+}
+/** One line per rule, written out so each text is found by its name. */
+const oddLabel = (rule: Odd["rule"], values: Record<string, string | number>) => {
+  if (rule === "many_credits_one_card") return t("loyalty.odd_many_credits_one_card", values);
+  if (rule === "large_credit") return t("loyalty.odd_large_credit", values);
+  if (rule === "many_rewards") return t("loyalty.odd_many_rewards", values);
+  return t("loyalty.odd_many_corrections", values);
+};
+const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/** What looks odd in the loyalty log (L7): a list for owners and admins, read from the log alone. It blocks nothing. */
+function OddActivity() {
+  const odd = useRecord<Odd[]>(() => api<Odd[]>("/kitchen/loyalty/odd-activity?days=30"), "loyalty-odd");
+  return (
+    <section>
+      <h2>{t("loyalty.oddTitle")}</h2>
+      <p className="fc-line__sub">{t("loyalty.oddHint")}</p>
+      <RecordGate record={odd}>
+        {(list) =>
+          list && list.length ? (
+            list.map((f, i) => (
+              <Line
+                key={`${f.rule}-${f.to}-${i}`}
+                label={oddLabel(f.rule, {
+                  who: f.by ?? t("loyalty.oddSomeone"),
+                  card: f.card ?? "",
+                  count: f.count,
+                  points: f.points,
+                })}
+                sub={f.from === f.to ? day(f.to) : t("loyalty.oddBetween", { from: day(f.from), to: day(f.to) })}
+                value=""
+              />
+            ))
+          ) : (
+            <p className="fc-line__sub">{t("loyalty.oddNone")}</p>
+          )
+        }
+      </RecordGate>
     </section>
   );
 }

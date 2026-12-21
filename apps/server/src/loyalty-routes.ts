@@ -11,11 +11,13 @@ import {
   guestOfCode,
   joinGuest,
   listRewards,
+  oddActivity,
   redeemReward,
   replaceCard,
   saveProgram,
   saveReward,
 } from "@foodcost/loyalty";
+import { memberNames } from "@foodcost/auth";
 import { InputError, type CompanyScope, type Sealer } from "@foodcost/db";
 import { type Env, type Kit } from "./route-kit.ts";
 import { getWalletSettings, saveWalletSettings } from "./loyalty-wallet.ts";
@@ -37,7 +39,7 @@ function dayOf(raw: unknown, now = Date.now()): string {
 }
 
 export function loyaltyRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
-  const { allowed, refuse, run, body, passwordAgain, log } = k;
+  const { db, allowed, refuse, run, body, passwordAgain, log } = k;
   const text = (v: unknown) => (typeof v === "string" ? v : "");
   const sealed = (): Sealer => {
     if (!sealer) throw new InputError("This install has no key for sealed details yet. Ask whoever runs the server.");
@@ -54,6 +56,24 @@ export function loyaltyRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
   app.get("/loyalty/program", async (c) => {
     if (!allowed(c, "loyalty", "read")) return refuse(c);
     return c.json(await run(c, async (s) => ({ program: await getProgram(s), rewards: await listRewards(s) })));
+  });
+
+  /**
+   * The odd-activity list (L7): read from the loyalty ledger alone. Owners and admins only (`settings write`), because it is about what staff
+   * did. It lists and nothing more. A card is named by the first characters of its number, never by the guest.
+   */
+  app.get("/loyalty/odd-activity", async (c) => {
+    if (!allowed(c, "settings", "write")) return refuse(c);
+    const days = Number(c.req.query("days") ?? 30) || 30;
+    const flags = await run(c, (s) => oddActivity(s, days));
+    const names = await memberNames(db, c.get("member").companyId, [...new Set(flags.map((f) => f.staffUserId))]);
+    return c.json(
+      flags.map(({ staffUserId, guestId, ...f }) => ({
+        ...f,
+        by: names.get(staffUserId) ?? null,
+        card: guestId ? guestId.slice(0, 6) : null,
+      })),
+    );
   });
 
   /** Wallet cards (phase 3): the business's own Google Wallet details. The private key is written, never read back. */
