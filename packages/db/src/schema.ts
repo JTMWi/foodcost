@@ -1065,6 +1065,15 @@ export interface InvitationMailTable {
   reason: string | null;
   at: number;
 }
+/** The person an invitation is for (ADR 0043); the id is the invitation's. No row = joined by email address as before. */
+export interface InvitationPeopleTable {
+  id: string;
+  company_id: string;
+  staff_id: string;
+  /** The login that made the invitation. */
+  invited_by: string | null;
+  created_at: number;
+}
 /** A push waiting to go to every phone of one person, or already sent (ADR 0033). */
 export interface PushOutboxTable {
   id: string;
@@ -1382,6 +1391,8 @@ export interface DevicePairingsTable {
   device_id: string | null;
   /** The token made at the claim, until the screen collects it once; then null. */
   token: string | null;
+  /** A till hub says whether it is a registered cash register: 1 yes, 0 no (a site with no duty to use one). Null for a screen. */
+  till_registered: number | null;
 }
 
 /**
@@ -2034,6 +2045,7 @@ export interface Database {
   timesheets: TimesheetsTable;
   mail_outbox: MailOutboxTable;
   invitation_mail: InvitationMailTable;
+  invitation_people: InvitationPeopleTable;
   push_subscriptions: PushSubscriptionsTable;
   push_outbox: PushOutboxTable;
   shift_swaps: ShiftSwapsTable;

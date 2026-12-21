@@ -28,7 +28,7 @@
   "people.noLogin": "Geen login",
   "people.login": "Login van deze persoon",
   "people.aLoginLetsThisPersonSee": "Kies het account waarmee deze persoon zich aanmeldt. Die ziet dan zijn eigen shifts onder Mijn shifts, en kan open shifts en verlofdagen aanvragen. Je eigen account staat ook in de lijst: kies het als deze persoon jijzelf bent. Zonder login kan de persoon nog steeds ingepland worden.",
-  "people.loginNotInList": "De lijst bevat de accounts van deze zaak die nog aan niemand gekoppeld zijn. Wie geen account heeft, krijgt er een via een uitnodiging: nodig hun e-mailadres uit in de back office, bij Team, en kom hier terug om hen te kiezen zodra ze aanvaard hebben.",
+  "people.loginNotInList": "Accounts koppelen zichzelf aan de persoon met hetzelfde e-mailadres, zodra de uitnodiging aanvaard is. Verschillen de adressen, kies dan hier het account. Wie geen account heeft, krijgt er een via een uitnodiging: een uitnodiging vanaf hier houdt deze persoon vast, zodat niets met de hand gekoppeld hoeft te worden.",
   "people.inviteUnderTeam": "Iemand uitnodigen onder Team",
   "people.addThisPerson": "Deze persoon toevoegen",
   "people.save": "Bewaren",
@@ -68,5 +68,17 @@
   "people.dimonaLead": "Wat aangegeven moet worden voor deze persoon, van twee weken geleden tot drie maanden vooruit, en wat je als ingediend hebt gemarkeerd.",
   "people.dimonaAll": "Dimona-lijst voor iedereen",
   "people.hourlyWageOptional": "Bruto-uurloon in euro (optioneel)",
-  "people.hourlyWageHint": "Alleen eigenaars en admins zien dit. Het komt in geen enkele lijst, export of melding."
+  "people.hourlyWageHint": "Alleen eigenaars en admins zien dit. Het komt in geen enkele lijst, export of melding.",
+  "people.inviteThisPerson": "Nodig deze persoon uit om in te loggen",
+  "people.detailsDone": "Gegevens: klaar",
+  "people.detailsNotYet": "Gegevens: nog niet",
+  "people.detailsSome": "Gegevens: {{given}} van 3",
+  "people.detailsSetting": "Persoonlijke gegevens",
+  "people.detailsRequired": "Vraag deze gegevens aan iedereen",
+  "people.detailsRequiredHint": "Uit: mensen kunnen op hun pagina Over jou voor Later kiezen. Aan: er is geen Later. In beide gevallen wordt niets anders geblokkeerd, en alleen de persoon zelf typt het rijksregisternummer, adres en de bankrekening.",
+  "people.detailsHeading": "Persoonlijke gegevens",
+  "people.given": "opgegeven",
+  "people.notYet": "nog niet",
+  "people.detailsFields": "Rijksregisternummer: {{number}}. Adres: {{address}}. Bankrekening: {{iban}}.",
+  "people.detailsTheyTypeThem": "Ze typen deze zelf in op hun pagina Over jou, nadat ze zijn aangemeld. Jij ziet of ze zijn opgegeven, nooit wat erin staat."
 }

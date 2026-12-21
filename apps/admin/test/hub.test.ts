@@ -78,6 +78,13 @@ describe("what the back office offers", () => {
     expect(areaShown("books", apps)).toBe(false);
   });
 
+  it("offers a person who may invite but not run the team the invitation page alone, and an owner the whole Team page", () => {
+    rememberAccess("lead_cook", ["backoffice.enter", "people.invite", "staff.read"]);
+    expect(ids("lead_cook")[0]).toBe("access: invite");
+    expect(ids("lead_cook", { ...apps, shifts: false }).some((g) => g.startsWith("access"))).toBe(false);
+    expect(ids("owner")[0]).toBe("access: team, roles");
+  });
+
   it("follows what a business's own role allows, not its name", () => {
     rememberAccess("night_lead", ["backoffice.enter", "settings.write", "roles.read", "staff.read"]);
     expect(ids("night_lead", { ...apps, kitchen: false })).toEqual([

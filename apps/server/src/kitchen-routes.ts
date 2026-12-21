@@ -81,6 +81,7 @@ import { taskRecipeRoutes } from "./task-recipe-routes.ts";
 import { taskRoutes } from "./task-routes.ts";
 import { checkRoutes } from "./check-routes.ts";
 import { documentRoutes } from "./document-routes.ts";
+import { myDetailsRoutes } from "./my-details-routes.ts";
 import { needPassword, passwordConfirmations, securityLog, type PasswordConfirmations } from "./session.ts";
 import { serverRoutes, type ServerSettings } from "./server-routes.ts";
 import { screensRoutes } from "./screens-routes.ts";
@@ -212,6 +213,8 @@ export function kitchenRoutes(
   screensRoutes(app, kit);
   slideRoutes(app, kit);
   menuBuildRoutes(app, kit);
+  // Before the people routes: `/people/details-status` must not be read as a person's id.
+  myDetailsRoutes(app, kit, opts.sealer ?? null);
   peopleRoutes(app, kit);
   rosterRoutes(app, kit);
   leaveRoutes(app, kit);
@@ -248,7 +251,7 @@ export function kitchenRoutes(
       passwordAgain,
       log: (c, kind, detail) => log(c, kind, (detail ?? null) as SecurityEvent["detail"]),
     },
-    { mailer: kit.mailer, productName: kit.productName },
+    { mailer: kit.mailer, productName: kit.productName, startApp: opts.startApp },
   );
 
   priceRoutes(app, kit);

@@ -28,7 +28,7 @@
   "notifications.kind.asks": "Aanvragen voor planners",
   "notifications.kind.task": "Taak gegeven",
   "notifications.kind.tasklate": "Late taak",
-  "notifications.kind.notclocked": "Niet geclockt",
+  "notifications.kind.notclocked": "Niet ingeklokt",
   "notifications.kind.reminder": "Shiftherinnering",
   "notifications.kind.other": "Andere",
   "notifications.failures": "Waarom sommige niet afgeleverd werden",

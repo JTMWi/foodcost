@@ -51,6 +51,8 @@ interface Person {
   roles: string[];
   joinedAt: number;
   you: boolean;
+  /** The person record joined to this login (ADR 0043); null when there is none. */
+  person?: { id: string; name: string } | null;
 }
 interface Invitation {
   id: string;
@@ -60,10 +62,23 @@ interface Invitation {
   expiresAt: number;
   link: string;
   mail: { status: "sent" | "failed" | "off" | "unknown"; reason: string | null; language: string | null; at: number | null };
+  /** The person the invitation is for (they were made with it, or picked); null for an invitation made without one. */
+  person?: { id: string; name: string } | null;
+}
+/** What the invite form offers this person: roles they may give, people with no way to sign in yet, positions, possible managers. */
+interface InviteOptions {
+  mailOn: boolean;
+  roles: { key: string; name: string | null; builtIn: boolean; canGive: boolean }[];
+  people: { id: string; name: string; email: string | null }[];
+  positions: { id: string; name: string }[];
+  managers: { id: string; name: string }[];
+  me: string | null;
 }
 interface Team {
   /** The server has a mail host: invitations are mailed too. */
   mailOn?: boolean;
+  /** Shift planning is on, so a member without a person can be added as one. */
+  shiftsOn?: boolean;
   members: Person[];
   invitations: Invitation[];
   roles: { key: string; name: string | null; builtIn: boolean; canGive: boolean }[];
@@ -79,11 +94,11 @@ const mailLine = (i: Invitation, long: boolean) => {
 };
 
 /** The name of a role, ready-made or the business's own. */
-const nameOf = (team: Team, key: string) => ROLE_NAMES()[key] ?? team.roles.find((r) => r.key === key)?.name ?? key;
+const nameOf = (team: { roles: Team["roles"] }, key: string) => ROLE_NAMES()[key] ?? team.roles.find((r) => r.key === key)?.name ?? key;
 const namesOf = (team: Team, keys: string[]) => keys.map((k) => nameOf(team, k)).join(", ");
 
 /** The roles to choose from: those this person may give, and any they hold now that they may not. */
-const roleOptions = (team: Team, holds: string[]) =>
+const roleOptions = (team: { roles: Team["roles"] }, holds: string[]) =>
   team.roles
     .filter((r) => r.canGive || holds.includes(r.key))
     .map((r) => ({ value: r.key, label: nameOf(team, r.key), disabled: !r.canGive }));
@@ -120,29 +135,262 @@ function selectText(el: HTMLElement | null) {
   sel.addRange(range);
 }
 
+/** The invitation that was just made: its link to send, and how its mail went. */
+function InviteMade({ made, company, onDone }: { made: Invitation; company: string; onDone: () => void }) {
+  const [note, setNote] = useState<string | null>(null);
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    selectText(document.getElementById("invite-link"));
+  }, [made, shown]);
+  return (
+    <div className="fc-callout" role="status">
+      <p>
+        <strong>{t("team.invitationReadyFor", { email: made.email })}</strong>
+      </p>
+      {made.person ? <p className="fc-line__sub">{t("team.personMade", { name: made.person.name })}</p> : null}
+      <p className="fc-line__sub">{t("team.sendThemThisLinkItWorks", { expiresAt: shortDate(made.expiresAt) })}</p>
+      <p id="invite-link" className="fc-code fc-code--wrap">
+        {made.link}
+      </p>
+      <p className="fc-line__sub" role="status" data-mail={made.mail.status}>
+        {mailLine(made, true)}
+      </p>
+      {note ? <Notice toast>{note}</Notice> : null}
+      <Actions>
+        <Button onClick={async () => setNote(await shareLink(made.link, company, () => setShown((n) => n + 1)))}>
+          {t("team.sendTheLink")}
+        </Button>
+        <Button variant="secondary" onClick={onDone}>
+          {t("team.done")}
+        </Button>
+      </Actions>
+    </div>
+  );
+}
+
+/**
+ * The invitation form (ADR 0043): an email address, and, if the inviter likes, a name, a phone number and positions. The person record is
+ * made with the invitation, so nobody links a login to a person by hand. Someone already in the list can be picked instead.
+ */
+function InviteForm({ options, onMade, start }: { options: InviteOptions; onMade: (inv: Invitation) => void; start?: string | undefined }) {
+  // Coming from a person's page: that person is chosen and their address filled in.
+  const first = options.people.find((p) => p.id === start);
+  const [email, setEmail] = useState(first?.email ?? "");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [existing, setExisting] = useState(first?.id ?? "");
+  const [role, setRole] = useState<string[]>(["cook"]);
+  const [positionIds, setPositionIds] = useState<string[]>([]);
+  const [managerId, setManagerId] = useState("");
+  const [different, setDifferent] = useState<string[]>([]);
+  const [mailLanguage, setMailLanguage] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  function pick(id: string) {
+    setExisting(id);
+    const person = options.people.find((p) => p.id === id);
+    if (person?.email) setEmail(person.email);
+  }
+
+  async function invite(e: FormEvent) {
+    e.preventDefault();
+    setFieldErrors({});
+    setBusy(true);
+    setError(null);
+    try {
+      const inv = await api<Invitation>("/kitchen/team/invitations", {
+        method: "POST",
+        body: {
+          email,
+          roles: role,
+          ...(mailLanguage ? { language: mailLanguage } : {}),
+          ...(existing
+            ? { staffId: existing }
+            : {
+                ...(name.trim() ? { name } : {}),
+                ...(phone.trim() ? { phone } : {}),
+                ...(positionIds.length ? { positionIds } : {}),
+                ...(managerId ? { managerId } : {}),
+                ...(different.length ? { newPerson: true } : {}),
+              }),
+        },
+      });
+      setEmail("");
+      setName("");
+      setPhone("");
+      setExisting("");
+      setPositionIds([]);
+      onMade(inv);
+    } catch (err) {
+      if (err instanceof ApiError && err.field) setFieldErrors({ [err.field]: err.message });
+      else setError(err instanceof Error ? err.message : t("team.couldnTInviteThemTryAgain"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={invite} noValidate>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {options.people.length ? (
+        <SelectField
+          label={t("team.whoIsThis")}
+          value={existing}
+          onChange={pick}
+          hint={t("team.whoIsThisHint")}
+          options={[{ value: "", label: t("team.aNewPerson") }, ...options.people.map((p) => ({ value: p.id, label: p.name }))]}
+        />
+      ) : null}
+      <TextField
+        label={t("team.theirEmail")}
+        type="email"
+        value={email}
+        onChange={setEmail}
+        inputMode="email"
+        autoComplete="off"
+        error={fieldErrors.email}
+        required
+      />
+      {existing ? null : (
+        <>
+          <TextField
+            label={t("team.theirName")}
+            value={name}
+            onChange={setName}
+            autoComplete="off"
+            hint={t("team.theirNameHint")}
+            error={fieldErrors.name}
+          />
+          {fieldErrors.name ? (
+            <ToggleChips
+              label={t("team.differentPerson")}
+              options={[{ value: "yes", label: t("team.differentPersonYes") }]}
+              value={different}
+              onChange={setDifferent}
+            />
+          ) : null}
+          <TextField
+            label={t("team.theirPhone")}
+            type="tel"
+            value={phone}
+            onChange={setPhone}
+            inputMode="tel"
+            autoComplete="off"
+            error={fieldErrors.phone}
+          />
+          {options.positions.length ? (
+            <ToggleChips
+              label={t("team.theirPositions")}
+              options={options.positions.map((p) => ({ value: p.id, label: p.name }))}
+              value={positionIds}
+              onChange={setPositionIds}
+            />
+          ) : null}
+          {fieldErrors.positionIds ? <Notice tone="error">{fieldErrors.positionIds}</Notice> : null}
+          {options.managers.length ? (
+            <SelectField
+              label={t("team.theirManager")}
+              value={managerId}
+              onChange={setManagerId}
+              hint={options.me ? t("team.theirManagerHintMe") : t("team.theirManagerHintNone")}
+              options={[
+                { value: "", label: options.me ? t("team.managerMe") : t("team.managerNobody") },
+                ...options.managers.filter((m) => m.id !== options.me).map((m) => ({ value: m.id, label: m.name })),
+              ]}
+            />
+          ) : null}
+        </>
+      )}
+      {options.mailOn ? (
+        <SelectField
+          label={t("team.mailLanguage")}
+          value={mailLanguage}
+          onChange={setMailLanguage}
+          options={[
+            { value: "", label: t("team.mailLanguageOwn") },
+            ...["en", "nl", "fr"].map((code) => ({ value: code, label: languageName(code) })),
+          ]}
+        />
+      ) : null}
+      <ToggleChips label={t("team.role")} options={roleOptions(options, [])} value={role} onChange={setRole} />
+      {fieldErrors.roles ? <Notice tone="error">{fieldErrors.roles}</Notice> : null}
+      <p className="fc-line__sub">
+        {role
+          .map((r) => ROLE_HINT()[r])
+          .filter(Boolean)
+          .join(" ")}
+      </p>
+      <Actions>
+        <Button type="submit" disabled={busy}>
+          {busy ? t("team.makingTheLink") : t("team.makeAnInvitationLink")}
+        </Button>
+      </Actions>
+    </form>
+  );
+}
+
+/** For people who may invite but not run the team (a manager): the invitation form alone. */
+export function InviteScreen({ company, person }: { company: string; person?: string | undefined }) {
+  const [options, setOptions] = useState<InviteOptions | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [made, setMade] = useState<Invitation | null>(null);
+  const load = useCallback(
+    () => api<InviteOptions>("/kitchen/team/invite-options").then(setOptions, (e: Error) => setError(e.message)),
+    [],
+  );
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return (
+    <>
+      <ScreenHeader kicker={company} title={t("team.inviteSomeone")} />
+      <Body>
+        {error ? <Notice tone="error">{error}</Notice> : null}
+        {!options ? (
+          error ? null : (
+            <p>{t("team.loading")}</p>
+          )
+        ) : made ? (
+          <InviteMade made={made} company={company} onDone={() => setMade(null)} />
+        ) : (
+          <InviteForm
+            options={options}
+            start={person}
+            onMade={(inv) => {
+              setMade(inv);
+              void load();
+            }}
+          />
+        )}
+      </Body>
+    </>
+  );
+}
+
 /** Owners and admins: who works here, inviting people, roles, temporary passwords and removing people. */
-export function TeamScreen({ company, go }: { company: string; go: (path: string) => void }) {
+export function TeamScreen({ company, go, person }: { company: string; go: (path: string) => void; person?: string | undefined }) {
   const [team, setTeam] = useState<Team | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState<string[]>(["cook"]);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [options, setOptions] = useState<InviteOptions | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [made, setMade] = useState<Invitation | null>(null);
-  const [mailLanguage, setMailLanguage] = useState("");
   const [reset, setReset] = useState<{ name: string; link: string; expiresAt: number } | null>(null);
   // A new link is shown selected, so it can be copied by hand where the browser won't copy for us.
   useEffect(() => {
-    if (made) selectText(document.getElementById("invite-link"));
-    else if (reset) selectText(document.getElementById("reset-link"));
-  }, [made, reset, note]);
+    if (reset) selectText(document.getElementById("reset-link"));
+  }, [reset, note]);
   const [open, setOpen] = useState<string | null>(null);
   const [newRole, setNewRole] = useState<string[]>([]);
   const [sure, setSure] = useState<string | null>(null);
   const [temp, setTemp] = useState<{ name: string; password: string } | null>(null);
 
-  const load = useCallback(() => api<Team>("/kitchen/team").then(setTeam, (e: Error) => setError(e.message)), []);
+  const load = useCallback(() => {
+    void api<InviteOptions>("/kitchen/team/invite-options").then(setOptions, () => undefined);
+    return api<Team>("/kitchen/team").then(setTeam, (e: Error) => setError(e.message));
+  }, []);
   useEffect(() => {
     void load();
   }, [load]);
@@ -155,27 +403,6 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
       await fn();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("team.thatDidnTWorkTryAgain"));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function invite(e: FormEvent) {
-    e.preventDefault();
-    setFieldErrors({});
-    setBusy("invite");
-    setError(null);
-    try {
-      const inv = await api<Invitation>("/kitchen/team/invitations", {
-        method: "POST",
-        body: { email, roles: role, ...(mailLanguage ? { language: mailLanguage } : {}) },
-      });
-      setMade(inv);
-      setEmail("");
-      await load();
-    } catch (err) {
-      if (err instanceof ApiError && err.field) setFieldErrors({ [err.field]: err.message });
-      else setError(err instanceof Error ? err.message : t("team.couldnTInviteThemTryAgain"));
     } finally {
       setBusy(null);
     }
@@ -257,6 +484,24 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
               sub={t("team.since", { email: p.email, joinedAt: shortDate(p.joinedAt) })}
               value={namesOf(team, p.roles)}
             />
+            {team.shiftsOn && p.person === null ? (
+              <p className="fc-line__sub">
+                {t("team.noPerson")}{" "}
+                <Button
+                  variant="secondary"
+                  disabled={busy != null}
+                  onClick={() =>
+                    act(`person-${p.id}`, async () => {
+                      await api(`/kitchen/team/members/${p.id}/person`, { method: "POST" });
+                      setNote(t("team.personAdded", { name: p.name }));
+                      await load();
+                    })
+                  }
+                >
+                  {busy === `person-${p.id}` ? t("team.saving") : t("team.addAsPerson", { name: p.name })}
+                </Button>
+              </p>
+            ) : null}
             {p.you ? null : open === p.id ? (
               <div className="team-panel">
                 <ToggleChips
@@ -363,64 +608,17 @@ export function TeamScreen({ company, go }: { company: string; go: (path: string
 
         <h2 className="fc-h2">{t("team.inviteSomeone")}</h2>
         {made ? (
-          <div className="fc-callout" role="status">
-            <p>
-              <strong>{t("team.invitationReadyFor", { email: made.email })}</strong>
-            </p>
-            <p className="fc-line__sub">{t("team.sendThemThisLinkItWorks", { expiresAt: shortDate(made.expiresAt) })}</p>
-            <p id="invite-link" className="fc-code fc-code--wrap">
-              {made.link}
-            </p>
-            <p className="fc-line__sub" role="status" data-mail={made.mail.status}>
-              {mailLine(made, true)}
-            </p>
-            <Actions>
-              <Button onClick={async () => setNote(await shareLink(made.link, company, () => setMade(made)))}>
-                {t("team.sendTheLink")}
-              </Button>
-              <Button variant="secondary" onClick={() => setMade(null)}>
-                {t("team.done")}
-              </Button>
-            </Actions>
-          </div>
-        ) : (
-          <form onSubmit={invite} noValidate>
-            <TextField
-              label={t("team.theirEmail")}
-              type="email"
-              value={email}
-              onChange={setEmail}
-              inputMode="email"
-              autoComplete="off"
-              error={fieldErrors.email}
-              required
-            />
-            {team.mailOn ? (
-              <SelectField
-                label={t("team.mailLanguage")}
-                value={mailLanguage}
-                onChange={setMailLanguage}
-                options={[
-                  { value: "", label: t("team.mailLanguageOwn") },
-                  ...["en", "nl", "fr"].map((code) => ({ value: code, label: languageName(code) })),
-                ]}
-              />
-            ) : null}
-            <ToggleChips label={t("team.role")} options={roleOptions(team, [])} value={role} onChange={setRole} />
-            {fieldErrors.roles ? <Notice tone="error">{fieldErrors.roles}</Notice> : null}
-            <p className="fc-line__sub">
-              {role
-                .map((r) => ROLE_HINT()[r])
-                .filter(Boolean)
-                .join(" ")}
-            </p>
-            <Actions>
-              <Button type="submit" disabled={busy != null}>
-                {busy === "invite" ? t("team.makingTheLink") : t("team.makeAnInvitationLink")}
-              </Button>
-            </Actions>
-          </form>
-        )}
+          <InviteMade made={made} company={company} onDone={() => setMade(null)} />
+        ) : options ? (
+          <InviteForm
+            options={options}
+            start={person}
+            onMade={(inv) => {
+              setMade(inv);
+              void load();
+            }}
+          />
+        ) : null}
 
         {team.invitations.length ? (
           <>

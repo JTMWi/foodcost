@@ -65,12 +65,14 @@
   "app.group_screens": "Schermen",
   "app.screens": "Schermen",
   "app.screensHint": "Tv's en tablets die de keuken, de winkel of wie er werkt tonen. Koppel er een met de code die ze toont.",
-  "app.clockRules": "Clock-regels",
-  "app.clockRulesHint": "Waar mensen met hun eigen telefoon mogen clocken: de wifi van de site, de QR-code op de kiosk, een tag aan de deur of de locatie van de telefoon.",
+  "app.clockRules": "Klokregels",
+  "app.clockRulesHint": "Waar mensen met hun eigen telefoon mogen klokken: de wifi van de site, de QR-code op de kiosk, een tag aan de deur of de locatie van de telefoon.",
   "app.till": "Kassa",
   "app.tillHint": "Voor onze eigen kassa, die in opbouw is: koppel een kassa, geef gerechten hun productcode en afdeling, en publiceer de kaart ervoor.",
   "app.stations": "Keukenstations",
   "app.stationsHint": "De stations van je keuken, zoals pasta of desserts, en welk station elk gerecht maakt, zodat een bestelling naar het juiste keukenscherm gaat.",
   "app.menus": "Kaarten op schermen",
-  "app.menusHint": "Maak je kaart op voor een tv: een stijl, kleuren, een lettertype en je logo, met uren voor lunch en diner."
+  "app.menusHint": "Maak je kaart op voor een tv: een stijl, kleuren, een lettertype en je logo, met uren voor lunch en diner.",
+  "app.invite": "Iemand uitnodigen",
+  "app.inviteHint": "Nodig iemand uit met een link. Ze komen in de lijst met mensen en vullen hun eigen gegevens in."
 }

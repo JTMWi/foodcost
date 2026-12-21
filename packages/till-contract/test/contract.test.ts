@@ -355,3 +355,23 @@ describe("the package stands alone", () => {
     for (const [type, schema] of Object.entries(eventSchemas)) look(schema, type);
   });
 });
+
+describe("a till that is not a registered cash register (0.10.0)", () => {
+  it("says so in the site's settings, and an older server's answer still fits", () => {
+    expect(fits(tillSettingsSchema, { ...sampleTillSettings, registered: false })).toBe(true);
+    expect(fits(tillSettingsSchema, { ...sampleTillSettings, registered: true })).toBe(true);
+    expect(fits(tillSettingsSchema, sampleTillSettings)).toBe(true);
+    expect(fits(tillSettingsSchema, { ...sampleTillSettings, registered: "no" })).toBe(false);
+  });
+  it("asks for its code with the kind of till it is, and with nothing as before", async () => {
+    const bodies: (string | undefined)[] = [];
+    const fetcher = async (_url: string, init?: { body?: string }) => {
+      bodies.push(init?.body);
+      return new Response(JSON.stringify({ code: "ABC123", secret: "s", contract: CONTRACT_VERSION }), { status: 200 });
+    };
+    await tillClient("https://foodcost.example", fetcher).pair();
+    await tillClient("https://foodcost.example", fetcher).pair({ registered: false });
+    expect(bodies[0]).toBeUndefined();
+    expect(JSON.parse(bodies[1] ?? "{}")).toEqual({ registered: false });
+  });
+});

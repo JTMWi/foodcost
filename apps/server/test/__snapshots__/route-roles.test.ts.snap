@@ -161,6 +161,7 @@ GET /my/attendance: owner admin manager front_of_house cook kitchen_help chef vi
 GET /my/availability: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/calendar: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/clock: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /my/details: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/home: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/home/planner: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /my/mail: owner admin manager front_of_house cook kitchen_help chef viewer
@@ -190,6 +191,7 @@ GET /people/:id/documents: owner admin
 GET /people/:id/documents/:documentId/file: owner admin
 GET /people/:id/national-number: owner admin
 GET /people/:id/private-details: owner admin
+GET /people/details-status: owner admin manager chef viewer
 GET /people/managers: owner admin manager chef viewer
 GET /person-settings: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /positions: owner admin manager chef viewer
@@ -271,6 +273,7 @@ GET /tasks/recipes: owner admin manager
 GET /tasks/recipes/:id/plan: owner admin manager
 GET /tasks/repeats: owner admin manager
 GET /team: owner admin
+GET /team/invite-options: owner admin manager
 GET /texts: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /tills: owner admin manager viewer
 GET /tills/display: owner admin manager viewer
@@ -477,8 +480,9 @@ POST /tasks/library: owner admin manager
 POST /tasks/library/from-recipe: owner admin manager
 POST /tasks/recipes/:id/plan: owner admin manager
 POST /tasks/repeats: owner admin manager
-POST /team/invitations: owner admin
+POST /team/invitations: owner admin manager
 POST /team/invitations/:id/resend: owner admin
+POST /team/members/:id/person: owner admin
 POST /team/members/:id/reset-link: owner admin
 POST /team/members/:id/reset-password: owner admin
 POST /tills: owner admin manager
@@ -522,6 +526,7 @@ PUT /menu/:id: owner admin manager
 PUT /menu/:id/sold-out: owner admin manager
 PUT /menus/:id: owner admin manager
 PUT /menus/:id/picture: owner admin manager front_of_house cook kitchen_help chef viewer
+PUT /my/details: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /my/mail: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /my/pin: owner admin manager front_of_house cook kitchen_help chef
 PUT /my/timesheet/remark: owner admin manager front_of_house cook kitchen_help chef viewer
@@ -539,6 +544,7 @@ PUT /people/:id/documents/:documentId/file: owner admin manager front_of_house c
 PUT /people/:id/managers: owner admin manager
 PUT /people/:id/national-number: owner admin
 PUT /people/:id/student-year: owner admin
+PUT /people/details-required: owner admin
 PUT /person-settings: owner admin manager front_of_house cook kitchen_help chef viewer
 PUT /price-alerts/threshold: owner admin
 PUT /price-requests/:id: owner admin manager

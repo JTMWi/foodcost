@@ -107,3 +107,43 @@ export async function hasPrivateDetails(scope: CompanyScope, staffId: string): P
   const row = await scope.selectFrom("staff").select(["iban_sealed", "address_sealed"]).where("id", "=", staffId).executeTakeFirst();
   return { iban: row?.iban_sealed != null, address: row?.address_sealed != null };
 }
+
+const REQUIRED_KEY = "people.detailsRequired";
+
+/** Whether this business wants the details from everyone: then the "About you" page has no "Later" (ADR 0043). Off until chosen. */
+export async function detailsRequired(scope: CompanyScope): Promise<boolean> {
+  const row = await scope.selectFrom("company_settings").select("value").where("key", "=", REQUIRED_KEY).executeTakeFirst();
+  return row?.value === "1";
+}
+
+/** Saves the choice above. It blocks nothing but the "Later" button: the roster, the clock and every other screen stay open. */
+export async function setDetailsRequired(scope: CompanyScope, required: unknown, now = Date.now()): Promise<boolean> {
+  if (typeof required !== "boolean") throw new InputError("Choose on or off.", "required");
+  await scope
+    .insertInto("company_settings", { key: REQUIRED_KEY, value: required ? "1" : "0", updated_at: now })
+    .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value: required ? "1" : "0", updated_at: now }))
+    .execute();
+  return required;
+}
+
+export interface DetailsStatus {
+  id: string;
+  nationalNumber: boolean;
+  iban: boolean;
+  address: boolean;
+}
+
+/** Who has which sealed detail on file, as yes or no only (never a value), for everyone not archived. */
+export async function detailsStatus(scope: CompanyScope): Promise<DetailsStatus[]> {
+  const rows = await scope
+    .selectFrom("staff")
+    .select(["id", "national_number_sealed", "iban_sealed", "address_sealed"])
+    .where("archived_at", "is", null)
+    .execute();
+  return rows.map((r) => ({
+    id: r.id,
+    nationalNumber: r.national_number_sealed != null,
+    iban: r.iban_sealed != null,
+    address: r.address_sealed != null,
+  }));
+}

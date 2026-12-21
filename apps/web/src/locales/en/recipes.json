@@ -19,10 +19,6 @@
   "recipes.linesMissing_other": "{{count}} lines",
   "recipes.priceMissing": "Price missing",
   "recipes.perServing": "per serving",
-  "recipes.foodCostPercent": "{{percent}}% food cost",
-  "recipes.noFoodCost_no_dish": "Not sold as a dish yet",
-  "recipes.noFoodCost_no_price": "The dish has no price yet",
-  "recipes.noFoodCost_mixed": "Part of a dish with other parts",
   "recipes.noRecipesYet": "No recipes yet.",
   "recipes.nothingMatches": "Nothing matches \"{{q}}\".",
   "recipes.addARecipe": "Add a recipe",
@@ -105,5 +101,7 @@
   "recipes.ingredients_one": "{{count}} ingredient",
   "recipes.ingredients_other": "{{count}} ingredients",
   "recipes.yieldFromIngredient": "Yield {{yieldPercent}}% (from the ingredient)",
-  "recipes.yieldUsesIngredient": "Left empty, this line uses the ingredient's yield of {{yieldPercent}}%. Type a number to use another one here."
+  "recipes.yieldUsesIngredient": "Left empty, this line uses the ingredient's yield of {{yieldPercent}}%. Type a number to use another one here.",
+  "recipes.priceComplete": "Price complete",
+  "recipes.priceIncomplete": "Price incomplete"
 }

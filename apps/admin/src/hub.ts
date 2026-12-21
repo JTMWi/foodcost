@@ -62,7 +62,13 @@ export function groupsFor({ role, apps, keeper }: Who): Group[] {
   // Parts a business can switch off (ADR 0034); an answer that does not name one means it is on.
   const screensOn = apps.screens !== false;
   const groups: Group[] = [
-    { id: "access", entries: [...(manages ? [here("team")] : []), ...(may("roles", "read") ? [here("roles")] : [])] },
+    {
+      id: "access",
+      entries: [
+        ...(manages ? [here("team")] : may("people", "invite") && apps.shifts ? [here("invite")] : []),
+        ...(may("roles", "read") ? [here("roles")] : []),
+      ],
+    },
     {
       id: "staff",
       entries: [

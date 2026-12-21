@@ -1,6 +1,15 @@
 // Who files Dimona (ADR 0004): still parked, nothing uses it until Dimona is built (CLAUDE.md, "Reserved").
 export * from "./dimona-mode.ts";
 export {
+  invitePerson,
+  linkInvitedLogin,
+  peopleOfInvitations,
+  peopleToInvite,
+  personForLogin,
+  type InvitedPerson,
+  type InvitePersonInput,
+} from "./invited.ts";
+export {
   DAYS,
   formatDay,
   hoursText,
@@ -45,6 +54,7 @@ export {
   correctContract,
   currentContract,
   getPerson,
+  linkLoginByEmail,
   listPeople,
   removeContract,
   updatePerson,

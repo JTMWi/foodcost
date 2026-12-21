@@ -53,6 +53,39 @@ describe("the ingredient form", () => {
     });
   });
 
+  it("takes a barcode on a new ingredient, fills the name from the lookup and saves both in one go", async () => {
+    const server = fakeServer({
+      "GET /kitchen/vendors": { body: [] },
+      "GET /kitchen/barcodes/lookup": {
+        body: { code: "5412345678900", known: false, found: true, product: { name: "Olive oil", category: "Oils" } },
+      },
+      "POST /kitchen/barcodes": { body: { id: "b" } },
+    });
+    const went: string[] = [];
+    render(<IngredientForm id={null} currency="EUR" role="owner" go={(p) => went.push(p)} />);
+    fireEvent.change(await screen.findByLabelText("Barcode (optional)"), { target: { value: "5412345678900" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find" }));
+    await screen.findByText("Barcode 5412345678900 will be saved with this ingredient.");
+    expect((screen.getByLabelText(/^Name/) as HTMLInputElement).value).toBe("Olive oil");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(went).toEqual(["prices"]));
+    const sent = server.sent("/kitchen/barcodes")[0]!.body as { code: string; create: { name: string; category: string } };
+    expect(sent.code).toBe("5412345678900");
+    expect(sent.create.name).toBe("Olive oil");
+    expect(sent.create.category).toBe("Oils");
+  });
+
+  it("refuses a barcode that already belongs to an ingredient", async () => {
+    fakeServer({
+      "GET /kitchen/vendors": { body: [] },
+      "GET /kitchen/barcodes/lookup": { body: { code: "123", known: true, barcode: { ingredient: "Flour" } } },
+    });
+    render(<IngredientForm id={null} currency="EUR" role="owner" go={() => {}} />);
+    fireEvent.change(await screen.findByLabelText("Barcode (optional)"), { target: { value: "123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find" }));
+    await screen.findByText("That barcode already belongs to Flour.");
+  });
+
   it("saves the usual yield of an ingredient and refuses one above 100", async () => {
     const server = fakeServer({ "GET /kitchen/vendors": { body: [] }, "POST /kitchen/ingredients": { body: { id: "x" } } });
     const went: string[] = [];

@@ -31,7 +31,7 @@ describe("Prices buttons", () => {
       ["Add an ingredient", "prices/new"],
       ["Import an invoice", "prices/invoices"],
       ["Vendors", "prices/vendors"],
-      ["Price changes", "prices/changes"],
+      ["View price changes", "prices/changes"],
       ["Supplier price changes", "prices/supplier-prices"],
     ] as const) {
       fireEvent.click(within(bar).getByRole("button", { name }));
@@ -48,10 +48,35 @@ describe("Prices buttons", () => {
     const bar = container.querySelector("header")!.nextElementSibling as HTMLElement;
     expect(within(bar).getByRole("button", { name: "Vendors" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add an ingredient" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Price changes" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "View price changes" })).toBeNull();
     // A cook gets no prices from the server: the list shows the names, and nothing reads as a missing price.
     expect(screen.getByText("1 ingredient", { exact: true })).toBeTruthy();
     expect(screen.queryByText("No price yet")).toBeNull();
     expect(screen.queryByText(/No price \(/)).toBeNull();
+  });
+});
+
+describe("Prices list gaps", () => {
+  it("marks ingredients without nutrition or checked allergens and filters by them", async () => {
+    const full = {
+      ...ingredient("a", "Flour", 250),
+      nutrition: { energyKcal: 340 },
+      allergens: { contains: [], mayContain: [], diet: [] },
+      allergenCheck: {},
+    };
+    const bare = { ...ingredient("b", "Salt", 100), nutrition: null, allergens: null, allergenCheck: {} };
+    fakeServer({
+      "GET /kitchen/ingredients": { body: [full, bare] },
+      "GET /kitchen/price-alerts": { body: { ingredients: [], recipes: [], menuItems: [] } },
+    });
+    render(<PriceList currency="EUR" role="owner" go={vi.fn()} />);
+    await screen.findByText("Flour");
+    expect(screen.getAllByRole("img", { name: "Nutrition information missing" })).toHaveLength(1);
+    expect(screen.getAllByRole("img", { name: "Allergens not checked" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "No nutrition (1)" }));
+    expect(screen.queryByText("Flour")).toBeNull();
+    expect(screen.getByText("Salt")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Allergens not checked (1)" }));
+    expect(screen.getByText("Salt")).toBeTruthy();
   });
 });
