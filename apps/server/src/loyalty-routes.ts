@@ -2,10 +2,12 @@ import type { Context, Hono } from "hono";
 import {
   adjustBalance,
   balanceOf,
+  birthdayDue,
   earnFromSale,
   eraseGuest,
   exportGuest,
   getProgram,
+  giveBirthday,
   guestOfCode,
   joinGuest,
   listRewards,
@@ -114,6 +116,8 @@ export function loyaltyRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
           balance,
           rewards,
           stampGoal: program.stampsOn ? program.stampGoal : null,
+          // Only the points on offer, never the birth date: it is opened for this one question and stays sealed.
+          birthday: await birthdayDue(s, sealed(), g.guestId),
         };
       }),
     );
@@ -166,6 +170,23 @@ export function loyaltyRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
           siteId: typeof input.siteId === "string" && input.siteId ? input.siteId : null,
           staffUserId: userOf(c),
         });
+      }),
+    );
+  });
+
+  /** The birthday points, once a year around the guest's birthday. */
+  app.post("/loyalty/birthday", async (c) => {
+    if (!allowed(c, "loyalty", "redeem")) return refuse(c);
+    const input = await body<Record<string, unknown>>(c);
+    return c.json(
+      await run(c, async (s) => {
+        const g = await guestOf(s, input.code);
+        const balance = await giveBirthday(s, sealed(), {
+          guestId: g.guestId,
+          siteId: typeof input.siteId === "string" && input.siteId ? input.siteId : null,
+          staffUserId: userOf(c),
+        });
+        return { balance };
       }),
     );
   });

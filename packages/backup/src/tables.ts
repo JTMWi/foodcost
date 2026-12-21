@@ -847,6 +847,7 @@ export const COLUMNS = {
     email_mode: true,
     birth_date_mode: true,
     share_sites: true,
+    birthday_points: true,
     updated_at: true,
   }),
   loyalty_program_items: c<"loyalty_program_items">({ id: true, menu_item_id: true }),

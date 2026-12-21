@@ -22,6 +22,7 @@ const program = {
   emailMode: "optional",
   birthDateMode: "off",
   shareSites: true,
+  birthdayPoints: 0,
 };
 const base = {
   "GET /kitchen/loyalty/program": {

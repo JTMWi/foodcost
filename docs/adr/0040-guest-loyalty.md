@@ -52,6 +52,15 @@ up here; a detail this server's key cannot open comes back empty and the restore
 guest's details until the file is pruned (nightly files by the number kept); for a request to erase that must reach the files too, delete the
 older files in the back office, Backups. `loyalty-restore.ts` is the one allowed exception in the purpose test.
 
+## Birthday reward (migration 0100)
+John's L8: optional. `loyalty_programs.birthday_points` (0 = off, the default) is the points a guest gets once a year; the program refuses a
+reward while the birth date is not asked. It is given by hand, never automatically: the card lookup at the till answers `birthday: { points }`
+only when the program gives one, the guest has a birth date, the birthday is within seven days either way (29 February counts on 28 February in
+a common year, the turn of the year is handled) and none was given for this year; staff then press "Give birthday points" (`POST
+/loyalty/birthday`, `loyalty redeem`). The ledger line is kind `birthday` with the year in `day`, so the unique index on guest, kind and day lets
+one in per year even if two phones try at once. The birth date is opened from its seal inside `birthdayDue` for that one question and never
+leaves: the answer is only the points, and a test checks the answer holds no birth date.
+
 ## Not built
 Google and Apple Wallet,
 the lookup and the reward as a discount at our own till (needs the certifier's answer, till ADR 0011 questions), promotions and email, the

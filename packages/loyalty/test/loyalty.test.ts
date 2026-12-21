@@ -15,6 +15,9 @@ import {
   guestOfCode,
   guestOfKey,
   guestsWhoAgreed,
+  birthdayDue,
+  birthdayIn,
+  giveBirthday,
   joinGuest,
   listRewards,
   pointsFor,
@@ -270,6 +273,57 @@ for (const target of TARGETS) {
         s.selectFrom("loyalty_guests").select("closed_why").where("id", "=", one.guestId).executeTakeFirstOrThrow(),
       );
       expect(again.closed_why).toBe("withdrawn");
+    });
+    it("gives the birthday points once a year, within a week of the birthday, and never shows the birth date", async () => {
+      expect(await refused(a((s) => saveProgram(s, { birthdayPoints: 50 }, NOW)))).toContain("ask for the birth date");
+      await a((s) => saveProgram(s, { birthDateMode: "optional", birthdayPoints: 50 }, NOW));
+      const june = await a((s) => joinGuest(s, sealer, { points: true, birthDate: "1990-12-24" }, NOW)); // 4 days from NOW (20 Dec)
+      const nobirth = await a((s) => joinGuest(s, sealer, { points: true }, NOW));
+      const far = await a((s) => joinGuest(s, sealer, { points: true, birthDate: "1990-06-01" }, NOW));
+      expect(await a((s) => birthdayDue(s, sealer, june.guestId, NOW))).toEqual({ points: 50 });
+      expect(await a((s) => birthdayDue(s, sealer, nobirth.guestId, NOW))).toBeNull();
+      expect(await a((s) => birthdayDue(s, sealer, far.guestId, NOW))).toBeNull();
+      expect(await refused(a((s) => giveBirthday(s, sealer, { guestId: far.guestId, siteId: null, staffUserId: "u" }, NOW)))).toContain(
+        "no birthday reward",
+      );
+      const before = await a((s) => balanceOf(s, june.guestId));
+      const after = await a((s) => giveBirthday(s, sealer, { guestId: june.guestId, siteId: null, staffUserId: "u" }, NOW));
+      expect(after.points).toBe(before.points + 50);
+      // Once for this year: not due again, and a second try is refused without adding a line.
+      expect(await a((s) => birthdayDue(s, sealer, june.guestId, NOW + DAY))).toBeNull();
+      expect(
+        await refused(a((s) => giveBirthday(s, sealer, { guestId: june.guestId, siteId: null, staffUserId: "u" }, NOW + DAY))),
+      ).toContain("no birthday reward");
+      // The next year it is due again.
+      expect(await a((s) => birthdayDue(s, sealer, june.guestId, Date.UTC(2027, 11, 22, 10)))).toEqual({ points: 50 });
+      // The ledger line holds the year and no birth date.
+      const line = await a((s) =>
+        s
+          .selectFrom("loyalty_ledger")
+          .selectAll()
+          .where("guest_id", "=", june.guestId)
+          .where("kind", "=", "birthday")
+          .executeTakeFirstOrThrow(),
+      );
+      expect(line).toMatchObject({ points: 50, day: "2026", note: "Birthday" });
+      expect(JSON.stringify(line)).not.toContain("1990");
+      // A program with the reward switched off offers nothing.
+      await a((s) => saveProgram(s, { birthdayPoints: 0 }, NOW));
+      expect(await a((s) => birthdayDue(s, sealer, nobirth.guestId, NOW))).toBeNull();
+      await a((s) => saveProgram(s, { birthDateMode: "off" }, NOW));
+    });
+
+    it("finds a birthday across the turn of the year and puts 29 February on the 28th in a common year", async () => {
+      await a((s) => saveProgram(s, { birthDateMode: "optional", birthdayPoints: 20 }, NOW));
+      const jan = await a((s) => joinGuest(s, sealer, { points: true, birthDate: "1985-01-03" }, NOW));
+      expect(await a((s) => birthdayDue(s, sealer, jan.guestId, Date.UTC(2026, 11, 29, 10)))).toEqual({ points: 20 }); // 5 days before 3 Jan
+      const leap = await a((s) => joinGuest(s, sealer, { points: true, birthDate: "2000-02-29" }, NOW));
+      expect(await a((s) => birthdayDue(s, sealer, leap.guestId, Date.UTC(2027, 1, 27, 10)))).toEqual({ points: 20 });
+      expect(birthdayIn("2000-02-29", 2027)).toBe(Date.UTC(2027, 1, 28));
+      expect(birthdayIn("2000-02-29", 2028)).toBe(Date.UTC(2028, 1, 29));
+      expect(birthdayIn("nonsense", 2027)).toBeNull();
+      await a((s) => saveProgram(s, { birthdayPoints: 0 }, NOW));
+      await a((s) => saveProgram(s, { birthDateMode: "off" }, NOW));
     });
   });
 }
