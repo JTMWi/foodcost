@@ -923,6 +923,7 @@ export type BackupTable = keyof typeof COLUMNS;
 export const BACKUP_TABLES = Object.keys(COLUMNS) as BackupTable[];
 
 export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> = {
+  loyalty_optins: "the hash of a mailed link that lives seven days and holds no personal data: nothing to bring back",
   loyalty_asks: "a staff member's ask to take a big reward lives ten minutes and holds no personal data: nothing to bring back",
   gift_cards:
     "money owed to guests: a restore of it needs its own care (a card must never come back with a balance it has already spent); until then it is in the server copy and the nightly database copy only",

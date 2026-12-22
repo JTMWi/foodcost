@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: special offers need a second yes by mail
+
+- Ticking "special offers" on the loyalty join page or on a card no longer agrees to anything by itself. A mail with a link goes to the address on the card, and the guest says yes by opening the link and pressing the button; until then no offers are meant for them. The link works once and for seven days, and the card page lets the guest ask again (not within ten minutes) or stop at any time. The box is shown only when the business asks for an email address and this install can send mail; a card with no address cannot get offers. A yes written before this change counts as no until it is confirmed. Nothing sends special offers yet.
+
 ## Next: the guest confirms big rewards
 
 - Under Loyalty you can now set a reward size from which the guest must confirm (0 means never). When staff give such a reward, nothing is taken at first: the guest sees "Please confirm" on their own card page and taps Yes, and only then can staff give it. The request lasts ten minutes, a No or a withdrawn request takes nothing, and a confirmation can be used once. Smaller rewards work as before.

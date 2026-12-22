@@ -73,7 +73,7 @@ Open, for John to decide (none is a way in from outside; they are about staff an
    `loyalty redeem` who has the code (a photo of the QR is enough) can spend points. Needs a threshold setting and a confirm button on the card page.
 2. **L7 is built (21 December, see below)**; it was: no alarm yet for a person who credits or redeems oddly (many credits to one card, credits of round large sums, a card
    used by the same person every day). The ledger already holds who did what, so the alarm can read the ledger only, as agreed.
-3. **Promotions need a double opt-in** before any mail is sent: the join form takes any email address, so a stranger can tick the box for
+3. **Promotions need a double opt-in (built, 22 December, see below)** before any mail is sent: the join form takes any email address, so a stranger can tick the box for
    someone else. Phase 5 must send a confirmation link first and treat an unconfirmed box as no.
 4. **Age**: with the birth date not asked, the 16-year limit is only a sentence on the page. A lawyer should say whether that is enough.
 5. **The birthday offer tells staff** that the guest's birthday is within seven days. That is the least that makes the reward work by hand;
@@ -117,3 +117,12 @@ the card). Staff look at `GET /loyalty/asks/:id` and, once it says `confirmed`, 
 refuses a big reward without a confirmed, unused, unexpired ask of that guest and that reward, and marks it used in one conditional update, so
 no route and no second phone can skip or reuse it. Staff can withdraw an ask (`POST /loyalty/asks/:id/cancel`). Nothing is taken from the
 balance until the redeem goes through; a "no", a withdrawn or an expired ask changes nothing.
+
+## Special offers need a second yes (22 December 2026, migration 0102)
+Review point 3, as John decided: a tick on a form is not an agreement, because anyone can type someone else's address.
+- The box on the join page and on the card starts the second step and writes nothing to the consent log. `startOptIn` (`packages/loyalty/src/optin.ts`) makes a random secret, keeps only its SHA-256 in `loyalty_optins` (`NOT_BACKED_UP`, no personal data, seven days, one open row per guest, not within ten minutes of the last one) and returns the guest's address and first name to the server file, which queues the mail (`queueMail`, kind `loyalty`, sent by the usual mail sender; the mail says who it is from and what to do, and that doing nothing sends nothing).
+- The link opens a page with a button (`GET` changes nothing, so a mail scanner that fetches links agrees to nothing); the button (`POST`) calls `confirmOptIn`, which spends the row once and only then writes the yes with `how` `email`. Erasing a guest, closing a card or stopping the offers deletes the open rows.
+- `consentsOf` and `guestsWhoAgreed` count a promotions yes only when its `how` is `email`. A yes written another way, including one from before this change, is not an agreement and shows as no on the card.
+- Without a mailer on the server, or when the program asks for no email address, the box is not offered; a join that ticks it without an address is refused with a sentence. A card with no address says why it cannot get offers.
+- The checks per address are the page's own (60 asks a minute, 20 mails an hour). Not built: sending a promotion (a message to the guests whose latest yes is `email`, with a stop link in it), which is a phase of its own.
+

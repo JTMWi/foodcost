@@ -881,6 +881,17 @@ export interface LoyaltyAsksTable {
   answered_at: number | null;
 }
 
+/** The second step of agreeing to special offers: the hash of the secret in the mailed link. Holds no personal data. */
+export interface LoyaltyOptinsTable {
+  id: string;
+  company_id: string;
+  guest_id: string;
+  token_hash: string;
+  created_at: number;
+  expires_at: number;
+  confirmed_at: number | null;
+}
+
 /** The customer's address for a quote: only a hash of its secret is kept. */
 export interface QuoteLinksTable {
   id: string;
@@ -2095,6 +2106,7 @@ export interface Database {
   loyalty_consents: LoyaltyConsentsTable;
   loyalty_ledger: LoyaltyLedgerTable;
   loyalty_asks: LoyaltyAsksTable;
+  loyalty_optins: LoyaltyOptinsTable;
   quote_links: QuoteLinksTable;
   gift_cards: GiftCardsTable;
   gift_card_moves: GiftCardMovesTable;

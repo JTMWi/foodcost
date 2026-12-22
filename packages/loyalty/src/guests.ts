@@ -58,7 +58,14 @@ function birthDate(raw: string | null, now: number): string | null {
 }
 
 /** Adds one line to the consent log. A guest's lines are kept in order, one millisecond apart at the least. */
-async function logConsent(scope: CompanyScope, guestId: string, purpose: Purpose, given: boolean, how: string, now: number): Promise<void> {
+export async function logConsent(
+  scope: CompanyScope,
+  guestId: string,
+  purpose: Purpose,
+  given: boolean,
+  how: string,
+  now: number,
+): Promise<void> {
   const last = await scope
     .selectFrom("loyalty_consents")
     .select("at")
@@ -80,16 +87,20 @@ async function logConsent(scope: CompanyScope, guestId: string, purpose: Purpose
     .execute();
 }
 
+/** How a yes to special offers is written once the guest opened the link in the mail (the second step). A yes written any other way does not count. */
+export const CONFIRMED_HOW = "email";
+const agreedProperly = (purpose: Purpose, how: string) => purpose !== "promotions" || how === CONFIRMED_HOW;
+
 /** What each purpose stands at now: the latest line of the log for it. */
 export async function consentsOf(scope: CompanyScope, guestId: string): Promise<Record<Purpose, boolean>> {
   const rows = await scope
     .selectFrom("loyalty_consents")
-    .select(["purpose", "given"])
+    .select(["purpose", "given", "how"])
     .where("guest_id", "=", guestId)
     .orderBy("at")
     .execute();
   const now: Record<Purpose, boolean> = { points: false, promotions: false };
-  for (const r of rows) now[r.purpose] = r.given === 1;
+  for (const r of rows) now[r.purpose] = r.given === 1 && agreedProperly(r.purpose, r.how);
   return now;
 }
 
@@ -107,6 +118,8 @@ export interface Joined {
   guestId: string;
   /** What the card carries, as a QR code. */
   code: string;
+  /** The guest ticked the box for special offers: nothing is agreed yet, a mail with a link has to be answered first (`startOptIn`). */
+  promotionsAsked: boolean;
   /** Opens the guest's own page. Shown once; only its hash is kept. */
   key: string;
 }
@@ -120,6 +133,8 @@ export async function joinGuest(scope: CompanyScope, sealer: Sealer, input: Join
   if (email !== null && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new InputError("Check the email address.", "email");
   const born = birthDate(detail(input.birthDate, program.birthDateMode, "birthDate", "birth date", 10), now);
   const how = input.how === "staff" ? "staff" : "page";
+  if (input.promotions === true && email === null)
+    throw new InputError("To hear about special offers we need your email address. Fill it in, or untick the box.", "email");
 
   const id = crypto.randomUUID();
   const seal = (v: string | null, column: string) => (v === null ? null : sealer.seal(v, `loyalty_guests.${column}:${id}`));
@@ -136,9 +151,8 @@ export async function joinGuest(scope: CompanyScope, sealer: Sealer, input: Join
     })
     .execute();
   await logConsent(scope, id, "points", true, how, now);
-  if (input.promotions === true) await logConsent(scope, id, "promotions", true, how, now);
   const card = await addCard(scope, id, now);
-  return { guestId: id, ...card };
+  return { guestId: id, ...card, promotionsAsked: input.promotions === true };
 }
 
 async function addCard(scope: CompanyScope, guestId: string, now: number): Promise<{ code: string; key: string }> {
@@ -222,6 +236,7 @@ export async function closeGuest(
   if (!guest) throw new InputError("That guest is gone.");
   const state = await consentsOf(scope, guestId);
   for (const purpose of PURPOSES) if (state[purpose]) await logConsent(scope, guestId, purpose, false, how, now);
+  await scope.deleteFrom("loyalty_optins").where("guest_id", "=", guestId).execute();
   await scope
     .updateTable("loyalty_guests")
     .set({
@@ -254,33 +269,19 @@ export async function withdrawConsent(
   if (purpose === "points") return closeGuest(scope, guestId, "withdrawn", how, now);
   const state = await consentsOf(scope, guestId);
   if (state.promotions) await logConsent(scope, guestId, "promotions", false, how, now);
-}
-
-/** The guest agrees to promotions (a second box of its own) after joining. */
-export async function giveConsent(
-  scope: CompanyScope,
-  guestId: string,
-  purpose: "promotions",
-  how: string,
-  now = Date.now(),
-): Promise<void> {
-  const guest = await scope.selectFrom("loyalty_guests").select("closed_at").where("id", "=", guestId).executeTakeFirst();
-  if (!guest || guest.closed_at !== null) throw new InputError("This card is closed.");
-  if (purpose !== "promotions") throw new InputError("Points are agreed to when the card is made.", "purpose");
-  const state = await consentsOf(scope, guestId);
-  if (!state.promotions) await logConsent(scope, guestId, "promotions", true, how, now);
+  await scope.deleteFrom("loyalty_optins").where("guest_id", "=", guestId).execute();
 }
 
 /** The guests who agreed to a purpose and have not taken it back, still holding an open card. Promotions go only to these. */
 export async function guestsWhoAgreed(scope: CompanyScope, purpose: Purpose): Promise<string[]> {
   const rows = await scope
     .selectFrom("loyalty_consents")
-    .select(["guest_id", "given"])
+    .select(["guest_id", "given", "how"])
     .where("purpose", "=", purpose)
     .orderBy("at")
     .execute();
   const now = new Map<string, boolean>();
-  for (const r of rows) now.set(r.guest_id, r.given === 1);
+  for (const r of rows) now.set(r.guest_id, r.given === 1 && agreedProperly(purpose, r.how));
   const open = new Set((await scope.selectFrom("loyalty_guests").select("id").where("closed_at", "is", null).execute()).map((g) => g.id));
   return [...now]
     .filter(([id, given]) => given && open.has(id))
