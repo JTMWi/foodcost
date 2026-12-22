@@ -6,6 +6,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 ## Next: RentOut, a way in for equipment rental
 
 - A new install mode for equipment rental, called RentOut (`START_APP=rental`). It opens its own small app at `/rent/` and shows nothing about food costing, stock or shifts. For now it is only the way in: a home screen and the rights (`rental read|write|handover|price`, for owners, admins and managers); items, bookings and the calendar come next (ADR 0044). Foodcost and Shifty are unchanged.
+- RentOut now has an image of its own, `ghcr.io/jtmwi/rentout`, built by CI from the same commit and with the same tags as the Foodcost image (`:latest`, `:next`, `sha-...`), so one update reaches both. Start it with `COMPOSE_FILE=docker-compose.yml:docker-compose.rentout.yml docker compose up -d`.
 
 ## Next: the guest confirms big rewards
 

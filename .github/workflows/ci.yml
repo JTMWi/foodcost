@@ -1,4 +1,5 @@
-# Checks, and the Docker image: ghcr.io/<owner>/foodcost:main (also tagged :latest) and :next.
+# Checks, and the Docker images: ghcr.io/<owner>/foodcost:main (also tagged :latest) and :next, and the same build
+# as ghcr.io/<owner>/rentout (RentOut, ADR 0044) with the same tags.
 name: CI
 
 on:
@@ -118,6 +119,7 @@ jobs:
   publish:
     # Pushes the image for branch pushes (never pull requests) once the checks and the Docker test pass.
     # Tags: the branch name (main, next) and sha-<commit>; a push to main also moves latest.
+    # The RentOut image is built from the same commit with the same tags, so one update reaches both.
     needs: [check, docker]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -153,5 +155,26 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: BUILD_SHA=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - id: meta-rentout
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/rentout
+          flavor: latest=false
+          tags: |
+            type=ref,event=branch
+            type=sha
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta-rentout.outputs.tags }}
+          labels: ${{ steps.meta-rentout.outputs.labels }}
+          build-args: |
+            BUILD_SHA=${{ github.sha }}
+            START_APP=rental
           cache-from: type=gha
           cache-to: type=gha,mode=max

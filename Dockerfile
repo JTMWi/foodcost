@@ -124,6 +124,11 @@ ENV SQLITE_PATH=/data/foodcost.db \
     SCREEN_ROOT=/app/apps/screen/dist \
     PORT=3000
 
+# The only difference between the Foodcost image and the RentOut image (ADR 0044): CI builds this file a second time
+# with --build-arg START_APP=rental. Kept down here so every layer above is shared by both builds.
+ARG START_APP=""
+ENV START_APP=${START_APP}
+
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=2s \
   CMD wget -qO- http://127.0.0.1:3000/api/health || exit 1
