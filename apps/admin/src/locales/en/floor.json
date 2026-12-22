@@ -174,5 +174,9 @@
   "floor.addPointHere": "Add a point here",
   "floor.roomSize": "The room is about {{w}} × {{h}} m.",
   "floor.planWidthSet": "Set the width",
-  "floor.wallLength": "The wall is about {{m}} m long."
+  "floor.wallLength": "The wall is about {{m}} m long.",
+  "floor.colourLight": "Lighter or darker",
+  "floor.colourCode": "Colour code",
+  "floor.addBar": "Bar with seats",
+  "floor.barAdded": "{{name}} is added. Drag its corners to reshape it, and use the chairs to change its seats."
 }

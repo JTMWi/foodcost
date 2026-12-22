@@ -420,6 +420,17 @@ for (const target of TARGETS) {
       expect((await a((s) => listPlan(s, "a-site", "kitchen"))).unplaced.map((u) => u.name)).toEqual(["Cold", "Walk-in"]);
     });
 
+    it("takes a bar: a long table whose stools stand in a row below it, and counts them as seats", async () => {
+      const stools = Array.from({ length: 6 }, (_, i): [number, number] => [(i + 0.5) / 6, 1.3]);
+      const id = await a((s) =>
+        addTable(s, BY, { siteId: "a-site", name: "Bar", seats: 6, shape: "rect", x: 350, y: 800, w: 300, h: 70, chairs: stools }),
+      );
+      const bar = (await a((s) => listPlan(s, "a-site"))).tables.find((x) => x.id === id)!;
+      expect([bar.seats, bar.chairs?.length]).toEqual([6, 6]);
+      expect((await refused(a((s) => updateTable(s, BY, id, { seats: 5, chairs: stools })))).field).toBe("chairs");
+      expect(await a((s) => removeTable(s, BY, id))).toBe(true);
+    });
+
     it("keeps how many metres a plan is across, per site, for showing sizes only", async () => {
       expect(await a((s) => getPlanWidth(s, "a-site"))).toBe(12);
       expect(await a((s) => setPlanWidth(s, { siteId: "a-site", widthM: "9.3" }))).toBe(9.5);

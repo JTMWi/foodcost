@@ -28,6 +28,7 @@ import {
   type FloorTable,
   type Item,
   type ItemKind,
+  barChairs,
   metres,
   type Plan,
   type Point,
@@ -37,7 +38,7 @@ import {
 } from "./floor-shared.ts";
 import { Furniture, Walls, ZoneEditor } from "./floor-parts.tsx";
 import { PhotoDraft } from "./PhotoDraft.tsx";
-import { settleOnWall } from "./snap.ts";
+import { settleOnWall, snapPoint } from "./snap.ts";
 import { ItemArt } from "./item-art.tsx";
 import { ColourField, SizeSlider, inkOn } from "./floor-settings.tsx";
 
@@ -66,7 +67,7 @@ interface Shaping {
  */
 type Side = "top" | "right" | "bottom" | "left";
 /** What the side palette offers on the dining plan, besides a table and a wall. */
-const PALETTE: ItemKind[] = ["bench", "bar", "counter", "sofa", "plant", "door", "window", "stairs", "cupboard"];
+const PALETTE: ItemKind[] = ["bench", "counter", "sofa", "plant", "door", "window", "stairs", "cupboard"];
 /** A new room: a box almost as large as the plan, so the first tables fall inside it. */
 const ROOM_BOX: Point[] = [
   [10, 10],
@@ -303,12 +304,14 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
     if (!g || !box || box.width === 0 || box.height === 0) return;
     if (!g.moved && Math.hypot(e.clientX - g.px, e.clientY - g.py) < 4) return;
     g.moved = true;
-    setPull({
-      id,
-      index,
-      x: clamp(Math.round(g.x + ((e.clientX - g.px) / box.width) * 1000), 0, 1000),
-      y: clamp(Math.round(g.y + ((e.clientY - g.py) / box.height) * 1000), 0, 1000),
-    });
+    const free: Point = [
+      clamp(Math.round(g.x + ((e.clientX - g.px) / box.width) * 1000), 0, 1000),
+      clamp(Math.round(g.y + ((e.clientY - g.py) / box.height) * 1000), 0, 1000),
+    ];
+    // The point settles on the line of another point of a wall (the room's edge, or the end of another wall) when it comes close.
+    const others = wallsNow.current.flatMap((w) => w.points.filter((_, i) => !(w.id === id && i === index)));
+    const [x, y] = snapPoint(free, others, [g.x, g.y]);
+    setPull({ id, index, x, y });
   }
   function anchorUp(what: Shaping, points: Point[], index: number, said: string) {
     const g = pulled.current;
@@ -631,6 +634,28 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                       {t("floor.drawRoom")}
                     </Button>
                   ) : null}
+                  <button
+                    type="button"
+                    className="fc-chip bo-palette__item"
+                    onClick={() => {
+                      // A bar is a long table with its stools in a row: reshaped by its corners like any table, its seats counted for reservations.
+                      const names = new Set(plan.tables.map((x) => x.name.toLowerCase()));
+                      let name = "Bar";
+                      for (let n = 2; names.has(name.toLowerCase()); n++) name = `Bar ${n}`;
+                      void change(async () => {
+                        const w = 300;
+                        const h = 70;
+                        const made = await api<{ id: string }>("/kitchen/floor/tables", {
+                          method: "POST",
+                          body: { siteId: site.id, name, seats: 6, shape: "rect", x: 350, y: 800, w, h, chairs: barChairs(6, w, h) },
+                        });
+                        pick({ table: made.id });
+                        return t("floor.barAdded", { name });
+                      });
+                    }}
+                  >
+                    {t("floor.addBar")}
+                  </button>
                   {PALETTE.map((kind) => (
                     <button
                       key={kind}

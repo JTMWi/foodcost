@@ -435,6 +435,20 @@ describe("the floor plan screen", () => {
     expect(server.sent("/kitchen/floor/scale")[0]!.body).toEqual({ siteId: "s1", widthM: "15" });
   });
 
+  it("adds a bar with seats as a long table with six stools in a row, named so it is its own", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const server = fakeServer({ ...base, "POST /kitchen/floor/tables": { status: 201, body: { id: "t9" } } });
+    render(<FloorPlanScreen role="owner" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Bar with seats" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/tables")).toHaveLength(1));
+    const body = server.sent("/kitchen/floor/tables")[0]!.body as { name: string; seats: number; w: number; h: number; chairs: number[][] };
+    expect([body.name, body.seats, body.w, body.h]).toEqual(["Bar", 6, 300, 70]);
+    expect(body.chairs).toHaveLength(6);
+    // All below the bar, in a row.
+    expect(new Set(body.chairs.map((c) => c[1])).size).toBe(1);
+    expect(body.chairs[0]![1]).toBeGreaterThan(1);
+  });
+
   it("lets someone who may only read look at the plan and change nothing", async () => {
     rememberAccess("front_of_house", ["floor.read"]);
     const server = fakeServer(base);

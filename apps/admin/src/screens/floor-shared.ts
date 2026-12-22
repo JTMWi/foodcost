@@ -203,6 +203,15 @@ export function autoChairs(n: number, shape: Shape, w: number, h: number): [numb
   return out.map(([x, y]) => [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000]);
 }
 
+/** `n` stools in a row along the bottom of a bar of this box, just outside it (fractions of the box, as stored). */
+export function barChairs(n: number, w: number, h: number): [number, number][] {
+  const d = chairSize({ w, h }) * 0.65;
+  return Array.from({ length: n }, (_, i): [number, number] => [
+    Math.round(((i + 0.5) / n) * 1000) / 1000,
+    Math.round((1 + d / h) * 1000) / 1000,
+  ]);
+}
+
 /** The chairs a table has: the ones placed by hand, or the ones the plan spreads. */
 export const chairsOf = (t: Pick<FloorTable, "shape" | "w" | "h" | "seats" | "chairs">): [number, number][] =>
   t.chairs && t.chairs.length === t.seats ? t.chairs : autoChairs(t.seats, t.shape, t.w, t.h);
