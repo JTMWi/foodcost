@@ -49,6 +49,8 @@ export const PRESETS: readonly Preset[] = [
   small("take_loyalty", ["loyalty.redeem"]),
   small("handle_quotes", ["quote.read", "quote.write", "quote.send", "price.read", "menu.read"]),
   small("invite_people", ["people.invite", "staff.read"]),
+  small("handle_rentals", ["rental.read", "rental.write", "rental.handover"]),
+  small("set_rental_prices", ["rental.read", "rental.price"]),
   small("handle_requests", ["request.read", "request.write", "price.read", "recipe.read"]),
 ];
 

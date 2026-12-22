@@ -216,6 +216,7 @@ GET /quotes/seller: owner admin manager
 GET /recipes: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /recipes/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /recipes/:id/cost-trend: owner admin manager viewer
+GET /rental/overview: owner admin manager
 GET /reports/allergens: owner admin manager viewer
 GET /reports/costs: owner admin manager viewer
 GET /reports/suppliers/compare: owner admin manager viewer

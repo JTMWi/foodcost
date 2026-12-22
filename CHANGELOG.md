@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: RentOut, a way in for equipment rental
+
+- A new install mode for equipment rental, called RentOut (`START_APP=rental`). It opens its own small app at `/rent/` and shows nothing about food costing, stock or shifts. For now it is only the way in: a home screen and the rights (`rental read|write|handover|price`, for owners, admins and managers); items, bookings and the calendar come next (ADR 0044). Foodcost and Shifty are unchanged.
+
 ## Next: birthday points on the loyalty card
 
 - Under Loyalty you can now set birthday points (0 means none). A guest who told their birth date gets the offer at the till once a year, within a week of their birthday: scanning their card shows "It is around this guest's birthday" and a button to give the points. The birth date is never shown to staff, only the points on offer. The birth date must be asked for before a birthday reward can be set.

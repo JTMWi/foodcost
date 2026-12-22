@@ -1,0 +1,133 @@
+import { useCallback, useEffect, useState } from "react";
+import { Actions, Body, BottomNav, ButtonLink, Notice, productName, rememberAccess, Screen, ScreenHeader, textsOf } from "@foodcost/ui";
+import { api, ApiError, runsBusiness, seesRental, type Apps, type Me, type Overview } from "./api.ts";
+import en from "./locales/en/app.json";
+
+const t = textsOf("rentout", en);
+
+type Company = NonNullable<Me["activeCompany"]>;
+type State =
+  | { kind: "loading" }
+  | { kind: "signin" }
+  | { kind: "nocompany" }
+  | { kind: "off"; company: Company }
+  | { kind: "ready"; company: Company }
+  | { kind: "error"; message: string };
+
+/** Sign-in, the team, backups and the look are in the app at the front door, under Admin or You. */
+const ACCOUNT = "/#account";
+
+export function App() {
+  const [state, setState] = useState<State>({ kind: "loading" });
+  const load = useCallback(async () => {
+    try {
+      const me = await api<Me>("/me");
+      if (!me.activeCompany) return setState({ kind: "nocompany" });
+      rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles);
+      const apps = await api<Apps>("/kitchen/apps");
+      setState(apps.rental ? { kind: "ready", company: me.activeCompany } : { kind: "off", company: me.activeCompany });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return setState({ kind: "signin" });
+      setState({ kind: "error", message: e instanceof Error ? e.message : t("app.somethingWentWrong") });
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const go = useCallback((id: string) => {
+    if (id === "account") window.location.assign(ACCOUNT);
+    else window.location.hash = id;
+  }, []);
+
+  return <div className="fc-app">{content()}</div>;
+
+  function content() {
+    if (state.kind === "loading")
+      return (
+        <Screen>
+          <Body>
+            <p>{t("app.loading")}</p>
+          </Body>
+        </Screen>
+      );
+    if (state.kind === "error")
+      return (
+        <Screen>
+          <Body>
+            <Notice tone="error">{state.message}</Notice>
+          </Body>
+        </Screen>
+      );
+    if (state.kind === "signin" || state.kind === "nocompany")
+      return (
+        <Screen>
+          <ScreenHeader kicker={productName()} title={productName()} />
+          <Body>
+            <p>{state.kind === "signin" ? t("app.signInFirst", { product: productName() }) : t("app.chooseOrSetUp")}</p>
+            <Actions>
+              <ButtonLink href="/" variant="primary">
+                {state.kind === "signin" ? t("app.signIn") : t("app.setUpYourBusiness")}
+              </ButtonLink>
+            </Actions>
+          </Body>
+        </Screen>
+      );
+    if (state.kind === "off")
+      return (
+        <Screen>
+          <ScreenHeader kicker={state.company.name} title={productName()} />
+          <Body>
+            <p>{t("app.rentalIsSwitchedOff")}</p>
+            <Actions>
+              <ButtonLink href={ACCOUNT} variant="primary">
+                {runsBusiness(state.company.role) ? t("app.openAdmin") : t("app.openYou")}
+              </ButtonLink>
+            </Actions>
+          </Body>
+        </Screen>
+      );
+    const { company } = state;
+    const nav = [
+      { id: "home", label: t("app.home"), href: "#home" },
+      { id: "account", label: runsBusiness(company.role) ? t("app.admin") : t("app.you"), href: ACCOUNT },
+    ];
+    return (
+      <Screen>
+        <div className="app-main">
+          <Home company={company} />
+        </div>
+        <BottomNav items={nav} current="home" onNavigate={go} />
+      </Screen>
+    );
+  }
+}
+
+/** The first screen. Phase 0 is only the way in: the counts are zero until items and bookings exist. */
+function Home({ company }: { company: Company }) {
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const may = seesRental(company.role);
+  useEffect(() => {
+    if (!may) return;
+    api<Overview>("/rental/overview").then(setOverview, (e: unknown) =>
+      setError(e instanceof Error ? e.message : t("app.somethingWentWrong")),
+    );
+  }, [may]);
+  return (
+    <>
+      <ScreenHeader kicker={company.name} title={productName()} />
+      <Body>
+        {error ? <Notice tone="error">{error}</Notice> : null}
+        <p>{t("app.nothingToShowYet")}</p>
+        {overview ? (
+          <ul className="fc-lines">
+            <li>{`${t("app.items")}: ${overview.assets}`}</li>
+            <li>{`${t("app.bookings")}: ${overview.bookings}`}</li>
+            <li>{`${t("app.handoversToday")}: ${overview.handoversToday}`}</li>
+            <li>{`${t("app.returnsToday")}: ${overview.returnsToday}`}</li>
+          </ul>
+        ) : null}
+      </Body>
+    </>
+  );
+}

@@ -60,6 +60,10 @@ const SWITCH_WORDS = (): Record<string, string> => ({
   "loyalty.adjust": t("roles.switch_loyaltyAdjust"),
   "floor.read": t("roles.switch_floorRead"),
   "floor.write": t("roles.switch_floorWrite"),
+  "rental.read": t("roles.switch_rentalRead"),
+  "rental.write": t("roles.switch_rentalWrite"),
+  "rental.handover": t("roles.switch_rentalHandover"),
+  "rental.price": t("roles.switch_rentalPrice"),
 });
 const PRESET_WORDS = (): Record<string, string> => ({
   admin: t("roles.preset_admin"),
@@ -92,6 +96,8 @@ const PRESET_WORDS = (): Record<string, string> => ({
   run_loyalty: t("roles.preset_runLoyalty"),
   take_loyalty: t("roles.preset_takeLoyalty"),
   edit_floor_plan: t("roles.preset_editFloorPlan"),
+  handle_rentals: t("roles.preset_handleRentals"),
+  set_rental_prices: t("roles.preset_setRentalPrices"),
 });
 const LEVEL_WORDS = (): Record<string, string> => ({
   staff: t("roles.level_staff"),

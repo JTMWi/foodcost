@@ -10,6 +10,7 @@ COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY apps/inventory/package.json apps/inventory/
 COPY apps/shifts/package.json apps/shifts/
+COPY apps/rentout/package.json apps/rentout/
 COPY apps/admin/package.json apps/admin/
 COPY apps/screen/package.json apps/screen/
 COPY apps/preview/package.json apps/preview/
@@ -40,7 +41,7 @@ COPY tsconfig.base.json turbo.json ./
 COPY scripts/copy-fonts.mjs scripts/
 COPY apps ./apps
 COPY packages ./packages
-RUN pnpm --filter @foodcost/web --filter @foodcost/inventory --filter @foodcost/shifts --filter @foodcost/admin --filter @foodcost/screen build
+RUN pnpm --filter @foodcost/web --filter @foodcost/inventory --filter @foodcost/shifts --filter @foodcost/rentout --filter @foodcost/admin --filter @foodcost/screen build
 
 FROM ${NODE_IMAGE}
 ARG BUILD_SHA=""
@@ -107,6 +108,7 @@ COPY --from=build /src/packages/ui/src packages/ui/src
 COPY --from=build /src/apps/web/dist apps/web/dist
 COPY --from=build /src/apps/inventory/dist apps/inventory/dist
 COPY --from=build /src/apps/shifts/dist apps/shifts/dist
+COPY --from=build /src/apps/rentout/dist apps/rentout/dist
 COPY --from=build /src/apps/admin/dist apps/admin/dist
 COPY --from=build /src/apps/screen/dist apps/screen/dist
 
@@ -117,6 +119,7 @@ ENV SQLITE_PATH=/data/foodcost.db \
     WEB_ROOT=/app/apps/web/dist \
     INVENTORY_ROOT=/app/apps/inventory/dist \
     SHIFTS_ROOT=/app/apps/shifts/dist \
+    RENT_ROOT=/app/apps/rentout/dist \
     ADMIN_ROOT=/app/apps/admin/dist \
     SCREEN_ROOT=/app/apps/screen/dist \
     PORT=3000

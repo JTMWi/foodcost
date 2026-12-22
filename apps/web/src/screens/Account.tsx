@@ -86,15 +86,20 @@ export function Account({ me, apps, onSignedOut, onSwitched }: { me: Me; apps: A
             value={ROLE(apps)[me.activeCompany.role] ?? me.activeCompany.role}
           />
         ) : null}
-        {apps.shifts || backOffice ? (
+        {apps.shifts || apps.rental || backOffice ? (
           <Actions>
+            {apps.rental && !apps.kitchen ? (
+              <ButtonLink href="/rent/" variant="primary">
+                {t("account.openRental")}
+              </ButtonLink>
+            ) : null}
             {apps.shifts ? (
               <ButtonLink href="/shifts/" variant={apps.kitchen ? "secondary" : "primary"}>
                 {t("account.openShiftPlanning")}
               </ButtonLink>
             ) : null}
             {backOffice ? (
-              <ButtonLink href="/admin/" variant={apps.kitchen || apps.shifts ? "secondary" : "primary"}>
+              <ButtonLink href="/admin/" variant={apps.kitchen || apps.shifts || apps.rental ? "secondary" : "primary"}>
                 {t("account.openBackOffice")}
               </ButtonLink>
             ) : null}
@@ -123,7 +128,7 @@ export function Account({ me, apps, onSignedOut, onSwitched }: { me: Me; apps: A
             />
           </>
         ) : null}
-        {me.activeCompany && seesCosts(me.activeCompany.role) ? (
+        {me.activeCompany && seesCosts(me.activeCompany.role) && !(apps.rental && !apps.kitchen) ? (
           <>
             <h2 className="fc-h2">{t("account.changes")}</h2>
             <p className="fc-line__sub">{t("account.everySaveToRecipesPricesAnd")}</p>

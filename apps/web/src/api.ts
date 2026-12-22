@@ -180,6 +180,8 @@ export interface Apps {
   till?: boolean;
   /** Guest loyalty cards; not said = on. */
   loyalty?: boolean;
+  /** Equipment rental (RentOut); only an install made for it has it on. */
+  rental?: boolean;
 }
 
 /** Owners and admins run the business: their last tab is called "Admin", everyone else's "You". */

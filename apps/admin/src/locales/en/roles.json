@@ -153,5 +153,11 @@
   "roles.switch_loyaltyRedeem": "Take a reward and credit a sale to a guest's card",
   "roles.switch_loyaltyAdjust": "Correct a guest's balance by hand, with a note",
   "roles.preset_runLoyalty": "Can run the loyalty program",
-  "roles.preset_takeLoyalty": "Can take a reward and credit a sale to a card"
+  "roles.preset_takeLoyalty": "Can take a reward and credit a sale to a card",
+  "roles.switch_rentalRead": "See the assets, bookings and calendar",
+  "roles.switch_rentalWrite": "Make and change bookings and assets",
+  "roles.switch_rentalHandover": "Record a pick-up or a return, with its checklist and damage",
+  "roles.switch_rentalPrice": "Set rates and fees",
+  "roles.preset_handleRentals": "Can take bookings and hand items out and back",
+  "roles.preset_setRentalPrices": "Can set rates and fees"
 }
