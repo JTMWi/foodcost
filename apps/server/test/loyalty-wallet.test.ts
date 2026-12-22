@@ -90,6 +90,16 @@ describe("the card page", () => {
     expect(JSON.stringify(claims)).not.toMatch(/Noor|points|balance/i);
   });
 
+  it("keeps the card's secret key out of the link, and the page out of caches and referrers", async () => {
+    const res = await i.app.request(`${BASE}${card}`);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+    const key = card.split("/").pop()!;
+    const link = /href="(https:\/\/pay\.google\.com[^"]+)"/.exec(await res.text())![1]!;
+    expect(link).not.toContain(key);
+    expect(Buffer.from(link.split("/save/")[1]!.split(".")[1]!, "base64url").toString()).not.toContain(key);
+  });
+
   it("drops the button when the key is removed", async () => {
     expect((await send("/loyalty/wallet", i.owner, "PUT", { privateKey: "" })).status).toBe(200);
     expect(await (await i.app.request(`${BASE}${card}`)).text()).not.toContain("Google Wallet");
