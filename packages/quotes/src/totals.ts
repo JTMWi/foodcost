@@ -49,5 +49,6 @@ export function totalsOf(lines: readonly PricedLine[], includesVat: boolean): To
   };
 }
 
-/** The share asked in advance, in whole cents. */
-export const depositOf = (totalCents: number, percent: number | null): number => (percent ? roundCents((totalCents * percent) / 100) : 0);
+/** The share asked in advance, in whole cents: a percentage of the total, or a fixed amount that never goes over the total. */
+export const depositOf = (totalCents: number, percent: number | null, amountCents: number | null = null): number =>
+  amountCents ? Math.min(amountCents, Math.max(totalCents, 0)) : percent ? roundCents((totalCents * percent) / 100) : 0;

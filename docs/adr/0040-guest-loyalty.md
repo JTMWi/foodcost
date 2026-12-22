@@ -118,7 +118,7 @@ refuses a big reward without a confirmed, unused, unexpired ask of that guest an
 no route and no second phone can skip or reuse it. Staff can withdraw an ask (`POST /loyalty/asks/:id/cancel`). Nothing is taken from the
 balance until the redeem goes through; a "no", a withdrawn or an expired ask changes nothing.
 
-## Special offers need a second yes (22 December 2026, migration 0102)
+## Special offers need a second yes (22 December 2026, migration 0103)
 Review point 3, as John decided: a tick on a form is not an agreement, because anyone can type someone else's address.
 - The box on the join page and on the card starts the second step and writes nothing to the consent log. `startOptIn` (`packages/loyalty/src/optin.ts`) makes a random secret, keeps only its SHA-256 in `loyalty_optins` (`NOT_BACKED_UP`, no personal data, seven days, one open row per guest, not within ten minutes of the last one) and returns the guest's address and first name to the server file, which queues the mail (`queueMail`, kind `loyalty`, sent by the usual mail sender; the mail says who it is from and what to do, and that doing nothing sends nothing).
 - The link opens a page with a button (`GET` changes nothing, so a mail scanner that fetches links agrees to nothing); the button (`POST`) calls `confirmOptIn`, which spends the row once and only then writes the yes with `how` `email`. Erasing a guest, closing a card or stopping the offers deletes the open rows.

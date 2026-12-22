@@ -181,6 +181,7 @@ GET /online/orders/:code: owner admin manager front_of_house rental_staff cook k
 GET /online/pages: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /open-on: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /options: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /orders/at-till: owner admin manager front_of_house cook kitchen_help chef
 GET /orders/history: owner admin manager front_of_house cook kitchen_help chef
 GET /orders/menu: owner admin manager front_of_house cook kitchen_help chef
 GET /orders/notices: owner admin manager front_of_house cook kitchen_help chef
@@ -561,6 +562,7 @@ PUT /push/choices: owner admin manager front_of_house rental_staff cook kitchen_
 PUT /push/settings: owner admin
 PUT /quote-contacts/:id: owner admin manager
 PUT /quotes/:id: owner admin manager
+PUT /quotes/:id/terms: owner admin manager
 PUT /quotes/seller: owner admin manager
 PUT /recipes/:id: owner admin manager cook kitchen_help chef
 PUT /roles/:key: owner
