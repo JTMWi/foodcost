@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: find and go on Home, new names, fewer buttons
+
+- Home now has a button "Find a screen, setting or recipe" that opens find and go (the same box as Ctrl K). It now finds every screen and setting of the menus you can use, not only the old tabs.
+- Three screens have new names: "Kitchen order", "Supplier order" and "Till: products". Notifications keeps its name.
+- Two buttons are gone because the row of screens under the header now does the same: "Vendors" on Ingredients (Suppliers is under Stock, or under Kitchen when Stock is off) and "Change places and items" on Stock (Places and items).
+
 ## Next: main menus in the back office
 
 - The back office sidebar now lists the same main menus as the other apps (Staff, Floor and screens, Management and so on) instead of one long list of screens. The menu you are in opens to show its screens, such as Team, Roles, Business, Apps, Notifications, Texts, Two-step sign-in, Security, Backups and Server under Management. The overview is still the start page, and its cards are unchanged. Screens that live in another app open that app.

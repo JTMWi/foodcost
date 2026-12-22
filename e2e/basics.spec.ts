@@ -469,7 +469,7 @@ test.describe("stock set-up", () => {
     await owner.getByRole("button", { name: "Start counting it" }).click();
     await expect(owner.getByRole("heading", { name: "Stock" })).toBeVisible();
 
-    await owner.getByRole("button", { name: "Change places and items" }).click();
+    await owner.getByRole("navigation", { name: "Screens of this menu" }).getByRole("link", { name: "Places" }).click();
     await owner.getByRole("link", { name: /Dry store/ }).click();
     await expect(owner.getByRole("heading", { name: "Dry store" })).toBeVisible();
     await expect(owner.getByText("Nothing is kept track of in this place yet.")).toBeVisible();

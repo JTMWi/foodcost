@@ -64,4 +64,25 @@ describe("find and go", () => {
     fireEvent.change(box, { target: { value: "zzz" } });
     await waitFor(() => expect(find.getByText("Nothing with that name.")).toBeTruthy());
   }, 20_000);
+
+  it("opens from a button on Home and finds the screens and settings of the menus", async () => {
+    window.location.hash = "#home";
+    fakeServer({
+      "GET /me": { body: me },
+      "GET /kitchen/apps": { body: { kitchen: true, inventory: true, shifts: false, tasks: false } },
+      "GET /kitchen/open-on": { body: { openOn: null, options: [] } },
+      "GET /kitchen/recipes": { body: [] },
+      "GET /kitchen/ingredients": { body: [] },
+    });
+    render(
+      <AppearanceProvider>
+        <App />
+      </AppearanceProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Find a screen, setting or recipe" }, { timeout: 10_000 }));
+    const box = await screen.findByLabelText("Type a recipe, an ingredient or a screen", {}, { timeout: 10_000 });
+    fireEvent.change(box, { target: { value: "supplier" } });
+    const find = within(screen.getByRole("dialog", { name: "Find and go" }));
+    expect((await find.findByRole("link", { name: /Suppliers/ })).getAttribute("href")).toBe("#prices/vendors");
+  }, 20_000);
 });

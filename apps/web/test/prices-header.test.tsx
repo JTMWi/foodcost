@@ -30,7 +30,6 @@ describe("Prices buttons", () => {
     for (const [name, path] of [
       ["Add an ingredient", "prices/new"],
       ["Import an invoice", "prices/invoices"],
-      ["Vendors", "prices/vendors"],
       ["View price changes", "prices/changes"],
       ["Supplier price changes", "prices/supplier-prices"],
     ] as const) {
@@ -46,7 +45,7 @@ describe("Prices buttons", () => {
     const { container } = render(<PriceList currency="EUR" role="cook" go={vi.fn()} />);
     await screen.findByText("Flour");
     const bar = container.querySelector("header")!.nextElementSibling as HTMLElement;
-    expect(within(bar).getByRole("button", { name: "Vendors" })).toBeTruthy();
+    expect(within(bar).queryByRole("button", { name: "Vendors" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Add an ingredient" })).toBeNull();
     expect(screen.queryByRole("button", { name: "View price changes" })).toBeNull();
     // A cook gets no prices from the server: the list shows the names, and nothing reads as a missing price.
