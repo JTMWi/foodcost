@@ -66,9 +66,9 @@ beforeAll(async () => {
   ids.steak = await dish("Steak");
   ids.water = await dish("Water");
   await withCompany(both.db, await companyOf(), async (s) => {
-    await s.insertInto("departments", { id: "dep-food", code: "1", name: "Food", position: 1, archived_at: null, created_at: 1 }).execute();
-    await s.updateTable("menu_items").set({ product_code: "10006", department_id: "dep-food" }).where("id", "=", ids.steak!).execute();
-    await s.updateTable("menu_items").set({ product_code: "20001", department_id: "dep-food" }).where("id", "=", ids.water!).execute();
+    await s.insertInto("menu_groups", { id: "grp-food", code: "1", name: "Food", position: 1, archived_at: null, created_at: 1 }).execute();
+    await s.updateTable("menu_items").set({ product_code: "10006", menu_group_id: "grp-food" }).where("id", "=", ids.steak!).execute();
+    await s.updateTable("menu_items").set({ product_code: "20001", menu_group_id: "grp-food" }).where("id", "=", ids.water!).execute();
   });
   expect((await call("/menu-versions", owner, "POST", { siteId: ids.site })).status).toBe(201);
 }, 60_000);

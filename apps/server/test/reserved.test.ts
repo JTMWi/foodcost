@@ -17,7 +17,7 @@ import { describe, expect, it } from "vitest";
  * the declarations people file by hand, and the sealed national number on `staff`, which the list's file needs.
  *
  * Taken off on 2026-12-15, when John started the build of our own till (phase 1 of the till plan, ADR 0011): the tables
- * `menu_versions` and `departments`, which publishing a menu for a till writes and reads. `packages/till` stays parked until the
+ * `menu_versions` and `menu_groups`, which publishing a menu for a till writes and reads. `packages/till` stays parked until the
  * own-till adapter is built.
  */
 const RESERVED_TABLES: string[] = [];

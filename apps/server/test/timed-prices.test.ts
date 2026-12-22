@@ -22,9 +22,9 @@ beforeAll(async () => {
   const company = (await both.db.kysely.selectFrom("companies").select("id").executeTakeFirstOrThrow()).id;
   await withCompany(both.db, company, async (s) => {
     await s
-      .insertInto("departments", { id: "dep-drinks", code: "2", name: "Drinks", position: 1, archived_at: null, created_at: 1 })
+      .insertInto("menu_groups", { id: "grp-drinks", code: "2", name: "Drinks", position: 1, archived_at: null, created_at: 1 })
       .execute();
-    await s.updateTable("menu_items").set({ product_code: "20001", department_id: "dep-drinks" }).where("id", "=", ids.water!).execute();
+    await s.updateTable("menu_items").set({ product_code: "20001", menu_group_id: "grp-drinks" }).where("id", "=", ids.water!).execute();
   });
 }, 60_000);
 afterAll(async () => both.db.close());

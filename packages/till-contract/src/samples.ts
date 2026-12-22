@@ -6,14 +6,14 @@ import type { TillStaff } from "./staff.ts";
 
 /** One sample per message. Both sides test against these; the product codes are those of the official GKS test restaurant's style. */
 export const sampleMenuVersion: MenuVersion = {
-  contract: "0.10.0",
+  contract: "0.11.0",
   siteId: "site-1",
   number: 3,
   publishedAt: 1_765_780_000_000,
   currency: "EUR",
-  departments: [
-    { id: "dep-food", code: "1", name: "Food" },
-    { id: "dep-drinks", code: "2", name: "Drinks" },
+  menuGroups: [
+    { id: "grp-food", code: "1", name: "Food" },
+    { id: "grp-drinks", code: "2", name: "Drinks" },
   ],
   courses: [
     { id: "starter", name: "Starter" },
@@ -26,7 +26,7 @@ export const sampleMenuVersion: MenuVersion = {
       code: "10006",
       name: "Steak with fries",
       kind: "dish",
-      departmentId: "dep-food",
+      menuGroupId: "grp-food",
       category: "Mains",
       quantityType: "piece",
       openPrice: false,
@@ -45,7 +45,7 @@ export const sampleMenuVersion: MenuVersion = {
       code: "20001",
       name: "Still water 50 cl",
       kind: "dish",
-      departmentId: "dep-drinks",
+      menuGroupId: "grp-drinks",
       category: "Drinks",
       quantityType: "piece",
       openPrice: false,
@@ -73,7 +73,7 @@ export const sampleMenuVersion: MenuVersion = {
       code: "10099",
       name: "Dish of the day",
       kind: "dish",
-      departmentId: "dep-food",
+      menuGroupId: "grp-food",
       category: "Mains",
       quantityType: "piece",
       openPrice: true,
@@ -88,7 +88,7 @@ export const sampleMenuVersion: MenuVersion = {
 };
 
 export const sampleTillSettings: TillSettings = {
-  contract: "0.10.0",
+  contract: "0.11.0",
   companyId: "company-1",
   companyName: "Bistro BV",
   vatNumber: "BE0123456749",

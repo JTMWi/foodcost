@@ -33,7 +33,7 @@ interface Hub {
   /** False: the till said it is not a registered cash register. An older answer has no such field: registered. */
   registered?: boolean;
 }
-interface Department {
+interface MenuGroup {
   id?: string;
   code: string;
   name: string;
@@ -43,11 +43,11 @@ interface Dish {
   name: string;
   category: string | null;
   productCode: string | null;
-  departmentId: string | null;
+  menuGroupId: string | null;
   codeFixed: boolean;
 }
 interface Products {
-  departments: Required<Department>[];
+  menuGroups: Required<MenuGroup>[];
   dishes: Dish[];
   nextCode: string;
 }
@@ -60,7 +60,7 @@ const said = (e: unknown) => (e instanceof Error && e.message ? e.message : t("t
 const day = (at: number) => new Date(at).toLocaleString(dateLocale(), { dateStyle: "medium", timeStyle: "short" });
 
 /**
- * Our own till, from the back office (ADR 0011): connect a till's hub to a site, give each dish the product code and department a
+ * Our own till, from the back office (ADR 0011): connect a till's hub to a site, give each dish the product code and menu group a
  * till knows it by, and publish the menu as a numbered version. Nothing here sells anything: the till does, and it is not out yet.
  */
 export function TillScreen({ role, go }: { role: string; go: (path: string) => void }) {
@@ -81,7 +81,7 @@ export function TillScreen({ role, go }: { role: string; go: (path: string) => v
               ) : null}
               {may(role, "device", "read") ? <GiftCards sites={loaded!} canWrite={may(role, "device", "write")} /> : null}
               {may(role, "device", "read") ? <Display sites={loaded!} canWrite={may(role, "device", "write")} /> : null}
-              {menu ? <Departments onSaved={() => setChanged((n) => n + 1)} key={`d${changed}`} /> : null}
+              {menu ? <MenuGroups onSaved={() => setChanged((n) => n + 1)} key={`d${changed}`} /> : null}
               {menu ? <Dishes onSaved={() => setChanged((n) => n + 1)} stamp={changed} /> : null}
               {menu ? <TimedPrices stamp={changed} /> : null}
               {menu ? <Publish sites={loaded!} stamp={changed} /> : null}
@@ -529,28 +529,28 @@ function Hubs({ sites, canWrite, seesNumbers }: { sites: Site[]; canWrite: boole
   );
 }
 
-function Departments({ onSaved }: { onSaved: () => void }) {
-  const record = useRecord<Products>(() => api<Products>("/kitchen/tills/products"), "till-departments");
+function MenuGroups({ onSaved }: { onSaved: () => void }) {
+  const record = useRecord<Products>(() => api<Products>("/kitchen/tills/products"), "till-menu-groups");
   return (
-    <section aria-labelledby="till-departments">
-      <h2 className="fc-h2" id="till-departments">
-        {t("till.departmentsTitle")}
+    <section aria-labelledby="till-menu-groups">
+      <h2 className="fc-h2" id="till-menu-groups">
+        {t("till.menuGroupsTitle")}
       </h2>
-      <p className="fc-line__sub">{t("till.departmentsHint")}</p>
-      <RecordGate record={record}>{(loaded) => <DepartmentForm start={loaded!.departments} onSaved={onSaved} />}</RecordGate>
+      <p className="fc-line__sub">{t("till.menuGroupsHint")}</p>
+      <RecordGate record={record}>{(loaded) => <MenuGroupForm start={loaded!.menuGroups} onSaved={onSaved} />}</RecordGate>
     </section>
   );
 }
 
-function DepartmentForm({ start, onSaved }: { start: Department[]; onSaved: () => void }) {
-  const [rows, setRows] = useState<Department[]>(start.length ? start : [{ code: "1", name: "" }]);
+function MenuGroupForm({ start, onSaved }: { start: MenuGroup[]; onSaved: () => void }) {
+  const [rows, setRows] = useState<MenuGroup[]>(start.length ? start : [{ code: "1", name: "" }]);
   const [error, setError] = useState<string | null>(null);
-  const set = (i: number, patch: Partial<Department>) => setRows((list) => list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const set = (i: number, patch: Partial<MenuGroup>) => setRows((list) => list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   async function save(e: FormEvent) {
     e.preventDefault();
     setError(null);
     try {
-      await api("/kitchen/tills/departments", { method: "PUT", body: { departments: rows.filter((r) => r.name.trim() || r.code.trim()) } });
+      await api("/kitchen/tills/menu-groups", { method: "PUT", body: { menuGroups: rows.filter((r) => r.name.trim() || r.code.trim()) } });
       onSaved();
     } catch (err) {
       setError(said(err));
@@ -561,24 +561,24 @@ function DepartmentForm({ start, onSaved }: { start: Department[]; onSaved: () =
       {error ? <Notice tone="error">{error}</Notice> : null}
       {rows.map((r, i) => (
         <div key={r.id ?? `new-${i}`} className="bo-screen">
-          <TextField label={t("till.departmentCode", { n: i + 1 })} value={r.code} onChange={(v) => set(i, { code: v })} />
-          <TextField label={t("till.departmentName", { n: i + 1 })} value={r.name} onChange={(v) => set(i, { name: v })} />
+          <TextField label={t("till.menuGroupCode", { n: i + 1 })} value={r.code} onChange={(v) => set(i, { code: v })} />
+          <TextField label={t("till.menuGroupName", { n: i + 1 })} value={r.name} onChange={(v) => set(i, { name: v })} />
           <Actions>
             <Button
               variant="secondary"
               onClick={() => setRows((list) => list.filter((_, j) => j !== i))}
-              label={t("till.departmentTakeOffNamed", { n: i + 1 })}
+              label={t("till.menuGroupTakeOffNamed", { n: i + 1 })}
             >
-              {t("till.departmentTakeOff")}
+              {t("till.menuGroupTakeOff")}
             </Button>
           </Actions>
         </div>
       ))}
       <Actions>
         <Button variant="secondary" onClick={() => setRows((list) => [...list, { code: "", name: "" }])}>
-          {t("till.departmentAdd")}
+          {t("till.menuGroupAdd")}
         </Button>
-        <Button type="submit">{t("till.departmentsSave")}</Button>
+        <Button type="submit">{t("till.menuGroupsSave")}</Button>
       </Actions>
     </form>
   );
@@ -795,17 +795,17 @@ function TimedPrices({ stamp }: { stamp: number }) {
 }
 
 function DishForm({ start, onSaved }: { start: Products; onSaved: () => void }) {
-  const [typed, setTyped] = useState<Record<string, { code: string; departmentId: string }>>({});
+  const [typed, setTyped] = useState<Record<string, { code: string; menuGroupId: string }>>({});
   const [problem, setProblem] = useState<{ id: string | null; message: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const now = (d: Dish) => typed[d.id] ?? { code: d.productCode ?? "", departmentId: d.departmentId ?? "" };
-  const set = (d: Dish, patch: Partial<{ code: string; departmentId: string }>) =>
+  const now = (d: Dish) => typed[d.id] ?? { code: d.productCode ?? "", menuGroupId: d.menuGroupId ?? "" };
+  const set = (d: Dish, patch: Partial<{ code: string; menuGroupId: string }>) =>
     setTyped((all) => ({ ...all, [d.id]: { ...now(d), ...patch } }));
   const changedOf = (d: Dish) => {
     const v = now(d);
     return {
       ...(v.code.trim() !== (d.productCode ?? "") ? { productCode: v.code.trim() } : {}),
-      ...(v.departmentId !== (d.departmentId ?? "") ? { departmentId: v.departmentId || null } : {}),
+      ...(v.menuGroupId !== (d.menuGroupId ?? "") ? { menuGroupId: v.menuGroupId || null } : {}),
     };
   };
   const waiting = start.dishes.filter((d) => Object.keys(changedOf(d)).length > 0);
@@ -815,7 +815,7 @@ function DishForm({ start, onSaved }: { start: Products; onSaved: () => void }) 
   function numberThem() {
     const used = new Set(start.dishes.map((d) => now(d).code.trim().toLowerCase()).filter(Boolean));
     let next = Number(start.nextCode) || 1;
-    const add: Record<string, { code: string; departmentId: string }> = {};
+    const add: Record<string, { code: string; menuGroupId: string }> = {};
     for (const d of without) {
       while (used.has(String(next))) next++;
       add[d.id] = { ...now(d), code: String(next) };
@@ -843,14 +843,14 @@ function DishForm({ start, onSaved }: { start: Products; onSaved: () => void }) 
   }
   if (start.dishes.length === 0) return <p>{t("till.noDishes")}</p>;
   const options = [
-    { value: "", label: t("till.noDepartment") },
-    ...start.departments.map((x) => ({ value: x.id, label: `${x.code} ${x.name}` })),
+    { value: "", label: t("till.noMenuGroup") },
+    ...start.menuGroups.map((x) => ({ value: x.id, label: `${x.code} ${x.name}` })),
   ];
   return (
     <form onSubmit={(e) => void save(e)}>
       {message ? <Notice tone="info">{message}</Notice> : null}
       {problem && problem.id === null ? <Notice tone="error">{problem.message}</Notice> : null}
-      {start.departments.length === 0 ? <p className="fc-line__sub">{t("till.departmentsFirst")}</p> : null}
+      {start.menuGroups.length === 0 ? <p className="fc-line__sub">{t("till.menuGroupsFirst")}</p> : null}
       {without.length > 0 ? (
         <Actions>
           <Button variant="secondary" onClick={numberThem}>
@@ -872,9 +872,9 @@ function DishForm({ start, onSaved }: { start: Products; onSaved: () => void }) 
             />
           )}
           <SelectField
-            label={t("till.departmentOf", { name: d.name })}
-            value={now(d).departmentId}
-            onChange={(v) => set(d, { departmentId: v })}
+            label={t("till.menuGroupOf", { name: d.name })}
+            value={now(d).menuGroupId}
+            onChange={(v) => set(d, { menuGroupId: v })}
             options={options}
           />
         </div>
@@ -900,8 +900,8 @@ function Publish({ sites, stamp }: { sites: Site[]; stamp: number }) {
   const why = (r: string) =>
     r === "code"
       ? t("till.needsCode")
-      : r === "department"
-        ? t("till.needsDepartment")
+      : r === "menu_group"
+        ? t("till.needsMenuGroup")
         : r === "price"
           ? t("till.needsPrice")
           : t("till.needsVat");

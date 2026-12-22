@@ -66,7 +66,7 @@ export const TABLE_PART: Record<BackupTable, Part | "base" | "split"> = {
   purchase_order_lines: "stock",
   recipes: "recipes",
   recipe_lines: "recipes",
-  departments: "menu",
+  menu_groups: "menu",
   menu_items: "menu",
   menu_item_prices: "menu",
   menu_item_stations: "menu",

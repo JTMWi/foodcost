@@ -113,7 +113,7 @@ describe("menu version", () => {
   it("finds what a schema can't: doubles and ids that point nowhere", () => {
     const v = copy(sampleMenuVersion);
     v.products[1]!.code = v.products[0]!.code;
-    v.products[1]!.departmentId = "gone";
+    v.products[1]!.menuGroupId = "gone";
     v.products[0]!.course = "cheese";
     v.products[0]!.stationId = "pass";
     v.products[0]!.prices.push({ channel: "dine_in", priceCents: 1, vatCode: "B" });
@@ -122,7 +122,7 @@ describe("menu version", () => {
       "Product 10006 names a course that is not in the version",
       "Product 10006 names a station that is not in the version",
       'Product 10006: the price for "dine_in" is in the version twice',
-      "Product 10006 names a department that is not in the version",
+      "Product 10006 names a menu group that is not in the version",
     ]);
   });
 });

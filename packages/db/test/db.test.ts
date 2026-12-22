@@ -187,6 +187,33 @@ for (const target of TARGETS) {
       ).rejects.toThrow();
     });
 
+    it("undoes a line written before the till's departments became menu groups", async () => {
+      const ctx: ChangeContext = { userId: "u1", source: "app", batchId: "b-dept-undo", now };
+      await withCompany(db, "a", async (s) => {
+        await s.insertInto("menu_groups", { id: "g-old", code: "77", name: "Meals", archived_at: null, created_at: now }).execute();
+        await s
+          .insertInto("changes", {
+            id: "ch-dept",
+            batch_id: "b-dept",
+            user_id: "u1",
+            source: "app",
+            entity: "departments",
+            entity_id: "g-old",
+            op: "update",
+            label: "Department Meals",
+            before: JSON.stringify({ id: "g-old", code: "77", name: "Food", archived_at: null, created_at: now }),
+            after: JSON.stringify({ id: "g-old", code: "77", name: "Meals", archived_at: null, created_at: now }),
+            reverts: null,
+            at: now,
+          })
+          .execute();
+      });
+      await withCompany(db, "a", (s) => undoChange(s, ctx, "ch-dept"));
+      expect(await withCompany(db, "a", (s) => s.selectFrom("menu_groups").select("name").where("id", "=", "g-old").executeTakeFirst())).toEqual({
+        name: "Food",
+      });
+    });
+
     it("records edits and undoes them, refusing to overwrite newer work", async () => {
       const ctx: ChangeContext = { userId: "u1", source: "app", batchId: "b1", now };
       const station = { id: "st-1", site_id: "site-a", name: "Grill", sort_order: 1, archived_at: null };
@@ -376,10 +403,10 @@ for (const target of TARGETS) {
       await expect(version("a", "mv-3", 2)).rejects.toThrow();
       expect((await withCompany(db, "b", (s) => s.selectFrom("menu_versions").select("id").execute())).map((r) => r.id)).toEqual(["mv-b1"]);
 
-      const department = (id: string, code: string) =>
-        withCompany(db, "a", (s) => s.insertInto("departments", { id, code, name: "Food", archived_at: null, created_at: now }).execute());
-      await department("d1", "1");
-      await expect(department("d2", "1")).rejects.toThrow();
+      const menuGroup = (id: string, code: string) =>
+        withCompany(db, "a", (s) => s.insertInto("menu_groups", { id, code, name: "Food", archived_at: null, created_at: now }).execute());
+      await menuGroup("d1", "1");
+      await expect(menuGroup("d2", "1")).rejects.toThrow();
     });
 
     if (target.name === "postgres") {

@@ -2,12 +2,12 @@ import { createRow, updateRow, type ChangeContext, type CompanyScope } from "@fo
 import { InputError } from "./errors.ts";
 
 /**
- * What a till needs to know of a dish besides its price (ADR 0010, 0011): the product code the till knows it by, and its department.
+ * What a till needs to know of a dish besides its price (ADR 0010, 0011): the product code the till knows it by, and its menu group.
  * Two rules live here. A code is never given to another product: not while a dish has it, and not after either, once a published menu
  * version carried it (a till's records name products by that code for years). And a dish keeps the code it was published with: it
  * can be given one, and changed until the first version with it is out, then no more.
  */
-export interface Department {
+export interface MenuGroup {
   id: string;
   code: string;
   name: string;
@@ -17,18 +17,18 @@ export interface TillDish {
   name: string;
   category: string | null;
   productCode: string | null;
-  departmentId: string | null;
+  menuGroupId: string | null;
   /** True once a published version carried this dish with its code: the code then stays. */
   codeFixed: boolean;
 }
 
-const DEPARTMENTS_MAX = 40;
+const MENU_GROUPS_MAX = 40;
 const CODE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$/;
 
-/** The departments in their order, without the archived ones. */
-export async function listDepartments(scope: CompanyScope): Promise<Department[]> {
+/** The menu groups in their order, without the archived ones. */
+export async function listMenuGroups(scope: CompanyScope): Promise<MenuGroup[]> {
   return scope
-    .selectFrom("departments")
+    .selectFrom("menu_groups")
     .select(["id", "code", "name"])
     .where("archived_at", "is", null)
     .orderBy("position")
@@ -37,23 +37,23 @@ export async function listDepartments(scope: CompanyScope): Promise<Department[]
 }
 
 /**
- * Saves the list of departments in the order sent. One that is left out is archived, never deleted (an older menu version names it),
- * and comes back when its code is sent again. A dish of an archived department has no department until it gets another.
+ * Saves the list of menu groups in the order sent. One that is left out is archived, never deleted (an older menu version names it),
+ * and comes back when its code is sent again. A dish of an archived menu group has no menu group until it gets another.
  */
-export async function saveDepartments(scope: CompanyScope, ctx: ChangeContext, raw: unknown): Promise<Department[]> {
-  if (!Array.isArray(raw)) throw new InputError("Send the list of departments.", "departments");
-  if (raw.length > DEPARTMENTS_MAX)
-    throw new InputError(`A list of at most ${DEPARTMENTS_MAX} departments.`, "departments", {
-      key: "A list of at most {{DEPARTMENTS_MAX}} departments.",
-      values: { DEPARTMENTS_MAX },
+export async function saveMenuGroups(scope: CompanyScope, ctx: ChangeContext, raw: unknown): Promise<MenuGroup[]> {
+  if (!Array.isArray(raw)) throw new InputError("Send the list of menu groups.", "menuGroups");
+  if (raw.length > MENU_GROUPS_MAX)
+    throw new InputError(`A list of at most ${MENU_GROUPS_MAX} menu groups.`, "menuGroups", {
+      key: "A list of at most {{MENU_GROUPS_MAX}} menu groups.",
+      values: { MENU_GROUPS_MAX },
     });
   const asked = raw.map((d) => {
     const o = d && typeof d === "object" ? (d as Record<string, unknown>) : {};
     const name = typeof o.name === "string" ? o.name.trim().replace(/\s+/g, " ") : "";
     const code = typeof o.code === "string" ? o.code.trim() : "";
-    if (!name || name.length > 40) throw new InputError("Give every department a name of 1 to 40 characters.", "departments");
+    if (!name || name.length > 40) throw new InputError("Give every menu group a name of 1 to 40 characters.", "menuGroups");
     if (!CODE.test(code))
-      throw new InputError(`Give "${name}" a code of 1 to 20 letters or digits (a dot, dash or underscore may be inside).`, "departments", {
+      throw new InputError(`Give "${name}" a code of 1 to 20 letters or digits (a dot, dash or underscore may be inside).`, "menuGroups", {
         key: 'Give "{{name}}" a code of 1 to 20 letters or digits (a dot, dash or underscore may be inside).',
         values: { name },
       });
@@ -61,18 +61,18 @@ export async function saveDepartments(scope: CompanyScope, ctx: ChangeContext, r
   });
   for (const [i, d] of asked.entries()) {
     if (asked.some((x, j) => j !== i && x.code.toLowerCase() === d.code.toLowerCase()))
-      throw new InputError(`The code ${d.code} is in the list twice.`, "departments", {
+      throw new InputError(`The code ${d.code} is in the list twice.`, "menuGroups", {
         key: "The code {{code}} is in the list twice.",
         values: { code: d.code },
       });
     if (asked.some((x, j) => j !== i && x.name.toLowerCase() === d.name.toLowerCase()))
-      throw new InputError(`"${d.name}" is in the list twice.`, "departments", {
+      throw new InputError(`"${d.name}" is in the list twice.`, "menuGroups", {
         key: '"{{name}}" is in the list twice.',
         values: { name: d.name },
       });
   }
   const now = ctx.now ?? Date.now();
-  const stored = await scope.selectFrom("departments").selectAll().execute();
+  const stored = await scope.selectFrom("menu_groups").selectAll().execute();
   const kept = new Set<string>();
   for (const [position, d] of asked.entries()) {
     // By id first; else the row that has this code (an archived one comes back, since two rows can't share a code).
@@ -82,9 +82,9 @@ export async function saveDepartments(scope: CompanyScope, ctx: ChangeContext, r
       await createRow(
         scope,
         ctx,
-        "departments",
+        "menu_groups",
         { id, code: d.code, name: d.name, position, archived_at: null, created_at: now },
-        `Department ${d.name}`,
+        `Menu group ${d.name}`,
       );
       kept.add(id);
       continue;
@@ -92,8 +92,8 @@ export async function saveDepartments(scope: CompanyScope, ctx: ChangeContext, r
     kept.add(row.id);
     const clash = stored.find((r) => r.id !== row.id && r.code.toLowerCase() === d.code.toLowerCase());
     if (clash)
-      throw new InputError(`The code ${d.code} belongs to the department "${clash.name}".`, "departments", {
-        key: 'The code {{code}} belongs to the department "{{name}}".',
+      throw new InputError(`The code ${d.code} belongs to the menu group "${clash.name}".`, "menuGroups", {
+        key: 'The code {{code}} belongs to the menu group "{{name}}".',
         values: { code: d.code, name: clash.name },
       });
     const patch: { code?: string; name?: string; position?: number; archived_at?: null } = {};
@@ -101,13 +101,13 @@ export async function saveDepartments(scope: CompanyScope, ctx: ChangeContext, r
     if (row.name !== d.name) patch.name = d.name;
     if (row.position !== position) patch.position = position;
     if (row.archived_at != null) patch.archived_at = null;
-    if (Object.keys(patch).length) await updateRow(scope, ctx, "departments", row.id, patch, `Department ${d.name}`);
+    if (Object.keys(patch).length) await updateRow(scope, ctx, "menu_groups", row.id, patch, `Menu group ${d.name}`);
   }
   for (const r of stored) {
     if (kept.has(r.id) || r.archived_at != null) continue;
-    await updateRow(scope, ctx, "departments", r.id, { archived_at: now }, `Department ${r.name}`);
+    await updateRow(scope, ctx, "menu_groups", r.id, { archived_at: now }, `Menu group ${r.name}`);
   }
-  return listDepartments(scope);
+  return listMenuGroups(scope);
 }
 
 /** Every product code a published version ever carried, with the product that had it. */
@@ -128,12 +128,12 @@ async function publishedCodes(scope: CompanyScope): Promise<Map<string, string>>
 export async function tillDishes(scope: CompanyScope): Promise<{ dishes: TillDish[]; nextCode: string }> {
   const rows = await scope
     .selectFrom("menu_items")
-    .select(["id", "name", "category", "product_code", "department_id"])
+    .select(["id", "name", "category", "product_code", "menu_group_id"])
     .where("archived_at", "is", null)
     .orderBy("name_key")
     .orderBy("id")
     .execute();
-  const live = new Set((await listDepartments(scope)).map((d) => d.id));
+  const live = new Set((await listMenuGroups(scope)).map((d) => d.id));
   const published = await publishedCodes(scope);
   const taken = new Set(published.keys());
   for (const r of await scope.selectFrom("menu_items").select("product_code").where("product_code", "is not", null).execute())
@@ -146,7 +146,7 @@ export async function tillDishes(scope: CompanyScope): Promise<{ dishes: TillDis
       name: r.name,
       category: r.category,
       productCode: r.product_code,
-      departmentId: r.department_id && live.has(r.department_id) ? r.department_id : null,
+      menuGroupId: r.menu_group_id && live.has(r.menu_group_id) ? r.menu_group_id : null,
       codeFixed: r.product_code != null && published.get(r.product_code.toLowerCase()) === r.id,
     })),
     nextCode: String(next),
@@ -154,23 +154,23 @@ export async function tillDishes(scope: CompanyScope): Promise<{ dishes: TillDis
 }
 
 /**
- * Sets a dish's product code, its department or both: what is left out stays. Not an undoable edit on purpose: taking back the save
+ * Sets a dish's product code, its menu group or both: what is left out stays. Not an undoable edit on purpose: taking back the save
  * of a code could hand a published code to nobody, or bring back one that another dish got since.
  */
 export async function setTillFields(
   scope: CompanyScope,
-  input: { menuItemId: unknown; productCode?: unknown; departmentId?: unknown },
+  input: { menuItemId: unknown; productCode?: unknown; menuGroupId?: unknown },
 ): Promise<void> {
   const dish =
     typeof input.menuItemId === "string"
       ? await scope
           .selectFrom("menu_items")
-          .select(["id", "name", "product_code", "department_id"])
+          .select(["id", "name", "product_code", "menu_group_id"])
           .where("id", "=", input.menuItemId)
           .executeTakeFirst()
       : undefined;
   if (!dish) throw new InputError("That dish is no longer on the menu.", "menuItemId");
-  const patch: { product_code?: string | null; department_id?: string | null } = {};
+  const patch: { product_code?: string | null; menu_group_id?: string | null } = {};
   if (input.productCode !== undefined) {
     const code = typeof input.productCode === "string" ? input.productCode.trim() : "";
     if (code !== (dish.product_code ?? "")) {
@@ -213,11 +213,11 @@ export async function setTillFields(
       patch.product_code = code || null;
     }
   }
-  if (input.departmentId !== undefined) {
-    const id = typeof input.departmentId === "string" && input.departmentId ? input.departmentId : null;
-    if (id && !(await listDepartments(scope)).some((d) => d.id === id))
-      throw new InputError("Choose a department from the list.", "departmentId");
-    if (id !== dish.department_id) patch.department_id = id;
+  if (input.menuGroupId !== undefined) {
+    const id = typeof input.menuGroupId === "string" && input.menuGroupId ? input.menuGroupId : null;
+    if (id && !(await listMenuGroups(scope)).some((d) => d.id === id))
+      throw new InputError("Choose a menu group from the list.", "menuGroupId");
+    if (id !== dish.menu_group_id) patch.menu_group_id = id;
   }
   if (Object.keys(patch).length) await scope.updateTable("menu_items").set(patch).where("id", "=", dish.id).execute();
 }

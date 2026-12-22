@@ -326,14 +326,14 @@ for (const target of TARGETS) {
         expect(
           await s
             .selectFrom("menu_items")
-            .select(["product_code", "department_id", "quantity_type", "open_price", "kind"])
+            .select(["product_code", "menu_group_id", "quantity_type", "open_price", "kind"])
             .where("id", "=", id)
             .executeTakeFirstOrThrow(),
-        ).toEqual({ product_code: null, department_id: null, quantity_type: "piece", open_price: 0, kind: "dish" });
-        await s.insertInto("departments", { id: "dep-1", code: "9", name: "Vouchers", archived_at: null, created_at: 1 }).execute();
+        ).toEqual({ product_code: null, menu_group_id: null, quantity_type: "piece", open_price: 0, kind: "dish" });
+        await s.insertInto("menu_groups", { id: "dep-1", code: "9", name: "Vouchers", archived_at: null, created_at: 1 }).execute();
         await s
           .updateTable("menu_items")
-          .set({ product_code: "30001", department_id: "dep-1", kind: "voucher_multi" })
+          .set({ product_code: "30001", menu_group_id: "dep-1", kind: "voucher_multi" })
           .where("id", "=", id)
           .execute();
         await s.updateTable("menu_item_prices").set({ vat_code: "X" }).where("menu_item_id", "=", id).execute();
@@ -343,8 +343,8 @@ for (const target of TARGETS) {
       await withCompany(db, "a", (s) => saveMenuItem(s, ctx(), { ...input, name: "Gift card 25" }, id));
       await withCompany(db, "a", async (s) => {
         expect(
-          await s.selectFrom("menu_items").select(["product_code", "department_id", "kind"]).where("id", "=", id).executeTakeFirstOrThrow(),
-        ).toEqual({ product_code: "30001", department_id: "dep-1", kind: "voucher_multi" });
+          await s.selectFrom("menu_items").select(["product_code", "menu_group_id", "kind"]).where("id", "=", id).executeTakeFirstOrThrow(),
+        ).toEqual({ product_code: "30001", menu_group_id: "dep-1", kind: "voucher_multi" });
         expect(
           (await s.selectFrom("menu_item_prices").select("vat_code").where("menu_item_id", "=", id).executeTakeFirstOrThrow()).vat_code,
         ).toBe("X");

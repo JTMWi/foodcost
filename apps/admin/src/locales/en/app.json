@@ -73,7 +73,7 @@
   "app.clockRules": "Clock rules",
   "app.clockRulesHint": "Where people may clock in from their own phone: the site's WiFi, the QR code on the kiosk, a tag at the door or the phone's location.",
   "app.till": "Till",
-  "app.tillHint": "For our own till, which is being built: connect a till, give dishes their product code and department, and publish the menu for it.",
+  "app.tillHint": "For our own till, which is being built: connect a till, give dishes their product code and menu group, and publish the menu for it.",
   "app.stations": "Kitchen stations",
   "app.stationsHint": "The stations of your kitchen, such as pasta or desserts, and which one makes each dish, so an order goes to the right kitchen display.",
   "app.menus": "Menus on screens",

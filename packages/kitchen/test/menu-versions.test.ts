@@ -29,7 +29,7 @@ for (const target of TARGETS) {
     const ids: Record<string, string> = {};
     const a = <T>(fn: (s: CompanyScope) => Promise<T>) => withCompany(db, "a", fn);
     /** The till fields of a dish, which no screen sets yet. */
-    const till = (s: CompanyScope, id: string, set: { product_code?: string | null; department_id?: string | null; open_price?: number }) =>
+    const till = (s: CompanyScope, id: string, set: { product_code?: string | null; menu_group_id?: string | null; open_price?: number }) =>
       s.updateTable("menu_items").set(set).where("id", "=", id).execute();
 
     beforeAll(async () => {
@@ -70,13 +70,13 @@ for (const target of TARGETS) {
           .execute();
       await a(async (s) => {
         await s
-          .insertInto("departments", { id: "dep-food", code: "1", name: "Food", position: 1, archived_at: null, created_at: 1 })
+          .insertInto("menu_groups", { id: "grp-food", code: "1", name: "Food", position: 1, archived_at: null, created_at: 1 })
           .execute();
         await s
-          .insertInto("departments", { id: "dep-drinks", code: "2", name: "Drinks", position: 2, archived_at: null, created_at: 1 })
+          .insertInto("menu_groups", { id: "grp-drinks", code: "2", name: "Drinks", position: 2, archived_at: null, created_at: 1 })
           .execute();
         await s
-          .insertInto("departments", { id: "dep-unused", code: "9", name: "Unused", position: 3, archived_at: null, created_at: 1 })
+          .insertInto("menu_groups", { id: "dep-unused", code: "9", name: "Unused", position: 3, archived_at: null, created_at: 1 })
           .execute();
         ids.butter = await createIngredient(s, ctx(), { name: "Butter", allergens: { contains: ["milk"], mayContain: [], diet: [] } });
         ids.grill = await addStation(s, ctx(), { siteId: "site-a", name: "Grill" });
@@ -110,10 +110,10 @@ for (const target of TARGETS) {
           prices: [{ channel: "dine_in", priceCents: 500, vatPercent: 12 }],
           components: [],
         });
-        await till(s, ids.steak, { product_code: "10006", department_id: "dep-food" });
-        await till(s, ids.water, { product_code: "20001", department_id: "dep-drinks" });
-        await till(s, ids.special, { product_code: "10099", department_id: "dep-food", open_price: 1 });
-        await till(s, ids.odd, { product_code: "10100", department_id: "dep-food" });
+        await till(s, ids.steak, { product_code: "10006", menu_group_id: "grp-food" });
+        await till(s, ids.water, { product_code: "20001", menu_group_id: "grp-drinks" });
+        await till(s, ids.special, { product_code: "10099", menu_group_id: "grp-food", open_price: 1 });
+        await till(s, ids.odd, { product_code: "10100", menu_group_id: "grp-food" });
         await setDishStation(s, ctx(), { siteId: "site-a", menuItemId: ids.steak, stationId: ids.grill });
         await setDishService(s, ctx(), { menuItemId: ids.steak, course: "main", plateMinutes: 14 });
       });
@@ -124,7 +124,7 @@ for (const target of TARGETS) {
       const { body, leftOut } = await a((s) => draftMenuVersion(s, "site-a", BE));
       expect(body.products.map((p) => p.code)).toEqual(["10099", "10006", "20001"]);
       expect(leftOut).toEqual([
-        { id: ids.bare, name: "No till fields", reasons: ["code", "department"] },
+        { id: ids.bare, name: "No till fields", reasons: ["code", "menu_group"] },
         { id: ids.odd, name: "Odd rate", reasons: ["vat"] },
       ]);
       expect(await a((s) => listMenuVersions(s, "site-a"))).toEqual([]);
@@ -140,9 +140,9 @@ for (const target of TARGETS) {
       const v = JSON.parse(got.snapshot) as MenuVersion;
       expect(problems(menuVersionSchema, v)).toEqual([]);
       expect(menuVersionFaults(v)).toEqual([]);
-      expect(v.departments).toEqual([
-        { id: "dep-food", code: "1", name: "Food" },
-        { id: "dep-drinks", code: "2", name: "Drinks" },
+      expect(v.menuGroups).toEqual([
+        { id: "grp-food", code: "1", name: "Food" },
+        { id: "grp-drinks", code: "2", name: "Drinks" },
       ]);
       expect(v.stations).toEqual([{ id: ids.grill, name: "Grill" }]);
       expect(v.products.find((p) => p.code === "10006")).toEqual({
@@ -150,7 +150,7 @@ for (const target of TARGETS) {
         code: "10006",
         name: "Steak",
         kind: "dish",
-        departmentId: "dep-food",
+        menuGroupId: "grp-food",
         category: "Mains",
         quantityType: "piece",
         openPrice: false,
@@ -194,7 +194,7 @@ for (const target of TARGETS) {
       expect(latest.number).toBe(2);
       expect(latest.products.find((p) => p.code === "20001")!.prices[0]!.priceCents).toBe(480);
       // Saving the dish kept its till fields.
-      expect(latest.products.find((p) => p.code === "20001")!.departmentId).toBe("dep-drinks");
+      expect(latest.products.find((p) => p.code === "20001")!.menuGroupId).toBe("grp-drinks");
     });
 
     it("numbers per site, and a station of another site is not in this site's version", async () => {

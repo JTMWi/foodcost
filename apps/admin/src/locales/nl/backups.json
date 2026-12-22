@@ -145,7 +145,7 @@
   "backups.twoWaysOutWithoutAKey": "Er zijn twee manieren: vraag wie de server beheert de vorige sleutel terug te zetten, of stop met het versleutelen van nieuwe backups.",
   "backups.setThePassphraseAgainHere": "Backups die tot nu toe gemaakt zijn, openen nog steeds alleen met de wachtzin waarmee ze gemaakt werden.",
   "backups.setThePassphraseAgain": "De wachtzin opnieuw instellen",
-  "backups.tillDepartment": "kassa-afdeling",
+  "backups.tillMenuGroup": "menugroep",
   "backups.screenMenu": "schermkaart",
   "backups.menuSchedule": "kaartschema",
   "backups.screen": "scherm",

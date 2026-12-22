@@ -23,7 +23,7 @@ import { daysOf } from "./timed-prices.ts";
  */
 
 /** Why a dish is not in a version: what it still needs before a till can sell it. */
-export type LeftOutReason = "code" | "department" | "price" | "vat";
+export type LeftOutReason = "code" | "menu_group" | "price" | "vat";
 export interface LeftOut {
   id: string;
   name: string;
@@ -63,7 +63,7 @@ export async function draftMenuVersion(
       "name",
       "category",
       "product_code",
-      "department_id",
+      "menu_group_id",
       "quantity_type",
       "open_price",
       "kind",
@@ -81,8 +81,8 @@ export async function draftMenuVersion(
   const parts = ids.length
     ? await scope.selectFrom("menu_item_components").selectAll().where("menu_item_id", "in", ids).orderBy("position").execute()
     : [];
-  const departments = await scope
-    .selectFrom("departments")
+  const menuGroups = await scope
+    .selectFrom("menu_groups")
     .select(["id", "code", "name"])
     .where("archived_at", "is", null)
     .orderBy("position")
@@ -130,7 +130,7 @@ export async function draftMenuVersion(
   for (const m of items) {
     const reasons: LeftOutReason[] = [];
     if (!m.product_code) reasons.push("code");
-    if (!m.department_id || !departments.some((d) => d.id === m.department_id)) reasons.push("department");
+    if (!m.menu_group_id || !menuGroups.some((d) => d.id === m.menu_group_id)) reasons.push("menu_group");
     const own = prices
       .filter((p) => p.menu_item_id === m.id)
       .sort((a, b) => channelOrder.indexOf(a.channel) - channelOrder.indexOf(b.channel));
@@ -155,7 +155,7 @@ export async function draftMenuVersion(
       code: m.product_code!,
       name: m.name,
       kind: m.kind,
-      departmentId: m.department_id!,
+      menuGroupId: m.menu_group_id!,
       category: m.category,
       quantityType: m.quantity_type,
       openPrice: m.open_price === 1,
@@ -172,14 +172,14 @@ export async function draftMenuVersion(
       ...(timedOf(m.id, m.open_price === 1).length ? { timedPrices: timedOf(m.id, m.open_price === 1) } : {}),
     });
   }
-  // Only the departments a product names: a till has no use for the others.
-  const named = new Set(products.map((p) => p.departmentId));
+  // Only the menu groups a product names: a till has no use for the others.
+  const named = new Set(products.map((p) => p.menuGroupId));
   return {
     body: {
       contract: CONTRACT_VERSION,
       siteId,
       currency: opts.currency,
-      departments: departments.filter((d) => named.has(d.id)),
+      menuGroups: menuGroups.filter((d) => named.has(d.id)),
       courses,
       stations,
       products,
@@ -224,7 +224,7 @@ export async function publishMenuVersion(
   if (!body.products.length)
     throw new InputError(
       leftOut.length
-        ? "No dish can go to a till yet: each needs a product code, a department and a price with a VAT rate a till knows."
+        ? "No dish can go to a till yet: each needs a product code, a menu group and a price with a VAT rate a till knows."
         : "There are no dishes to publish.",
     );
   const last = await scope
