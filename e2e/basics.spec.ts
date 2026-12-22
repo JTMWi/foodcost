@@ -112,7 +112,7 @@ test.describe("team", () => {
     await owner.goto("/#account");
     await owner.getByRole("link", { name: "Open the back office" }).click();
     await expect(owner.getByRole("heading", { name: "Back office" })).toBeVisible();
-    await owner.getByRole("navigation", { name: "Back office menu" }).getByRole("link", { name: "Team" }).click();
+    await owner.getByRole("navigation", { name: "Back office menu" }).getByRole("link", { name: "Management" }).click();
     await expect(owner.getByRole("heading", { name: "Team" })).toBeVisible();
     await expect(owner.getByText("People (1)")).toBeVisible();
     await owner.getByLabel("Their email").fill(COOK.email);
