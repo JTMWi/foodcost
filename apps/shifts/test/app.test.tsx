@@ -66,8 +66,9 @@ describe("the shift planning app", () => {
     window.location.hash = "#people";
     fakeServer({
       "GET /me": { body: me("admin") },
-      "GET /kitchen/apps": { body: { kitchen: false, inventory: false, shifts: true, tasks: true } },
+      "GET /kitchen/apps": { body: { kitchen: false, inventory: false, shifts: true, tasks: true, loyalty: false } },
       ...lists,
+      "GET /kitchen/people": { body: { people: [{ id: "p1", name: "Ann", positionIds: [] }] } },
     });
     render(<App />);
     const row = await screen.findByRole("navigation", { name: "Screens of this menu" });
@@ -84,7 +85,9 @@ describe("the shift planning app", () => {
     ]);
     expect(within(row).getByRole("link", { name: "People" }).getAttribute("aria-current")).toBe("page");
     const bar = within(screen.getByRole("navigation", { name: "Main" }));
-    expect(bar.getAllByRole("link").map((a) => a.textContent)).toEqual(["Shifty", "Staff", "Management", "Admin"]);
+    await waitFor(() =>
+      expect(bar.getAllByRole("link").map((a) => a.textContent)).toEqual(["Shifty", "Staff", "Floor and screens", "Management", "Admin"]),
+    );
     expect(bar.getByRole("link", { name: "Management" }).getAttribute("href")).toBe("/admin/#team");
   });
 
