@@ -21,7 +21,7 @@ function download(name: string, type: string, content: string) {
 }
 
 /** Back office, Texts: every text of every app in one list, edited in place and kept on top of the apps' own words (ADR 0036). */
-export function TextsScreen({ role, go }: { role: string; go: (path: string) => void }) {
+export function TextsScreen({ role }: { role: string }) {
   const [cat, setCat] = useState<Catalogues | null>(null);
   const [over, setOver] = useState<Overrides>({});
   const [part, setPart] = useState("web");
@@ -207,9 +207,6 @@ export function TextsScreen({ role, go }: { role: string; go: (path: string) => 
             )}
           </>
         )}
-        <Button variant="secondary" onClick={() => go("home")}>
-          {t("texts.back")}
-        </Button>
       </Body>
     </>
   );

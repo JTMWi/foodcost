@@ -30,13 +30,15 @@ const BUDGETS = [
   // 112 kB on 2026-12-17: it stood at 111.0 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
   // 113 kB on 2026-12-18: the walk order of a stocktake (about 0.4 kB) tipped it over 112.
   // 114 kB on 2026-12-19: the desk keys, summary line and filter chips of the stock list (about 0.6 kB) tipped it over 113.
-  { app: "apps/inventory", kB: 115 },
+  // 117 kB on 2026-12-22: the main menus (navigation plan, phase 3), drawn on the list screens of the stock app; the description and its words are shared by every app.
+  { app: "apps/inventory", kB: 117 },
   // 94 kB on 2026-12-11 with people, positions and sites; the roster will be fetched on first use when it comes.
   // 102 kB on 2026-12-13: the greeting and the clock, hours and counters on Home (the numbers themselves are fetched after the first screen).
   // 103 kB on 2026-12-14: it was at 101.96 and the switch that hides the Dimona list (about 40 bytes on Home and the roster) tipped it over.
   // 104 kB on 2026-12-16: it stood at 103.0 and the language code every app shares (the saved choice, dates in the app's language) tipped it over.
   // 105 kB on 2026-12-17: it stood at 103.8 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
-  { app: "apps/shifts", kB: 107 },
+  // 108 kB on 2026-12-22: the main menus (navigation plan, phase 3) in the bottom bar and the row of screens; the description and its words are shared by every app.
+  { app: "apps/shifts", kB: 108 },
   // The rental app (RentOut, ADR 0044), 2026-12-22: a home screen and the shared look; its screens will be fetched on first use.
   { app: "apps/rentout", kB: 93 },
   // The back office (ADR 0029), 2026-12-13: the hub and the first-script screens; the rest is fetched on first use.

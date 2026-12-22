@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { ItemArt } from "./item-art.tsx";
 import { Actions, Body, Button, Notice, RecordGate, ScreenHeader, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
 import { api, may } from "../api.ts";
 import en from "../locales/en/kitchenPlan.json";
@@ -59,7 +60,7 @@ interface Box {
  * the business already has, placed on the plan and moved by dragging (or by selecting and using the arrow keys). Placing or moving a
  * station or a storage place changes nothing about the station or the place itself.
  */
-export function KitchenPlanScreen({ role, go }: { role: string; go: (path: string) => void }) {
+export function KitchenPlanScreen({ role }: { role: string }) {
   const sites = useRecord<Site[]>(() => api<Site[]>("/kitchen/sites"), "kitchen-plan-sites");
   const [chosen, setChosen] = useState<string | null>(null);
   return (
@@ -86,11 +87,6 @@ export function KitchenPlanScreen({ role, go }: { role: string; go: (path: strin
             );
           }}
         </RecordGate>
-        <Actions>
-          <Button variant="secondary" onClick={() => go("home")}>
-            {t("kitchenPlan.back")}
-          </Button>
-        </Actions>
       </Body>
     </>
   );
@@ -269,7 +265,9 @@ function SiteKitchen({ site, canWrite }: { site: Site; canWrite: boolean }) {
                       transform: `rotate(${x.rotation}deg)`,
                     }}
                     {...pointerProps(x, () => pick({ item: x.id }), moveItem)}
-                  />
+                  >
+                    <ItemArt kind={x.kind} />
+                  </button>
                 );
               })}
               {plan.marks.map((m) => {

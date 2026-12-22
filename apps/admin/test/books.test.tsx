@@ -23,7 +23,7 @@ describe("the Books screen", () => {
       "GET /kitchen/books": { body: { set: false, years: [], journals: [], may: { write: true, close: true } } },
       "POST /kitchen/books/setup": { status: 201, body: year },
     });
-    render(<BooksScreen role="owner" go={() => {}} />);
+    render(<BooksScreen role="owner" />);
     fireEvent.change(await screen.findByLabelText("First day of the financial year"), { target: { value: "2031-01-01" } });
     fireEvent.change(screen.getByLabelText("Last day of the financial year"), { target: { value: "2031-12-31" } });
     fireEvent.click(screen.getByRole("button", { name: "Set up the books" }));
@@ -39,7 +39,7 @@ describe("the Books screen", () => {
       "GET /kitchen/books/accounts": { body: { accounts } },
       "POST /kitchen/books/entries": { status: 201, body: {} },
     });
-    render(<BooksScreen role="owner" go={() => {}} />);
+    render(<BooksScreen role="owner" />);
     expect(await screen.findByText("No entries in this year yet.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "New entry" }));
     fireEvent.change(await screen.findByLabelText("Words"), { target: { value: "Takings" } });
@@ -80,7 +80,7 @@ describe("the Books screen", () => {
         },
       },
     });
-    render(<BooksScreen role="viewer" go={() => {}} />);
+    render(<BooksScreen role="viewer" />);
     expect(await screen.findByText(/MISC draft/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "New entry" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Post MISC draft/ })).toBeNull();
@@ -121,7 +121,7 @@ describe("the Books screen", () => {
       "POST /kitchen/books/bills": { status: 201, body: { number: "F-2" } },
       "POST /kitchen/books/bills/b1/pay": { body: {} },
     });
-    render(<BooksScreen role="owner" go={() => {}} />);
+    render(<BooksScreen role="owner" />);
     await screen.findByText("No entries in this year yet.");
     fireEvent.click(screen.getByRole("button", { name: "Bills" }));
     expect((await screen.findAllByText("Metro · F-1")).length).toBeGreaterThan(0);
@@ -164,7 +164,7 @@ describe("the Books screen", () => {
       "GET /kitchen/confirm-password": { body: { recent: true } },
       "POST /kitchen/books/payments/sepa": { body: {} },
     });
-    render(<BooksScreen role="owner" go={() => {}} />);
+    render(<BooksScreen role="owner" />);
     await screen.findByText("No entries in this year yet.");
     fireEvent.click(screen.getByRole("button", { name: "Suppliers" }));
     fireEvent.change(await screen.findByLabelText("Bank account (IBAN)"), { target: { value: "BE68 5390 0754 7034" } });
@@ -219,7 +219,7 @@ describe("the Books screen", () => {
       },
       "POST /kitchen/books/takings": { status: 201, body: { ref: "SAL/2031/0002" } },
     });
-    render(<BooksScreen role="owner" go={() => {}} tillOn />);
+    render(<BooksScreen role="owner" tillOn />);
     await screen.findByText("No entries in this year yet.");
     fireEvent.click(screen.getByRole("button", { name: "Takings" }));
     expect(await screen.findByText(/SAL\/2031\/0001/)).toBeTruthy();
@@ -264,7 +264,7 @@ describe("the Books screen", () => {
       "POST /kitchen/books/sales": { status: 201, body: { number: "2031/0002" } },
       "POST /kitchen/books/sales/s1/receive": { body: {} },
     });
-    render(<BooksScreen role="owner" go={() => {}} />);
+    render(<BooksScreen role="owner" />);
     await screen.findByText("No entries in this year yet.");
     fireEvent.click(screen.getByRole("button", { name: "Takings" }));
     await screen.findByText("No takings booked yet.");
@@ -329,7 +329,7 @@ describe("the Books screen", () => {
       "GET /kitchen/books/sales/s1/invoice": { body: doc(false) },
       "PUT /kitchen/books/seller": { body: {} },
     });
-    render(<BooksScreen role="owner" go={() => {}} />);
+    render(<BooksScreen role="owner" />);
     await screen.findByText("No entries in this year yet.");
     fireEvent.click(screen.getByRole("button", { name: "Sales" }));
     fireEvent.click(await screen.findByRole("button", { name: "Show invoice 2031/0001" }));
@@ -378,7 +378,7 @@ describe("the Books screen", () => {
       "GET /kitchen/books/sales/s1/invoice": { body: doc },
       "GET /kitchen/books/sales/s1/peppol": { status: 400, body: { error: "The customer needs a Belgian VAT number." } },
     });
-    render(<BooksScreen role="owner" go={() => {}} />);
+    render(<BooksScreen role="owner" />);
     await screen.findByText("No entries in this year yet.");
     fireEvent.click(screen.getByRole("button", { name: "Sales" }));
     fireEvent.click(await screen.findByRole("button", { name: "Show invoice 2031/0001" }));
@@ -414,7 +414,7 @@ describe("the Books screen", () => {
       "POST /kitchen/books/bank/lines/l1/book": { body: {} },
       "POST /kitchen/books/bank/lines/l2/book": { body: {} },
     });
-    render(<BooksScreen role="owner" go={() => {}} />);
+    render(<BooksScreen role="owner" />);
     await screen.findByText("No entries in this year yet.");
     fireEvent.click(screen.getByRole("button", { name: "Bank" }));
     expect(await screen.findByText(/2 lines wait to be booked/)).toBeTruthy();
@@ -441,7 +441,7 @@ describe("the Books screen", () => {
         body: { id: "c1", date: "2031-02-03", countedCents: 7750, expectedCents: 8000, differenceCents: -250 },
       },
     });
-    render(<BooksScreen role="owner" go={() => {}} />);
+    render(<BooksScreen role="owner" />);
     await screen.findByText("No entries in this year yet.");
     fireEvent.click(screen.getByRole("button", { name: "Cash" }));
     expect(await screen.findByText("No cash moves in this period.")).toBeTruthy();
@@ -486,7 +486,7 @@ describe("the Books screen", () => {
       },
       "POST /kitchen/books/cash/till-counts/c1/book": { status: 201, body: { entryId: "e1" } },
     });
-    render(<BooksScreen role="owner" go={() => {}} tillOn />);
+    render(<BooksScreen role="owner" tillOn />);
     await screen.findByText("No entries in this year yet.");
     fireEvent.click(screen.getByRole("button", { name: "Cash" }));
     expect(await screen.findByText("2031-02-03 · till T1")).toBeTruthy();
@@ -513,7 +513,7 @@ describe("the Books screen", () => {
       "GET /kitchen/books/vat/returns": { body: { returns: [] } },
       "POST /kitchen/books/vat/filed": { status: 201, body: {} },
     });
-    render(<BooksScreen role="owner" go={() => {}} />);
+    render(<BooksScreen role="owner" />);
     await screen.findByText("No entries in this year yet.");
     fireEvent.click(screen.getByRole("button", { name: "VAT" }));
     expect(await screen.findByText("Return from 2031-01-01 to 2031-03-31")).toBeTruthy();
@@ -541,7 +541,7 @@ describe("the Books screen", () => {
         },
       },
     });
-    render(<BooksScreen role="owner" go={() => {}} />);
+    render(<BooksScreen role="owner" />);
     await screen.findByText("No entries in this year yet.");
     fireEvent.click(screen.getByRole("button", { name: "Wages" }));
     const file = new File(["Account;Debit;Credit\n620;100,00;\n455;;100,00\n"], "wages.csv", { type: "text/csv" });
@@ -570,7 +570,7 @@ describe("the Books screen", () => {
       "GET /kitchen/confirm-password": { body: { recent: true } },
       "POST /kitchen/books/years/y1/close-and-carry": { body: { nextYearId: "y2", entryId: "e1" } },
     });
-    render(<BooksScreen role="owner" go={() => {}} />);
+    render(<BooksScreen role="owner" />);
     await screen.findByText("No entries in this year yet.");
     fireEvent.click(screen.getByRole("button", { name: "Year end" }));
     expect(await screen.findByText("2 bank lines of this year are not booked yet, together 12.50.")).toBeTruthy();
@@ -592,7 +592,7 @@ describe("the Books screen", () => {
         body: { months: [{ month: "2031-01", tillCents: 18150, bookedCents: 12100, differenceCents: 6050 }], unbookedDays: ["2031-01-07"] },
       },
     });
-    render(<BooksScreen role="owner" go={() => {}} tillOn />);
+    render(<BooksScreen role="owner" tillOn />);
     await screen.findByText("No entries in this year yet.");
     fireEvent.click(screen.getByRole("button", { name: "Figures" }));
     expect(await screen.findByText("2031-01 · income 200.00")).toBeTruthy();

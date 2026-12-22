@@ -8,6 +8,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - At a site connected to a registered till of ours, Book order in the phone app, the online order page and "turn a quote into work" no longer take orders, because nothing there would be signed: the phone app hides Book order (and says so where it would have been), the others answer with a plain sentence. Sites without such a till, and the till's own orders, are unchanged.
 - A quote's deposit can be a percentage or a fixed amount, and the quote carries the day each invoice must be paid before. Both are set on the quote, and again when an accepted quote becomes a job (before its invoices are made); the invoices take those days by default (migration 0102).
 
+## Next: main menus in Shifty and the stock app
+
+- Shifty and the stock app now show the same main menus as the phone app: a bar at the bottom with the menus of the business (Home, Staff, Management and so on) and, under the header, a row of the screens of the menu you are in (in Staff: My shifts, Roster, Tasks, People, Requests, Clock, Dimona, Settings). In the stock app they appear on the list screens (Home, Orders, Plans, Numbers, Items), not in the middle of a count or a delivery. A screen that lives in another app opens that app. Nothing was taken away.
+
 ## Next: main menus in the phone app
 
 - The bottom bar of the phone app now holds the main menus of the business (Home, Kitchen, Stock, Sales, Staff, Floor and screens, Management), only the ones that are switched on and that your role may open, with four of them and "More" when there are more. Under the header, a row of links shows the screens of the menu you are in (in Kitchen: Ingredients, Recipes, Menu). "More" holds the other menus and your own account (You, or Admin). Each menu with set-up screens has a Settings page listing them. Nothing was taken away: every screen is still where it was.

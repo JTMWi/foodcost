@@ -53,3 +53,32 @@ export function settleOnWall(
     rotation: ((Math.round(best.angle) % 180) + 180) % 180,
   };
 }
+
+/** How close, in thousandths of the room, a dragged point must come to the line of another point to settle on it. */
+export const SNAP_POINT = 15;
+
+/**
+ * A dragged corner or wall point settles on the line (across or down) of another point when it comes close: a wall then meets the
+ * room's edge exactly, and two walls line up. Each direction settles on its own, so a point can settle on one and move freely on the
+ * other. A point at the same place as the dragged one when it was picked up (a room's closing point) is not a target.
+ */
+export function snapPoint(at: Point, others: readonly Point[], from: Point, distance = SNAP_POINT): Point {
+  let x = at[0];
+  let y = at[1];
+  let nx = distance + 1;
+  let ny = distance + 1;
+  for (const o of others) {
+    if (o[0] === from[0] && o[1] === from[1]) continue;
+    const dx = Math.abs(o[0] - at[0]);
+    const dy = Math.abs(o[1] - at[1]);
+    if (dx <= distance && dx < nx) {
+      nx = dx;
+      x = o[0];
+    }
+    if (dy <= distance && dy < ny) {
+      ny = dy;
+      y = o[1];
+    }
+  }
+  return [x, y];
+}

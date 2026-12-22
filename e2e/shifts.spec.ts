@@ -3,6 +3,13 @@ import { expect, test, type Page } from "@playwright/test";
 // A server that only plans shifts (START_APP=shifts, port 3104), at phone size, from an empty database: the first
 // owner signs up under the name Shifty, lands in the shift planning app, and sets up a site's hours, positions and
 // a person with a contract. Food costing is not there, on the screens or behind them. One walk, in order.
+/** A screen of the Staff menu: open the menu first when the row of its screens is not on show, then tap the screen. */
+async function openStaffTab(page: Page, name: string) {
+  const row = page.getByRole("navigation", { name: "Screens of this menu" });
+  if (!(await row.isVisible())) await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Staff" }).click();
+  await row.getByRole("link", { name }).click();
+}
+
 test.use({ baseURL: "http://localhost:3104", viewport: { width: 390, height: 844 } });
 test.describe.configure({ mode: "serial", retries: 0 });
 
@@ -25,7 +32,13 @@ test("the first owner signs up under the product's name and lands in shift plann
   // The front door hands a new business straight on to shift planning, and does so again on a later visit.
   await expect(page).toHaveURL(/\/shifts\/$/);
   await expect(page.getByRole("heading", { name: "Shifty" })).toBeVisible();
-  await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Shifty", "My shifts", "Roster", "People", "Admin"]);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText([
+    "Shifty",
+    "Staff",
+    "Floor and screens",
+    "Management",
+    "Admin",
+  ]);
   await page.goto("/");
   await expect(page).toHaveURL(/\/shifts\/$/);
   await expect(page.getByText("Food costing")).toHaveCount(0);
@@ -70,7 +83,7 @@ test("the site gets its opening hours", async () => {
 });
 
 test("positions start from the usual five", async () => {
-  await page.getByRole("navigation").getByRole("link", { name: "Shifty" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Shifty" }).click();
   await page
     .getByRole("main")
     .getByRole("link", { name: /^Positions/ })
@@ -83,7 +96,7 @@ test("positions start from the usual five", async () => {
 });
 
 test("a person is added with a position and a flexi-job contract", async () => {
-  await page.getByRole("navigation").getByRole("link", { name: "People" }).click();
+  await openStaffTab(page, "People");
   await page.getByRole("button", { name: "Add a person" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Bo");
   await page.getByRole("button", { name: "Bartender" }).click();
@@ -113,7 +126,7 @@ test("a person is added with a position and a flexi-job contract", async () => {
 });
 
 test("a shift is planned, published, changed and copied to the next week", async () => {
-  await page.getByRole("navigation").getByRole("link", { name: "Roster" }).click();
+  await openStaffTab(page, "Roster");
   // Monday of this week.
   await page
     .getByRole("link", { name: /^Add a shift on/ })
@@ -140,7 +153,7 @@ test("a shift is planned, published, changed and copied to the next week", async
   await expect(page.getByText(/No OK from the RSZ is on record for Bo's flexi-job/)).toBeVisible();
 
   // The owner puts the papers on record, with the signed agreement itself.
-  await page.getByRole("navigation").getByRole("link", { name: "People" }).click();
+  await openStaffTab(page, "People");
   await page.getByRole("link", { name: /^Bo/ }).click();
   await page.getByRole("button", { name: "Papers, student hours and national number" }).click();
   await expect(page.getByText("No documents yet.")).toBeVisible();
@@ -174,7 +187,7 @@ test("a shift is planned, published, changed and copied to the next week", async
   await page.getByRole("button", { name: "Save the national number" }).click();
   await expect(page.getByText("A national number is on file.")).toBeVisible();
 
-  await page.getByRole("navigation").getByRole("link", { name: "Roster" }).click();
+  await openStaffTab(page, "Roster");
   // Nothing blocks any more. (On a Monday the shift is still to come, and its Dimona warns.)
   await expect(page.getByRole("button", { name: /^Checks($|: 1 warning)/ })).toBeVisible();
   await page.getByRole("button", { name: "Publish" }).click();
@@ -258,12 +271,12 @@ test("someone sees their published shifts, confirms them, asks for an open shift
   await expect(page.getByText("Published. 1 person has something new to see.").first()).toBeVisible();
 
   // Sam's own login is the person Bo.
-  await page.getByRole("navigation").getByRole("link", { name: "People" }).click();
+  await openStaffTab(page, "People");
   await page.getByRole("link", { name: /^Bo/ }).click();
   await page.getByLabel("Login of this person").selectOption({ label: "Sam Shifts (sam@example.com)" });
   await page.getByRole("button", { name: "Save", exact: true }).click();
 
-  await page.getByRole("navigation").getByRole("link", { name: "My shifts" }).click();
+  await openStaffTab(page, "My shifts");
   await expect(page.getByRole("heading", { name: "My shifts" })).toBeVisible();
   // Next Monday, 19:00 to 23:00, is new for Bo; the first week's publishes may be in the past by now.
   const news = page.getByRole("region", { name: /changed for you$/ }).filter({ hasText: "19:00–23:00" });
@@ -292,7 +305,7 @@ test("someone sees their published shifts, confirms them, asks for an open shift
   await expect(page.getByText("Waiting for an answer")).toBeVisible();
 
   // The planner (the same Sam) answers both.
-  await page.getByRole("navigation").getByRole("link", { name: "Roster" }).click();
+  await openStaffTab(page, "Roster");
   await page.getByRole("button", { name: "Requests and days off (2 waiting)" }).click();
   await page.getByRole("button", { name: /^Approve Bo/ }).click();
   await expect(page.getByText("Approved. Bo can't be planned on those days.").first()).toBeVisible();
@@ -384,7 +397,8 @@ test("a shift is moved by hand: with the keyboard, by dragging, to a person, and
 test("tasks are off until an owner switches them on, then a task is made and given and fits a 375 px phone", async () => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/shifts/#roster");
-  await expect(page.getByRole("navigation").getByRole("link", { name: "Tasks" })).toHaveCount(0);
+  await openStaffTab(page, "My shifts");
+  await expect(page.getByRole("navigation", { name: "Screens of this menu" }).getByRole("link", { name: "Tasks" })).toHaveCount(0);
   expect((await page.request.get("/api/kitchen/tasks/library")).status()).toBe(403);
   const on = await page.request.put("/api/kitchen/apps", { data: { tasks: true } });
   expect(on.ok()).toBe(true);
@@ -405,10 +419,10 @@ test("tasks are off until an owner switches them on, then a task is made and giv
 });
 
 test("You is the account screen at the front door, where staff are called Staff", async () => {
-  await page.getByRole("navigation").getByRole("link", { name: "Admin" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Admin" }).click();
   await expect(page).toHaveURL(/\/#account$/);
   await expect(page.getByRole("link", { name: "Open the back office" })).toBeVisible();
-  await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Shifts", "Admin"]);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Shifts", "Admin"]);
 });
 
 test("the new shift form fits a 375 px phone: no sideways scroll, targets of 40 px, every select named, keys work", async () => {

@@ -989,6 +989,7 @@ export const SETTING_PART: Record<string, Part | "base"> = {
   "apps.till": "base",
   "apps.accounting": "base",
   "apps.floor": "base",
+  "floor.size": "base",
   "apps.quotes": "base",
   "apps.requests": "base",
   "apps.loyalty": "base",

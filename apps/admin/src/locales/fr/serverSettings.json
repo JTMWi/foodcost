@@ -42,7 +42,6 @@
   "serverSettings.settingsFile": "Fichier de paramètres",
   "serverSettings.whatTheSetUpWizardAnd": "Ce que l'assistant de configuration et cet écran écrivent, au format d'un fichier .env : {{file}}. Il contient les secrets : garde-en une copie aussi privée qu'une sauvegarde.",
   "serverSettings.downloadTheSettingsFile": "Télécharger le fichier de paramètres",
-  "serverSettings.back": "Retour",
   "serverSettings.envSetsThis": "Le fichier .env du serveur définit ceci ({{name}}). Enregistre une autre valeur ici et elle sera utilisée à la place de celle de .env, dès le prochain redémarrage.",
   "serverSettings.usedInsteadOfEnv": "Ceci est utilisé à la place de ce que dit le fichier .env du serveur ({{name}}={{value}}). Le fichier .env lui-même n'est pas modifié.",
   "serverSettings.backToEnv": "{{label}} : réutiliser la valeur de .env",

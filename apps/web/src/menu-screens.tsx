@@ -1,6 +1,6 @@
-import { Body, ButtonLink, menuWords, ScreenHeader, textsOf, type MainMenu } from "@foodcost/ui";
+import { Body, ButtonLink, linkIn, menuWords, ScreenHeader, textsOf, type MainMenu } from "@foodcost/ui";
 import { runsBusiness, type Me } from "./api.ts";
-import { barItems, linkOf } from "./menus.tsx";
+import { barItems } from "./menus.tsx";
 import en from "./locales/en/menus.json";
 
 const t = textsOf("web", en);
@@ -15,7 +15,7 @@ export function MoreScreen({ menus, me }: { menus: MainMenu[]; me: Me }) {
       <Body>
         <p>{t("menus.moreIntro")}</p>
         {rest.map((m) => (
-          <ButtonLink key={m.id} href={linkOf(m.href)}>
+          <ButtonLink key={m.id} href={linkIn("web", m.href)}>
             {menuWords(m.label)}
           </ButtonLink>
         ))}
@@ -35,7 +35,7 @@ export function SettingsScreen({ menus, id }: { menus: MainMenu[]; id: string })
       <Body>
         {links.length ? <p>{t("menus.settingsIntro")}</p> : <p>{t("menus.settingsEmpty")}</p>}
         {links.map((l) => (
-          <ButtonLink key={l.id} href={linkOf(l.href)}>
+          <ButtonLink key={l.id} href={linkIn("web", l.href)}>
             {menuWords(l.label)}
           </ButtonLink>
         ))}

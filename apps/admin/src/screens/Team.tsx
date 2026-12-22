@@ -383,7 +383,7 @@ export function InviteScreen({ company, person }: { company: string; person?: st
 }
 
 /** Owners and admins: who works here, inviting people, roles, temporary passwords and removing people. */
-export function TeamScreen({ company, go, person }: { company: string; go: (path: string) => void; person?: string | undefined }) {
+export function TeamScreen({ company, person }: { company: string; person?: string | undefined }) {
   const apps = useApps();
   const [team, setTeam] = useState<Team | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -687,11 +687,6 @@ export function TeamScreen({ company, go, person }: { company: string; go: (path
             ))}
           </>
         ) : null}
-        <Actions>
-          <Button variant="secondary" onClick={() => go("home")}>
-            {t("team.backToYourAccount")}
-          </Button>
-        </Actions>
       </Body>
     </>
   );

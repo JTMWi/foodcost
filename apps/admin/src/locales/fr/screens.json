@@ -6,7 +6,6 @@
   "screens.add": "Ajouter un écran",
   "screens.change": "Modifier",
   "screens.changeNamed": "Modifier {{name}}",
-  "screens.back": "Retour à la vue d'ensemble",
   "screens.neverSeen": "Pas encore vu",
   "screens.seenJustNow": "Vu à l'instant",
   "screens.seenMinutes_one": "Vu il y a {{count}} minute",

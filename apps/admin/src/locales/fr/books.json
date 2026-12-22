@@ -2,7 +2,6 @@
   "books.backOffice": "Back office",
   "books.title": "Livres comptables",
   "books.intro": "Comptabilité en partie double. Une écriture est rédigée comme brouillon, puis validée. Une écriture validée ne change jamais : une erreur se corrige en l'annulant par une contre-passation et en écrivant une nouvelle écriture. Le logiciel de ton comptable reste la comptabilité officielle jusqu'à ce que tu en décides autrement.",
-  "books.back": "Retour",
   "books.failed": "Cela n'a pas fonctionné. Réessaie.",
   "books.setupTitle": "Configurer les livres",
   "books.setupHint": "Cela crée un plan comptable de départ pour un restaurant, cinq journaux et le premier exercice comptable. Le comptable devrait confirmer les numéros de compte avant que quoi que ce soit d'officiel soit déposé.",

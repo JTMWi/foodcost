@@ -28,6 +28,8 @@ import {
   type FloorTable,
   type Item,
   type ItemKind,
+  barChairs,
+  metres,
   type Plan,
   type Point,
   type Shape,
@@ -36,7 +38,8 @@ import {
 } from "./floor-shared.ts";
 import { Furniture, Walls, ZoneEditor } from "./floor-parts.tsx";
 import { PhotoDraft } from "./PhotoDraft.tsx";
-import { settleOnWall } from "./snap.ts";
+import { settleOnWall, snapPoint } from "./snap.ts";
+import { ItemArt } from "./item-art.tsx";
 import { ColourField, SizeSlider, inkOn } from "./floor-settings.tsx";
 
 interface Site {
@@ -64,7 +67,7 @@ interface Shaping {
  */
 type Side = "top" | "right" | "bottom" | "left";
 /** What the side palette offers on the dining plan, besides a table and a wall. */
-const PALETTE: ItemKind[] = ["bench", "bar", "counter", "sofa", "plant", "door", "window", "stairs", "cupboard"];
+const PALETTE: ItemKind[] = ["bench", "counter", "sofa", "plant", "door", "window", "stairs", "cupboard"];
 /** A new room: a box almost as large as the plan, so the first tables fall inside it. */
 const ROOM_BOX: Point[] = [
   [10, 10],
@@ -100,10 +103,30 @@ function pushSide(b: { x0: number; y0: number; x1: number; y1: number }, side: S
   return n;
 }
 
+/**
+ * Where a point can be added on an outline: the middle of each side. A box room already has a handle for pushing each side at its
+ * middle, so there the spot is nearer the start of the side. A shape that is not closed by repeating its first point (a table, a
+ * zone) also has the side from its last point back to its first.
+ */
+function addSpots(points: Point[], closes: boolean): { at: number; x: number; y: number }[] {
+  const out: { at: number; x: number; y: number }[] = [];
+  const n = points.length;
+  const box =
+    n === 5 && boxOf(points) !== null && points.every((p, i) => i === 0 || p[0] === points[i - 1]![0] || p[1] === points[i - 1]![1]);
+  const k = box ? 0.2 : 0.5;
+  const last = closes ? n : n - 1;
+  for (let i = 0; i < last; i++) {
+    const a = points[i]!;
+    const b = points[(i + 1) % n]!;
+    out.push({ at: i, x: Math.round(a[0] + (b[0] - a[0]) * k), y: Math.round(a[1] + (b[1] - a[1]) * k) });
+  }
+  return out;
+}
+
 /** The smallest a table is dragged to, in thousandths of the room. */
 const RESIZE_MIN = 40;
 
-export function FloorPlanScreen({ role, go }: { role: string; go: (path: string) => void }) {
+export function FloorPlanScreen({ role }: { role: string }) {
   const sites = useRecord<Site[]>(() => api<Site[]>("/kitchen/sites"), "floor-sites");
   const [chosen, setChosen] = useState<string | null>(null);
   return (
@@ -130,11 +153,6 @@ export function FloorPlanScreen({ role, go }: { role: string; go: (path: string)
             );
           }}
         </RecordGate>
-        <Actions>
-          <Button variant="secondary" onClick={() => go("home")}>
-            {t("floor.back")}
-          </Button>
-        </Actions>
       </Body>
     </>
   );
@@ -160,7 +178,22 @@ function AutoRoom({ siteId, change, pick }: { siteId: string; change: Change; pi
 
 function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
   const [reload, setReload] = useState(0);
-  const record = useRecord<Plan>(() => api<Plan>(`/kitchen/floor?siteId=${encodeURIComponent(site.id)}`), `floor-${site.id}-${reload}`);
+  const planPath = `/kitchen/floor?siteId=${encodeURIComponent(site.id)}`;
+  const first = useRecord<Plan>(() => api<Plan>(planPath), `floor-${site.id}`);
+  /** The plan as last read after a change. It replaces the one on screen without a loading step, so the plan never blinks. */
+  const [latest, setLatest] = useState<Plan | null>(null);
+  useEffect(() => {
+    if (reload === 0) return;
+    let current = true;
+    api<Plan>(planPath).then(
+      (plan) => current && setLatest(plan),
+      (e: unknown) => current && setFailed(said(e)),
+    );
+    return () => {
+      current = false;
+    };
+  }, [reload, planPath]);
+  const record = first.status === "ready" && latest ? { status: "ready" as const, value: latest } : first;
   const [message, setMessage] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -271,12 +304,14 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
     if (!g || !box || box.width === 0 || box.height === 0) return;
     if (!g.moved && Math.hypot(e.clientX - g.px, e.clientY - g.py) < 4) return;
     g.moved = true;
-    setPull({
-      id,
-      index,
-      x: clamp(Math.round(g.x + ((e.clientX - g.px) / box.width) * 1000), 0, 1000),
-      y: clamp(Math.round(g.y + ((e.clientY - g.py) / box.height) * 1000), 0, 1000),
-    });
+    const free: Point = [
+      clamp(Math.round(g.x + ((e.clientX - g.px) / box.width) * 1000), 0, 1000),
+      clamp(Math.round(g.y + ((e.clientY - g.py) / box.height) * 1000), 0, 1000),
+    ];
+    // The point settles on the line of another point of a wall (the room's edge, or the end of another wall) when it comes close.
+    const others = wallsNow.current.flatMap((w) => w.points.filter((_, i) => !(w.id === id && i === index)));
+    const [x, y] = snapPoint(free, others, [g.x, g.y]);
+    setPull({ id, index, x, y });
   }
   function anchorUp(what: Shaping, points: Point[], index: number, said: string) {
     const g = pulled.current;
@@ -505,6 +540,9 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
     <RecordGate record={record}>
       {(loaded) => {
         const plan = loaded!;
+        const widthM = plan.widthM ?? 12;
+        /** The length the scale bar stands for: the longest round number that takes up at most a third of the plan. */
+        const scaleM = [50, 20, 10, 5, 2, 1, 0.5].find((m) => m <= widthM / 3) ?? 0.5;
         wallsNow.current = plan.walls;
         const zoneName = (id: string | null) => plan.zones.find((z) => z.id === id)?.name ?? "";
         const table = plan.tables.find((x) => x.id === selected) ?? null;
@@ -551,6 +589,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
               {canWrite ? (
                 <aside className="bo-palette" aria-label={t("floor.palette")}>
                   <Button
+                    variant="secondary"
                     onClick={() => {
                       // One tap: the next free number, the seats of the table in hand (or the last one, or 4), in the same zone.
                       const names = new Set(plan.tables.map((x) => x.name.toLowerCase()));
@@ -595,6 +634,28 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                       {t("floor.drawRoom")}
                     </Button>
                   ) : null}
+                  <button
+                    type="button"
+                    className="fc-chip bo-palette__item"
+                    onClick={() => {
+                      // A bar is a long table with its stools in a row: reshaped by its corners like any table, its seats counted for reservations.
+                      const names = new Set(plan.tables.map((x) => x.name.toLowerCase()));
+                      let name = "Bar";
+                      for (let n = 2; names.has(name.toLowerCase()); n++) name = `Bar ${n}`;
+                      void change(async () => {
+                        const w = 300;
+                        const h = 70;
+                        const made = await api<{ id: string }>("/kitchen/floor/tables", {
+                          method: "POST",
+                          body: { siteId: site.id, name, seats: 6, shape: "rect", x: 350, y: 800, w, h, chairs: barChairs(6, w, h) },
+                        });
+                        pick({ table: made.id });
+                        return t("floor.barAdded", { name });
+                      });
+                    }}
+                  >
+                    {t("floor.addBar")}
+                  </button>
                   {PALETTE.map((kind) => (
                     <button
                       key={kind}
@@ -642,6 +703,11 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                 </aside>
               ) : null}
               <div ref={room} className="bo-floor" role="group" aria-label={t("floor.plan", { site: site.name })}>
+                <div className="bo-floor__scale" aria-hidden="true">
+                  <span style={{ width: `${(scaleM * 100) / widthM}%` }} className="bo-floor__scale-bar">
+                    {t("floor.scaleBar", { m: scaleM })}
+                  </span>
+                </div>
                 <svg className="bo-floor__svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
                   {plan.zones.map((z) =>
                     z.area ? (
@@ -697,7 +763,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                         width: `${x.w / 10}%`,
                         height: `${x.h / 10}%`,
                         transform: `rotate(${x.rotation}deg)`,
-                        ...(x.color ? { background: x.color } : {}),
+                        ...(x.color ? { background: x.color, color: inkOn(x.color) } : {}),
                       }}
                       onClick={() => pick({ item: x.id })}
                       onPointerDown={(e) => down(e, x, () => pick({ item: x.id }))}
@@ -712,7 +778,9 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                       onBlur={(e) => {
                         if (e.relatedTarget) refocus.current = null;
                       }}
-                    />
+                    >
+                      <ItemArt kind={x.kind} />
+                    </button>
                   );
                 })}
                 {plan.tables.map((x) => {
@@ -875,40 +943,62 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                       />
                     ))
                   : null}
+                {shaping && shaping.points.length < 24
+                  ? addSpots(shaping.points, shaping.what.kind !== "walls").map(({ at, x, y }) => (
+                      <button
+                        key={`add-${at}`}
+                        type="button"
+                        className="bo-floor__add"
+                        aria-label={t("floor.addPointHere")}
+                        style={{ left: `${x / 10}%`, top: `${y / 10}%` }}
+                        onClick={() => {
+                          const next: Point[] = [...shaping.points.slice(0, at + 1), [x, y], ...shaping.points.slice(at + 1)];
+                          setAnchor(at + 1);
+                          void reshape(shaping.what, next, t("floor.pointAdded"));
+                        }}
+                      />
+                    ))
+                  : null}
+              </div>
+              <div className="bo-panel">
+                <p className="fc-line__sub">{t("floor.summary", { count: plan.tables.length, seats: plan.seats })}</p>
+                {table && canWrite ? (
+                  <TableForm
+                    key={`${table.id}-${reload}`}
+                    table={table}
+                    zones={plan.zones}
+                    widthM={widthM}
+                    change={change}
+                    close={() => pick({})}
+                    points={{ at: anchor, reshape: (pts, said) => reshape({ kind: "tables", id: table.id }, pts, said), pick: setAnchor }}
+                  />
+                ) : null}
+                <Furniture
+                  only
+                  siteId={site.id}
+                  widthM={widthM}
+                  items={plan.items}
+                  selected={item}
+                  canWrite={canWrite}
+                  change={change}
+                  pick={(id) => pick(id ? { item: id } : {})}
+                />
+                <Walls
+                  only
+                  siteId={site.id}
+                  widthM={widthM}
+                  walls={plan.walls}
+                  canWrite={canWrite}
+                  selected={wall}
+                  anchor={anchor}
+                  change={change}
+                  pick={(id) => pick(id ? { wall: id } : {})}
+                  pickAnchor={setAnchor}
+                  reshape={(pts, said) => (wall ? reshape({ kind: "walls", id: wall.id }, pts, said) : Promise.resolve())}
+                />
+                {canWrite ? <PlanWidth siteId={site.id} widthM={widthM} change={change} /> : null}
               </div>
             </div>
-            <p className="fc-line__sub">{t("floor.summary", { count: plan.tables.length, seats: plan.seats })}</p>
-
-            {table && canWrite ? (
-              <TableForm
-                key={`${table.id}-${reload}`}
-                table={table}
-                zones={plan.zones}
-                change={change}
-                close={() => pick({})}
-                points={{ at: anchor, reshape: (pts, said) => reshape({ kind: "tables", id: table.id }, pts, said), pick: setAnchor }}
-              />
-            ) : null}
-            {canWrite ? <NewTable siteId={site.id} zones={plan.zones} change={change} /> : null}
-            <Furniture
-              siteId={site.id}
-              items={plan.items}
-              selected={item}
-              canWrite={canWrite}
-              change={change}
-              pick={(id) => pick(id ? { item: id } : {})}
-            />
-            <Walls
-              siteId={site.id}
-              walls={plan.walls}
-              canWrite={canWrite}
-              selected={wall}
-              anchor={anchor}
-              change={change}
-              pick={(id) => pick(id ? { wall: id } : {})}
-              pickAnchor={setAnchor}
-              reshape={(pts, said) => (wall ? reshape({ kind: "walls", id: wall.id }, pts, said) : Promise.resolve())}
-            />
 
             {canWrite ? (
               <PhotoDraft
@@ -954,12 +1044,14 @@ interface CornerTools {
 function TableForm({
   table,
   zones,
+  widthM,
   change,
   close,
   points,
 }: {
   table: FloorTable;
   zones: Zone[];
+  widthM: number;
   change: Change;
   close: () => void;
   points: CornerTools;
@@ -1019,6 +1111,7 @@ function TableForm({
         min={4}
         max={60}
         unit="%"
+        note={(pct) => t("floor.sizeNote", { w: metres(pct * 10, widthM), h: metres(Math.round((table.h * pct * 10) / table.w), widthM) })}
         onCommit={(pct) =>
           void change(async () => {
             // The width in thousandths of the room; the height follows, so the table keeps its proportions, and it stays inside the room.
@@ -1210,59 +1303,41 @@ function TableForm({
   );
 }
 
-function NewTable({ siteId, zones, change }: { siteId: string; zones: Zone[]; change: Change }) {
-  const [name, setName] = useState("");
-  const [seats, setSeats] = useState("");
-  const [zoneId, setZoneId] = useState("");
-  const [error, setError] = useState<{ field: string; text: string } | null>(null);
-  async function add(e: FormEvent) {
-    e.preventDefault();
+/** How many metres the plan is across: the one number the sizes on screen are worked out from. */
+function PlanWidth({ siteId, widthM, change }: { siteId: string; widthM: number; change: Change }) {
+  const [value, setValue] = useState(String(widthM));
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setValue(String(widthM)), [widthM]);
+  async function save() {
+    if (value.trim() === String(widthM)) return;
     setError(null);
     try {
-      await api("/kitchen/floor/tables", {
-        method: "POST",
-        body: { siteId, name, seats: seats.trim() === "" ? null : Number(seats), ...(zoneId ? { zoneId } : {}) },
-      });
-      const added = name.trim();
-      setName("");
-      setSeats("");
-      await change(async () => t("floor.added", { name: added }));
+      const made = await api<{ widthM: number }>("/kitchen/floor/scale", { method: "PUT", body: { siteId, widthM: value.trim() } });
+      await change(async () => t("floor.planWidthSaved", { m: made.widthM }));
     } catch (err) {
-      const field = err && typeof err === "object" && "field" in err ? String((err as { field?: unknown }).field ?? "") : "";
-      setError({ field, text: said(err) });
+      setError(said(err));
     }
   }
-  const on = (field: string) => (error?.field === field ? error.text : null);
   return (
-    <form onSubmit={(e) => void add(e)}>
-      <h2>{t("floor.addTableNamed")}</h2>
-      {error && !["name", "seats", "zoneId"].includes(error.field) ? (
-        <Notice tone="error" toast>
-          {error.text}
-        </Notice>
-      ) : null}
-      <TextField label={t("floor.tableName")} value={name} onChange={setName} hint={t("floor.tableNameHint")} error={on("name")} required />
+    <form
+      className="bo-screen"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
       <TextField
-        label={t("floor.seats")}
+        label={t("floor.planWidth")}
         type="number"
-        inputMode="numeric"
-        value={seats}
-        onChange={setSeats}
-        error={on("seats")}
-        required
+        inputMode="decimal"
+        value={value}
+        onChange={setValue}
+        hint={t("floor.planWidthHint")}
+        error={error}
       />
-      {zones.length ? (
-        <SelectField
-          label={t("floor.zone")}
-          value={zoneId}
-          onChange={setZoneId}
-          options={[{ value: "", label: t("floor.noZone") }, ...zones.map((z) => ({ value: z.id, label: z.name }))]}
-          error={on("zoneId")}
-        />
-      ) : null}
       <Actions>
         <Button type="submit" variant="secondary">
-          {t("floor.add")}
+          {t("floor.planWidthSet")}
         </Button>
       </Actions>
     </form>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { settleOnWall } from "../src/screens/snap.ts";
+import { settleOnWall, snapPoint } from "../src/screens/snap.ts";
 
 const door = { w: 100, h: 20, rotation: 0 };
 // A box room: top wall at y 200, right wall at x 800, and a slanted wall from (800, 800) to (500, 1000).
@@ -45,5 +45,24 @@ describe("a door put down near a wall", () => {
       },
     ];
     expect(settleOnWall({ w: 100, h: 20, rotation: 0 }, 10, 0, edge)).toEqual({ x: 10, y: 0, rotation: 0 });
+  });
+});
+
+describe("snapPoint", () => {
+  const room: [number, number][] = [
+    [100, 100],
+    [900, 100],
+    [900, 900],
+    [100, 900],
+  ];
+  it("settles on the line of another point in each direction by itself", () => {
+    expect(snapPoint([890, 500], room, [500, 500])).toEqual([900, 500]);
+    expect(snapPoint([505, 108], room, [500, 500])).toEqual([505, 100]);
+    expect(snapPoint([893, 906], room, [500, 500])).toEqual([900, 900]);
+  });
+  it("leaves a point alone that is not close, and ignores the place the dragged point started from", () => {
+    expect(snapPoint([700, 500], room, [500, 500])).toEqual([700, 500]);
+    // Picked up at (900, 900), a corner does not hold the point to its own old place.
+    expect(snapPoint([890, 890], [[900, 900]], [900, 900])).toEqual([890, 890]);
   });
 });

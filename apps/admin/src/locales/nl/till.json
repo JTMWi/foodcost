@@ -3,7 +3,6 @@
   "till.title": "Kassa",
   "till.intro": "Voor onze eigen kassa, die nog in opbouw is en nog niet kan verkopen. Hier koppel je een kassa aan een site, geef je elk gerecht de productcode en afdeling waaronder een kassa het kent, en publiceer je de kaart voor de kassa. Niets hiervan verandert iets voor een zaak zonder die kassa.",
   "till.failed": "Dat lukte niet. Probeer het opnieuw.",
-  "till.back": "Terug naar het overzicht",
   "till.hubsTitle": "Verbonden kassa's",
   "till.noHubs": "Er is nog geen kassa verbonden.",
   "till.hubSeen": "In {{site}}. Laatst iets van gehoord op {{when}}.",
