@@ -76,7 +76,7 @@ const cents = (text: string): number | null => {
 };
 
 /** The books (ADR 0035): entries, accounts and the trial balance of a financial year. Shown only while accounting is switched on. */
-export function BooksScreen({ role, go, tillOn = false }: { role: string; go: (path: string) => void; tillOn?: boolean }) {
+export function BooksScreen({ role, tillOn = false }: { role: string; tillOn?: boolean }) {
   const [reload, setReload] = useState(0);
   const overview = useRecord<Overview>(() => api<Overview>("/kitchen/books"), `books-${reload}`);
   return (
@@ -95,11 +95,6 @@ export function BooksScreen({ role, go, tillOn = false }: { role: string; go: (p
             )
           }
         </RecordGate>
-        <Actions>
-          <Button variant="secondary" onClick={() => go("home")}>
-            {t("books.back")}
-          </Button>
-        </Actions>
       </Body>
     </>
   );

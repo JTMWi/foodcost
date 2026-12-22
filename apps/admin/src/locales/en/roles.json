@@ -79,7 +79,6 @@
   "roles.area_stock": "Stock",
   "roles.area_tasks": "Tasks",
   "roles.title": "Roles",
-  "roles.back": "Back to the back office",
   "roles.loading": "Loading…",
   "roles.intro": "A role is a set of things someone may do. People can have more than one, and they add up. Choose a role from the list to see or change what it allows.",
   "roles.holders_one": "{{count}} person",

@@ -17,7 +17,7 @@ describe("the Screens screen", () => {
   it("lists the screens with what they show and when they were last seen", async () => {
     rememberAccess("owner", ["device.read", "device.write"]);
     fakeServer({ "GET /kitchen/screens": { body: { screens: [pass] } }, "GET /kitchen/sites": { body: [site] } });
-    render(<ScreensScreen role="owner" go={() => {}} />);
+    render(<ScreensScreen role="owner" />);
     expect(await screen.findByText("Kitchen pass")).toBeTruthy();
     expect(screen.getByText("Kitchen display")).toBeTruthy();
     expect(screen.getByText(/Seen 5 minutes ago/)).toBeTruthy();
@@ -30,7 +30,7 @@ describe("the Screens screen", () => {
       "GET /kitchen/sites": { body: [site] },
       "POST /kitchen/screens/d1/pair": { body: { ok: true } },
     });
-    render(<ScreensScreen role="owner" go={() => {}} />);
+    render(<ScreensScreen role="owner" />);
     expect(await screen.findByText(/Main · Not paired/)).toBeTruthy();
     const button = screen.getByRole("button", { name: "Pair this screen" }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
@@ -48,7 +48,7 @@ describe("the Screens screen", () => {
       "GET /kitchen/sites": { body: [site] },
       "POST /kitchen/screens": { status: 201, body: { id: "d2" } },
     });
-    render(<ScreensScreen role="owner" go={() => {}} />);
+    render(<ScreensScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Add a screen" }));
     fireEvent.change(screen.getByLabelText(/Code on the screen/), { target: { value: "ABC234" } });
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Front window" } });
@@ -72,7 +72,7 @@ describe("the Screens screen", () => {
       "GET /kitchen/sites": { body: [site] },
       "POST /kitchen/screens": { status: 201, body: { id: "d9" } },
     });
-    render(<ScreensScreen role="owner" go={() => {}} />);
+    render(<ScreensScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Add a screen" }));
     fireEvent.change(screen.getByLabelText(/Code on the screen/), { target: { value: "KDS234" } });
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Pass" } });
@@ -122,7 +122,7 @@ describe("the Screens screen", () => {
       "PATCH /kitchen/screens/d1": { body: { ok: true } },
       "POST /kitchen/screens/d7/orders": { body: { ordersUntil: 1, ordersStation: "st2" } },
     });
-    render(<ScreensScreen role="owner" go={() => {}} />);
+    render(<ScreensScreen role="owner" />);
     // The prep display: the tap asks which station, and only this site's stations are offered.
     fireEvent.click(await screen.findByRole("button", { name: "Start receiving orders on Prep corner" }));
     expect(screen.getByText("Which station does it help?")).toBeTruthy();
@@ -159,7 +159,7 @@ describe("the Screens screen", () => {
       "GET /kitchen/sites": { body: [site] },
       "POST /kitchen/screens": { status: 201, body: { id: "d3" } },
     });
-    render(<ScreensScreen role="owner" go={() => {}} />);
+    render(<ScreensScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Add a screen" }));
     fireEvent.change(screen.getByLabelText(/Code on the screen/), { target: { value: "MNU234" } });
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Menu TV" } });
@@ -183,7 +183,7 @@ describe("the Screens screen", () => {
       "GET /kitchen/sites": { body: [site] },
       "POST /kitchen/screens": { status: 201, body: { id: "d4" } },
     });
-    render(<ScreensScreen role="owner" go={() => {}} />);
+    render(<ScreensScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Add a screen" }));
     fireEvent.change(screen.getByLabelText(/Code on the screen/), { target: { value: "CLK234" } });
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Staff door" } });
@@ -216,7 +216,7 @@ describe("the Screens screen", () => {
       },
       "GET /kitchen/sites": { body: [site] },
     });
-    render(<ScreensScreen role="owner" go={() => {}} />);
+    render(<ScreensScreen role="owner" />);
     expect(await screen.findByText(/3 times not sent yet \(oldest about 5 h\)/)).toBeTruthy();
     expect(screen.queryAllByText(/not sent yet/)).toHaveLength(1);
   });
@@ -234,7 +234,7 @@ describe("the Screens screen", () => {
       "POST /kitchen/screens/d7/orders": { body: { ordersUntil: 1 } },
       "POST /kitchen/screens/d8/orders": { body: { ordersUntil: null } },
     });
-    render(<ScreensScreen role="owner" go={() => {}} />);
+    render(<ScreensScreen role="owner" />);
     expect(await screen.findByText("Prep corner")).toBeTruthy();
     expect(screen.getAllByText("Prep display")).toHaveLength(2);
     expect(screen.getByText(`Helping with orders until ${at}.`)).toBeTruthy();
@@ -254,7 +254,7 @@ describe("the Screens screen", () => {
       "GET /kitchen/sites": { body: [site] },
       "POST /kitchen/screens": { status: 400, body: { error: "That code isn't on a screen right now.", field: "code" } },
     });
-    render(<ScreensScreen role="owner" go={() => {}} />);
+    render(<ScreensScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Add a screen" }));
     fireEvent.change(screen.getByLabelText(/Code on the screen/), { target: { value: "NOPE00" } });
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Window" } });
@@ -269,7 +269,7 @@ describe("the Screens screen", () => {
       "GET /kitchen/sites": { body: [site] },
       "DELETE /kitchen/screens/d1": { body: { ok: true } },
     });
-    render(<ScreensScreen role="owner" go={() => {}} />);
+    render(<ScreensScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Change Kitchen pass" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove this screen" }));
     expect(server.sent("/kitchen/screens/d1")).toEqual([]);
@@ -280,7 +280,7 @@ describe("the Screens screen", () => {
   it("gives a manager the list without buttons to change it", async () => {
     rememberAccess("manager", ["device.read"]);
     fakeServer({ "GET /kitchen/screens": { body: { screens: [pass] } }, "GET /kitchen/sites": { body: [site] } });
-    render(<ScreensScreen role="manager" go={() => {}} />);
+    render(<ScreensScreen role="manager" />);
     expect(await screen.findByText("Kitchen pass")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add a screen" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Change/ })).toBeNull();

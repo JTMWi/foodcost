@@ -37,7 +37,6 @@
   "stations.dishNone": "{{dish}} heeft nu geen station, dus elk keukenscherm toont het.",
   "stations.failed": "Dat lukte niet. Controleer de verbinding en probeer opnieuw.",
   "stations.readOnly": "Je kunt de stations hier zien. Een eigenaar, een admin of een manager wijzigt ze.",
-  "stations.back": "Terug naar de back office",
   "stations.serviceHint": "De gang en de minuten om te serveren gelden voor elke site. Minuten om te serveren is de tijd vanaf het moment dat de keuken de bestelling accepteert tot het gerecht op het bord ligt.",
   "stations.noCourse": "Geen gang",
   "stations.wholeCourse": "Gang voor alle {{category}}",

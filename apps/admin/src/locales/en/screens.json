@@ -6,7 +6,6 @@
   "screens.add": "Add a screen",
   "screens.change": "Change",
   "screens.changeNamed": "Change {{name}}",
-  "screens.back": "Back to the overview",
   "screens.neverSeen": "Not seen yet",
   "screens.seenJustNow": "Seen just now",
   "screens.seenMinutes_one": "Seen {{count}} minute ago",

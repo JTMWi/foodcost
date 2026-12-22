@@ -3,7 +3,6 @@
   "till.title": "Till",
   "till.intro": "For our own till, which is still being built and can't sell yet. Here you connect a till to a site, give each dish the product code and menu group a till knows it by, and publish the menu for the till. None of this changes anything for a business without that till.",
   "till.failed": "That did not work. Try again.",
-  "till.back": "Back to the overview",
   "till.hubsTitle": "Connected tills",
   "till.noHubs": "No till is connected yet.",
   "till.hubSeen": "At {{site}}. Last heard from on {{when}}.",

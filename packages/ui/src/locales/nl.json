@@ -250,5 +250,6 @@
   "menuTab.notifications": "Meldingen",
   "menuTab.security": "Beveiliging",
   "menuTab.backups": "Back-ups",
-  "menuTab.server": "Server"
+  "menuTab.server": "Server",
+  "mainMenu.tabs": "Schermen van dit menu"
 }

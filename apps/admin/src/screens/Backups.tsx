@@ -325,7 +325,6 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
           setCmp(null);
           void load();
         }}
-        go={go}
       />
     );
   return (
@@ -592,11 +591,6 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
             </Actions>
           </>
         )}
-        <Actions>
-          <Button variant="secondary" onClick={() => go("home")}>
-            {t("backups.backToYourAccount")}
-          </Button>
-        </Actions>
       </Body>
     </>
   );
@@ -624,7 +618,7 @@ function Trouble({ o }: { o: Overview }) {
   return <Notice tone="error">{text}</Notice>;
 }
 
-function RestoreReview({ cmp: opened, onDone, go }: { cmp: Comparison; onDone: () => void; go: (path: string) => void }) {
+function RestoreReview({ cmp: opened, onDone }: { cmp: Comparison; onDone: () => void }) {
   // The comparison on the screen: the one the file was opened with, until other parts are compared.
   const [cmp, setCmp] = useState(opened);
   const choose = cmp.choose ?? [];
@@ -865,11 +859,6 @@ function RestoreReview({ cmp: opened, onDone, go }: { cmp: Comparison; onDone: (
           </Button>
           <Button variant="secondary" onClick={onDone}>
             {t("backups.cancel")}
-          </Button>
-        </Actions>
-        <Actions>
-          <Button variant="secondary" onClick={() => go("home")}>
-            {t("backups.backToYourAccount")}
           </Button>
         </Actions>
       </Body>

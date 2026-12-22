@@ -294,6 +294,7 @@ export const BODY = {
   "POST /price-requests/:id/send": obj({ vendorIds: any, how: any }),
   "PUT /price-requests/:id/suppliers/:vendorId": obj({ status: any, note: any }),
   "POST /floor/zones": obj({ siteId: any, name: any }),
+  "PUT /floor/scale": obj({ siteId: any, widthM: any }),
   "POST /floor/draft": obj({ siteId: any, room: any, photos: any }),
   "POST /floor/draft/fit": obj({ reading: any, anchor: any }),
   "POST /floor/draft/keep": obj({ siteId: any, room: any, reading: any, anchor: any, replace: any, things: any }),

@@ -3,7 +3,6 @@
   "till.title": "Caisse",
   "till.intro": "Pour notre propre caisse, qui est encore en construction et ne peut pas encore vendre. Ici tu connectes une caisse à un site, tu donnes à chaque plat le code produit et le groupe de menu sous lesquels la caisse le connaît, et tu publies le menu pour la caisse. Rien de tout cela ne change quoi que ce soit pour une entreprise sans cette caisse.",
   "till.failed": "Cela n'a pas fonctionné. Réessaie.",
-  "till.back": "Retour à l'aperçu",
   "till.hubsTitle": "Caisses connectées",
   "till.noHubs": "Aucune caisse n'est encore connectée.",
   "till.hubSeen": "À {{site}}. Dernier signe de vie le {{when}}.",

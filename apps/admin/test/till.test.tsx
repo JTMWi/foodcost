@@ -73,7 +73,7 @@ describe("the Till screen", () => {
       ...base,
       "PUT /kitchen/tills/products/m3/timed-prices": { body: { prices: [] } },
     });
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
     expect(await screen.findByText("Steak: Lunch")).toBeTruthy();
     expect(screen.getByText("Mon, Tue, Wed, Thu, Fri, 11:30 to 14:00, Dine in")).toBeTruthy();
     fireEvent.change(await screen.findByLabelText(/^Dish/), { target: { value: "m3" } });
@@ -103,7 +103,7 @@ describe("the Till screen", () => {
       ...base,
       "POST /kitchen/tills/gift-cards": { status: 201, body: { id: "g3", code: "ABCD-EFGH-JKLM", last4: "JKLM" } },
     });
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Tills" }));
     expect(await screen.findByText("Card ending 7K3Q: 40.00 left of 50.00")).toBeTruthy();
     expect(screen.getByText("Can be used")).toBeTruthy();
@@ -123,7 +123,7 @@ describe("the Till screen", () => {
   it("sets how Training shows, the layout and the order of the tabs for a site", async () => {
     all();
     const server = fakeServer(base);
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Tills" }));
     fireEvent.change(await screen.findByLabelText(/^Training mode shows as/), { target: { value: "background" } });
     fireEvent.change(screen.getByLabelText(/^Layout/), { target: { value: "ticket_left" } });
@@ -137,7 +137,7 @@ describe("the Till screen", () => {
   it("lists the connected till and connects one to a site that has none, with the code in capitals", async () => {
     all();
     const server = fakeServer({ ...base, "POST /kitchen/tills": { status: 201, body: { id: "h2" } } });
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Tills" }));
     expect(await screen.findByText("At Main. Not heard from yet.")).toBeTruthy();
     // Main has its till, so only Second is left and no site is asked.
@@ -156,7 +156,7 @@ describe("the Till screen", () => {
       "GET /kitchen/confirm-password": { body: { recent: true } },
       "DELETE /kitchen/tills/h1": { body: { ok: true } },
     });
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Tills" }));
     fireEvent.click(await screen.findByRole("button", { name: "Remove Counter" }));
     expect(server.sent("/kitchen/tills/h1")).toEqual([]);
@@ -172,7 +172,7 @@ describe("the Till screen", () => {
       "GET /kitchen/confirm-password": { body: { recent: true } },
       "PUT /kitchen/tills/h1/national-numbers": { body: { ok: true } },
     });
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
     expect(await screen.findByText("This till does not receive national numbers.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Send national numbers to Counter" }));
     expect(await screen.findByText("Counter now receives national numbers.")).toBeTruthy();
@@ -181,7 +181,7 @@ describe("the Till screen", () => {
     cleanup();
     // Someone who changes devices but may not read national numbers is not offered the switch.
     rememberAccess("manager", ["device.read", "device.write"]);
-    render(<TillScreen role="manager" go={() => {}} />);
+    render(<TillScreen role="manager" />);
     expect(await screen.findByRole("button", { name: "Remove Counter" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Send national numbers to Counter" })).toBeNull();
   });
@@ -189,7 +189,7 @@ describe("the Till screen", () => {
   it("saves the menu groups as typed, without the rows left empty", async () => {
     all();
     const server = fakeServer({ ...base, "PUT /kitchen/tills/menu-groups": { body: { menuGroups: [] } } });
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
     fireEvent.change(await screen.findByLabelText("Name of menu group 2"), { target: { value: "Bar" } });
     fireEvent.click(screen.getByRole("button", { name: "Add a menu group" }));
     fireEvent.click(screen.getByRole("button", { name: "Add a menu group" }));
@@ -213,7 +213,7 @@ describe("the Till screen", () => {
       "PUT /kitchen/tills/products/m1": { body: { ok: true } },
       "PUT /kitchen/tills/products/m4": { body: { ok: true } },
     });
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
     // A published dish shows its code and has no field for it; a dish with no code says it gets one when published.
     expect(await screen.findByText("Product code 200. It was published to a till, so it stays.")).toBeTruthy();
     expect(screen.queryByLabelText("Product code of Soup")).toBeNull();
@@ -239,7 +239,7 @@ describe("the Till screen", () => {
   it("lets someone type another product code, and keeps the field on the dish the server refused", async () => {
     all();
     const server = fakeServer({ ...base, "PUT /kitchen/tills/products/m3": { body: { ok: true } } });
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Change the product code of Steak" }));
     fireEvent.change(screen.getByLabelText("Product code of Steak"), { target: { value: "150" } });
     fireEvent.click(screen.getByRole("button", { name: "Save 1 dish" }));
@@ -254,7 +254,7 @@ describe("the Till screen", () => {
       "GET /kitchen/tills/products": { body: { ...products, menuGroups: [] } },
       "PUT /kitchen/tills/menu-groups": { body: { menuGroups: [] } },
     });
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Start with Food, Drinks and Other" }));
     await waitFor(() => expect(server.sent("/kitchen/tills/menu-groups").length).toBe(1));
     expect(server.sent("/kitchen/tills/menu-groups")[0]!.body).toEqual({
@@ -269,7 +269,7 @@ describe("the Till screen", () => {
   it("folds a menu group list that is set up to one line", async () => {
     all();
     fakeServer(base);
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
     const summary = await screen.findByText("2 menu groups: Food, Drinks");
     expect(summary.closest("details")!.hasAttribute("open")).toBe(false);
   });
@@ -283,7 +283,7 @@ describe("the Till screen", () => {
         body: { error: "The code 100 is the code of Steak. Two products never share a code.", field: "productCode" },
       },
     });
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Change the product code of Cake" }));
     fireEvent.change(screen.getByLabelText("Product code of Cake"), { target: { value: "100" } });
     fireEvent.click(screen.getByRole("button", { name: "Save 1 dish" }));
@@ -301,7 +301,7 @@ describe("the Till screen", () => {
           ? { status: 201, body: { version: { number: 1, products: 2 }, isNew: true, leftOut: [] } }
           : { body: { version: { number: 1, products: 2 }, isNew: false, leftOut: [] } },
     });
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
     expect(await screen.findByText("2 dishes are ready for the till.")).toBeTruthy();
     expect(screen.getByText("Cake still needs: a menu group")).toBeTruthy();
@@ -318,7 +318,7 @@ describe("the Till screen", () => {
   it("shows someone who may only change screens the tills and nothing of the menu", async () => {
     rememberAccess("manager", ["device.read"]);
     const server = fakeServer(base);
-    render(<TillScreen role="manager" go={() => {}} />);
+    render(<TillScreen role="manager" />);
     expect(await screen.findByText("At Main. Not heard from yet.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Remove Counter" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Menu groups" })).toBeNull();

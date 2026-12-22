@@ -79,7 +79,6 @@
   "roles.area_stock": "Stock",
   "roles.area_tasks": "Taken",
   "roles.title": "Rollen",
-  "roles.back": "Terug naar de back office",
   "roles.loading": "Laden…",
   "roles.intro": "Een rol is een geheel van dingen die iemand mag doen. Mensen kunnen er meer dan één hebben, en ze tellen op. Kies een rol uit de lijst om te zien of te wijzigen wat ze toelaat.",
   "roles.holders_one": "{{count}} persoon",

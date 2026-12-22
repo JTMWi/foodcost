@@ -186,7 +186,7 @@ export function applyPreset(current: readonly string[], p: Pick<Preset, "on" | "
 }
 
 /** Owners: make roles, change what they allow, and see who holds them. Admins see them. */
-export function RolesScreen({ company, go, canWrite }: { company: string; go: (path: string) => void; canWrite: boolean }) {
+export function RolesScreen({ company, canWrite }: { company: string; canWrite: boolean }) {
   const [data, setData] = useState<RolesAnswer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -507,11 +507,6 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
         ) : null}
 
         {open === "new" ? panel : null}
-        <Actions>
-          <Button variant="secondary" onClick={() => go("home")}>
-            {t("roles.back")}
-          </Button>
-        </Actions>
       </Body>
     </>
   );

@@ -63,7 +63,7 @@ const day = (at: number) => new Date(at).toLocaleString(dateLocale(), { dateStyl
  * Our own till, from the back office (ADR 0011): connect a till's hub to a site, give each dish the product code and menu group a
  * till knows it by, and publish the menu as a numbered version. Nothing here sells anything: the till does, and it is not out yet.
  */
-export function TillScreen({ role, go }: { role: string; go: (path: string) => void }) {
+export function TillScreen({ role }: { role: string }) {
   const sites = useRecord<Site[]>(() => api<Site[]>("/kitchen/sites"), "till-sites");
   const menu = may(role, "menu", "write");
   const devices = may(role, "device", "read");
@@ -107,11 +107,6 @@ export function TillScreen({ role, go }: { role: string; go: (path: string) => v
             </>
           )}
         </RecordGate>
-        <Actions>
-          <Button variant="secondary" onClick={() => go("home")}>
-            {t("till.back")}
-          </Button>
-        </Actions>
       </Body>
     </>
   );

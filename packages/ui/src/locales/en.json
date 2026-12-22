@@ -260,5 +260,6 @@
   "menuTab.notifications": "Notifications",
   "menuTab.security": "Security",
   "menuTab.backups": "Backups",
-  "menuTab.server": "Server"
+  "menuTab.server": "Server",
+  "mainMenu.tabs": "Screens of this menu"
 }

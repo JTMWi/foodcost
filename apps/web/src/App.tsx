@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
-import { Body, BottomNav, install, Notice, rememberAccess, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
+import { Body, BottomNav, install, MenuTabs, Notice, rememberAccess, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
 import {
   runsBusiness,
   booksOrders,
@@ -13,7 +13,7 @@ import {
   type Me,
 } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
-import { barItems, MenuTabs, menusFor, standing } from "./menus.tsx";
+import { barItems, menusFor, standing } from "./menus.tsx";
 import { Home } from "./screens/Home.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
 import { IngredientForm, PriceList } from "./screens/Prices.tsx";
@@ -431,7 +431,7 @@ export function App() {
           </Suspense>
         ) : null}
         <div className="app-main">
-          {here ? <MenuTabs menu={here.menu} tab={here.tab} /> : null}
+          {here ? <MenuTabs app="web" menu={here.menu} tab={here.tab} /> : null}
           <Suspense fallback={<Loading />}>{screen}</Suspense>
         </div>
         <PasswordPrompt />
