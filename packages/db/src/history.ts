@@ -144,7 +144,7 @@ function sameAsRecorded(now: Row | undefined, recorded: Row | undefined): boolea
 
 /**
  * Names a line of history may still carry from before a table or column was renamed (the history is append-only, so such a line keeps the
- * old name): migration 0102 made the till's departments menu groups.
+ * old name): migration 0103 made the till's departments menu groups.
  */
 const LEGACY_NAMES = {
   tables: { departments: "menu_groups" } as Record<string, string>,
