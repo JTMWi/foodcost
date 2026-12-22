@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: send mail through a Microsoft account (Hotmail, Outlook.com)
+
+- Hotmail and Outlook.com no longer accept a plain password from a server (error 535 5.7.139). Under Server settings, Mail, there is now a "Connect Microsoft" button: you give the ID of a free app of your own at Microsoft and your address, a window opens at Microsoft, you sign in, and the server keeps the sign-in (a refresh token, in the settings file, never shown or logged). Mail then goes out through that account over SMTP with a short-lived access token, renewed by itself. Like every mail setting it is used from the next restart; the test buttons try it before that. "Disconnect" takes it away. Connecting and disconnecting ask for your password again and are written to the security log without any detail. Gmail follows separately.
+
 ## Next: the guest confirms big rewards
 
 - Under Loyalty you can now set a reward size from which the guest must confirm (0 means never). When staff give such a reward, nothing is taken at first: the guest sees "Please confirm" on their own card page and taps Yes, and only then can staff give it. The request lasts ten minutes, a No or a withdrawn request takes nothing, and a confirmation can be used once. Smaller rewards work as before.
