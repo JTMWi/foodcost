@@ -55,6 +55,29 @@ describe("the back office", () => {
     expect(server.sent("/kitchen/backoffice")).toHaveLength(1);
   });
 
+  it("lists the main menus in the sidebar and opens the screens of the one you stand in", async () => {
+    window.location.hash = "#roles";
+    fakeServer({
+      "GET /me": {
+        body: me("owner", ["backoffice.enter", "settings.write", "roles.read", "staff.read", "cost.read"]),
+      },
+      "GET /kitchen/backoffice": { body: { ok: true } },
+      "GET /kitchen/apps": { body: apps },
+      "GET /kitchen/server-settings/mine": { body: { keeper: true } },
+      "GET /kitchen/roles": { body: [] },
+    });
+    show();
+    const side = await screen.findByRole("navigation", { name: "Back office menu" });
+    const tabs = within(side).getByRole("list", { name: "Management" });
+    expect(
+      within(tabs)
+        .getAllByRole("link")
+        .map((a) => `${a.textContent}:${a.getAttribute("href")}`),
+    ).toEqual(expect.arrayContaining(["Team:#team", "Roles:#roles", "Server:#server", "Texts:#texts", "Two-step sign-in:#twoStep"]));
+    expect(within(tabs).getByRole("link", { name: "Roles" }).getAttribute("aria-current")).toBe("page");
+    expect(within(side).getByRole("link", { name: "Staff" }).getAttribute("href")).toMatch(/shifts/);
+  });
+
   it("says how each part stands on its card, and lists first what needs a look", async () => {
     const hour = 3600_000;
     fakeServer({

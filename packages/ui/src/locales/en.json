@@ -259,6 +259,8 @@
   "menuTab.apps": "Apps",
   "menuTab.notifications": "Notifications",
   "menuTab.security": "Security",
+  "menuTab.twoStep": "Two-step sign-in",
+  "menuTab.texts": "Texts",
   "menuTab.backups": "Backups",
   "menuTab.server": "Server",
   "mainMenu.tabs": "Screens of this menu"
