@@ -8,6 +8,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - At a site connected to a registered till of ours, Book order in the phone app, the online order page and "turn a quote into work" no longer take orders, because nothing there would be signed: the phone app hides Book order (and says so where it would have been), the others answer with a plain sentence. Sites without such a till, and the till's own orders, are unchanged.
 - A quote's deposit can be a percentage or a fixed amount, and the quote carries the day each invoice must be paid before. Both are set on the quote, and again when an accepted quote becomes a job (before its invoices are made); the invoices take those days by default (migration 0102).
 
+## Next: loyalty in Dutch and French
+
+- The loyalty screens of the back office and the phone app now have Dutch and French words. The guest's own page is still English.
+
 ## Next: main menus in the back office
 
 - The back office sidebar now lists the same main menus as the other apps (Staff, Floor and screens, Management and so on) instead of one long list of screens. The menu you are in opens to show its screens, such as Team, Roles, Business, Apps, Notifications, Texts, Two-step sign-in, Security, Backups and Server under Management. The overview is still the start page, and its cards are unchanged. Screens that live in another app open that app.
