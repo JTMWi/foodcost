@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: main menus in the back office
+
+- The back office sidebar now lists the same main menus as the other apps (Staff, Floor and screens, Management and so on) instead of one long list of screens. The menu you are in opens to show its screens, such as Team, Roles, Business, Apps, Notifications, Texts, Two-step sign-in, Security, Backups and Server under Management. The overview is still the start page, and its cards are unchanged. Screens that live in another app open that app.
+
 ## Next: main menus in Shifty and the stock app
 
 - Shifty and the stock app now show the same main menus as the phone app: a bar at the bottom with the menus of the business (Home, Staff, Management and so on) and, under the header, a row of the screens of the menu you are in (in Staff: My shifts, Roster, Tasks, People, Requests, Clock, Dimona, Settings). In the stock app they appear on the list screens (Home, Orders, Plans, Numbers, Items), not in the middle of a count or a delivery. A screen that lives in another app opens that app. Nothing was taken away.
