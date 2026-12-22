@@ -285,6 +285,27 @@ export const SECRETS = [
  * own .env is changed there. A wrong one stops no start and locks nobody out, which is why this one may be written.
  */
 export const MAIL_PASSWORD = "SMTP_PASSWORD";
+/**
+ * Mail that signs in to a Microsoft account (ADR 0025, amendment of 2026-12-22): written by the Connect button and
+ * the Disconnect button only, read like any other name in the file. The secret and the refresh token are never
+ * sent to a screen. A newer refresh token Microsoft sends is kept by `rememberRefreshToken`.
+ */
+export const MAIL_OAUTH_NAMES = [
+  "MAIL_OAUTH_CLIENT_ID",
+  "MAIL_OAUTH_CLIENT_SECRET",
+  "MAIL_OAUTH_AUTHORITY",
+  "MAIL_OAUTH_ACCOUNT",
+  "MAIL_OAUTH_REFRESH_TOKEN",
+] as const;
+export const MAIL_OAUTH_TOKEN = "MAIL_OAUTH_REFRESH_TOKEN";
+/** The file with a newer refresh token in it. A token that rotates is not a change the owner made, so it asks for no restart. */
+export function rememberRefreshToken(path: string, token: string): void {
+  const inFile = readSettingsFile(path);
+  if (!inFile[MAIL_OAUTH_TOKEN] || inFile[MAIL_OAUTH_TOKEN] === token) return;
+  inFile[MAIL_OAUTH_TOKEN] = token;
+  writeSettingsFile(path, inFile);
+}
+
 /** The password as the file can hold it (one line, read back as typed), or what is wrong with it. */
 export function cleanMailPassword(raw: string): string {
   if (/[\r\n]/.test(raw)) throw new Error("A password is one line.");

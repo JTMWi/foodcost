@@ -99,6 +99,7 @@ const good = (): Record<string, unknown> => ({
   "PUT /backoffice/two-step": { twoStep: false },
   "PUT /server-settings": { values: { PRODUCT_NAME: "Bistro" } },
   "POST /server-settings/mail-test": { send: false },
+  "POST /server-settings/mail-oauth/start": { clientId: "0ae18060-b5c3-43f8-921e-80a81985b2f5", account: "a@hotmail.com" },
   "POST /sites": { name: "Terrace", hours: { mon: "9-17" } },
   "PATCH /sites/:id": { name: "Bar", hours: { fri: "17-2" } },
   "POST /people": { name: "Ana", positionIds: [ids.position] },
