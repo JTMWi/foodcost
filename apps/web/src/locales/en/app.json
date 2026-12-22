@@ -10,5 +10,6 @@
   "app.recipes2": "recipes",
   "app.shifts": "Shifts",
   "app.home": "Home",
-  "app.orders": "Orders"
+  "app.orders": "Orders",
+  "app.rental": "Rental"
 }

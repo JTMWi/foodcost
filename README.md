@@ -76,7 +76,7 @@ The same image runs two ways. As it comes, it is Foodcost: food costing and inve
 business can switch on in the back office, Apps. With `START_APP=shifts` in `.env` it is Shifty: the front page opens shift
 planning at `/shifts/`, a new business gets shift planning only, and nobody sees recipes, prices or stock (the server
 refuses those routes for a business that has food costing off, also for API tokens). `PRODUCT_NAME` changes the name
-on the screens. Either kind of business can switch the other app on later; switching one off keeps its data.
+on the screens. Equipment rental is a third way, `START_APP=rental` (RentOut, ADR 0044): CI also publishes it as `ghcr.io/jtmwi/rentout`, built from the same commit with the same tags, and `docker-compose.rentout.yml` starts it. Either kind of business can switch the other app on later; switching one off keeps its data.
 
 Shift planning has people (with the kind of contract and its dates; wages are not kept), positions, and sites with
 their opening hours. People and positions are changed by owners and admins and read by managers (a position can be
@@ -166,7 +166,7 @@ set `TRUSTED_PROXIES` to the proxy's address (in `.env`, or in the back office u
 | `SHIFTS_ROOT` | no | Folder with the built shift planning app (default `apps/shifts/dist`), served at `/shifts/` |
 | `SCREEN_ROOT` | no | Folder with the built screens app (default `apps/screen/dist`), served at `/screen/` |
 | `ADMIN_ROOT` | no | Folder with the built back office (default `apps/admin/dist`), served at `/admin/` |
-| `START_APP` | no | `kitchen` (default) or `shifts`: the app the front page opens, and what a business uses until it chooses in the back office, Apps. See "Shift planning on its own" |
+| `START_APP` | no | `kitchen` (default), `shifts` or `rental`: the app the front page opens, and what a business uses until it chooses in the back office, Apps. See "Shift planning on its own" |
 | `PRODUCT_NAME` | no | What the screens and the sign-in call the app (default `Foodcost`, or `Shifty` with `START_APP=shifts`; at most 40 characters) |
 
 ### Older settings

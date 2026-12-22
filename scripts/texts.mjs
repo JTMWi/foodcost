@@ -14,6 +14,7 @@ const PARTS = [
   "apps/screen/src",
   "apps/inventory/src",
   "apps/shifts/src",
+  "apps/rentout/src",
   "packages/ui/src",
   "packages/ui/src/home-arrange",
 ];

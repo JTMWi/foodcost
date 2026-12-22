@@ -66,9 +66,18 @@ export interface CompanyApps {
    * costing and stock. Off until an owner chooses it; off closes its routes and its public pages. Data stays.
    */
   online: boolean;
+  /**
+   * Equipment rental, the product RentOut (ADR 0044): assets, bookings and what goes with them. Stands on nothing. It is on only in an
+   * install made for it (`START_APP=rental`) and has no switch in the Apps screen of the other installs. Off closes its routes. Data stays.
+   */
+  rental: boolean;
 }
 /** What the install opens with, and so what a business that has not chosen uses. */
-export type StartApp = "kitchen" | "shifts";
+export type StartApp = "kitchen" | "shifts" | "rental";
+
+/** What an install is called when nobody typed a name (`PRODUCT_NAME`): the product the install is for. */
+export const defaultProductName = (start: StartApp | undefined): string =>
+  start === "shifts" ? "Shifty" : start === "rental" ? "RentOut" : "Foodcost";
 
 export const APP_NAMES = [
   "kitchen",
@@ -85,6 +94,7 @@ export const APP_NAMES = [
   "requests",
   "loyalty",
   "online",
+  "rental",
 ] as const;
 /**
  * What each part stands on. A part is on only while everything it needs is on: stock counts what food costing keeps, the
@@ -106,21 +116,22 @@ export const APP_NEEDS: Record<keyof CompanyApps, readonly (keyof CompanyApps)[]
   requests: ["kitchen"],
   loyalty: [],
   online: ["kitchen", "stock"],
+  rental: [],
 };
 /**
  * The switches that existed before optional parts start on, so a business that never chose keeps everything it had.
  * Accounting is new and starts off until an owner chooses it.
  */
 export const appDefaults = (start: StartApp): CompanyApps =>
-  start === "shifts"
+  start === "rental"
     ? {
         kitchen: false,
         stock: false,
         inventory: false,
-        shifts: true,
+        shifts: false,
         tasks: false,
-        dimona: true,
-        screens: true,
+        dimona: false,
+        screens: false,
         till: false,
         accounting: false,
         floor: false,
@@ -128,23 +139,43 @@ export const appDefaults = (start: StartApp): CompanyApps =>
         requests: false,
         loyalty: false,
         online: false,
+        rental: true,
       }
-    : {
-        kitchen: true,
-        stock: true,
-        inventory: true,
-        shifts: false,
-        tasks: false,
-        dimona: true,
-        screens: true,
-        till: true,
-        accounting: false,
-        floor: true,
-        quotes: false,
-        requests: false,
-        loyalty: true,
-        online: false,
-      };
+    : start === "shifts"
+      ? {
+          kitchen: false,
+          stock: false,
+          inventory: false,
+          shifts: true,
+          tasks: false,
+          dimona: true,
+          screens: true,
+          till: false,
+          accounting: false,
+          floor: false,
+          quotes: false,
+          requests: false,
+          loyalty: false,
+          online: false,
+          rental: false,
+        }
+      : {
+          kitchen: true,
+          stock: true,
+          inventory: true,
+          shifts: false,
+          tasks: false,
+          dimona: true,
+          screens: true,
+          till: true,
+          accounting: false,
+          floor: true,
+          quotes: false,
+          requests: false,
+          loyalty: true,
+          online: false,
+          rental: false,
+        };
 
 /** What was chosen, with every part whose need is off switched off (needs of needs too). */
 export function withNeeds(chosen: CompanyApps): CompanyApps {
@@ -187,7 +218,9 @@ export async function setCompanyApps(
     next[name as keyof CompanyApps] = on;
     changed.push(name as keyof CompanyApps);
   }
-  if (!next.kitchen && !next.shifts)
+  if (start === "rental" && !next.rental && !next.kitchen && !next.shifts)
+    throw new InputError("Keep rental on: with it off there is nothing left to open.", changed[0]);
+  if (!next.kitchen && !next.shifts && !next.rental)
     throw new InputError("Keep food costing or shift planning on: with both off there is nothing left to open.", changed[0]);
   for (const name of changed) {
     const value = next[name] ? "1" : "0";

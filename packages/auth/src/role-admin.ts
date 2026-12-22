@@ -29,11 +29,21 @@ import { ROLE_NAMES, TASK_LEVELS, taskLevel, type RoleName, type TaskLevel } fro
 export { LOCKED_ROLES };
 const isBuiltIn = (key: string): key is RoleName => (ROLE_NAMES as readonly string[]).includes(key);
 /** The built-in roles in the order the screens list them. */
-const SHOWN_ORDER: readonly RoleName[] = ["owner", "admin", "manager", "chef", "cook", "kitchen_help", "front_of_house", "viewer"];
+const SHOWN_ORDER: readonly RoleName[] = [
+  "owner",
+  "admin",
+  "manager",
+  "chef",
+  "cook",
+  "kitchen_help",
+  "front_of_house",
+  "rental_staff",
+  "viewer",
+];
 export const isCustomKey = (key: string) => /^r_[A-Za-z0-9]{6,40}$/.test(key);
 
 /** The names a new role can't take, because they are what built-in roles are called on screen. */
-const TAKEN_NAMES = ["owner", "admin", "manager", "chef", "cook", "staff", "kitchen help", "viewer"];
+const TAKEN_NAMES = ["owner", "admin", "manager", "chef", "cook", "staff", "kitchen help", "rental staff", "viewer"];
 
 export interface RoleView {
   key: string;

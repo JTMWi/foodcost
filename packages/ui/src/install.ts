@@ -1,12 +1,12 @@
 /*
  * What this install is called and which app it opens with (ADR 0017). The same code runs as Foodcost, with
- * food costing in front, and under another name with only shift planning (Shifty). The server says which
+ * food costing in front, and under another name with only shift planning (Shifty) or rental alone (RentOut). The server says which
  * (`GET /api/setup`, set in its .env as PRODUCT_NAME and START_APP); the answer is asked once, before the first
  * screen is drawn, and kept on the device for when there is no signal.
  */
 export interface Install {
   productName: string;
-  startApp: "kitchen" | "shifts";
+  startApp: "kitchen" | "shifts" | "rental";
 }
 
 const KEPT = "foodcost.install";
@@ -16,7 +16,7 @@ function parse(raw: unknown): Install | null {
   if (!raw || typeof raw !== "object") return null;
   const { productName, startApp } = raw as Record<string, unknown>;
   if (typeof productName !== "string" || !productName.trim()) return null;
-  return { productName: productName.trim().slice(0, 40), startApp: startApp === "shifts" ? "shifts" : "kitchen" };
+  return { productName: productName.trim().slice(0, 40), startApp: startApp === "shifts" || startApp === "rental" ? startApp : "kitchen" };
 }
 
 /** Asks the server; without an answer the last one this device got stands, and "Foodcost" before any. */
