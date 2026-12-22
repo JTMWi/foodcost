@@ -895,6 +895,7 @@ body {
   .bo-group-row > :last-child {
     grid-column: 1 / -1;
   }
+}
 
 /* The floor plan has its settings beside it, so the plan and what scales it are in view together. */
 @media (min-width: 1500px) {
