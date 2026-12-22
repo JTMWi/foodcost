@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import { dishStations, getCourses } from "@foodcost/kitchen";
 import {
   bookOrder,
+  refuseWhereTillSigns,
   cancelParked,
   confirmNotice,
   moveParked,
@@ -45,6 +46,17 @@ export function kitchenOrderRoutes(app: Hono<Env>, k: Kit) {
       }),
     );
   });
+  // Sites whose orders are taken at our registered till, where they are signed: the apps hide Book order there.
+  app.get("/orders/at-till", async (c) => {
+    if (!allowed(c, "order", "read") && !allowed(c, "order", "book")) return refuse(c);
+    return c.json(
+      await run(c, async (s) => {
+        const sites = await s.selectFrom("sites").select(["id", "fiscal_mode"]).where("archived_at", "is", null).execute();
+        const siteIds = sites.filter((x) => x.fiscal_mode === "own_till").map((x) => x.id);
+        return { siteIds, all: sites.length > 0 && siteIds.length === sites.length };
+      }),
+    );
+  });
   app.get("/orders/open", async (c) => {
     if (!allowed(c, "order", "read")) return refuse(c);
     const siteId = c.req.query("siteId") ?? "";
@@ -67,8 +79,9 @@ export function kitchenOrderRoutes(app: Hono<Env>, k: Kit) {
       lines?: unknown;
       readyAt?: unknown;
     }>(c);
-    const id = await run(c, (s) =>
-      bookOrder(s, {
+    const id = await run(c, async (s) => {
+      await refuseWhereTillSigns(s, input.siteId);
+      return bookOrder(s, {
         siteId: input.siteId,
         label: input.label,
         note: input.note,
@@ -77,8 +90,8 @@ export function kitchenOrderRoutes(app: Hono<Env>, k: Kit) {
         lines: input.lines,
         readyAt: input.readyAt,
         userId: c.get("member").userId,
-      }),
-    );
+      });
+    });
     return c.json({ id }, 201);
   });
   // A server lets a parked order go now; a released one that nobody started can wait again; its time can move; it can be taken off.

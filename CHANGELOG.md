@@ -9,6 +9,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Three screens have new names: "Kitchen order", "Supplier order" and "Till: products". Notifications keeps its name.
 - Two buttons are gone because the row of screens under the header now does the same: "Vendors" on Ingredients (Suppliers is under Stock, or under Kitchen when Stock is off) and "Change places and items" on Stock (Places and items).
 
+## Next: orders only where they are signed, and quote deposits as an amount
+
+- At a site connected to a registered till of ours, Book order in the phone app, the online order page and "turn a quote into work" no longer take orders, because nothing there would be signed: the phone app hides Book order (and says so where it would have been), the others answer with a plain sentence. Sites without such a till, and the till's own orders, are unchanged.
+- A quote's deposit can be a percentage or a fixed amount, and the quote carries the day each invoice must be paid before. Both are set on the quote, and again when an accepted quote becomes a job (before its invoices are made); the invoices take those days by default (migration 0102).
+
 ## Next: loyalty in Dutch and French
 
 - The loyalty screens of the back office and the phone app now have Dutch and French words. The guest's own page is still English.

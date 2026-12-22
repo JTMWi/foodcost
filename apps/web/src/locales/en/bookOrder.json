@@ -52,5 +52,6 @@
   "bookOrder.kindNone": "Not said",
   "bookOrder.kindDineIn": "Dine in",
   "bookOrder.kindTakeout": "Takeout",
-  "bookOrder.guests": "Number of guests (optional)"
+  "bookOrder.guests": "Number of guests (optional)",
+  "bookOrder.atTill": "Orders are taken at the till here, where they are signed. Book them there."
 }

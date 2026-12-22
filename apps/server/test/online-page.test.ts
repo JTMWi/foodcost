@@ -118,3 +118,46 @@ describe("the public door", () => {
     expect((await get(`${fresh.path}/menu`)).status).toBe(404);
   });
 });
+
+describe("a site that signs its orders at our till", () => {
+  const setMode = (mode: "none" | "own_till") =>
+    i.db.kysely.updateTable("sites").set({ fiscal_mode: mode }).where("id", "=", siteId).execute();
+  let door = "";
+  beforeAll(async () => {
+    // The tests above ended with the part off and the address replaced: switch it on and read the address now.
+    expect((await i.call("/apps", i.owner, "PUT", { online: true })).status).toBe(200);
+    door = (await json(await i.call(`/online/pages/${siteId}/replace`, i.owner, "POST"))).path;
+    expect((await i.call(`/online/pages/${siteId}`, i.owner, "PUT", { enabled: true, leadMinutes: 20 })).status).toBe(200);
+  });
+  const guest = async () => {
+    return post(`${door}/orders`, { name: "Sam", readyAt: inAnHour() + 2 * 60 * 60_000, lines: [{ menuItemId: dishId, qty: 1 }] });
+  };
+  const staff = () => i.call("/orders", i.owner, "POST", { siteId, label: "Table 4", lines: [{ menuItemId: dishId, qty: 1 }] });
+
+  it("refuses an order from the phone app and from the page, because nothing there would be signed", async () => {
+    await setMode("own_till");
+    try {
+      const phone = await staff();
+      expect(phone.status).toBe(400);
+      expect((await json(phone)).error).toContain("at the till");
+      const page = await guest();
+      expect(page.status).toBe(400);
+      expect((await json(page)).error).toContain("call them");
+      // The apps ask which sites those are, so they can hide Book order there.
+      const where = await json(await i.call("/orders/at-till", i.owner));
+      expect(where.siteIds).toContain(siteId);
+      expect(where.all).toBe(true);
+    } finally {
+      await setMode("none");
+    }
+  });
+
+  it("lists no site as signing at the till otherwise", async () => {
+    expect((await json(await i.call("/orders/at-till", i.owner))).siteIds).toEqual([]);
+  });
+
+  it("takes the same orders again once the site is not an own-till site", async () => {
+    expect((await staff()).status).toBe(201);
+    expect((await guest()).status).toBe(201);
+  });
+});

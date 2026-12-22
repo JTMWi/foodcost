@@ -133,6 +133,18 @@ function cleanReadyAt(raw: unknown, now: number): number | null {
   return Math.round(raw);
 }
 
+/**
+ * A site with our registered till takes its orders at the till, where each one is signed (a registration for the fiscal data module).
+ * A kitchen order booked here would never be signed, so the phone app, the online page and a quote refuse it. The till itself books
+ * through `recordTillEvent`, which does not ask. `message` is for the person who asks; the online page gives a guest its own words.
+ */
+export async function refuseWhereTillSigns(scope: CompanyScope, siteId: unknown, message?: string): Promise<void> {
+  if (typeof siteId !== "string") return;
+  const site = await scope.selectFrom("sites").select("fiscal_mode").where("id", "=", siteId).executeTakeFirst();
+  if (site?.fiscal_mode === "own_till")
+    throw new InputError(message ?? "This site takes its orders at the till, where they are signed. Book the order there.", "siteId");
+}
+
 /** Books an order: a table or a name, and its dishes. Returns the order's id. */
 export async function bookOrder(
   scope: CompanyScope,

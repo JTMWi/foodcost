@@ -13,6 +13,7 @@ import {
   textsOf,
   useRecord,
 } from "@foodcost/ui";
+import { useAtTill } from "../at-till.ts";
 import { api, errorText, seesOrders, stockOn } from "../api.ts";
 import en from "../locales/en/bookOrder.json";
 
@@ -77,6 +78,7 @@ interface Chosen {
 export function BookOrder({ role, go }: { role: string; go: (path: string) => void }) {
   const sites = useRecord<Site[]>(() => api<Site[]>("/kitchen/sites"), "book-order-sites");
   const [chosen, setChosen] = useState<string | null>(null);
+  const atTill = useAtTill();
   return (
     <>
       <ScreenHeader kicker={t("bookOrder.kicker")} title={t("bookOrder.title")} />
@@ -84,7 +86,7 @@ export function BookOrder({ role, go }: { role: string; go: (path: string) => vo
         <p className="fc-line__sub">{t("bookOrder.intro")}</p>
         <RecordGate record={sites}>
           {(loaded) => {
-            const list = loaded!;
+            const list = loaded!.filter((s) => !atTill.siteIds.includes(s.id));
             const siteId = chosen && list.some((s) => s.id === chosen) ? chosen : (list[0]?.id ?? "");
             return (
               <>
@@ -96,6 +98,7 @@ export function BookOrder({ role, go }: { role: string; go: (path: string) => vo
                     options={list.map((s) => ({ value: s.id, label: s.name }))}
                   />
                 ) : null}
+                {!siteId && atTill.all ? <Notice tone="info">{t("bookOrder.atTill")}</Notice> : null}
                 {siteId ? <OrderForm key={siteId} siteId={siteId} seesOpen={seesOrders(role)} /> : null}
               </>
             );

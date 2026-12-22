@@ -3,7 +3,7 @@ import { getCompanyApps } from "@foodcost/auth";
 import { InputError, type ChangeContext, type CompanyScope } from "@foodcost/db";
 import { getQuote, markWork, type Quote } from "@foodcost/quotes";
 import { getLookAheadDays, loadPriceBook, localMoment, partServings } from "@foodcost/kitchen";
-import { bookOrder, createOrder, createPlan, orderSuggestions } from "@foodcost/stock";
+import { bookOrder, createOrder, createPlan, orderSuggestions, refuseWhereTillSigns } from "@foodcost/stock";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -145,6 +145,7 @@ export function quoteWorkRoutes(app: Hono<Env>, k: Kit) {
               return out;
             });
             try {
+              await refuseWhereTillSigns(s, q.siteId);
               orderId = await bookOrder(s, {
                 siteId: q.siteId,
                 label: q.number,
