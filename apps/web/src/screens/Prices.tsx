@@ -284,6 +284,7 @@ function IngredientFormBody({
   const [diet, setDiet] = useState<Diet[]>(i?.allergens?.diet ?? []);
   // A list accepted from a suggestion, and where it came from; the source is sent only while the list is still that one.
   const [accepted, setAccepted] = useState<{ source: string; key: string } | null>(null);
+  const noneConfirmed = checked === "yes" && contains.length === 0 && mayContain.length === 0;
   const [recheck, setRecheck] = useState<number | null>(i?.allergenCheck?.recheckAt ?? null);
   const [proposal, setProposal] = useState(i?.proposal ?? null);
   const [nutri, setNutri] = useState<Record<string, string>>(() =>
@@ -536,6 +537,28 @@ function IngredientFormBody({
                 </Button>
               </Actions>
             </>
+          ) : null}
+          {confirmsAllergens(role) && (!i || i.allergenCheck !== undefined) ? (
+            noneConfirmed ? (
+              <p className="fc-lead">
+                <strong>{t("prices.noneConfirmed")}</strong>
+              </p>
+            ) : (
+              <div className="fc-none-button">
+                <Actions>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setChecked("yes");
+                      setContains([]);
+                      setMayContain([]);
+                    }}
+                  >
+                    {t("prices.noneOfTheAllergens")}
+                  </Button>
+                </Actions>
+              </div>
+            )
           ) : null}
           {id && i?.allergenCheck !== undefined ? (
             <Suspense fallback={null}>

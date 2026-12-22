@@ -298,6 +298,44 @@ describe("server settings", () => {
     expect(server.calls.some((c) => c.method === "PUT")).toBe(false);
   });
 
+  it("connects a Microsoft account: opens the sign-in window with the typed app and never shows a token", async () => {
+    const shown = {
+      redirectUri: "https://bar.example.com/api/kitchen/server-settings/mail-oauth/callback",
+      redirectProblem: null,
+      account: null,
+      clientId: null,
+      authority: null,
+      secretSet: false,
+      runningAs: null,
+      inEnv: false,
+      waiting: false,
+      result: null,
+    };
+    const open = vi.fn(() => ({ location: { href: "" }, close: vi.fn() }));
+    vi.stubGlobal("open", open);
+    const server = fakeServer({
+      "GET /kitchen/server-settings": { body: answer({ mailOauth: shown }) },
+      "POST /kitchen/server-settings/mail-oauth/start": {
+        body: { url: "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?x=1" },
+      },
+    });
+    render(<ServerSettingsScreen go={vi.fn()} />);
+    expect(await screen.findByText(shown.redirectUri)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Connect Microsoft" }));
+    expect(await screen.findByText("Fill in the application ID and the account first.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Application (client) ID"), { target: { value: "0ae18060-b5c3-43f8-921e-80a81985b2f5" } });
+    fireEvent.change(screen.getByLabelText("Microsoft account to send from"), { target: { value: "bistro@hotmail.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Connect Microsoft" }));
+    await waitFor(() => expect(server.sent("/kitchen/server-settings/mail-oauth/start")).toHaveLength(1));
+    expect(server.sent("/kitchen/server-settings/mail-oauth/start")[0]!.body).toEqual({
+      clientId: "0ae18060-b5c3-43f8-921e-80a81985b2f5",
+      account: "bistro@hotmail.com",
+      authority: "consumers",
+    });
+    expect(await screen.findByText(/Waiting for you to sign in to Microsoft/)).toBeTruthy();
+    expect(open).toHaveBeenCalled();
+  });
+
   it("warns when the saved mail settings leave mail off", async () => {
     fakeServer({
       "GET /kitchen/server-settings": {

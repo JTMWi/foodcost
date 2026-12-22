@@ -2,11 +2,14 @@ import type { Context, Hono } from "hono";
 import { InputError } from "@foodcost/db";
 import { extractStatus } from "@foodcost/importer";
 import { checkMail, createMailer, explainMailError, isAddress, mailConfigOf, type MailConfig, type MailExtras } from "@foodcost/mail";
+import { liveMailExtras } from "./mail-start.ts";
+import { mailOauthRoutes } from "./mail-oauth-routes.ts";
 import type { Env, Kit } from "./route-kit.ts";
 import {
   CHANGEABLE,
   cleanMailPassword,
   formatSettings,
+  MAIL_OAUTH_TOKEN,
   MAIL_PASSWORD,
   mergeSettings,
   READ_ONLY,
@@ -54,7 +57,8 @@ const shown = (c: MailConfig): MailShown => ({
   security: c.security,
   user: c.user,
   from: c.from,
-  passwordSet: Boolean(c.password),
+  // A connected account signs in without a password.
+  passwordSet: Boolean(c.password) || Boolean(c.oauth),
 });
 function mailOf(values: Settings): { config: MailConfig | null; problem: string | null } {
   try {
@@ -89,8 +93,12 @@ interface Row {
 export function serverRoutes(app: Hono<Env>, k: Kit, server: ServerSettings | undefined) {
   if (!server) return;
   const { db, refuse, passwordAgain, body, log } = k;
-  // The settings the server is running with don't change until a restart; the file may.
-  const startedWith = JSON.stringify(readSettingsFile(server.file));
+  // What the mail library needs to sign in to a Microsoft account: the guarded token post and the place a newer token is kept.
+  const mailExtras: MailExtras = { ...liveMailExtras(server.file), ...server.mailExtras };
+  // The settings the server is running with don't change until a restart; the file may. A refresh token Microsoft
+  // replaces by itself is no change the owner made, so it is left out of the comparison.
+  const comparable = (f: Record<string, string>) => JSON.stringify({ ...f, [MAIL_OAUTH_TOKEN]: undefined });
+  const startedWith = comparable(readSettingsFile(server.file));
 
   async function keeper(c: Context<Env>): Promise<boolean> {
     const m = c.get("member");
@@ -111,6 +119,13 @@ export function serverRoutes(app: Hono<Env>, k: Kit, server: ServerSettings | un
   };
   // The mail host this start took, when it took one.
   const mailNow = k.mailer ? mailOf(server.env).config : null;
+  const oauth = mailOauthRoutes(app, k, {
+    file: server.file,
+    keeper,
+    fromEnv,
+    extras: mailExtras,
+    runningAs: mailNow?.oauth ? mailNow.user : null,
+  });
   let lastCheck: MailCheck | null = null;
   function view() {
     const inFile = readSettingsFile(server!.file);
@@ -140,13 +155,14 @@ export function serverRoutes(app: Hono<Env>, k: Kit, server: ServerSettings | un
         ...READ_ONLY.map((name) => row(name, false, false)),
         ...SECRETS.map((name) => row(name, true, false)),
       ],
-      restartNeeded: JSON.stringify(inFile) !== startedWith,
+      restartNeeded: comparable(inFile) !== startedWith,
       /*
        * Mail: what the running server sends through (null: it sends nothing), what the saved settings give at the
        * next start (`problem`: why that start would send no mail), the last test and the last mail really sent.
        */
       // The stored Open Food Facts extract: whether this start reads it, how many products, when it was built, the last failure.
       offExtract: extractStatus(),
+      mailOauth: oauth.view(next.values),
       mail: {
         now: mailNow ? shown(mailNow) : null,
         saved: mailNext.config ? shown(mailNext.config) : null,
@@ -276,9 +292,9 @@ export function serverRoutes(app: Hono<Env>, k: Kit, server: ServerSettings | un
       sentTo: null,
     };
     try {
-      await checkMail(config, server.mailExtras);
+      await checkMail(config, mailExtras);
       if (input.send === true) {
-        await createMailer(config, server.mailExtras).send({
+        await createMailer(config, mailExtras).send({
           to: to as string,
           subject: `${k.productName}: test mail`,
           text: "This is a test. If you can read it, mail from this server works.",

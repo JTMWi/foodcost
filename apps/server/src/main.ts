@@ -13,7 +13,7 @@ import { createPusher, type Pusher } from "@foodcost/push";
 import { createApp } from "./app.ts";
 import { startAllergenRefresh } from "./allergen-refresh.ts";
 import { startMailSender } from "./mail-service.ts";
-import { mailAtStart } from "./mail-start.ts";
+import { liveMailExtras, mailAtStart } from "./mail-start.ts";
 import { pushSetup } from "./push-keys.ts";
 import { startPushSender } from "./push-service.ts";
 import { startTaskRepeats } from "./task-repeat-service.ts";
@@ -183,7 +183,7 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     process.exit(1);
   }
   // Mail (ADR 0025): off until a mail host is set, and off (with a warning) while its settings are wrong.
-  const mailer: Mailer | null = mailAtStart(env, (message) => console.warn(message));
+  const mailer: Mailer | null = mailAtStart(env, (message) => console.warn(message), liveMailExtras(file));
   // Web push (ADR 0033): only on an https address; the key pair is made at the first such start.
   let pusher: Pusher | null = null;
   try {

@@ -89,5 +89,7 @@
   "prices.usualYield": "Gebruikelijk rendement, % (optioneel)",
   "prices.usualYieldHint": "Hoeveel van wat je koopt overblijft na schillen of bijsnijden, bijvoorbeeld 80 voor wortelen. Recepten met dit ingrediënt nemen het over, tenzij een regel een eigen rendement heeft.",
   "prices.usualYieldError": "Geef een percentage van 1 tot 100, of laat het leeg.",
-  "prices.lookAlikes": "Gelijkaardige namen"
+  "prices.lookAlikes": "Gelijkaardige namen",
+  "prices.noneOfTheAllergens": "✓ Geen van de 14 allergenen",
+  "prices.noneConfirmed": "✓ Bevestigd: dit ingrediënt bevat geen van de 14 allergenen. Bewaar om het te onthouden."
 }
