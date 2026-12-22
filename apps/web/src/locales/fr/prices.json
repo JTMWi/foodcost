@@ -89,5 +89,7 @@
   "prices.usualYield": "Rendement habituel, % (facultatif)",
   "prices.usualYieldHint": "La part de ce que vous achetez qui reste utilisable après épluchage ou parage, par exemple 80 pour les carottes. Les recettes qui utilisent cet ingrédient le reprennent, sauf si une ligne donne son propre rendement.",
   "prices.usualYieldError": "Indiquez un pourcentage de 1 à 100, ou laissez vide.",
-  "prices.lookAlikes": "Noms semblables"
+  "prices.lookAlikes": "Noms semblables",
+  "prices.noneOfTheAllergens": "✓ Aucun des 14 allergènes",
+  "prices.noneConfirmed": "✓ Confirmé : cet ingrédient ne contient aucun des 14 allergènes. Enregistre pour le garder."
 }

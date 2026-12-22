@@ -76,7 +76,7 @@ The same image runs two ways. As it comes, it is Foodcost: food costing and inve
 business can switch on in the back office, Apps. With `START_APP=shifts` in `.env` it is Shifty: the front page opens shift
 planning at `/shifts/`, a new business gets shift planning only, and nobody sees recipes, prices or stock (the server
 refuses those routes for a business that has food costing off, also for API tokens). `PRODUCT_NAME` changes the name
-on the screens. Either kind of business can switch the other app on later; switching one off keeps its data.
+on the screens. Equipment rental is a third way, `START_APP=rental` (RentOut, ADR 0044): CI also publishes it as `ghcr.io/jtmwi/rentout`, built from the same commit with the same tags, and `docker-compose.rentout.yml` starts it. Either kind of business can switch the other app on later; switching one off keeps its data.
 
 Shift planning has people (with the kind of contract and its dates; wages are not kept), positions, and sites with
 their opening hours. People and positions are changed by owners and admins and read by managers (a position can be
@@ -154,6 +154,7 @@ set `TRUSTED_PROXIES` to the proxy's address (in `.env`, or in the back office u
 | `SMTP_SECURE` | no | Older: `true` means `SMTP_SECURITY=tls` where `SMTP_SECURITY` is empty |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | no | The key pair for notifications on phones. Leave them alone: on an https address the server makes the pair at its first start and writes it to the settings file in the data folder. Keep that file with your backups of the data folder: without it every phone has to switch notifications on again. Set them in `.env` only to move a pair to another server |
 | `SMTP_PASSWORD` | no | The mail host's password, never shown or backed up. Where `.env` sets none, it can be typed in the back office, Server settings: it is then kept in the settings file, and removed when the mail host is changed there |
+| `MAIL_OAUTH_CLIENT_ID`, `MAIL_OAUTH_ACCOUNT`, `MAIL_OAUTH_REFRESH_TOKEN`, `MAIL_OAUTH_CLIENT_SECRET`, `MAIL_OAUTH_AUTHORITY` | no | Mail through a Microsoft account (Hotmail, Outlook.com). Normally written by the "Connect Microsoft" button in the back office, Server settings, Mail, so you rarely type them. With a refresh token set, they win over `SMTP_*`. The app is your own, made free at Microsoft Entra: "Accounts in any organizational directory and personal Microsoft accounts" (or personal only), a redirect address of type Web `<BASE_URL>/api/kitchen/server-settings/mail-oauth/callback` (https, or http on localhost; a public-client app also works), and the delegated permissions `SMTP.Send` and `offline_access`. `MAIL_OAUTH_AUTHORITY` is `consumers` (default), `organizations` or `common`. The secret and token are never shown or backed up |
 | `BACKUP_TIME` | no | Time of the nightly backup of every company, server time (default `02:30`; `off` turns it off) |
 | `SESSION_IDLE_HOURS` | no | Signed out after this many hours without using the app (default 24, 1 to 720) |
 | `SESSION_MAX_DAYS` | no | How long a sign-in lasts at most: after this many days a person types their password again, however busy (default 14, 1 to 90) |
@@ -165,7 +166,7 @@ set `TRUSTED_PROXIES` to the proxy's address (in `.env`, or in the back office u
 | `SHIFTS_ROOT` | no | Folder with the built shift planning app (default `apps/shifts/dist`), served at `/shifts/` |
 | `SCREEN_ROOT` | no | Folder with the built screens app (default `apps/screen/dist`), served at `/screen/` |
 | `ADMIN_ROOT` | no | Folder with the built back office (default `apps/admin/dist`), served at `/admin/` |
-| `START_APP` | no | `kitchen` (default) or `shifts`: the app the front page opens, and what a business uses until it chooses in the back office, Apps. See "Shift planning on its own" |
+| `START_APP` | no | `kitchen` (default), `shifts` or `rental`: the app the front page opens, and what a business uses until it chooses in the back office, Apps. See "Shift planning on its own" |
 | `PRODUCT_NAME` | no | What the screens and the sign-in call the app (default `Foodcost`, or `Shifty` with `START_APP=shifts`; at most 40 characters) |
 
 ### Older settings

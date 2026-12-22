@@ -21,6 +21,8 @@ import {
   updateTable,
   updateWall,
   updateZone,
+  getPlanWidth,
+  setPlanWidth,
   type ItemInput,
   type MarkInput,
   type TableInput,
@@ -41,7 +43,18 @@ export function floorRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null = null
   app.get("/floor", async (c) => {
     if (!allowed(c, "floor", "read")) return refuse(c);
     const siteId = c.req.query("siteId") || null;
-    return c.json(await run(c, (s) => listPlan(s, siteId, c.req.query("room") || null)));
+    return c.json(
+      await run(c, async (s) => ({
+        ...(await listPlan(s, siteId, c.req.query("room") || null)),
+        widthM: siteId ? await getPlanWidth(s, siteId) : null,
+      })),
+    );
+  });
+  /** How many metres the plan of a site is across, for the sizes shown on screen; moves and resizes nothing. */
+  app.put("/floor/scale", async (c) => {
+    if (!allowed(c, "floor", "write")) return refuse(c);
+    const input = await body<{ siteId?: unknown; widthM?: unknown }>(c);
+    return c.json({ widthM: await run(c, (s) => setPlanWidth(s, input)) });
   });
   app.post("/floor/zones", async (c) => {
     if (!allowed(c, "floor", "write")) return refuse(c);

@@ -71,13 +71,13 @@ describe("menus on screens", () => {
   it("lists the menus with their style and colours, and says when there are none", async () => {
     owner();
     fakeServer({ "GET /kitchen/menus": { body: loaded() } });
-    render(<MenusScreen role="owner" go={() => {}} />);
+    render(<MenusScreen role="owner" />);
     expect(await screen.findByText("Lunch")).toBeTruthy();
     expect(screen.getByText("Cards, Dark")).toBeTruthy();
     expect(screen.getByText("List, Light")).toBeTruthy();
     cleanup();
     fakeServer({ "GET /kitchen/menus": { body: loaded({ menus: [] }) } });
-    render(<MenusScreen role="owner" go={() => {}} />);
+    render(<MenusScreen role="owner" />);
     expect(await screen.findByText("No menus yet.")).toBeTruthy();
     expect(screen.getByText("Add a menu first, then a schedule.")).toBeTruthy();
   });
@@ -89,7 +89,7 @@ describe("menus on screens", () => {
       "POST /kitchen/menus/preview": { body: answer() },
       "POST /kitchen/menus": { status: 201, body: { menu: lunch } },
     });
-    render(<MenusScreen role="owner" go={() => {}} />);
+    render(<MenusScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Add a menu" }));
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Lunch" } });
     fireEvent.click(screen.getByRole("button", { name: "Starters" }));
@@ -119,7 +119,7 @@ describe("menus on screens", () => {
       "POST /kitchen/menus/preview": { body: answer() },
       "POST /kitchen/menus": { status: 201, body: { menu: lunch } },
     });
-    render(<MenusScreen role="owner" go={() => {}} />);
+    render(<MenusScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Add a menu" }));
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Lunch" } });
     // Words or icons are asked only once there is a column to head.
@@ -150,7 +150,7 @@ describe("menus on screens", () => {
           ? { status: 400, body: { error: "That colour is hard to read on the dark background. Choose a lighter colour.", field: "brand" } }
           : { body: answer() },
     });
-    const { container } = render(<MenusScreen role="owner" go={() => {}} />);
+    const { container } = render(<MenusScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Change Lunch" }));
     expect(await screen.findByText("Tomato soup")).toBeTruthy();
     expect(container.querySelector(".mb-frame .mb")).toBeTruthy();
@@ -179,7 +179,7 @@ describe("menus on screens", () => {
         },
       },
     });
-    render(<MenusScreen role="owner" go={() => {}} />);
+    render(<MenusScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Change Lunch" }));
     fireEvent.change(await screen.findByLabelText(/^Brand colour/), { target: { value: "#fafafa" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -197,7 +197,7 @@ describe("menus on screens", () => {
         body: { error: 'That menu is still used by the screen "Window TV". Change those first.', field: "menu" },
       },
     });
-    render(<MenusScreen role="owner" go={() => {}} />);
+    render(<MenusScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Change Lunch" }));
     fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
     expect(server.sent("/kitchen/menus/m1")).toHaveLength(0);
@@ -208,7 +208,7 @@ describe("menus on screens", () => {
   it("lets a person who may only read look, and not change", async () => {
     rememberAccess("viewer", ["device.read"]);
     fakeServer({ "GET /kitchen/menus": { body: loaded() } });
-    render(<MenusScreen role="viewer" go={() => {}} />);
+    render(<MenusScreen role="viewer" />);
     expect(await screen.findByText("Lunch")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add a menu" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Change Lunch" })).toBeNull();
@@ -231,7 +231,7 @@ describe("extra fonts", () => {
             }
           : { status: 201, body: { font: josefin } },
     });
-    render(<MenusScreen role="owner" go={() => {}} />);
+    render(<MenusScreen role="owner" />);
     const fontsPart = within(await screen.findByRole("region", { name: "Extra fonts" }));
     // Three fonts come with this stand-in server; none was added yet.
     expect(fontsPart.getByText(/^Menus come with 3 fonts\./)).toBeTruthy();
@@ -264,7 +264,7 @@ describe("extra fonts", () => {
       },
       "DELETE /kitchen/menus/fonts/josefin-sans": { body: { ok: true } },
     });
-    render(<MenusScreen role="owner" go={() => {}} />);
+    render(<MenusScreen role="owner" />);
     const licence = await screen.findByRole("link", { name: "Licence text of Josefin Sans" });
     expect(licence.getAttribute("href")).toBe("/api/kitchen/menus/fonts/josefin-sans/LICENSE.txt");
     fireEvent.click(screen.getByRole("button", { name: "Change Lunch" }));
@@ -286,7 +286,7 @@ describe("extra fonts", () => {
   it("shows a person who may only read the added fonts, with nothing to add or remove", async () => {
     rememberAccess("viewer", ["device.read"]);
     fakeServer({ "GET /kitchen/menus": { body: loaded({ fonts: [...fonts, josefin] }) } });
-    render(<MenusScreen role="viewer" go={() => {}} />);
+    render(<MenusScreen role="viewer" />);
     expect(await screen.findByRole("link", { name: "Licence text of Josefin Sans" })).toBeTruthy();
     expect(screen.queryByLabelText(/^Name of the Google font/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Remove the font Josefin Sans" })).toBeNull();
@@ -300,7 +300,7 @@ describe("schedules", () => {
       "GET /kitchen/menus": { body: loaded() },
       "POST /kitchen/menu-schedules": { status: 201, body: { schedule: { id: "s1" } } },
     });
-    render(<MenusScreen role="owner" go={() => {}} />);
+    render(<MenusScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Add a schedule" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Week" } });
     fireEvent.change(screen.getByLabelText("Line 1: times"), { target: { value: "11:30-14:30" } });
@@ -331,7 +331,7 @@ describe("schedules", () => {
       "GET /kitchen/menus": { body: loaded() },
       "POST /kitchen/menu-schedules": { status: 201, body: { schedule: { id: "s1" } } },
     });
-    render(<MenusScreen role="owner" go={() => {}} />);
+    render(<MenusScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Add a schedule" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Week" } });
     expect(screen.getByRole("group", { name: "Outside every time" })).toBeTruthy();
@@ -363,7 +363,7 @@ describe("a picture for when nothing is scheduled", () => {
       }
       return inner(input, init);
     });
-    render(<MenusScreen role="owner" go={() => {}} />);
+    render(<MenusScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Add a schedule" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Week" } });
     fireEvent.click(screen.getByRole("button", { name: "A picture" }));
@@ -395,7 +395,7 @@ describe("a picture for when nothing is scheduled", () => {
         ? new Response(JSON.stringify({ error: "That file isn't a picture.", field: "file" }), { status: 400 })
         : inner(input, init),
     );
-    render(<MenusScreen role="owner" go={() => {}} />);
+    render(<MenusScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Change Week" }));
     const img = screen.getByAltText("The picture shown when nothing is scheduled") as HTMLImageElement;
     expect(img.getAttribute("src")).toBe("/api/kitchen/menu-schedules/sc1/picture?v=img1");
@@ -420,7 +420,7 @@ describe("the logo", () => {
       }
       return inner(input, init);
     });
-    render(<MenusScreen role="owner" go={() => {}} />);
+    render(<MenusScreen role="owner" />);
     const img = (await screen.findByAltText("Your logo")) as HTMLImageElement;
     expect(img.getAttribute("src")).toBe("/api/kitchen/menu-logo?v=L1");
     const file = new File([new Uint8Array([1, 2, 3])], "logo.png", { type: "image/png" });
@@ -439,7 +439,7 @@ describe("the logo", () => {
       "GET /kitchen/menus": { body: loaded({ logo: "L1" }) },
       "DELETE /kitchen/menu-logo": { body: { ok: true } },
     });
-    render(<MenusScreen role="owner" go={() => {}} />);
+    render(<MenusScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Remove the logo" }));
     expect(await screen.findByText("The logo is removed.")).toBeTruthy();
     expect(server.sent("/kitchen/menu-logo")).toHaveLength(1);
@@ -463,7 +463,7 @@ describe("the screens form", () => {
       "GET /kitchen/menus": { body: loaded() },
       "PATCH /kitchen/screens/d1": { body: { ok: true } },
     });
-    render(<ScreensScreen role="owner" go={() => {}} />);
+    render(<ScreensScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Change Window TV" }));
     await waitFor(() => expect((screen.getByRole("button", { name: "Several menus in turn" }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Several menus in turn" }));
@@ -496,7 +496,7 @@ describe("the screens form", () => {
       },
       "PATCH /kitchen/screens/d1": { body: { ok: true } },
     });
-    render(<ScreensScreen role="owner" go={() => {}} />);
+    render(<ScreensScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Change Window TV" }));
     await waitFor(() => expect((screen.getByRole("button", { name: "One of your menus" }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "One of your menus" }));

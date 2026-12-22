@@ -46,7 +46,6 @@
   "backups.otherPlaces": "Andere plaatsen",
   "backups.everyNewBackupIsCopiedHere": "{{type}}, elke nieuwe backup wordt hierheen gekopieerd",
   "backups.addS3WebdavOrAzureStorage": "S3-, WebDAV- of Azure-opslag toevoegen",
-  "backups.backToYourAccount": "Terug naar de back office",
   "backups.added": "{{added}} toegevoegd.",
   "backups.putBack": "{{replaced}} teruggezet.",
   "backups.removed": "{{removed}} verwijderd.",

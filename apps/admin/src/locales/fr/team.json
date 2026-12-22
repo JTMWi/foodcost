@@ -47,7 +47,6 @@
   "team.sendTheLinkAgain": "Renvoyer le lien",
   "team.cancelInvitation": "Annuler l'invitation",
   "team.theInvitationForIsCancelledIts": "L'invitation pour {{email}} est annulée ; son lien ne fonctionne plus.",
-  "team.backToYourAccount": "Retour au back office",
   "team.kitchenHelpNoPrices": "Aide de cuisine (sans les prix)",
   "team.chefNoPrices": "Chef (sans les prix)",
   "team.chefLikeACook": "Comme un cuisinier, et voit les tâches des cuisiniers et de l'aide de cuisine. Ne voit jamais les prix ni les coûts.",

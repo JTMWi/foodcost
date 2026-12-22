@@ -29,6 +29,8 @@ const REQUESTS_ORDERS = /^\/price-requests\/[^/]+\/orders(\/|$)/;
 const LOYALTY = /^\/loyalty(\/|$)/;
 /** Orders from guests on the web (ADR 0042), the staff side: the pages' switches and the list of orders. Stands on food costing and stock. */
 const ONLINE = /^\/online(\/|$)/;
+/** Equipment rental, RentOut (ADR 0044). Stands on nothing, so it is closed or open whatever else is on. */
+const RENTAL = /^\/rental(\/|$)/;
 /** Accounting (ADR 0035): the books. Stands on nothing, so it is closed or open whatever else is on. */
 const ACCOUNTING = /^\/books(\/|$)/;
 /** Starting a bill from an imported invoice joins accounting and food costing: it is there only while both are on. */
@@ -49,6 +51,7 @@ export function appsOfPath(path: string): (keyof CompanyApps)[] {
   if (SHARED.test(p)) return [];
   if (FLOOR.test(p)) return ["floor"];
   if (LOYALTY.test(p)) return ["loyalty"];
+  if (RENTAL.test(p)) return ["rental"];
   if (ONLINE.test(p)) return ["online"];
   if (QUOTES.test(p)) return ["quotes"];
   if (REQUESTS_ORDERS.test(p)) return ["requests", "stock"];
@@ -77,6 +80,7 @@ const OFF: Record<keyof CompanyApps, string> = {
   quotes: "Quotes are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
   online:
     "Orders from guests on the web are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
+  rental: "Rental is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   requests: "Price requests are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
   inventory: "The Stock app is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   shifts: "Shift planning is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
@@ -102,8 +106,13 @@ export function appRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
     await next();
   });
 
+  // What an answer says about the apps: rental (RentOut) is named only where it is on, so every other install's answer reads as before.
+  const said = (apps: CompanyApps): Partial<CompanyApps> => {
+    const { rental, ...rest } = apps;
+    return rental ? apps : rest;
+  };
   // Everyone in the business may read it: the screens show only the apps that are on.
-  app.get("/apps", async (c) => c.json(await run(c, (s) => getCompanyApps(s, startApp))));
+  app.get("/apps", async (c) => c.json(said(await run(c, (s) => getCompanyApps(s, startApp)))));
   app.put("/apps", async (c) => {
     if (!allowed(c, "settings", "write")) return refuse(c);
     const input = await body<Partial<Record<keyof CompanyApps, unknown>>>(c);
@@ -112,6 +121,6 @@ export function appRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
     // Switching an app closes or opens its routes for everyone in the business: worth a line in the log.
     const changed = (Object.keys(after) as (keyof CompanyApps)[]).filter((n) => after[n] !== before[n]);
     if (changed.length) await log(c, "apps.changed", Object.fromEntries(changed.map((n) => [n, after[n]])));
-    return c.json(after);
+    return c.json(said(after));
   });
 }

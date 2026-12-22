@@ -118,7 +118,7 @@ function PairAgain({ screen, onDone }: { screen: Screen; onDone: (text: string) 
 }
 
 /** Pair a screen with the code it shows, say what it shows, change that later, or remove it. Managers see the list; owners and admins change it. */
-export function ScreensScreen({ role, go }: { role: string; go: (path: string) => void }) {
+export function ScreensScreen({ role }: { role: string }) {
   const [reload, setReload] = useState(0);
   const record = useRecord<Loaded>(
     () =>
@@ -245,11 +245,6 @@ export function ScreensScreen({ role, go }: { role: string; go: (path: string) =
                         <Button onClick={() => setEditing("new")}>{t("screens.add")}</Button>
                       </Actions>
                     ) : null}
-                    <Actions>
-                      <Button variant="secondary" onClick={() => go("home")}>
-                        {t("screens.back")}
-                      </Button>
-                    </Actions>
                   </>
                 )}
               </>

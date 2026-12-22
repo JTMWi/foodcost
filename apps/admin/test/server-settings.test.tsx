@@ -41,7 +41,7 @@ afterEach(() => {
 describe("server settings", () => {
   it("shows what can be changed as fields, and the rest with where it is set and never a secret", async () => {
     fakeServer({ "GET /kitchen/server-settings": { body: answer() } });
-    render(<ServerSettingsScreen go={vi.fn()} />);
+    render(<ServerSettingsScreen />);
     expect(((await screen.findByLabelText("Name on the screens")) as HTMLInputElement).value).toBe("Corner Bar");
     expect((screen.getByLabelText("App the front page opens") as HTMLSelectElement).value).toBe("");
     // Set in the server's own .env: a field with that value, and a line that says what saving another one does.
@@ -62,7 +62,7 @@ describe("server settings", () => {
         body: answer({ restartNeeded: true, settings: [s("PRODUCT_NAME", "Shifty Bar", "file"), s("SESSION_IDLE_HOURS", "48", "file")] }),
       },
     });
-    render(<ServerSettingsScreen go={vi.fn()} />);
+    render(<ServerSettingsScreen />);
     fireEvent.change(await screen.findByLabelText("Name on the screens"), { target: { value: " Shifty Bar " } });
     // The two sign-in settings say what they do under the field.
     expect(screen.getByLabelText("Stay signed in for at most (days)")).toBeTruthy();
@@ -83,7 +83,7 @@ describe("server settings", () => {
       "GET /kitchen/server-settings": { body: answer({ settings: [s("PRODUCT_NAME", "Corner Bar", "file"), used] }) },
       "PUT /kitchen/server-settings": { body: answer({ restartNeeded: true, settings: [s("BACKUP_TIME", "03:15", "env")] }) },
     });
-    render(<ServerSettingsScreen go={vi.fn()} />);
+    render(<ServerSettingsScreen />);
     const field = (await screen.findByLabelText("Time of the nightly backup (HH:MM or off)")) as HTMLInputElement;
     expect(field.value).toBe("04:00");
     expect(screen.getByText(/used instead of what the \.env file on the server says \(BACKUP_TIME=03:15\)/)).toBeTruthy();
@@ -103,7 +103,7 @@ describe("server settings", () => {
         body: { error: "Hours must be a whole number from 1 to 720.", field: "SESSION_IDLE_HOURS" },
       },
     });
-    render(<ServerSettingsScreen go={vi.fn()} />);
+    render(<ServerSettingsScreen />);
     fireEvent.change(await screen.findByLabelText("Hours until someone idle is signed out"), { target: { value: "0" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.getByLabelText("Hours until someone idle is signed out").getAttribute("aria-invalid")).toBe("true"));
@@ -117,7 +117,7 @@ describe("server settings", () => {
     });
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign });
-    render(<ServerSettingsScreen go={vi.fn()} />);
+    render(<ServerSettingsScreen />);
     setPasswordAsker(async () => null);
     fireEvent.click(await screen.findByRole("button", { name: "Download the settings file" }));
     await new Promise((r) => setTimeout(r, 20));
@@ -130,7 +130,7 @@ describe("server settings", () => {
 
   it("says so to someone the server refuses", async () => {
     fakeServer({ "GET /kitchen/server-settings": { status: 403, body: { error: "Your role can't do this." } } });
-    render(<ServerSettingsScreen go={vi.fn()} />);
+    render(<ServerSettingsScreen />);
     expect(within(await screen.findByRole("alert")).getByText("Your role can't do this.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
@@ -162,7 +162,7 @@ describe("server settings", () => {
       "GET /kitchen/server-settings": { body: answer({ settings: mailSettings(), mail: mailStatus() }) },
       "PUT /kitchen/server-settings": { body: answer({ restartNeeded: true, settings: mailSettings(), mail: mailStatus() }) },
     });
-    render(<ServerSettingsScreen go={vi.fn()} />);
+    render(<ServerSettingsScreen />);
     const choice = (await screen.findByLabelText("Mail connection security")) as HTMLSelectElement;
     expect([...choice.options].map((o) => o.textContent)).toEqual([
       "STARTTLS when the host offers it (the default)",
@@ -194,7 +194,7 @@ describe("server settings", () => {
         body: answer({ settings: mailSettings({ SMTP_HOST: "smtp.example.com", SMTP_SECURE: "true" }), mail: mailStatus() }),
       },
     });
-    render(<ServerSettingsScreen go={vi.fn()} />);
+    render(<ServerSettingsScreen />);
     expect(((await screen.findByLabelText("Mail connection security")) as HTMLSelectElement).value).toBe("tls");
   });
 
@@ -213,7 +213,7 @@ describe("server settings", () => {
         }),
       },
     });
-    render(<ServerSettingsScreen go={vi.fn()} />);
+    render(<ServerSettingsScreen />);
     const now = (await screen.findByText("Mail from this server")).closest(".fc-line")!;
     expect(now.textContent).toMatch(/No mail host was set when the server started, so no mail is sent\..*Off$/);
     expect(screen.getByText("After a restart").closest(".fc-line")!.textContent).toMatch(/smtp\.example\.com, port 587, STARTTLS.*On$/);
@@ -254,7 +254,7 @@ describe("server settings", () => {
         }),
       }),
     });
-    render(<ServerSettingsScreen go={vi.fn()} />);
+    render(<ServerSettingsScreen />);
     expect((await screen.findByText("Mail from this server")).closest(".fc-line")!.textContent).toMatch(
       /smtp\.example\.com, port 587, STARTTLS.*On$/,
     );
@@ -283,7 +283,7 @@ describe("server settings", () => {
       "GET /kitchen/server-settings": { body: answer({ settings, mail: mailStatus({ now: host, saved: host }) }) },
       "POST /kitchen/server-settings/mail-test": { body: answer({ settings, mail: mailStatus({ now: host, saved: host }) }) },
     });
-    render(<ServerSettingsScreen go={vi.fn()} />);
+    render(<ServerSettingsScreen />);
     const port = await screen.findByLabelText("Mail port");
     fireEvent.change(port, { target: { value: "465" } });
     fireEvent.change(screen.getByLabelText("Accept a self-signed mail certificate"), { target: { value: "true" } });
@@ -298,6 +298,44 @@ describe("server settings", () => {
     expect(server.calls.some((c) => c.method === "PUT")).toBe(false);
   });
 
+  it("connects a Microsoft account: opens the sign-in window with the typed app and never shows a token", async () => {
+    const shown = {
+      redirectUri: "https://bar.example.com/api/kitchen/server-settings/mail-oauth/callback",
+      redirectProblem: null,
+      account: null,
+      clientId: null,
+      authority: null,
+      secretSet: false,
+      runningAs: null,
+      inEnv: false,
+      waiting: false,
+      result: null,
+    };
+    const open = vi.fn(() => ({ location: { href: "" }, close: vi.fn() }));
+    vi.stubGlobal("open", open);
+    const server = fakeServer({
+      "GET /kitchen/server-settings": { body: answer({ mailOauth: shown }) },
+      "POST /kitchen/server-settings/mail-oauth/start": {
+        body: { url: "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?x=1" },
+      },
+    });
+    render(<ServerSettingsScreen />);
+    expect(await screen.findByText(shown.redirectUri)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Connect Microsoft" }));
+    expect(await screen.findByText("Fill in the application ID and the account first.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Application (client) ID"), { target: { value: "0ae18060-b5c3-43f8-921e-80a81985b2f5" } });
+    fireEvent.change(screen.getByLabelText("Microsoft account to send from"), { target: { value: "bistro@hotmail.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Connect Microsoft" }));
+    await waitFor(() => expect(server.sent("/kitchen/server-settings/mail-oauth/start")).toHaveLength(1));
+    expect(server.sent("/kitchen/server-settings/mail-oauth/start")[0]!.body).toEqual({
+      clientId: "0ae18060-b5c3-43f8-921e-80a81985b2f5",
+      account: "bistro@hotmail.com",
+      authority: "consumers",
+    });
+    expect(await screen.findByText(/Waiting for you to sign in to Microsoft/)).toBeTruthy();
+    expect(open).toHaveBeenCalled();
+  });
+
   it("warns when the saved mail settings leave mail off", async () => {
     fakeServer({
       "GET /kitchen/server-settings": {
@@ -307,7 +345,7 @@ describe("server settings", () => {
         }),
       },
     });
-    render(<ServerSettingsScreen go={vi.fn()} />);
+    render(<ServerSettingsScreen />);
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Mail is off with the saved mail settings: SMTP_FROM must be an address. Change them here, save and restart the server.",
     );
@@ -328,7 +366,7 @@ describe("server settings", () => {
         }),
       }),
     });
-    render(<ServerSettingsScreen go={vi.fn()} />);
+    render(<ServerSettingsScreen />);
     const field = (await screen.findByLabelText("Mail password", { exact: true })) as HTMLInputElement;
     expect(field.type).toBe("password");
     expect(field.value).toBe("");
@@ -361,7 +399,7 @@ describe("server settings", () => {
         }),
       },
     });
-    render(<ServerSettingsScreen go={vi.fn()} />);
+    render(<ServerSettingsScreen />);
     expect(
       await screen.findByText("The mail password is set in the .env file on the server (SMTP_PASSWORD). Change it there."),
     ).toBeTruthy();
@@ -382,7 +420,7 @@ describe("server settings", () => {
         body: answer({ settings: [s("FOODCOST_PORT", "8081", "env", fixed), s("PORT", "3000", "env", fixed)] }),
       },
     });
-    const first = render(<ServerSettingsScreen go={vi.fn()} />);
+    const first = render(<ServerSettingsScreen />);
     expect((await screen.findByText("FOODCOST_PORT, set in .env")).closest(".fc-line")!.textContent).toMatch(/^Port.*8081$/);
     expect(screen.queryByText("PORT, set in .env")).toBeNull();
     first.unmount();
@@ -392,7 +430,7 @@ describe("server settings", () => {
         body: answer({ settings: [s("FOODCOST_PORT", null, "default", fixed), s("PORT", "3000", "env", fixed)] }),
       },
     });
-    render(<ServerSettingsScreen go={vi.fn()} />);
+    render(<ServerSettingsScreen />);
     expect((await screen.findByText("PORT, set in .env")).closest(".fc-line")!.textContent).toMatch(/^Port inside the container.*3000$/);
     expect(screen.queryByText(/^FOODCOST_PORT, /)).toBeNull();
   });

@@ -15,7 +15,8 @@ import {
   dateLocale,
   languageName,
 } from "@foodcost/ui";
-import { api, ApiError } from "../api.ts";
+import { api, ApiError, type Apps } from "../api.ts";
+import { roleShown } from "../hub.ts";
 import { shortDate } from "../format.ts";
 import en from "../locales/en/team.json";
 
@@ -28,6 +29,7 @@ export const ROLE_NAMES = (): Record<string, string> => ({
   cook: t("team.cookNoPrices"),
   kitchen_help: t("team.kitchenHelpNoPrices"),
   front_of_house: t("team.frontOfHouse"),
+  rental_staff: t("team.rentalStaff"),
   chef: t("team.chefNoPrices"),
   viewer: t("team.viewerReadOnly"),
 });
@@ -38,6 +40,7 @@ const ROLE_HINT = (): Record<string, string> => ({
   cook: t("team.recipesAndStockCountsNeverSees"),
   kitchen_help: t("team.theSameAsACook"),
   front_of_house: t("team.frontOfHouseHint"),
+  rental_staff: t("team.rentalStaffHint"),
   chef: t("team.chefLikeACook"),
   viewer: t("team.canLookAtEverythingExceptStaff"),
 });
@@ -97,10 +100,19 @@ const mailLine = (i: Invitation, long: boolean) => {
 const nameOf = (team: { roles: Team["roles"] }, key: string) => ROLE_NAMES()[key] ?? team.roles.find((r) => r.key === key)?.name ?? key;
 const namesOf = (team: Team, keys: string[]) => keys.map((k) => nameOf(team, k)).join(", ");
 
+/** The parts the business uses, so the roles of a part that is off are not offered; null (not read yet or not readable) offers all. */
+function useApps(): Apps | null {
+  const [apps, setApps] = useState<Apps | null>(null);
+  useEffect(() => {
+    void api<Apps>("/kitchen/apps").then(setApps, () => undefined);
+  }, []);
+  return apps;
+}
+
 /** The roles to choose from: those this person may give, and any they hold now that they may not. */
-const roleOptions = (team: { roles: Team["roles"] }, holds: string[]) =>
+const roleOptions = (team: { roles: Team["roles"] }, holds: string[], apps: Apps | null) =>
   team.roles
-    .filter((r) => r.canGive || holds.includes(r.key))
+    .filter((r) => (r.canGive && roleShown(r.key, apps)) || holds.includes(r.key))
     .map((r) => ({ value: r.key, label: nameOf(team, r.key), disabled: !r.canGive }));
 
 /** Copies the link, or opens the phone's share sheet where there is one. */
@@ -173,6 +185,7 @@ function InviteMade({ made, company, onDone }: { made: Invitation; company: stri
  * made with the invitation, so nobody links a login to a person by hand. Someone already in the list can be picked instead.
  */
 function InviteForm({ options, onMade, start }: { options: InviteOptions; onMade: (inv: Invitation) => void; start?: string | undefined }) {
+  const apps = useApps();
   // Coming from a person's page: that person is chosen and their address filled in.
   const first = options.people.find((p) => p.id === start);
   const [email, setEmail] = useState(first?.email ?? "");
@@ -314,7 +327,7 @@ function InviteForm({ options, onMade, start }: { options: InviteOptions; onMade
           ]}
         />
       ) : null}
-      <ToggleChips label={t("team.role")} options={roleOptions(options, [])} value={role} onChange={setRole} />
+      <ToggleChips label={t("team.role")} options={roleOptions(options, [], apps)} value={role} onChange={setRole} />
       {fieldErrors.roles ? <Notice tone="error">{fieldErrors.roles}</Notice> : null}
       <p className="fc-line__sub">
         {role
@@ -370,7 +383,8 @@ export function InviteScreen({ company, person }: { company: string; person?: st
 }
 
 /** Owners and admins: who works here, inviting people, roles, temporary passwords and removing people. */
-export function TeamScreen({ company, go, person }: { company: string; go: (path: string) => void; person?: string | undefined }) {
+export function TeamScreen({ company, person }: { company: string; person?: string | undefined }) {
+  const apps = useApps();
   const [team, setTeam] = useState<Team | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -506,7 +520,7 @@ export function TeamScreen({ company, go, person }: { company: string; go: (path
               <div className="team-panel">
                 <ToggleChips
                   label={t("team.rolesFor", { name: p.name })}
-                  options={roleOptions(team, p.roles)}
+                  options={roleOptions(team, p.roles, apps)}
                   value={newRole}
                   onChange={setNewRole}
                 />
@@ -673,11 +687,6 @@ export function TeamScreen({ company, go, person }: { company: string; go: (path
             ))}
           </>
         ) : null}
-        <Actions>
-          <Button variant="secondary" onClick={() => go("home")}>
-            {t("team.backToYourAccount")}
-          </Button>
-        </Actions>
       </Body>
     </>
   );

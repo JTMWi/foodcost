@@ -67,7 +67,8 @@ test.describe("home", () => {
     ).toBeVisible();
     const tabs = owner.getByRole("navigation", { name: "Main" });
     await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
-    await tabs.getByRole("link", { name: "Recipes" }).click();
+    await tabs.getByRole("link", { name: "Kitchen" }).click();
+    await owner.getByRole("navigation", { name: "Screens of this menu" }).getByRole("link", { name: "Recipes" }).click();
     await expect(owner.getByRole("heading", { name: "Recipes" })).toBeVisible();
   });
 
@@ -135,7 +136,9 @@ test.describe("team", () => {
     await cook.getByLabel("Choose a password", { exact: true }).fill(COOK.password);
     await cook.getByRole("button", { name: "Create my account and join" }).click();
     await expect(cook.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
-    await cook.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "You" }).click();
+    // A cook has more menus than the bar holds: the account is behind More.
+    await cook.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "More" }).click();
+    await cook.getByRole("link", { name: "You", exact: true }).click();
     await expect(cook.getByText("Cook (no prices)")).toBeVisible();
     await expect(cook.getByRole("link", { name: "Team" })).toHaveCount(0);
     await expect(cook.getByRole("link", { name: "Open the back office" })).toHaveCount(0);
@@ -777,27 +780,29 @@ test.describe("floor plan", () => {
   test("the owner adds a zone and two tables, moves one by dragging and one with the keys, and the plan keeps them after a reload", async () => {
     await owner.goto("/admin/#floorPlan");
     await expect(owner.getByRole("heading", { name: "Floor plan", exact: true })).toBeVisible();
-    await expect(owner.getByText("No tables yet. Add the first one below.")).toBeVisible();
+    await expect(owner.getByText("No tables yet. Tap Add a table to put the first one on the plan.")).toBeVisible();
 
     await owner.getByLabel("New zone").fill("Terrace");
     await owner.getByRole("button", { name: "Add the zone" }).click();
     await expect(owner.getByText("Terrace is added.")).toBeVisible();
 
-    for (const [name, seats] of [
-      ["T1", "2"],
-      ["12", "6"],
+    // One tap adds a table (the next number); its name and seats are then changed in its own settings.
+    for (const [number, name, seats] of [
+      ["1", "T1", "2"],
+      ["2", "12", "6"],
     ] as const) {
+      await owner.getByRole("button", { name: "Add a table", exact: true }).click();
+      await expect(owner.getByText(`Table ${number} is added.`)).toBeVisible();
       await owner.getByLabel("Name or number").fill(name);
       await owner.getByLabel("Seats", { exact: true }).fill(seats);
-      await owner.getByRole("button", { name: "Add the table" }).click();
-      await expect(owner.getByText(`${name} is added to the plan.`)).toBeVisible();
+      await owner.getByRole("button", { name: "Save the table" }).click();
+      await expect(owner.getByText(`${name} is saved.`)).toBeVisible();
     }
     await expect(owner.getByText("2 tables, 8 seats")).toBeVisible();
 
     // A second table with the same name is refused, with the reason under the field.
     await owner.getByLabel("Name or number").fill("t1");
-    await owner.getByLabel("Seats", { exact: true }).fill("4");
-    await owner.getByRole("button", { name: "Add the table" }).click();
+    await owner.getByRole("button", { name: "Save the table" }).click();
     await expect(owner.getByText("This site already has a table with that name.")).toBeVisible();
 
     const plan = async () =>
@@ -812,9 +817,12 @@ test.describe("floor plan", () => {
     expect((await plan()).tables.find((t) => t.name === "T1")!.x).toBe(before.x + 10);
 
     // By dragging: a table follows the pointer by the same fraction of the room.
+    // On a phone the palette and the settings are above and below the plan: bring the plan into view first, the mouse only reaches what is on screen.
+    await owner.getByRole("group", { name: /^Floor plan of/ }).scrollIntoViewIfNeeded();
     const room = (await owner.getByRole("group", { name: /^Floor plan of/ }).boundingBox())!;
     const box = (await owner.getByRole("button", { name: "12, 6 seats" }).boundingBox())!;
-    const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    // The table is picked by now and its resize handle (44 px) sits over its far corner: take hold near the opposite corner.
+    const start = { x: box.x + box.width * 0.25, y: box.y + box.height * 0.25 };
     await owner.mouse.move(start.x, start.y);
     await owner.mouse.down();
     await owner.mouse.move(start.x + room.width * 0.2, start.y + room.height * 0.3, { steps: 6 });
@@ -850,14 +858,13 @@ test.describe("floor plan", () => {
     await owner.getByRole("button", { name: "Add a corner" }).click();
     await expect(owner.getByText("A point is added.")).toBeVisible();
     expect((await shaped()).tables.find((t) => t.name === "12")!.points).toHaveLength(5);
-    await owner.getByRole("button", { name: "Add a wall" }).click();
+    await owner.getByRole("button", { name: "Draw a straight wall" }).click();
     await expect(owner.getByText("A wall is added.")).toBeVisible();
     // The room (drawn when the plan was empty) and the wall just added.
     expect((await shaped()).walls).toHaveLength(2);
 
     // Furniture: add a bench, then give the zone an outline and put table T1 in it.
-    await owner.getByLabel("Add furniture").selectOption("bench");
-    await owner.getByRole("button", { name: "Add it to the plan" }).click();
+    await owner.getByRole("button", { name: "Add Bench" }).click();
     await expect(owner.getByText("A Bench is added at the bottom of the plan.")).toBeVisible();
     await expect(owner.getByRole("button", { name: "Bench", exact: true })).toBeVisible();
     await owner.getByRole("button", { name: "Outline and tables of Terrace" }).click();

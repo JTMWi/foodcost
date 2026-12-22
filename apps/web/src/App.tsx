@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
-import { Body, BottomNav, install, Notice, rememberAccess, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
+import { Body, BottomNav, install, MenuTabs, Notice, rememberAccess, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
 import {
   runsBusiness,
   booksOrders,
@@ -13,6 +13,7 @@ import {
   type Me,
 } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
+import { barItems, menusFor, standing } from "./menus.tsx";
 import { Home } from "./screens/Home.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
 import { IngredientForm, PriceList } from "./screens/Prices.tsx";
@@ -31,6 +32,8 @@ const t = textsOf("web", en);
  * The four tabs, sign-in and the recipe and price forms stay in the first file.
  */
 const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
+const MoreScreen = later(() => import("./menu-screens.tsx").then((m) => m.MoreScreen));
+const SettingsScreen = later(() => import("./menu-screens.tsx").then((m) => m.SettingsScreen));
 const AddSeveral = later(() => import("./screens/AddSeveral.tsx").then((m) => m.AddSeveral));
 const LookAlikes = later(() => import("./screens/LookAlikes.tsx").then((m) => m.LookAlikes));
 const QuickFind = later(() => import("./screens/QuickFind.tsx").then((m) => m.QuickFind));
@@ -73,6 +76,8 @@ type State =
   | { kind: "ready"; me: Me & { activeCompany: NonNullable<Me["activeCompany"]> }; apps: Apps };
 
 const SHIFTS = "/shifts/";
+/** Equipment rental, RentOut (ADR 0044): its own app, opened the way shift planning is. */
+const RENT = "/rent/";
 /** The tabs of the apps the business uses: without food costing, only shift planning (its own app) and You. */
 const NAV = (apps: Apps, role: string) => [
   ...(apps.kitchen
@@ -90,7 +95,9 @@ const NAV = (apps: Apps, role: string) => [
       ]
     : apps.shifts
       ? [{ id: "shifts", label: t("app.shifts"), href: SHIFTS }]
-      : []),
+      : apps.rental
+        ? [{ id: "rental", label: t("app.rental"), href: RENT }]
+        : []),
   // The last tab is where a business is run (team, apps, backups) and where everyone has their own account:
   // "Admin" for owners and admins, "You" for everyone else. The screen is the same.
   { id: "account", label: runsBusiness(role) ? t("app.admin") : t("app.you"), href: "#account" },
@@ -133,6 +140,7 @@ export function App() {
       const apps = await api<Apps>("/kitchen/apps");
       // An install for shift planning opens its own app; a link to a screen here (#account, #join/...) stays here.
       if (install().startApp === "shifts" && apps.shifts && !window.location.hash) return window.location.replace(SHIFTS);
+      if (install().startApp === "rental" && apps.rental && !window.location.hash) return window.location.replace(RENT);
       // A phone opened with no address in it goes to the tab this person chose to open on (their choice, on every phone).
       if (apps.kitchen && !window.location.hash) {
         const chosen = await api<{ openOn: string | null }>("/kitchen/open-on").then(
@@ -284,7 +292,13 @@ export function App() {
     const { role, currency } = me.activeCompany;
     const [asked = "home", id, action, from] = path.split("/");
     // Without food costing its screens don't exist here: every other address shows You.
-    const section = asked === "welcome" ? "welcome" : apps.kitchen ? asked : "account";
+    const section = ["welcome", "more", "settings"].includes(asked) ? asked : apps.kitchen ? asked : "account";
+    const menus = menusFor(me, apps);
+    const here = standing(menus, path);
+    // Without food costing this app is only the way to the other app and the account: its own two tabs, as before.
+    const bar = apps.kitchen
+      ? barItems(menus, { label: runsBusiness(role) ? t("app.admin") : t("app.you") })
+      : { items: NAV(apps, role), more: [] };
     const isNew = id === "new";
     let screen;
     if (section === "home") {
@@ -367,6 +381,10 @@ export function App() {
       screen = <ApiTokens />;
     } else if (section === "welcome") {
       screen = <Welcome go={go} />;
+    } else if (section === "more") {
+      screen = <MoreScreen menus={menus} me={me} />;
+    } else if (section === "settings") {
+      screen = <SettingsScreen menus={menus} id={id ?? ""} />;
     } else if (section === "account" && id === "notifications") {
       screen = <Notifications />;
     } else if (section === "account" && id === "password") {
@@ -413,6 +431,7 @@ export function App() {
           </Suspense>
         ) : null}
         <div className="app-main">
+          {here ? <MenuTabs app="web" menu={here.menu} tab={here.tab} /> : null}
           <Suspense fallback={<Loading />}>{screen}</Suspense>
         </div>
         <PasswordPrompt />
@@ -423,9 +442,21 @@ export function App() {
         ) : null}
         <UndoBar />
         <BottomNav
-          items={NAV(apps, role)}
-          current={NAV(apps, role).some((n) => n.id === section) ? section : t("app.recipes2")}
-          onNavigate={go}
+          items={bar.items}
+          current={
+            here && bar.items.some((n) => n.id === here.menu.id)
+              ? here.menu.id
+              : section === "account"
+                ? "account"
+                : bar.items.some((n) => n.id === "more")
+                  ? "more"
+                  : ""
+          }
+          onNavigate={(id) => {
+            const item = bar.items.find((n) => n.id === id);
+            if (item && !item.href.startsWith("#")) window.location.assign(item.href);
+            else go(item ? item.href.slice(1) : id);
+          }}
         />
       </Screen>
     );

@@ -68,9 +68,19 @@ for (const target of TARGETS) {
     }, 30_000);
     afterAll(async () => close?.());
 
-    it("lists the eight built-in roles as they are, with nothing saved", async () => {
+    it("lists the nine built-in roles as they are, with nothing saved", async () => {
       const roles = await listRoles(db, companyId);
-      expect(roles.map((r) => r.key)).toEqual(["owner", "admin", "manager", "chef", "cook", "kitchen_help", "front_of_house", "viewer"]);
+      expect(roles.map((r) => r.key)).toEqual([
+        "owner",
+        "admin",
+        "manager",
+        "chef",
+        "cook",
+        "kitchen_help",
+        "front_of_house",
+        "rental_staff",
+        "viewer",
+      ]);
       expect(roles.every((r) => r.builtIn && !r.saved && r.changed === null)).toBe(true);
       expect(roles.find((r) => r.key === "cook")!.switches).toEqual(bundleSwitches("cook"));
       expect(roles.find((r) => r.key === "owner")).toMatchObject({ locked: true, holders: 1, taskLevel: "owner" });

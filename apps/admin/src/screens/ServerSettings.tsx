@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import { Actions, Body, Button, Line, Notice, productName, ScreenHeader, SelectField, TextField, textsOf, dateLocale } from "@foodcost/ui";
 import { api, ApiError, confirmPassword } from "../api.ts";
 import en from "../locales/en/serverSettings.json";
+import { MailMicrosoft, type MailOauthShown } from "./MailMicrosoft.tsx";
 
 const t = textsOf("admin", en);
 
@@ -58,6 +59,7 @@ export interface ServerSettingsAnswer {
   settings: ServerSetting[];
   restartNeeded: boolean;
   mail?: MailStatus;
+  mailOauth?: MailOauthShown;
   offExtract?: OffExtractStatus;
 }
 
@@ -135,7 +137,7 @@ const sourceText = (s: ServerSetting) =>
       : t("serverSettings.notSetTheDefault");
 
 /** The server's own settings: what is set and where, changes to what the settings file holds, and a copy of that file. */
-export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
+export function ServerSettingsScreen() {
   const [answer, setAnswer] = useState<ServerSettingsAnswer | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<{ message: string; field: string | null } | null>(null);
@@ -514,6 +516,17 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
                 </Actions>
               </>
             ) : null}
+            {answer.mailOauth ? (
+              <MailMicrosoft
+                shown={answer.mailOauth}
+                onChange={() =>
+                  void api<ServerSettingsAnswer>("/kitchen/server-settings").then(
+                    (got) => setAnswer(got),
+                    () => undefined,
+                  )
+                }
+              />
+            ) : null}
             <h2 className="fc-h2">{t("serverSettings.setOutsideThisScreen", { name: productName() })}</h2>
             <p className="fc-line__sub">{t("serverSettings.changeTheseInTheServersEnv")}</p>
             {answer.settings
@@ -531,9 +544,6 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
             <Actions>
               <Button variant="secondary" onClick={() => void download()}>
                 {t("serverSettings.downloadTheSettingsFile")}
-              </Button>
-              <Button variant="secondary" onClick={() => go("home")}>
-                {t("serverSettings.back")}
               </Button>
             </Actions>
           </>

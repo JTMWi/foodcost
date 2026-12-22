@@ -7,6 +7,24 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - Ticking "special offers" on the loyalty join page or on a card no longer agrees to anything by itself. A mail with a link goes to the address on the card, and the guest says yes by opening the link and pressing the button; until then no offers are meant for them. The link works once and for seven days, and the card page lets the guest ask again (not within ten minutes) or stop at any time. The box is shown only when the business asks for an email address and this install can send mail; a card with no address cannot get offers. A yes written before this change counts as no until it is confirmed. Nothing sends special offers yet.
 
+## Next: main menus in Shifty and the stock app
+
+- Shifty and the stock app now show the same main menus as the phone app: a bar at the bottom with the menus of the business (Home, Staff, Management and so on) and, under the header, a row of the screens of the menu you are in (in Staff: My shifts, Roster, Tasks, People, Requests, Clock, Dimona, Settings). In the stock app they appear on the list screens (Home, Orders, Plans, Numbers, Items), not in the middle of a count or a delivery. A screen that lives in another app opens that app. Nothing was taken away.
+
+## Next: main menus in the phone app
+
+- The bottom bar of the phone app now holds the main menus of the business (Home, Kitchen, Stock, Sales, Staff, Floor and screens, Management), only the ones that are switched on and that your role may open, with four of them and "More" when there are more. Under the header, a row of links shows the screens of the menu you are in (in Kitchen: Ingredients, Recipes, Menu). "More" holds the other menus and your own account (You, or Admin). Each menu with set-up screens has a Settings page listing them. Nothing was taken away: every screen is still where it was.
+
+## Next: RentOut, a way in for equipment rental
+
+- A new install mode for equipment rental, called RentOut (`START_APP=rental`). It opens its own small app at `/rent/` and shows nothing about food costing, stock or shifts. For now it is only the way in: a home screen and the rights (`rental read|write|handover|price`, for owners, admins and managers); items, bookings and the calendar come next (ADR 0044). Foodcost and Shifty are unchanged.
+- In a RentOut install the Roles and Team screens no longer offer the food roles (chef, cook, kitchen help, front of house) or the food presets, and they offer a new ready-made role, Rental staff (sees what is rented, hands items out and takes them back, never sees prices). Manager stays: it runs rentals, prices included. A role someone already holds stays in the list. Foodcost installs show what they showed, plus nothing: Rental staff is offered only where rental is on.
+- RentOut now has an image of its own, `ghcr.io/jtmwi/rentout`, built by CI from the same commit and with the same tags as the Foodcost image (`:latest`, `:next`, `sha-...`), so one update reaches both. Start it with `COMPOSE_FILE=docker-compose.yml:docker-compose.rentout.yml docker compose up -d`.
+
+## Next: send mail through a Microsoft account (Hotmail, Outlook.com)
+
+- Hotmail and Outlook.com no longer accept a plain password from a server (error 535 5.7.139). Under Server settings, Mail, there is now a "Connect Microsoft" button: you give the ID of a free app of your own at Microsoft and your address, a window opens at Microsoft, you sign in, and the server keeps the sign-in (a refresh token, in the settings file, never shown or logged). Mail then goes out through that account over SMTP with a short-lived access token, renewed by itself. Like every mail setting it is used from the next restart; the test buttons try it before that. "Disconnect" takes it away. Connecting and disconnecting ask for your password again and are written to the security log without any detail. Gmail follows separately.
+
 ## Next: the guest confirms big rewards
 
 - Under Loyalty you can now set a reward size from which the guest must confirm (0 means never). When staff give such a reward, nothing is taken at first: the guest sees "Please confirm" on their own card page and taps Yes, and only then can staff give it. The request lasts ten minutes, a No or a withdrawn request takes nothing, and a confirmation can be used once. Smaller rewards work as before.

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField, ToggleChips, textsOf } from "@foodcost/ui";
 import { api, ApiError, type Apps } from "../api.ts";
-import { areaShown } from "../hub.ts";
+import { areaShown, presetShown, roleShown } from "../hub.ts";
 import en from "../locales/en/roles.json";
 
 const t = textsOf("admin", en);
@@ -60,6 +60,10 @@ const SWITCH_WORDS = (): Record<string, string> => ({
   "loyalty.adjust": t("roles.switch_loyaltyAdjust"),
   "floor.read": t("roles.switch_floorRead"),
   "floor.write": t("roles.switch_floorWrite"),
+  "rental.read": t("roles.switch_rentalRead"),
+  "rental.write": t("roles.switch_rentalWrite"),
+  "rental.handover": t("roles.switch_rentalHandover"),
+  "rental.price": t("roles.switch_rentalPrice"),
 });
 const PRESET_WORDS = (): Record<string, string> => ({
   admin: t("roles.preset_admin"),
@@ -68,6 +72,7 @@ const PRESET_WORDS = (): Record<string, string> => ({
   cook: t("roles.preset_cook"),
   kitchen_help: t("roles.preset_kitchenHelp"),
   front_of_house: t("roles.preset_frontOfHouse"),
+  rental_staff: t("roles.preset_rentalStaff"),
   viewer: t("roles.preset_viewer"),
   see_costs: t("roles.preset_seeCosts"),
   change_prices: t("roles.preset_changePrices"),
@@ -92,6 +97,8 @@ const PRESET_WORDS = (): Record<string, string> => ({
   run_loyalty: t("roles.preset_runLoyalty"),
   take_loyalty: t("roles.preset_takeLoyalty"),
   edit_floor_plan: t("roles.preset_editFloorPlan"),
+  handle_rentals: t("roles.preset_handleRentals"),
+  set_rental_prices: t("roles.preset_setRentalPrices"),
 });
 const LEVEL_WORDS = (): Record<string, string> => ({
   staff: t("roles.level_staff"),
@@ -108,6 +115,7 @@ const BUILT_WORDS = (): Record<string, string> => ({
   cook: t("roles.built_cook"),
   kitchen_help: t("roles.built_kitchenHelp"),
   front_of_house: t("roles.built_frontOfHouse"),
+  rental_staff: t("roles.built_rentalStaff"),
   viewer: t("roles.built_viewer"),
 });
 const AREA_WORDS = (): Record<string, string> => ({
@@ -178,7 +186,7 @@ export function applyPreset(current: readonly string[], p: Pick<Preset, "on" | "
 }
 
 /** Owners: make roles, change what they allow, and see who holds them. Admins see them. */
-export function RolesScreen({ company, go, canWrite }: { company: string; go: (path: string) => void; canWrite: boolean }) {
+export function RolesScreen({ company, canWrite }: { company: string; canWrite: boolean }) {
   const [data, setData] = useState<RolesAnswer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -228,8 +236,11 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
     );
   const role = open && open !== "new" ? data.roles.find((r) => r.key === open) : null;
   const editing = open != null && (open === "new" || (role != null && !role.locked));
-  const wholePresets = data.presets.filter((p) => p.whole);
-  const smallPresets = data.presets.filter((p) => !p.whole);
+  // A role that is held, invited or saved stays listed even where the part it is for is off (nothing is taken from anyone).
+  const listed = data.roles.filter((r) => roleShown(r.key, apps) || r.holders > 0 || r.invited > 0 || r.saved || r.key === open);
+  const shownPresets = data.presets.filter((p) => presetShown(p, apps));
+  const wholePresets = shownPresets.filter((p) => p.whole);
+  const smallPresets = shownPresets.filter((p) => !p.whole);
   const mine = new Set(data.you.switches);
 
   function start(r: Role | null) {
@@ -470,7 +481,7 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
           }}
           options={[
             { value: "", label: t("roles.pickNone") },
-            ...data.roles.map((r) => ({
+            ...listed.map((r) => ({
               value: r.key,
               label:
                 r.changed && (r.changed.on.length || r.changed.off.length) ? t("roles.pickModified", { name: roleName(r) }) : roleName(r),
@@ -496,11 +507,6 @@ export function RolesScreen({ company, go, canWrite }: { company: string; go: (p
         ) : null}
 
         {open === "new" ? panel : null}
-        <Actions>
-          <Button variant="secondary" onClick={() => go("home")}>
-            {t("roles.back")}
-          </Button>
-        </Actions>
       </Body>
     </>
   );

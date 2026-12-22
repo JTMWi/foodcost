@@ -7,6 +7,7 @@ import { secureHeaders } from "hono/secure-headers";
 import {
   accountExists,
   acceptedInvitationIds,
+  defaultProductName,
   getCompanyApps,
   invitationInfo,
   loadAccess,
@@ -53,6 +54,8 @@ export interface AppDeps {
   inventoryRoot?: string;
   /** Folder with the built shift planning app (apps/shifts/dist), served under /shifts/. */
   shiftsRoot?: string;
+  /** Folder with the built rental app (apps/rentout/dist), served under /rent/ (ADR 0044). */
+  rentRoot?: string;
   /** Folder with the built back office (apps/admin/dist), served under /admin/ (ADR 0029). */
   adminRoot?: string;
   /** Folder with the built screens app (apps/screen/dist), served under /screen/ (ADR 0029). */
@@ -121,11 +124,12 @@ export function createApp({
   webRoot,
   inventoryRoot,
   shiftsRoot,
+  rentRoot,
   adminRoot,
   screenRoot,
   serverSettings,
   startApp = "kitchen",
-  productName = startApp === "shifts" ? "Shifty" : "Foodcost",
+  productName = defaultProductName(startApp),
   mailer = null,
   pusher = null,
   sealer = null,
@@ -446,6 +450,11 @@ export function createApp({
     const serve = staticFiles(shiftsRoot, "/shifts");
     app.on(["GET", "HEAD"], "/shifts", (c) => c.redirect("/shifts/", 301));
     app.on(["GET", "HEAD"], "/shifts/*", async (c, next) => (await serve(c)) ?? next());
+  }
+  if (rentRoot) {
+    const serve = staticFiles(rentRoot, "/rent");
+    app.on(["GET", "HEAD"], "/rent", (c) => c.redirect("/rent/", 301));
+    app.on(["GET", "HEAD"], "/rent/*", async (c, next) => (await serve(c)) ?? next());
   }
   if (webRoot) {
     const serve = staticFiles(webRoot);
