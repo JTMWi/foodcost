@@ -153,6 +153,12 @@ export const takesLoyalty = (role: string) =>
 export const seesOrders = (role: string) => mayDo(role, "order", "read", () => role !== "viewer");
 /** May book an order for the kitchen (a table or a name and its dishes, no prices). */
 export const booksOrders = (role: string) => mayDo(role, "order", "book", () => role !== "viewer");
+/** Sites whose orders are taken at our registered till (answer of `GET /kitchen/orders/at-till`); an answer that fails hides nothing. */
+export interface AtTill {
+  siteIds: string[];
+  all: boolean;
+}
+export const noTillSites: AtTill = { siteIds: [], all: false };
 export const sendsBack = (role: string) => mayDo(role, "order", "sendback", () => role !== "viewer");
 const editsPricesGuess = (role: string) => role === "owner" || role === "admin" || role === "manager";
 

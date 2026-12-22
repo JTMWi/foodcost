@@ -726,6 +726,11 @@ export interface QuotesTable {
   note: string | null;
   /** A share of the total asked in advance, 1 to 100; null = none. */
   deposit_percent: number | null;
+  /** The deposit as a fixed amount in cents instead of a percentage; null = none. Only one of the two is set. */
+  deposit_cents: number | null;
+  /** The pay-before days (ISO dates) of the deposit invoice and of the invoice for the rest; null = none. */
+  deposit_due: string | null;
+  rest_due: string | null;
   sale_id: string | null;
   /** The invoice for the deposit (`ledger_sales` id), plain data; null = none. */
   deposit_sale_id: string | null;

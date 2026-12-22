@@ -948,3 +948,15 @@ body {
   font: inherit;
   padding: 0 8px;
 }
+
+/* The screens of the menu the person stands in, listed under the menu (navigation plan, phase 4). */
+.bo-nav li > ul {
+  display: block;
+  position: static;
+  margin: 2px 0 6px;
+  padding: 0 0 0 12px;
+  border-bottom: 0;
+}
+.bo-nav li > ul a {
+  padding: 6px 10px;
+}

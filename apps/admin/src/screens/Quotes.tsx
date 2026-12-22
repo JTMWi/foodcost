@@ -73,7 +73,10 @@ interface Full {
   guests: number | null;
   note: string | null;
   depositPercent: number | null;
+  depositAmountCents: number | null;
   depositCents: number;
+  depositDue: string | null;
+  restDue: string | null;
   lines: FullLine[];
   totals: { netCents: number; vatCents: number; totalCents: number };
   costCents?: number;
@@ -242,6 +245,9 @@ function Form({
   const [day, setDay] = useState(q?.eventDay ?? "");
   const [guests, setGuests] = useState(q?.guests ? String(q.guests) : "");
   const [deposit, setDeposit] = useState(q?.depositPercent ? String(q.depositPercent) : "");
+  const [depositAmount, setDepositAmount] = useState(q?.depositAmountCents ? centsToText(q.depositAmountCents) : "");
+  const [depositDue, setDepositDue] = useState(q?.depositDue ?? "");
+  const [restDue, setRestDue] = useState(q?.restDue ?? "");
   const [note, setNote] = useState(q?.note ?? "");
   const [lines, setLines] = useState<Draft[]>(
     q?.lines.map((l) => ({
@@ -284,6 +290,9 @@ function Form({
         eventDay: day || null,
         guests: guests ? Number(guests) : null,
         depositPercent: deposit ? Number(deposit) : null,
+        depositCents: textToCents(depositAmount),
+        depositDue: depositDue || null,
+        restDue: restDue || null,
         note,
         lines: lines.map((l) => ({
           kind: l.kind,
@@ -370,6 +379,9 @@ function Form({
       <TextField label={t("quotes.eventDay")} type="date" value={day} onChange={setDay} />
       <TextField label={t("quotes.guests")} value={guests} onChange={setGuests} inputMode="numeric" />
       <TextField label={t("quotes.deposit")} value={deposit} onChange={setDeposit} inputMode="numeric" />
+      <TextField label={t("quotes.depositAmount")} value={depositAmount} onChange={setDepositAmount} inputMode="decimal" />
+      <TextField label={t("quotes.depositDue")} type="date" value={depositDue} onChange={setDepositDue} />
+      <TextField label={t("quotes.restDue")} type="date" value={restDue} onChange={setRestDue} />
       <TextField label={t("quotes.note")} value={note} onChange={setNote} />
       <h3>{t("quotes.lines")}</h3>
       {lines.map((l, i) => (
@@ -414,7 +426,7 @@ function Form({
         <>
           <Line label={t("quotes.totalLine", { net: euros(q.totals.netCents), vat: euros(q.totals.vatCents) })} value="" />
           <Line total label={t("quotes.total")} value={euros(q.totals.totalCents)} />
-          {q.depositPercent ? <Line label={t("quotes.deposit_amount")} value={euros(q.depositCents)} /> : null}
+          {q.depositCents > 0 ? <Line label={t("quotes.deposit_amount")} value={euros(q.depositCents)} /> : null}
           {q.costCents !== undefined ? (
             <Line label={t("quotes.cost")} value={t("quotes.costValue", { cost: euros(q.costCents), percent: q.foodCostPercent ?? 0 })} />
           ) : null}
@@ -708,6 +720,10 @@ function TurnIntoWork({ quoteId, onAfter }: { quoteId: string; onAfter: () => vo
   );
 }
 
+/** Euros as typed ("12,50") to whole cents; empty = none; anything else is sent as a number the server refuses. */
+const textToCents = (v: string): number | null => (v.trim() === "" ? null : Math.round(Number(v.trim().replace(",", ".")) * 100));
+const centsToText = (c: number): string => (c / 100).toFixed(2);
+
 interface InvoiceStep {
   totalCents?: number;
   made: { id: string; number: string | null; totalCents: number | null } | null;
@@ -716,6 +732,10 @@ interface InvoicePreview {
   may: boolean;
   audience: string;
   depositPercent: number | null;
+  depositAmountCents: number | null;
+  depositCents: number;
+  depositDue: string | null;
+  restDue: string | null;
   deposit: InvoiceStep;
   rest: InvoiceStep;
   differenceCents: number;
@@ -744,7 +764,7 @@ function InvoiceFromQuote({ quoteId, onAfter }: { quoteId: string; onAfter: () =
     <RecordGate record={preview}>
       {(p) => {
         if (!p || (!p.may && !p.deposit.made && !p.rest.made)) return null;
-        const deposit = p.depositPercent ? p.deposit : null;
+        const deposit = p.depositCents > 0 ? p.deposit : null;
         const row = (step: "deposit" | "rest", title: string, s: InvoiceStep, ready: boolean) =>
           s.made ? (
             <Line key={step} label={title} value={t("quotes.invoiceMade", { number: s.made.number ?? "" })} />
@@ -770,8 +790,16 @@ function InvoiceFromQuote({ quoteId, onAfter }: { quoteId: string; onAfter: () =
               <>
                 <p className="fc-line__sub">{t("quotes.invoiceIntro")}</p>
                 {p.audience !== "private" ? <p className="fc-muted">{t("quotes.invoiceCompany")}</p> : null}
+                {p.may ? <Terms key={stamp} quoteId={quoteId} p={p} onSaved={() => setStamp((n) => n + 1)} /> : null}
                 <TextField label={t("quotes.invoiceDate")} type="date" value={date} onChange={setDate} />
-                {deposit ? row("deposit", t("quotes.invoiceDeposit", { percent: p.depositPercent ?? 0 }), deposit, true) : null}
+                {deposit
+                  ? row(
+                      "deposit",
+                      p.depositPercent ? t("quotes.invoiceDeposit", { percent: p.depositPercent }) : t("quotes.invoiceDepositAmount"),
+                      deposit,
+                      true,
+                    )
+                  : null}
                 {row("rest", deposit ? t("quotes.invoiceRest") : t("quotes.invoiceWhole"), p.rest, !deposit || !!deposit.made)}
                 {p.differenceCents ? (
                   <p className="fc-muted">{t("quotes.invoiceDifference", { cents: Math.abs(p.differenceCents) })}</p>
@@ -782,5 +810,51 @@ function InvoiceFromQuote({ quoteId, onAfter }: { quoteId: string; onAfter: () =
         );
       }}
     </RecordGate>
+  );
+}
+
+/** The deposit and the pay-before days of the two invoices, set when an accepted quote becomes a job (before the invoices are made). */
+function Terms({ quoteId, p, onSaved }: { quoteId: string; p: InvoicePreview; onSaved: () => void }) {
+  const [percent, setPercent] = useState(p.depositPercent ? String(p.depositPercent) : "");
+  const [amount, setAmount] = useState(p.depositAmountCents ? centsToText(p.depositAmountCents) : "");
+  const [depositDue, setDepositDue] = useState(p.depositDue ?? "");
+  const [restDue, setRestDue] = useState(p.restDue ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const depositLocked = !!p.deposit.made;
+  const save = () => {
+    setError(null);
+    api(`/kitchen/quotes/${quoteId}/terms`, {
+      method: "PUT",
+      body: {
+        depositPercent: percent ? Number(percent) : null,
+        depositCents: textToCents(amount),
+        depositDue: depositDue || null,
+        restDue: restDue || null,
+      },
+    }).then(onSaved, (e: unknown) => setError(said(e)));
+  };
+  return (
+    <>
+      <h4>{t("quotes.termsTitle")}</h4>
+      <p className="fc-muted">{t("quotes.termsIntro")}</p>
+      {error ? (
+        <Notice tone="error" toast>
+          {error}
+        </Notice>
+      ) : null}
+      {depositLocked ? null : (
+        <>
+          <TextField label={t("quotes.deposit")} value={percent} onChange={setPercent} inputMode="numeric" />
+          <TextField label={t("quotes.depositAmount")} value={amount} onChange={setAmount} inputMode="decimal" />
+          <TextField label={t("quotes.depositDue")} type="date" value={depositDue} onChange={setDepositDue} />
+        </>
+      )}
+      {p.rest.made ? null : <TextField label={t("quotes.restDue")} type="date" value={restDue} onChange={setRestDue} />}
+      <Actions>
+        <Button variant="secondary" onClick={save}>
+          {t("quotes.termsSave")}
+        </Button>
+      </Actions>
+    </>
   );
 }

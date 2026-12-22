@@ -62,6 +62,10 @@ export interface QuoteInput {
   validUntil?: unknown;
   note?: unknown;
   depositPercent?: unknown;
+  /** A fixed deposit in cents, instead of a percentage. */
+  depositCents?: unknown;
+  depositDue?: unknown;
+  restDue?: unknown;
   lines?: unknown;
 }
 
@@ -97,7 +101,13 @@ export interface Quote {
   validUntil: string | null;
   note: string | null;
   depositPercent: number | null;
+  /** The deposit as typed in cents, when it is an amount and not a percentage; null otherwise. */
+  depositAmountCents: number | null;
+  /** What the deposit comes to, whichever way it was asked (an amount never goes over the total). */
   depositCents: number;
+  /** The pay-before days (ISO dates) of the two invoices. */
+  depositDue: string | null;
+  restDue: string | null;
   lines: QuoteLine[];
   totals: Totals;
   /** Staff only (a reader with cost rights): what the dishes cost and the share of the net price that is. */
@@ -159,6 +169,9 @@ type QuoteRow = {
   valid_until: string | null;
   note: string | null;
   deposit_percent: number | null;
+  deposit_cents: number | null;
+  deposit_due: string | null;
+  rest_due: string | null;
   sale_id: string | null;
   deposit_sale_id: string | null;
   plan_ids: string | null;
@@ -183,6 +196,25 @@ const whole = (raw: unknown, min: number, max: number, message: string, field: s
   if (typeof raw !== "number" || !Number.isInteger(raw) || raw < min || raw > max) throw new InputError(message, field);
   return raw;
 };
+
+/** The deposit (a percentage or an amount, never both) and the two pay-before days, checked. */
+function cleanTerms(input: { depositPercent?: unknown; depositCents?: unknown; depositDue?: unknown; restDue?: unknown }) {
+  const percent = whole(input.depositPercent, 1, 100, "The deposit is a percentage from 1 to 100.", "depositPercent");
+  const cents = whole(input.depositCents, 1, 100_000_000, "The deposit is an amount above zero.", "depositCents");
+  if (percent !== null && cents !== null)
+    throw new InputError("Ask for the deposit as a percentage or as an amount, not both.", "depositCents");
+  const due = (raw: unknown, field: string, message: string): string | null => {
+    if (raw === undefined || raw === null || raw === "") return null;
+    if (!isIsoDay(raw)) throw new InputError(message, field);
+    return raw;
+  };
+  return {
+    deposit_percent: percent,
+    deposit_cents: cents,
+    deposit_due: due(input.depositDue, "depositDue", "Choose the day the deposit must be paid before."),
+    rest_due: due(input.restDue, "restDue", "Choose the day the rest must be paid before."),
+  };
+}
 
 interface CleanLine {
   id: string | null;
@@ -295,7 +327,7 @@ export async function saveQuote(
     event_address: text(input.eventAddress, 300, "eventAddress", "address"),
     valid_until: validUntil as string | null,
     note: text(input.note, 2000, "note", "note"),
-    deposit_percent: whole(input.depositPercent, 1, 100, "The deposit is a percentage from 1 to 100.", "depositPercent"),
+    ...cleanTerms(input),
     updated_at: now,
   };
   const quoteId = old?.id ?? crypto.randomUUID();
@@ -392,7 +424,10 @@ async function build(scope: CompanyScope, r: QuoteRow, opts: { withCosts: boolea
     validUntil: r.valid_until,
     note: r.note,
     depositPercent: r.deposit_percent,
-    depositCents: depositOf(totals.totalCents, r.deposit_percent),
+    depositAmountCents: r.deposit_cents,
+    depositCents: depositOf(totals.totalCents, r.deposit_percent, r.deposit_cents),
+    depositDue: r.deposit_due,
+    restDue: r.rest_due,
     lines: lineRows.map((l, i) => ({
       id: l.id,
       kind: l.kind,
@@ -488,7 +523,7 @@ export function snapshotOf(q: Quote, seller: SellerCopy): Record<string, unknown
       note: l.note,
     })),
     totals: { byRate: q.totals.byRate, netCents: q.totals.netCents, vatCents: q.totals.vatCents, totalCents: q.totals.totalCents },
-    deposit: q.depositPercent ? { percent: q.depositPercent, cents: q.depositCents } : null,
+    deposit: q.depositCents > 0 ? { percent: q.depositPercent, cents: q.depositCents } : null,
   };
 }
 
@@ -607,6 +642,9 @@ export async function copyQuote(
       validUntil: addDays(today, VALID_DAYS),
       note: q.note,
       depositPercent: q.depositPercent,
+      depositCents: q.depositAmountCents,
+      depositDue: q.depositDue,
+      restDue: q.restDue,
       lines: q.lines.map((l) => ({
         kind: l.kind,
         heading: l.heading,
@@ -653,4 +691,25 @@ export async function markWork(scope: CompanyScope, id: string, made: { planIds:
     .set({ plan_ids: JSON.stringify(made.planIds), work: JSON.stringify(made.work), updated_at: row.updated_at })
     .where("id", "=", id)
     .execute();
+}
+
+/**
+ * Sets the payment terms of an accepted quote, for the dialogue that turns it into a job: the deposit (a percentage or an amount) and the
+ * day each invoice must be paid before. The deposit can change until its invoice is made, a pay-before day until its own invoice is made.
+ * What the customer accepted stays as it was sent (the versions are never changed).
+ */
+export async function setTerms(
+  scope: CompanyScope,
+  id: string,
+  input: { depositPercent?: unknown; depositCents?: unknown; depositDue?: unknown; restDue?: unknown },
+): Promise<void> {
+  const row = await loadRow(scope, id);
+  if (row.status !== "accepted" && row.status !== "done") throw new InputError("Only a quote the customer accepted has terms to set.");
+  const t = cleanTerms(input);
+  const depositChanged = t.deposit_percent !== row.deposit_percent || t.deposit_cents !== row.deposit_cents;
+  if (depositChanged && row.deposit_sale_id)
+    throw new InputError("The deposit invoice was made already: its deposit can't change.", "depositPercent");
+  if (t.deposit_due !== row.deposit_due && row.deposit_sale_id) throw new InputError("The deposit invoice was made already.", "depositDue");
+  if (t.rest_due !== row.rest_due && row.sale_id) throw new InputError("The invoice for the rest was made already.", "restDue");
+  await scope.updateTable("quotes").set(t).where("id", "=", id).execute();
 }
