@@ -32,6 +32,7 @@ interface Program {
   birthDateMode: Mode;
   shareSites: boolean;
   birthdayPoints: number;
+  confirmFrom: number;
 }
 interface Reward {
   id: string;
@@ -222,6 +223,7 @@ function ProgramForm({ start, canWrite }: { start: Program; canWrite: boolean })
     birthDateMode: start.birthDateMode,
     shareSites: start.shareSites ? "shared" : "each",
     birthdayPoints: String(start.birthdayPoints),
+    confirmFrom: String(start.confirmFrom),
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -252,6 +254,7 @@ function ProgramForm({ start, canWrite }: { start: Program; canWrite: boolean })
           birthDateMode: p.birthDateMode,
           shareSites: p.shareSites === "shared",
           birthdayPoints: p.birthDateMode === "off" ? 0 : Number(p.birthdayPoints),
+          confirmFrom: Number(p.confirmFrom),
         },
       });
       setStatus(t("loyalty.saved"));
@@ -311,6 +314,13 @@ function ProgramForm({ start, canWrite }: { start: Program; canWrite: boolean })
           hint={t("loyalty.birthdayHint")}
         />
       ) : null}
+      <TextField
+        label={t("loyalty.confirmFrom")}
+        value={p.confirmFrom}
+        onChange={set("confirmFrom")}
+        inputMode="numeric"
+        hint={t("loyalty.confirmHint")}
+      />
       <SelectField
         label={t("loyalty.shareSites")}
         value={p.shareSites}

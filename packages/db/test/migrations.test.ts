@@ -165,6 +165,7 @@ describe("pendingMigrations", () => {
         "0098-invitation-people",
         "0099-till-registered",
         "0100-loyalty-birthday",
+        "0101-loyalty-confirm",
       ],
       isNew: false,
       unknown: [],

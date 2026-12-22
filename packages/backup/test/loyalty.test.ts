@@ -63,6 +63,7 @@ for (const target of TARGETS) {
             birth_date_mode: "off",
             share_sites: 1,
             birthday_points: 0,
+            confirm_from: 0,
             updated_at: 1,
           })
           .execute();

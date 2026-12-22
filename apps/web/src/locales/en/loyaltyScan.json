@@ -32,5 +32,14 @@
   "loyaltyScan.birthday": "It is around this guest's birthday",
   "loyaltyScan.birthdayPoints": "{{points}} points, once a year",
   "loyaltyScan.birthdayGive": "Give birthday points",
+  "loyaltyScan.askTitle": "{{name}} needs the guest's yes",
+  "loyaltyScan.ask_waiting": "Ask the guest to open their card page and tap Yes. This waits for 10 minutes. Nothing is taken yet.",
+  "loyaltyScan.ask_confirmed": "The guest said yes. You can give it now.",
+  "loyaltyScan.ask_declined": "The guest said no. Nothing was taken.",
+  "loyaltyScan.ask_cancelled": "This request was withdrawn. Nothing was taken.",
+  "loyaltyScan.ask_used": "This reward was already given.",
+  "loyaltyScan.askExpired": "This request ran out. Nothing was taken. Give the reward again to ask once more.",
+  "loyaltyScan.askCancel": "Cancel the request",
+  "loyaltyScan.askClose": "Close",
   "loyaltyScan.birthdayGiven": "Birthday points given. Wish them a happy birthday."
 }

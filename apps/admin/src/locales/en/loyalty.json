@@ -35,6 +35,8 @@
   "loyalty.odd_large_credit": "{{who}} credited {{points}} points to card {{card}} in one go, far above the usual",
   "loyalty.odd_many_rewards": "{{who}} gave {{count}} rewards in a week",
   "loyalty.odd_many_corrections": "{{who}} corrected balances by hand {{count}} times in a week",
+  "loyalty.confirmFrom": "Guest confirms rewards from",
+  "loyalty.confirmHint": "A reward this big or bigger (counted in its own points or stamps) is only given after the guest taps Yes on their own card page. 0 means never ask.",
   "loyalty.birthdayPoints": "Birthday points",
   "loyalty.birthdayHint": "Points a guest gets once a year, within a week of their birthday, when staff give them at the till. 0 means no birthday reward.",
   "loyalty.mode_off": "Do not ask",

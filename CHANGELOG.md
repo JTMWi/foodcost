@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the guest confirms big rewards
+
+- Under Loyalty you can now set a reward size from which the guest must confirm (0 means never). When staff give such a reward, nothing is taken at first: the guest sees "Please confirm" on their own card page and taps Yes, and only then can staff give it. The request lasts ten minutes, a No or a withdrawn request takes nothing, and a confirmation can be used once. Smaller rewards work as before.
+
 ## Next: odd activity list for loyalty
 
 - Under Loyalty, owners and admins now see "Odd activity": the last 30 days of the loyalty log, with a line when one staff member gave many credits to one card, a very large credit, many rewards or many hand corrections within a week. It only shows a list: nothing is blocked and nobody is told, and it never names a guest.

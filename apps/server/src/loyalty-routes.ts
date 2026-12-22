@@ -13,6 +13,9 @@ import {
   listRewards,
   oddActivity,
   redeemReward,
+  startRedeem,
+  getAsk,
+  cancelAsk,
   replaceCard,
   saveProgram,
   saveReward,
@@ -178,20 +181,40 @@ export function loyaltyRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
     );
   });
 
+  /**
+   * Takes a reward. A big one (L4) first answers `waiting` with an ask the guest confirms on their own card page; the staff member then sends
+   * the same request again with `askId` once the guest has said yes. Small rewards are taken at once.
+   */
   app.post("/loyalty/redeem", async (c) => {
     if (!allowed(c, "loyalty", "redeem")) return refuse(c);
     const input = await body<Record<string, unknown>>(c);
     return c.json(
       await run(c, async (s) => {
         const g = await guestOf(s, input.code);
-        return redeemReward(s, {
+        const one = {
           guestId: g.guestId,
           rewardId: text(input.rewardId),
           siteId: typeof input.siteId === "string" && input.siteId ? input.siteId : null,
           staffUserId: userOf(c),
-        });
+        };
+        if (typeof input.askId === "string" && input.askId) return redeemReward(s, { ...one, askId: input.askId });
+        const first = await startRedeem(s, one);
+        return "done" in first ? first.done : { waiting: first.waiting };
       }),
     );
+  });
+
+  /** Where a big reward's ask stands, for the staff member's phone to look at. */
+  app.get("/loyalty/asks/:id", async (c) => {
+    if (!allowed(c, "loyalty", "redeem")) return refuse(c);
+    const ask = await run(c, (s) => getAsk(s, c.req.param("id")));
+    return ask ? c.json({ state: ask.state, expired: ask.expired, expiresAt: ask.expiresAt }) : c.json({ error: "Not found." }, 404);
+  });
+
+  app.post("/loyalty/asks/:id/cancel", async (c) => {
+    if (!allowed(c, "loyalty", "redeem")) return refuse(c);
+    await run(c, (s) => cancelAsk(s, c.req.param("id")));
+    return c.json({ ok: true });
   });
 
   /** The birthday points, once a year around the guest's birthday. */
