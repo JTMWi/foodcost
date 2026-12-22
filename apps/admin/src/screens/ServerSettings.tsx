@@ -137,7 +137,7 @@ const sourceText = (s: ServerSetting) =>
       : t("serverSettings.notSetTheDefault");
 
 /** The server's own settings: what is set and where, changes to what the settings file holds, and a copy of that file. */
-export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
+export function ServerSettingsScreen() {
   const [answer, setAnswer] = useState<ServerSettingsAnswer | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<{ message: string; field: string | null } | null>(null);
@@ -544,9 +544,6 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
             <Actions>
               <Button variant="secondary" onClick={() => void download()}>
                 {t("serverSettings.downloadTheSettingsFile")}
-              </Button>
-              <Button variant="secondary" onClick={() => go("home")}>
-                {t("serverSettings.back")}
               </Button>
             </Actions>
           </>

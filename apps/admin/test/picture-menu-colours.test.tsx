@@ -50,7 +50,7 @@ const open = async () => {
     },
     "PUT /kitchen/menus/m9": { body: { menu: board } },
   });
-  render(<MenusScreen role="owner" go={() => {}} />);
+  render(<MenusScreen role="owner" />);
   fireEvent.click(await screen.findByRole("button", { name: "Change Board" }));
   await screen.findByRole("group", { name: "The picture with its boxes" });
   return server;

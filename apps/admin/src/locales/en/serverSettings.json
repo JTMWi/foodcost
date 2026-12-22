@@ -42,7 +42,6 @@
   "serverSettings.settingsFile": "Settings file",
   "serverSettings.whatTheSetUpWizardAnd": "What the set-up wizard and this screen write, in the format of an .env file: {{file}}. It holds the secrets, so keep a copy as private as a backup.",
   "serverSettings.downloadTheSettingsFile": "Download the settings file",
-  "serverSettings.back": "Back",
   "serverSettings.envSetsThis": "The .env file on the server sets this ({{name}}). Save another value here and it is used instead of the one in .env, from the next restart.",
   "serverSettings.usedInsteadOfEnv": "This is used instead of what the .env file on the server says ({{name}}={{value}}). The .env file itself is not changed.",
   "serverSettings.backToEnv": "{{label}}: use the value from .env again",

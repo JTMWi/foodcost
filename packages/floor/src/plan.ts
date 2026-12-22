@@ -686,12 +686,16 @@ function checkItem(input: ItemInput, now: { x: number; y: number; w: number; h: 
   const out: { x?: number; y?: number; w?: number; h?: number; rotation?: number; color?: string | null } = {};
   if (input.color !== undefined) out.color = colourOf(input.color);
   for (const k of ["x", "y"] as const)
-    if (input[k] !== undefined) out[k] = whole(input[k], 0, ROOM, "Place the furniture inside the room.", k);
+    if (input[k] !== undefined)
+      out[k] = whole(input[k], 0, ROOM, "That would stick out of the room. Move it inside the room, or make it smaller.", k);
   for (const k of ["w", "h"] as const)
-    if (input[k] !== undefined) out[k] = whole(input[k], SIZE_MIN, ROOM, "Place the furniture inside the room.", k);
+    if (input[k] !== undefined)
+      out[k] = whole(input[k], SIZE_MIN, ROOM, "That would stick out of the room. Move it inside the room, or make it smaller.", k);
   if (input.rotation !== undefined) out.rotation = whole(input.rotation, 0, 359, "Turn the furniture by 0 to 359 degrees.", "rotation");
-  if ((out.x ?? now.x) + (out.w ?? now.w) > ROOM) throw new InputError("Place the furniture inside the room.", "x");
-  if ((out.y ?? now.y) + (out.h ?? now.h) > ROOM) throw new InputError("Place the furniture inside the room.", "y");
+  if ((out.x ?? now.x) + (out.w ?? now.w) > ROOM)
+    throw new InputError("That would stick out of the room. Move it inside the room, or make it smaller.", "x");
+  if ((out.y ?? now.y) + (out.h ?? now.h) > ROOM)
+    throw new InputError("That would stick out of the room. Move it inside the room, or make it smaller.", "y");
   return out;
 }
 
@@ -702,7 +706,11 @@ export async function addItem(scope: CompanyScope, ctx: ChangeContext, input: It
     throw new InputError("Choose what to add.", "kind");
   const size = ITEM_KINDS[input.kind as ItemKind];
   const count = (await listPlan(scope, site, room)).items.length;
-  const at = { x: 40 + (count % 8) * 110, y: 900 - Math.floor(count / 8) * 100 };
+  // New pieces go along the bottom edge, row by row upwards, and always wholly inside the room (stairs are tall, a bar is wide).
+  const at = {
+    x: Math.max(0, Math.min(40 + (count % 8) * 110, ROOM - size.w)),
+    y: Math.max(0, Math.min(900 - Math.floor(count / 8) * 100, ROOM - size.h)),
+  };
   const c = checkItem(
     { x: at.x, y: at.y, w: size.w, h: size.h, ...input, siteId: undefined, kind: undefined, room: undefined },
     { x: 0, y: 0, ...size },

@@ -37,7 +37,6 @@
   "stations.dishNone": "{{dish}} has no station now, so every kitchen display shows it.",
   "stations.failed": "That didn't work. Check the connection and try again.",
   "stations.readOnly": "You can see the stations here. An owner, an admin or a manager changes them.",
-  "stations.back": "Back to the back office",
   "stations.serviceHint": "The course and the minutes to plate hold for every site. Minutes to plate is the time from the moment the kitchen accepts the order until the dish is on the plate.",
   "stations.noCourse": "No course",
   "stations.wholeCourse": "Course for all of {{category}}",

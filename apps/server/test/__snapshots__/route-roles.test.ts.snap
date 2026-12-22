@@ -515,6 +515,7 @@ PUT /books/seller: owner admin
 PUT /books/suppliers/:vendorId: owner admin
 PUT /clock/rules/:siteId: owner admin manager
 PUT /clock/settings: owner admin
+PUT /floor/scale: owner admin manager
 PUT /floor/zones/:id/tables: owner admin manager
 PUT /home-layout: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /import/settings: owner admin

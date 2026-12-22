@@ -6,7 +6,6 @@
   "menus.add": "Add a menu",
   "menus.change": "Change",
   "menus.changeNamed": "Change {{name}}",
-  "menus.back": "Back",
   "menus.styleLine": "{{style}}, {{theme}}",
   "menus.pictureLine_one": "Your picture, {{count}} box",
   "menus.pictureLine_other": "Your picture, {{count}} boxes",

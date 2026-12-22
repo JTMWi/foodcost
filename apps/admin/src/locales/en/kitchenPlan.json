@@ -3,7 +3,6 @@
   "kitchenPlan.title": "Kitchen plan",
   "kitchenPlan.intro": "The kitchen of each site: its furniture, its work stations and its storage places. Place the stations and storage places you already have, then drag them to where they stand. Moving one here changes nothing about the station or the place itself.",
   "kitchenPlan.site": "Site",
-  "kitchenPlan.back": "Back to the back office",
   "kitchenPlan.readOnly": "You can see the kitchen plan but not change it.",
   "kitchenPlan.plan": "Kitchen plan of {{site}}",
   "kitchenPlan.empty": "Nothing on the kitchen plan yet. Place a station or a storage place below, or add furniture.",
