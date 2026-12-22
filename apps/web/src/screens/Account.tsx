@@ -31,6 +31,7 @@ const ROLE = (apps: Apps): Record<string, string> => ({
   // Where only shifts are planned, the role of ordinary staff has nothing to do with cooking or prices.
   cook: apps.kitchen ? t("account.cookNoPrices") : t("account.staff"),
   front_of_house: t("account.frontOfHouse"),
+  rental_staff: t("account.rentalStaff"),
   kitchen_help: apps.kitchen ? t("account.kitchenHelpNoPrices") : t("account.kitchenHelp"),
   chef: apps.kitchen ? t("account.chefNoPrices") : t("account.chef"),
   viewer: t("account.viewerReadOnly"),
@@ -86,15 +87,20 @@ export function Account({ me, apps, onSignedOut, onSwitched }: { me: Me; apps: A
             value={ROLE(apps)[me.activeCompany.role] ?? me.activeCompany.role}
           />
         ) : null}
-        {apps.shifts || backOffice ? (
+        {apps.shifts || apps.rental || backOffice ? (
           <Actions>
+            {apps.rental && !apps.kitchen ? (
+              <ButtonLink href="/rent/" variant="primary">
+                {t("account.openRental")}
+              </ButtonLink>
+            ) : null}
             {apps.shifts ? (
               <ButtonLink href="/shifts/" variant={apps.kitchen ? "secondary" : "primary"}>
                 {t("account.openShiftPlanning")}
               </ButtonLink>
             ) : null}
             {backOffice ? (
-              <ButtonLink href="/admin/" variant={apps.kitchen || apps.shifts ? "secondary" : "primary"}>
+              <ButtonLink href="/admin/" variant={apps.kitchen || apps.shifts || apps.rental ? "secondary" : "primary"}>
                 {t("account.openBackOffice")}
               </ButtonLink>
             ) : null}
@@ -123,7 +129,7 @@ export function Account({ me, apps, onSignedOut, onSwitched }: { me: Me; apps: A
             />
           </>
         ) : null}
-        {me.activeCompany && seesCosts(me.activeCompany.role) ? (
+        {me.activeCompany && seesCosts(me.activeCompany.role) && !(apps.rental && !apps.kitchen) ? (
           <>
             <h2 className="fc-h2">{t("account.changes")}</h2>
             <p className="fc-line__sub">{t("account.everySaveToRecipesPricesAnd")}</p>

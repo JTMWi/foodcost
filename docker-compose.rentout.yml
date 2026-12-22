@@ -1,0 +1,9 @@
+# RentOut (equipment rental, ADR 0044): the same server as Foodcost, started as RentOut.
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.rentout.yml docker compose up -d
+# Or put COMPOSE_FILE=... in .env. The image is built from the same commit as Foodcost, with the same tags;
+# for the test branch set FOODCOST_IMAGE=ghcr.io/jtmwi/rentout:next.
+services:
+  app:
+    image: ${FOODCOST_IMAGE:-ghcr.io/jtmwi/rentout:latest}
+    environment:
+      START_APP: rental

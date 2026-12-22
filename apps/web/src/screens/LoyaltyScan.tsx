@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Actions, Body, Button, Line, Notice, ScreenHeader, TextField, textsOf, useAttemptId } from "@foodcost/ui";
 import { BarcodeInput } from "./Scanner.tsx";
 import { api, errorText } from "../api.ts";
@@ -22,6 +22,25 @@ interface Card {
   birthday: { points: number } | null;
 }
 
+/** A big reward the guest has to confirm on their own card page before it is given (L4). */
+interface Waiting {
+  askId: string;
+  rewardId: string;
+  name: string;
+  state: "waiting" | "confirmed" | "declined" | "cancelled" | "used";
+  expired: boolean;
+}
+
+/** What to tell the staff member about an ask, one text per state. */
+const askText = (w: Waiting): string => {
+  if (w.expired) return t("loyaltyScan.askExpired");
+  if (w.state === "waiting") return t("loyaltyScan.ask_waiting");
+  if (w.state === "confirmed") return t("loyaltyScan.ask_confirmed");
+  if (w.state === "declined") return t("loyaltyScan.ask_declined");
+  if (w.state === "used") return t("loyaltyScan.ask_used");
+  return t("loyaltyScan.ask_cancelled");
+};
+
 /** At the till: scan a guest's card, credit what they paid, give a reward, or sign a guest up. */
 export function LoyaltyScan() {
   const [code, setCode] = useState<string | null>(null);
@@ -31,6 +50,20 @@ export function LoyaltyScan() {
   const [joining, setJoining] = useState(false);
   const [join, setJoin] = useState({ firstName: "", email: "", birthDate: "", agreed: false });
   const attempt = useAttemptId();
+  const [waiting, setWaiting] = useState<Waiting | null>(null);
+  const askId = waiting?.askId ?? null;
+  const askState = waiting?.state ?? null;
+
+  // While a big reward waits for the guest, look at its state every few seconds.
+  useEffect(() => {
+    if (!askId || askState !== "waiting") return;
+    const timer = setInterval(() => {
+      void api<{ state: Waiting["state"]; expired: boolean }>(`/kitchen/loyalty/asks/${encodeURIComponent(askId)}`)
+        .then((a) => setWaiting((w) => (w && w.askId === askId ? { ...w, state: a.state, expired: a.expired } : w)))
+        .catch(() => undefined);
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [askId, askState]);
 
   async function open(c: string) {
     setMessage(null);
@@ -67,12 +100,37 @@ export function LoyaltyScan() {
   async function give(r: Reward) {
     if (!code) return;
     try {
-      await api("/kitchen/loyalty/redeem", { method: "POST", body: { code, rewardId: r.id } });
+      const answer = await api<{ waiting?: { ask: { id: string; state: Waiting["state"] } } }>("/kitchen/loyalty/redeem", {
+        method: "POST",
+        body: { code, rewardId: r.id },
+      });
+      if (answer.waiting) {
+        setWaiting({ askId: answer.waiting.ask.id, rewardId: r.id, name: r.name, state: answer.waiting.ask.state, expired: false });
+        return setMessage(null);
+      }
       await open(code);
       setMessage({ tone: "info", text: t("loyaltyScan.given", { name: r.name }) });
     } catch (e) {
       setMessage({ tone: "error", text: errorText(e) });
     }
+  }
+  /** The guest said yes on their own page: now the reward is taken from the balance. */
+  async function giveConfirmed() {
+    if (!code || !waiting) return;
+    try {
+      await api("/kitchen/loyalty/redeem", { method: "POST", body: { code, rewardId: waiting.rewardId, askId: waiting.askId } });
+      const name = waiting.name;
+      setWaiting(null);
+      await open(code);
+      setMessage({ tone: "info", text: t("loyaltyScan.given", { name }) });
+    } catch (e) {
+      setMessage({ tone: "error", text: errorText(e) });
+    }
+  }
+  async function dropAsk() {
+    const id = waiting?.askId;
+    setWaiting(null);
+    if (id) await api(`/kitchen/loyalty/asks/${encodeURIComponent(id)}/cancel`, { method: "POST", body: {} }).catch(() => undefined);
   }
   async function birthday() {
     if (!code) return;
@@ -170,6 +228,22 @@ export function LoyaltyScan() {
                 }
               />
             ) : null}
+            {waiting ? (
+              <Line
+                label={t("loyaltyScan.askTitle", { name: waiting.name })}
+                sub={askText(waiting)}
+                value={
+                  <>
+                    {waiting.state === "confirmed" && !waiting.expired ? (
+                      <Button onClick={() => void giveConfirmed()}>{t("loyaltyScan.give", { name: waiting.name })}</Button>
+                    ) : null}
+                    <Button variant="secondary" onClick={() => void dropAsk()}>
+                      {waiting.state === "waiting" && !waiting.expired ? t("loyaltyScan.askCancel") : t("loyaltyScan.askClose")}
+                    </Button>
+                  </>
+                }
+              />
+            ) : null}
             <h2 className="fc-h2">{t("loyaltyScan.rewards")}</h2>
             {card.rewards.length ? (
               card.rewards.map((r) => (
@@ -198,6 +272,7 @@ export function LoyaltyScan() {
                   setCard(null);
                   setCode(null);
                   setMessage(null);
+                  void dropAsk();
                 }}
               >
                 {t("loyaltyScan.another")}

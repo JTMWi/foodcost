@@ -91,5 +91,7 @@
   "prices.usualYield": "Usual yield, % (optional)",
   "prices.usualYieldHint": "How much of what you buy is left to use after peeling or trimming, for example 80 for carrots. Recipes that use this ingredient take it unless a line gives its own yield.",
   "prices.usualYieldError": "Give a percentage from 1 to 100, or leave it empty.",
-  "prices.lookAlikes": "Look-alikes"
+  "prices.lookAlikes": "Look-alikes",
+  "prices.noneOfTheAllergens": "✓ None of the 14 allergens",
+  "prices.noneConfirmed": "✓ Confirmed: this ingredient contains none of the 14 allergens. Save to keep it."
 }

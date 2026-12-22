@@ -2,7 +2,15 @@ import type { Mailer } from "@foodcost/mail";
 import type { Pusher } from "@foodcost/push";
 import { Hono, type Context } from "hono";
 import { routePath } from "hono/route";
-import { ApiTokenError, getCompanyApps, loadAccess, type Auth, type SecurityEvent, type StartApp } from "@foodcost/auth";
+import {
+  ApiTokenError,
+  defaultProductName,
+  getCompanyApps,
+  loadAccess,
+  type Auth,
+  type SecurityEvent,
+  type StartApp,
+} from "@foodcost/auth";
 import {
   ConflictError,
   InputError,
@@ -26,6 +34,7 @@ import { invoiceRoutes } from "./invoice-routes.ts";
 import { menuRoutes } from "./menu-routes.ts";
 import { menuVersionRoutes } from "./menu-version-routes.ts";
 import { floorRoutes } from "./floor-routes.ts";
+import { rentalRoutes } from "./rental-routes.ts";
 import { quoteRoutes } from "./quote-routes.ts";
 import { loyaltyRoutes } from "./loyalty-routes.ts";
 import { quoteWorkRoutes } from "./quote-work-routes.ts";
@@ -199,7 +208,7 @@ export function kitchenRoutes(
     body,
     log,
     company,
-    productName: opts.productName ?? (opts.startApp === "shifts" ? "Shifty" : "Foodcost"),
+    productName: opts.productName ?? defaultProductName(opts.startApp),
     mailer: opts.mailer ?? null,
     pusher: opts.pusher ?? null,
     baseURL: opts.baseURL ?? "",
@@ -261,6 +270,7 @@ export function kitchenRoutes(
   menuRoutes(app, kit);
   stationRoutes(app, kit);
   floorRoutes(app, kit, opts.sealer ?? null);
+  rentalRoutes(app, kit);
   quoteRoutes(app, kit);
   loyaltyRoutes(app, kit, opts.sealer ?? null);
   quoteWorkRoutes(app, kit);

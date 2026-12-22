@@ -20,6 +20,8 @@ export interface FakeSmtpOptions {
   starttls?: boolean;
   tls?: boolean;
   login?: { user: string; password: string };
+  /** Wants AUTH XOAUTH2 with this user and one of these access tokens (a list, so a test can accept the new one only). */
+  oauth?: { user: string; tokens: string[] };
   encryptedOnly?: boolean;
 }
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
@@ -69,7 +71,11 @@ export async function fakeSmtp(opts: FakeSmtpOptions = {}): Promise<{
         const line = buffer.slice(0, nl);
         buffer = buffer.slice(nl + 2);
         const verb = line.slice(0, 4).toUpperCase();
-        const offers = [...(opts.starttls && !encrypted ? ["STARTTLS"] : []), ...(opts.login ? ["AUTH PLAIN"] : [])];
+        const offers = [
+          ...(opts.starttls && !encrypted ? ["STARTTLS"] : []),
+          ...(opts.login ? ["AUTH PLAIN"] : []),
+          ...(opts.oauth ? ["AUTH XOAUTH2"] : []),
+        ];
         if (verb === "EHLO") socket.write(["fake", ...offers].map((l, i, all) => `250${i < all.length - 1 ? "-" : " "}${l}\r\n`).join(""));
         else if (verb === "HELO") socket.write("250 fake\r\n");
         else if (verb === "QUIT") socket.end("221 bye\r\n");
@@ -82,14 +88,19 @@ export async function fakeSmtp(opts: FakeSmtpOptions = {}): Promise<{
           return;
         } else if (verb === "STAR") socket.write("502 5.5.1 STARTTLS is not offered here\r\n");
         else if (opts.encryptedOnly && !encrypted) socket.write("530 5.7.0 Must issue a STARTTLS command first\r\n");
-        else if (verb === "AUTH" && opts.login) {
+        else if (verb === "AUTH" && opts.oauth && line.split(" ")[1]?.toUpperCase() === "XOAUTH2") {
+          const sent = Buffer.from(line.split(" ")[2] ?? "", "base64").toString("utf8");
+          signedIn = opts.oauth.tokens.some((t) => sent === `user=${opts.oauth!.user}\x01auth=Bearer ${t}\x01\x01`);
+          if (signedIn) seen.logins++;
+          socket.write(signedIn ? "235 welcome\r\n" : "334 eyJzdGF0dXMiOiI0MDEifQ==\r\n");
+        } else if (verb === "AUTH" && opts.login) {
           const [, user, password] = Buffer.from(line.split(" ")[2] ?? "", "base64")
             .toString("utf8")
             .split("\0");
           signedIn = user === opts.login.user && password === opts.login.password;
           if (signedIn) seen.logins++;
           socket.write(signedIn ? "235 welcome\r\n" : "535 5.7.8 Username and Password not accepted\r\n");
-        } else if (opts.login && !signedIn && (verb === "MAIL" || verb === "RCPT" || verb === "DATA"))
+        } else if ((opts.login || opts.oauth) && !signedIn && (verb === "MAIL" || verb === "RCPT" || verb === "DATA"))
           socket.write("530 5.7.0 Authentication required\r\n");
         else if (verb === "MAIL") {
           current.from = /<([^>]*)>/.exec(line)?.[1] ?? "";

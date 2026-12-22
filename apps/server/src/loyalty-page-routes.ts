@@ -4,6 +4,7 @@ import qrcode from "qrcode-generator";
 import { getCompanyApps, type StartApp } from "@foodcost/auth";
 import { InputError, withCompany, type Db, type Sealer } from "@foodcost/db";
 import {
+  answerAsk,
   balanceOf,
   consentsOf,
   eraseGuest,
@@ -13,6 +14,7 @@ import {
   guestOfKey,
   joinGuest,
   listRewards,
+  waitingAsk,
   withdrawConsent,
 } from "@foodcost/loyalty";
 import { clientIp } from "./client-ip.ts";
@@ -195,9 +197,11 @@ ${ask(program.birthDateMode, "birthDate", "Birth date", "date")}
       rewards: await listRewards(s, true),
       consent: await consentsOf(s, g.guestId),
       wallet: await walletSigner(s, sealer),
+      ask: await waitingAsk(s, g.guestId),
     }));
     const here = cardAddress(g.b.id, code, key);
-    const { program, balance, rewards, consent, wallet } = data;
+    const { program, balance, rewards, consent, wallet, ask } = data;
+    const asked = ask ? rewards.find((r) => r.id === ask.rewardId) : null;
     const walletLink = wallet ? googleSaveLink(wallet, g.b.id, code) : null;
     return html(
       page(
@@ -208,6 +212,13 @@ ${notice ? `<p role="status">${esc(notice)}</p>` : ""}
           walletLink ? `<p><a class="button second" href="${esc(walletLink)}">Add to Google Wallet</a></p>` : ""
         }</div>
 <p class="soft">Keep this page. It is your card: add it to your phone's home screen or bookmark it. Anyone with this address can see your points, so do not share it.</p>
+${
+  ask && asked
+    ? `<div class="card"><h2>Please confirm</h2><p>${esc(g.b.name)} asks to take <strong>${esc(asked.name)}</strong> (${asked.cost} ${asked.unit}) from your card. Only say yes if you are at the till and asked for it.</p>
+<form method="post" action="${here}/ask/${esc(encodeURIComponent(ask.id))}/yes"><div class="buttons"><button type="submit">Yes, use ${asked.cost} ${asked.unit}</button></div></form>
+<form method="post" action="${here}/ask/${esc(encodeURIComponent(ask.id))}/no"><div class="buttons"><button class="second" type="submit">No, this was not me</button></div></form></div>`
+    : ""
+}
 <h2>Your points</h2>
 <p class="big">${balance.points} points${program.stampsOn ? ` · ${balance.stamps} of ${program.stampGoal} stamps` : ""}</p>
 ${
@@ -233,6 +244,26 @@ ${
     const { companyId, code, key } = c.req.param();
     const g = await open(companyId, code, key);
     return g ? cardPage(g, code, key, null) : miss(c);
+  });
+
+  /** The guest's answer to a big reward's ask (L4). Only the card's own secret address can answer, and only its own waiting ask. */
+  app.post("/api/guest/card/:companyId/:code/:key/ask/:askId/:answer", async (c) => {
+    if (tooMany(c)) return slow(c);
+    const { companyId, code, key, askId, answer } = c.req.param();
+    const g = await open(companyId, code, key);
+    if (!g || (answer !== "yes" && answer !== "no")) return miss(c);
+    try {
+      await withCompany(db, g.b.id, (s) => answerAsk(s, g.guestId, askId, answer === "yes"));
+    } catch (e) {
+      if (!(e instanceof InputError)) throw e;
+      return cardPage(g, code, key, e.message);
+    }
+    return cardPage(
+      g,
+      code,
+      key,
+      answer === "yes" ? "Thank you. Tell the staff you said yes." : "Cancelled. Nothing was taken from your card.",
+    );
   });
 
   app.post("/api/guest/card/:companyId/:code/:key/promotions", async (c) => {

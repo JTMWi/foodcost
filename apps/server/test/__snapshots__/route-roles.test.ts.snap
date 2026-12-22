@@ -3,7 +3,7 @@
 exports[`who reaches which route > matches the recorded table for every built-in role 1`] = `
 "DELETE /absences/:id: owner admin manager chef
 DELETE /announcements/:id: owner admin manager chef
-DELETE /api-tokens/:id: owner admin manager front_of_house cook kitchen_help chef viewer
+DELETE /api-tokens/:id: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 DELETE /availability/:id: owner admin manager chef
 DELETE /backups/encryption: owner admin
 DELETE /backups/files/:name: owner admin
@@ -17,7 +17,7 @@ DELETE /floor/marks/:id: owner admin manager
 DELETE /floor/tables/:id: owner admin manager
 DELETE /floor/walls/:id: owner admin manager
 DELETE /floor/zones/:id: owner admin manager
-DELETE /home-layout: owner admin manager front_of_house cook kitchen_help chef viewer
+DELETE /home-layout: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 DELETE /import/learned: owner admin manager
 DELETE /ingredients/:id: owner admin manager
 DELETE /ingredients/:id/allergen-proposal: owner admin manager
@@ -26,18 +26,18 @@ DELETE /menu-schedules/:id: owner admin manager
 DELETE /menu/:id: owner admin manager
 DELETE /menus/:id: owner admin manager
 DELETE /menus/fonts/:id: owner admin manager
-DELETE /my/availability/:id: owner admin manager front_of_house cook kitchen_help chef viewer
-DELETE /my/calendar: owner admin manager front_of_house cook kitchen_help chef viewer
-DELETE /my/shift-requests/:id: owner admin manager front_of_house cook kitchen_help chef viewer
-DELETE /my/swaps/:id: owner admin manager front_of_house cook kitchen_help chef viewer
-DELETE /my/time-off/:id: owner admin manager front_of_house cook kitchen_help chef viewer
+DELETE /my/availability/:id: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+DELETE /my/calendar: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+DELETE /my/shift-requests/:id: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+DELETE /my/swaps/:id: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+DELETE /my/time-off/:id: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 DELETE /orders/:id: owner admin manager front_of_house cook kitchen_help chef
 DELETE /packs/:id: owner admin manager
 DELETE /people/:id/contracts/:contractId: owner admin
 DELETE /people/:id/documents/:documentId: owner admin
 DELETE /people/:id/documents/:documentId/file: owner admin
 DELETE /price-requests/:id: owner admin manager
-DELETE /push/devices/:id: owner admin manager front_of_house cook kitchen_help chef viewer
+DELETE /push/devices/:id: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 DELETE /quotes/:id: owner admin manager
 DELETE /quotes/:id/link: owner admin manager
 DELETE /recipes/:id: owner admin manager
@@ -62,8 +62,8 @@ DELETE /vendor-papers/:id: owner admin manager
 GET /absences: owner admin manager chef viewer
 GET /absences/candidates/:shiftId: owner admin manager chef
 GET /announcements: owner admin manager chef
-GET /api-tokens: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /apps: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /api-tokens: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /apps: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /attendance: owner admin manager
 GET /availability: owner admin manager chef viewer
 GET /backoffice: owner admin manager
@@ -113,14 +113,14 @@ GET /clock/my-address: owner admin manager
 GET /clock/pins: owner admin manager
 GET /clock/rules: owner admin manager
 GET /clock/settings: owner admin manager chef viewer
-GET /confirm-password: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /confirm-password: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /dimona: owner admin manager
 GET /floor: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /groups: owner admin manager viewer
 GET /history: owner admin manager viewer
 GET /history/saves: owner admin manager viewer
-GET /home: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /home-layout: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /home: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /home-layout: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /hours-export: owner admin manager
 GET /images/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /import/mealie/recipes: owner admin manager
@@ -134,10 +134,12 @@ GET /invoices/:id: owner admin manager
 GET /invoices/:id/file: owner admin manager
 GET /invoices/settings: owner admin manager
 GET /invoices/suppliers: owner admin manager
-GET /language: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /language: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /loyalty/asks/:id: owner admin manager
 GET /loyalty/card: owner admin manager
 GET /loyalty/guest: owner admin manager
 GET /loyalty/join-link: owner admin manager
+GET /loyalty/odd-activity: owner admin
 GET /loyalty/program: owner admin manager
 GET /loyalty/wallet: owner admin
 GET /mail/settings: owner admin
@@ -156,29 +158,29 @@ GET /menus/:id/layout-file: owner admin manager viewer
 GET /menus/:id/picture: owner admin manager viewer
 GET /menus/:id/preview: owner admin manager viewer
 GET /menus/fonts/:id/:file: owner admin manager viewer
-GET /my/announcements: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /my/attendance: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /my/availability: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /my/calendar: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /my/clock: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /my/details: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /my/home: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /my/home/planner: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /my/mail: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /my/pin: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /my/roster: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /my/swaps: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /my/tasks: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /my/team: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /my/timesheet: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /my/announcements: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /my/attendance: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /my/availability: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /my/calendar: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /my/clock: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /my/details: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /my/home: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /my/home/planner: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /my/mail: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /my/pin: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /my/roster: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /my/swaps: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /my/tasks: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /my/team: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /my/timesheet: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /nutrition/detail: owner admin manager
 GET /nutrition/search: owner admin manager
 GET /nutrition/settings: owner admin manager
-GET /online/orders: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /online/orders/:code: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /online/pages: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /open-on: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /options: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /online/orders: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /online/orders/:code: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /online/pages: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /open-on: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /options: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /orders/history: owner admin manager front_of_house cook kitchen_help chef
 GET /orders/menu: owner admin manager front_of_house cook kitchen_help chef
 GET /orders/notices: owner admin manager front_of_house cook kitchen_help chef
@@ -193,7 +195,7 @@ GET /people/:id/national-number: owner admin
 GET /people/:id/private-details: owner admin
 GET /people/details-status: owner admin manager chef viewer
 GET /people/managers: owner admin manager chef viewer
-GET /person-settings: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /person-settings: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /positions: owner admin manager chef viewer
 GET /price-alerts: owner admin manager viewer
 GET /price-alerts/threshold: owner admin manager viewer
@@ -203,8 +205,8 @@ GET /price-requests/:id: owner admin manager
 GET /price-requests/:id/answers/:vendorId: owner admin manager
 GET /price-requests/:id/compare: owner admin manager
 GET /price-requests/:id/page/:vendorId: owner admin manager
-GET /push: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /push/choices: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /push: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /push/choices: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /push/settings: owner admin
 GET /quote-contacts: owner admin manager
 GET /quotes: owner admin manager
@@ -216,6 +218,7 @@ GET /quotes/seller: owner admin manager
 GET /recipes: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /recipes/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /recipes/:id/cost-trend: owner admin manager viewer
+GET /rental/overview: owner admin manager rental_staff
 GET /reports/allergens: owner admin manager viewer
 GET /reports/costs: owner admin manager viewer
 GET /reports/suppliers/compare: owner admin manager viewer
@@ -244,7 +247,7 @@ GET /screens/:id/slides/:slideId/picture: owner admin manager viewer
 GET /security-log: owner admin
 GET /shift-requests: owner admin manager chef viewer
 GET /shifts/:id: owner admin manager chef viewer
-GET /sites: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /sites: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /stations: owner admin manager viewer
 GET /stock: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stock/items/:id/history: owner admin manager front_of_house cook kitchen_help chef viewer
@@ -264,17 +267,17 @@ GET /stock/waste-reasons: owner admin manager front_of_house cook kitchen_help c
 GET /stocktakes: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /stocktakes/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /swaps: owner admin manager chef
-GET /tasks/assignments/:id: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /tasks/day: owner admin manager front_of_house cook kitchen_help chef viewer
-GET /tasks/departments: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /tasks/assignments/:id: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /tasks/day: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /tasks/departments: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /tasks/library: owner admin manager
-GET /tasks/media/:id: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /tasks/media/:id: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /tasks/recipes: owner admin manager
 GET /tasks/recipes/:id/plan: owner admin manager
 GET /tasks/repeats: owner admin manager
 GET /team: owner admin
 GET /team/invite-options: owner admin manager
-GET /texts: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /texts: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /tills: owner admin manager viewer
 GET /tills/display: owner admin manager viewer
 GET /tills/gift-cards: owner admin manager viewer
@@ -303,7 +306,7 @@ PATCH /team/members/:id: owner admin
 PATCH /vendors/:id: owner admin manager
 POST /absences: owner admin manager chef
 POST /announcements: owner admin manager chef
-POST /api-tokens: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /api-tokens: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 POST /availability: owner admin manager chef
 POST /backups: owner admin
 POST /backups/files/:name/compare: owner admin
@@ -318,7 +321,7 @@ POST /barcodes: owner admin manager
 POST /barcodes/services/:id/test: owner admin
 POST /books/accounts: owner admin
 POST /books/accounts/:id/archive: owner admin
-POST /books/bank/import: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /books/bank/import: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 POST /books/bank/lines/:id/book: owner admin
 POST /books/bank/lines/:id/ignore: owner admin
 POST /books/bills: owner admin
@@ -338,17 +341,17 @@ POST /books/setup: owner admin
 POST /books/takings: owner admin
 POST /books/vat/file: owner admin
 POST /books/vat/filed: owner admin
-POST /books/wages/import: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /books/wages/import: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 POST /books/years: owner admin
 POST /books/years/:id/close: owner admin
 POST /books/years/:id/close-and-carry: owner admin
 POST /clock/corrections: owner admin manager
 POST /clock/pins/:staffId/one-time: owner admin manager
 POST /clock/rules/:siteId/new-tag: owner admin manager
-POST /confirm-password: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /confirm-password: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 POST /dimona/filed: owner admin manager
 POST /dimona/unfiled: owner admin manager
-POST /floor/draft: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /floor/draft: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 POST /floor/draft/fit: owner admin manager
 POST /floor/draft/keep: owner admin manager
 POST /floor/items: owner admin manager
@@ -358,7 +361,7 @@ POST /floor/walls: owner admin manager
 POST /floor/zones: owner admin manager
 POST /groups: owner admin manager
 POST /history/:batchId/undo: owner admin manager
-POST /images: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /images: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 POST /import/commit: owner admin manager
 POST /import/mealie/test: owner admin manager
 POST /import/preview: owner admin manager
@@ -367,9 +370,10 @@ POST /ingredients/:id/allergen-proposal: owner admin manager cook kitchen_help c
 POST /ingredients/bulk: owner admin manager
 POST /ingredients/merge: owner admin manager
 POST /invoices/apply: owner admin manager
-POST /invoices/preview: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /invoices/preview: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 POST /invoices/settings/test: owner admin
 POST /loyalty/adjust: owner admin manager
+POST /loyalty/asks/:id/cancel: owner admin manager
 POST /loyalty/birthday: owner admin manager
 POST /loyalty/card/replace: owner admin manager
 POST /loyalty/credit: owner admin manager
@@ -386,17 +390,17 @@ POST /menus/:id/layout-back: owner admin manager
 POST /menus/:id/layout-file: owner admin manager
 POST /menus/fonts: owner admin manager
 POST /menus/preview: owner admin manager viewer
-POST /my/availability: owner admin manager front_of_house cook kitchen_help chef viewer
-POST /my/calendar: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /my/availability: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+POST /my/calendar: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 POST /my/clock: owner admin manager front_of_house cook kitchen_help chef
-POST /my/notices/:id/seen: owner admin manager front_of_house cook kitchen_help chef viewer
-POST /my/shift-requests: owner admin manager front_of_house cook kitchen_help chef viewer
-POST /my/swaps: owner admin manager front_of_house cook kitchen_help chef viewer
-POST /my/swaps/:id/decline: owner admin manager front_of_house cook kitchen_help chef viewer
-POST /my/swaps/:id/take: owner admin manager front_of_house cook kitchen_help chef viewer
-POST /my/time-off: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /my/notices/:id/seen: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+POST /my/shift-requests: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+POST /my/swaps: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+POST /my/swaps/:id/decline: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+POST /my/swaps/:id/take: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+POST /my/time-off: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 POST /nutrition/test: owner admin manager
-POST /online/pages/:siteId/replace: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /online/pages/:siteId/replace: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 POST /orders: owner admin manager front_of_house cook kitchen_help chef
 POST /orders/:id/park-again: owner admin manager front_of_house cook kitchen_help chef
 POST /orders/:id/release: owner admin manager front_of_house cook kitchen_help chef
@@ -414,13 +418,13 @@ POST /price-requests/:id/cancel: owner admin manager
 POST /price-requests/:id/close: owner admin manager
 POST /price-requests/:id/copy: owner admin manager
 POST /price-requests/:id/orders: owner admin manager
-POST /price-requests/:id/read/:vendorId: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /price-requests/:id/read/:vendorId: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 POST /price-requests/:id/send: owner admin manager
 POST /price-requests/:id/use-prices: owner admin manager
-POST /push/devices: owner admin manager front_of_house cook kitchen_help chef viewer
-POST /push/forget: owner admin manager front_of_house cook kitchen_help chef viewer
-POST /push/here: owner admin manager front_of_house cook kitchen_help chef viewer
-POST /push/test: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /push/devices: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+POST /push/forget: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+POST /push/here: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+POST /push/test: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 POST /quote-contacts: owner admin manager
 POST /quote-contacts/:id/archive: owner admin manager
 POST /quotes: owner admin manager
@@ -441,7 +445,7 @@ POST /roster/templates/:id/use: owner admin manager chef
 POST /screens: owner admin manager
 POST /screens/:id/orders: owner admin manager
 POST /screens/:id/pair: owner admin manager
-POST /screens/:id/slides: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /screens/:id/slides: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 POST /screens/:id/slides/:slideId/move: owner admin manager
 POST /shift-requests/:id/answer: owner admin manager chef
 POST /shifts: owner admin manager chef
@@ -477,7 +481,7 @@ POST /stocktakes/:id/cancel: owner admin manager
 POST /stocktakes/:id/finish: owner admin manager cook kitchen_help chef
 POST /swaps/:id/answer: owner admin manager
 POST /tasks/assignments: owner admin manager
-POST /tasks/assignments/:id/complete: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /tasks/assignments/:id/complete: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 POST /tasks/library: owner admin manager
 POST /tasks/library/from-recipe: owner admin manager
 POST /tasks/recipes/:id/plan: owner admin manager
@@ -495,12 +499,12 @@ POST /time-off/:id/answer: owner admin manager chef
 POST /timesheets/:staffId/approve: owner admin manager
 POST /timesheets/:staffId/reopen: owner admin
 POST /vendors: owner admin manager
-POST /vendors/:id/papers: owner admin manager front_of_house cook kitchen_help chef viewer
+POST /vendors/:id/papers: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /apps: owner admin
 PUT /backoffice/two-step: owner admin
 PUT /backups/encryption: owner admin
 PUT /backups/keep: owner admin
-PUT /backups/upload: owner admin manager front_of_house cook kitchen_help chef viewer
+PUT /backups/upload: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /barcodes/:id: owner admin manager
 PUT /barcodes/scale-labels: owner admin
 PUT /barcodes/services: owner admin
@@ -512,29 +516,29 @@ PUT /books/suppliers/:vendorId: owner admin
 PUT /clock/rules/:siteId: owner admin manager
 PUT /clock/settings: owner admin
 PUT /floor/zones/:id/tables: owner admin manager
-PUT /home-layout: owner admin manager front_of_house cook kitchen_help chef viewer
+PUT /home-layout: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /import/settings: owner admin
 PUT /invoices/settings: owner admin
-PUT /language: owner admin manager front_of_house cook kitchen_help chef viewer
+PUT /language: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /loyalty/program: owner admin manager
 PUT /loyalty/rewards/:id: owner admin manager
 PUT /loyalty/wallet: owner admin
 PUT /mail/settings: owner admin
-PUT /menu-logo: owner admin manager front_of_house cook kitchen_help chef viewer
+PUT /menu-logo: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /menu-schedules/:id: owner admin manager
-PUT /menu-schedules/:id/picture: owner admin manager front_of_house cook kitchen_help chef viewer
+PUT /menu-schedules/:id/picture: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /menu-settings: owner admin manager
 PUT /menu/:id: owner admin manager
 PUT /menu/:id/sold-out: owner admin manager
 PUT /menus/:id: owner admin manager
-PUT /menus/:id/picture: owner admin manager front_of_house cook kitchen_help chef viewer
-PUT /my/details: owner admin manager front_of_house cook kitchen_help chef viewer
-PUT /my/mail: owner admin manager front_of_house cook kitchen_help chef viewer
+PUT /menus/:id/picture: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+PUT /my/details: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+PUT /my/mail: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /my/pin: owner admin manager front_of_house cook kitchen_help chef
-PUT /my/timesheet/remark: owner admin manager front_of_house cook kitchen_help chef viewer
+PUT /my/timesheet/remark: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /nutrition/settings: owner admin
-PUT /online/pages/:siteId: owner admin manager front_of_house cook kitchen_help chef viewer
-PUT /open-on: owner admin manager front_of_house cook kitchen_help chef viewer
+PUT /online/pages/:siteId: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+PUT /open-on: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /options: owner admin
 PUT /orders/:id/ready-at: owner admin manager front_of_house cook kitchen_help chef
 PUT /people/:id: owner admin
@@ -542,17 +546,17 @@ PUT /people/:id/address: owner admin
 PUT /people/:id/bank-account: owner admin
 PUT /people/:id/contracts/:contractId: owner admin
 PUT /people/:id/documents/:documentId: owner admin
-PUT /people/:id/documents/:documentId/file: owner admin manager front_of_house cook kitchen_help chef viewer
+PUT /people/:id/documents/:documentId/file: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /people/:id/managers: owner admin manager
 PUT /people/:id/national-number: owner admin
 PUT /people/:id/student-year: owner admin
 PUT /people/details-required: owner admin
-PUT /person-settings: owner admin manager front_of_house cook kitchen_help chef viewer
+PUT /person-settings: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /price-alerts/threshold: owner admin
 PUT /price-requests/:id: owner admin manager
 PUT /price-requests/:id/answers/:vendorId: owner admin manager
 PUT /price-requests/:id/suppliers/:vendorId: owner admin manager
-PUT /push/choices: owner admin manager front_of_house cook kitchen_help chef viewer
+PUT /push/choices: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /push/settings: owner admin
 PUT /quote-contacts/:id: owner admin manager
 PUT /quotes/:id: owner admin manager
@@ -576,7 +580,7 @@ PUT /stock/orders/:id: owner admin manager
 PUT /stock/production/:id: owner admin manager
 PUT /stock/waste-reasons: owner admin manager
 PUT /tasks/assignments/:id: owner admin manager
-PUT /tasks/assignments/:id/steps/:stepId: owner admin manager front_of_house cook kitchen_help chef viewer
+PUT /tasks/assignments/:id/steps/:stepId: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /tasks/departments: owner admin manager
 PUT /tasks/library/:id: owner admin manager
 PUT /tasks/library/:id/media: owner admin manager

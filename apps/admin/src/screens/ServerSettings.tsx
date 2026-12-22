@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import { Actions, Body, Button, Line, Notice, productName, ScreenHeader, SelectField, TextField, textsOf, dateLocale } from "@foodcost/ui";
 import { api, ApiError, confirmPassword } from "../api.ts";
 import en from "../locales/en/serverSettings.json";
+import { MailMicrosoft, type MailOauthShown } from "./MailMicrosoft.tsx";
 
 const t = textsOf("admin", en);
 
@@ -58,6 +59,7 @@ export interface ServerSettingsAnswer {
   settings: ServerSetting[];
   restartNeeded: boolean;
   mail?: MailStatus;
+  mailOauth?: MailOauthShown;
   offExtract?: OffExtractStatus;
 }
 
@@ -513,6 +515,17 @@ export function ServerSettingsScreen({ go }: { go: (path: string) => void }) {
                   </Button>
                 </Actions>
               </>
+            ) : null}
+            {answer.mailOauth ? (
+              <MailMicrosoft
+                shown={answer.mailOauth}
+                onChange={() =>
+                  void api<ServerSettingsAnswer>("/kitchen/server-settings").then(
+                    (got) => setAnswer(got),
+                    () => undefined,
+                  )
+                }
+              />
             ) : null}
             <h2 className="fc-h2">{t("serverSettings.setOutsideThisScreen", { name: productName() })}</h2>
             <p className="fc-line__sub">{t("serverSettings.changeTheseInTheServersEnv")}</p>

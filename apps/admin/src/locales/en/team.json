@@ -59,6 +59,8 @@
   "team.makeAResetLink": "Or make a link to choose a new password",
   "team.rolesFor": "Roles for {{name}}",
   "team.frontOfHouse": "Front of house (no prices)",
+  "team.rentalStaff": "Rental staff (no prices)",
+  "team.rentalStaffHint": "Hands items out and takes them back, and sees what is rented. Never sees prices, and doesn't change items or bookings.",
   "team.frontOfHouseHint": "Serves guests: sees the menu, recipes and today's orders, marks a dish sent back by a guest, clocks in. Never sees prices or costs, and doesn't count stock.",
   "team.mailLanguage": "Language of the email",
   "team.mailLanguageOwn": "Same as yours",

@@ -1,4 +1,5 @@
 import { InputError, type CompanyScope, type Sealer } from "@foodcost/db";
+import { makeAsk, needsConfirm, useAsk, type Ask } from "./asks.ts";
 import { closeGuest, consentsOf } from "./guests.ts";
 import { getProgram, listRewards, type Program, type Reward } from "./program.ts";
 
@@ -175,18 +176,46 @@ export async function reverseSale(
   return { points: -points, stamps: -stamps };
 }
 
-/** Takes a reward from the balance. Refused for a closed card, a reward that is off, or too little to pay for it. */
-export async function redeemReward(
+/** The checks every redeem starts with: a live card, a reward on offer and enough to pay for it. */
+async function checkRedeem(
   scope: CompanyScope,
-  input: { guestId: string; rewardId: string; siteId: string | null; staffUserId: string | null },
-  now = Date.now(),
-): Promise<{ reward: Reward; balance: Balance }> {
+  input: { guestId: string; rewardId: string; siteId: string | null },
+): Promise<{ reward: Reward }> {
   await liveGuest(scope, input.guestId);
   const reward = (await listRewards(scope, true)).find((r) => r.id === input.rewardId);
   if (!reward) throw new InputError("That reward is not on offer.", "rewardId");
   const have = await balanceOf(scope, input.guestId, input.siteId);
   const owned = reward.unit === "stamps" ? have.stamps : have.points;
   if (owned < reward.cost) throw new InputError(`This guest has ${owned} ${reward.unit} and the reward costs ${reward.cost}.`, "rewardId");
+  return { reward };
+}
+
+/**
+ * The first step of a redeem at the till. A small reward is taken at once; a big one (L4) makes an ask for the guest to confirm on their own
+ * page and takes nothing yet. The staff member then comes back with the ask's id once the guest has said yes.
+ */
+export async function startRedeem(
+  scope: CompanyScope,
+  input: { guestId: string; rewardId: string; siteId: string | null; staffUserId: string | null },
+  now = Date.now(),
+): Promise<{ done: { reward: Reward; balance: Balance } } | { waiting: { ask: Ask; reward: Reward } }> {
+  const { reward } = await checkRedeem(scope, input);
+  if (!needsConfirm(await getProgram(scope), reward)) return { done: await redeemReward(scope, input, now) };
+  return { waiting: { ask: await makeAsk(scope, input, now), reward } };
+}
+
+/** Takes a reward from the balance. Refused for a closed card, a reward that is off, or too little to pay for it. */
+export async function redeemReward(
+  scope: CompanyScope,
+  input: { guestId: string; rewardId: string; siteId: string | null; staffUserId: string | null; askId?: string | null },
+  now = Date.now(),
+): Promise<{ reward: Reward; balance: Balance }> {
+  const { reward } = await checkRedeem(scope, input);
+  // A big reward goes only with the guest's yes (L4): this is the one place that takes it, so no route can skip the check.
+  if (needsConfirm(await getProgram(scope), reward)) {
+    if (!input.askId) throw new InputError("This reward needs the guest to confirm it on their card first.", "rewardId");
+    await useAsk(scope, { askId: input.askId, guestId: input.guestId, rewardId: reward.id }, now);
+  }
   await scope
     .insertInto("loyalty_ledger", {
       id: crypto.randomUUID(),

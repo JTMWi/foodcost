@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { serve } from "@hono/node-server";
-import { createAuth, migrateAuth, pruneSecurityEvents, type AuthConfig } from "@foodcost/auth";
+import { createAuth, defaultProductName, migrateAuth, pruneSecurityEvents, type AuthConfig, type StartApp } from "@foodcost/auth";
 import { parseBackupTime, startNightlyBackups, writeUpgradeCopy } from "@foodcost/backup";
 import { configFromEnv, connect, isolationWarning, scrubHistory, sealerFromKey, withCompany } from "@foodcost/db";
 import { sweepInvoices } from "@foodcost/importer";
@@ -13,7 +13,7 @@ import { createPusher, type Pusher } from "@foodcost/push";
 import { createApp } from "./app.ts";
 import { startAllergenRefresh } from "./allergen-refresh.ts";
 import { startMailSender } from "./mail-service.ts";
-import { mailAtStart } from "./mail-start.ts";
+import { liveMailExtras, mailAtStart } from "./mail-start.ts";
 import { pushSetup } from "./push-keys.ts";
 import { startPushSender } from "./push-service.ts";
 import { startTaskRepeats } from "./task-repeat-service.ts";
@@ -154,12 +154,12 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
 
   // What this install is for: food costing (the default) or shift planning alone. It decides which app the front
   // page opens and which apps a business uses until it chooses for itself; PRODUCT_NAME is what the screens call it.
-  const startApp = (env.START_APP?.trim().toLowerCase() || "kitchen") as "kitchen" | "shifts";
-  if (startApp !== "kitchen" && startApp !== "shifts") {
-    console.error(`START_APP must be "kitchen" or "shifts" (it is "${env.START_APP}").`);
+  const startApp = (env.START_APP?.trim().toLowerCase() || "kitchen") as StartApp;
+  if (startApp !== "kitchen" && startApp !== "shifts" && startApp !== "rental") {
+    console.error(`START_APP must be "kitchen", "shifts" or "rental" (it is "${env.START_APP}").`);
     process.exit(1);
   }
-  const productName = env.PRODUCT_NAME?.trim().slice(0, 40) || (startApp === "shifts" ? "Shifty" : "Foodcost");
+  const productName = env.PRODUCT_NAME?.trim().slice(0, 40) || defaultProductName(startApp);
 
   // With SQLite the data folder must be writable; say so plainly before SQLite fails with "error 14".
   if (!env.DATABASE_URL?.trim()) {
@@ -183,7 +183,7 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     process.exit(1);
   }
   // Mail (ADR 0025): off until a mail host is set, and off (with a warning) while its settings are wrong.
-  const mailer: Mailer | null = mailAtStart(env, (message) => console.warn(message));
+  const mailer: Mailer | null = mailAtStart(env, (message) => console.warn(message), liveMailExtras(file));
   // Web push (ADR 0033): only on an https address; the key pair is made at the first such start.
   let pusher: Pusher | null = null;
   try {
@@ -242,6 +242,10 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
   const shiftsRoot = resolve(env.SHIFTS_ROOT ?? resolve(import.meta.dirname, "../../shifts/dist"));
   const hasShifts = existsSync(resolve(shiftsRoot, "index.html"));
   if (!hasShifts) log("warning", `No shift planning app found in ${shiftsRoot}; /shifts/ is not served. Run pnpm build first.`);
+  // The rental app (RentOut, ADR 0044), served under /rent/.
+  const rentRoot = resolve(env.RENT_ROOT ?? resolve(import.meta.dirname, "../../rentout/dist"));
+  const hasRent = existsSync(resolve(rentRoot, "index.html"));
+  if (!hasRent) log("warning", `No rental app found in ${rentRoot}; /rent/ is not served. Run pnpm build first.`);
   // The back office, served under /admin/ (ADR 0029).
   const adminRoot = resolve(env.ADMIN_ROOT ?? resolve(import.meta.dirname, "../../admin/dist"));
   const hasAdmin = existsSync(resolve(adminRoot, "index.html"));
@@ -296,6 +300,7 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     ...(hasWeb ? { webRoot } : {}),
     ...(hasInventory ? { inventoryRoot } : {}),
     ...(hasShifts ? { shiftsRoot } : {}),
+    ...(hasRent ? { rentRoot } : {}),
     ...(hasAdmin ? { adminRoot } : {}),
     ...(hasScreen ? { screenRoot } : {}),
     startApp,

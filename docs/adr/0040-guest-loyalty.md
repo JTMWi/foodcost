@@ -69,9 +69,9 @@ the same 404 for every failure and a limit per address; the secret is the only c
 question; the ledger and consent log refuse changes; no report reads the tables; the wallet card holds only the code.
 Changed now: a hand correction of a balance is also written to the security log (`loyalty.balance_adjusted`).
 Open, for John to decide (none is a way in from outside; they are about staff and about what the lawyer must say):
-1. **L4 is not built**: John agreed that a reward above a set value needs the guest to confirm on their own page. Today anyone with
+1. **L4 is built (22 December, see below)**; it was: John agreed that a reward above a set value needs the guest to confirm on their own page. Today anyone with
    `loyalty redeem` who has the code (a photo of the QR is enough) can spend points. Needs a threshold setting and a confirm button on the card page.
-2. **L7 is not built**: no alarm yet for a person who credits or redeems oddly (many credits to one card, credits of round large sums, a card
+2. **L7 is built (21 December, see below)**; it was: no alarm yet for a person who credits or redeems oddly (many credits to one card, credits of round large sums, a card
    used by the same person every day). The ledger already holds who did what, so the alarm can read the ledger only, as agreed.
 3. **Promotions need a double opt-in** before any mail is sent: the join form takes any email address, so a stranger can tick the box for
    someone else. Phase 5 must send a confirmation link first and treat an unconfirmed box as no.
@@ -98,3 +98,22 @@ John's answer L1: a plain QR first, then Google Wallet, then Apple Wallet, and t
 - Settings are the company setting `loyalty.wallet` (`settings write`, so owners and admins). The key is sealed with context `company_settings.value:<company>:loyalty.wallet`, saved only after the password again, never answered (only whether one is saved and its last characters) and never in a backup (`BACKED_UP_SETTINGS` is an allow list). Removing the key removes the button.
 - Doubt: the claim layout (`loyaltyClasses`/`loyaltyObjects`, `QR_CODE` barcode, `reviewStatus`) is written from Google's published Wallet pass format and was not tried against a live issuer. Until Google approves the issuer for production, only the test users listed in the Google console can save the card. Whoever sets it up should try one card first.
 - Apple Wallet (a signed `.pkpass`, an Apple developer certificate, about 99 USD a year) comes after this and needs a decision on the signing code.
+
+## Odd activity list (L7, 21 December 2026)
+John asked for it after the review. `packages/loyalty/src/alarm.ts` (`oddActivity`, pure `oddActivityIn`) reads the ledger only and flags, per staff
+member and 7-day window: many credits to one card (5 or more), a credit far above that person's usual (5 times their median, at least 100 points,
+once they have 10 credits), many rewards given (5 or more) and many hand corrections (3 or more; refunds are not counted). Only lines that name a staff
+member are looked at. `GET /loyalty/odd-activity?days=` (7 to 90, default 30) needs `settings write`, so owners and admins; the answer names the
+person and the first six characters of the card, never a guest. It blocks nothing and tells nobody: a list is a reason to ask, not proof.
+The numbers are in `LIMITS` and are a first guess; they should be tuned after real use.
+
+## The guest confirms big rewards (L4, 22 December 2026)
+John asked for it after the review. The program has one number, `confirm_from` (migration 0101), counted in the reward's own unit (points or
+stamps); a reward whose cost reaches it needs the guest's yes, 0 means never. `startRedeem` (`packages/loyalty/src/ledger.ts`) takes a small
+reward at once and, for a big one, makes an ask (`asks.ts`, table `loyalty_asks`: ids and a state, no personal data, `NOT_BACKED_UP`) and takes
+nothing. The ask lives ten minutes; a new ask for the same guest withdraws the one before. The guest sees "Please confirm" on their own card
+page and answers Yes or No there (`POST .../ask/:askId/yes|no`, the card's secret address is the only credential, as for every other page of
+the card). Staff look at `GET /loyalty/asks/:id` and, once it says `confirmed`, send the redeem again with `askId`. `redeemReward` itself
+refuses a big reward without a confirmed, unused, unexpired ask of that guest and that reward, and marks it used in one conditional update, so
+no route and no second phone can skip or reuse it. Staff can withdraw an ask (`POST /loyalty/asks/:id/cancel`). Nothing is taken from the
+balance until the redeem goes through; a "no", a withdrawn or an expired ask changes nothing.

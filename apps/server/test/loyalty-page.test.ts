@@ -80,6 +80,73 @@ describe("the guest's card", () => {
     expect(await (await get(card)).text()).toContain("10 points");
   });
 
+  it("takes a big reward only after the guest confirms it on their own page (L4)", async () => {
+    const code = decodeURIComponent(card.split("/")[5]!);
+    const staffRedeem = async (extra: Record<string, unknown> = {}) => {
+      const r = await i.call("/loyalty/redeem", i.manager, "POST", { code, rewardId, ...extra });
+      return { status: r.status, json: (await r.json()) as Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    };
+    const made = await i.call("/loyalty/rewards", i.owner, "POST", {
+      name: "Big dessert",
+      kind: "percent",
+      percent: 100,
+      cost: 4,
+      unit: "points",
+    });
+    const rewardId = ((await made.json()) as { id: string }).id;
+    // With the switch at 0 nothing changes: the reward is taken at once.
+    expect((await i.call("/loyalty/program", i.owner, "PUT", { confirmFrom: 0 })).status).toBe(200);
+    const plain = await staffRedeem();
+    expect(plain.status).toBe(200);
+    expect(plain.json.balance.points).toBe(6);
+    await i.call("/loyalty/credit", i.manager, "POST", { code, saleId: "s-big", totalCents: 400 });
+    expect((await i.call("/loyalty/program", i.owner, "PUT", { confirmFrom: 4 })).status).toBe(200);
+    // A big reward is not taken: an ask is made and the balance stays.
+    const first = await staffRedeem();
+    expect(first.status).toBe(200);
+    const askId = first.json.waiting.ask.id as string;
+    expect(first.json.waiting.ask.state).toBe("waiting");
+    expect(await (await get(card)).text()).toContain("10 points");
+    // Staff cannot skip it: no ask id, an ask that is not yet confirmed, or a made-up one.
+    expect((await staffRedeem({ askId })).status).toBe(400);
+    expect((await staffRedeem({ askId: "nope" })).status).toBe(400);
+    expect((await i.call(`/loyalty/asks/${askId}`, i.manager)).status).toBe(200);
+    // The guest sees the question on their own page, and only the right address can answer it.
+    const page = await (await get(card)).text();
+    expect(page).toContain("Please confirm");
+    expect(page).toContain("Big dessert");
+    const wrong = card.slice(0, -1) + (card.endsWith("a") ? "b" : "a");
+    expect((await post(`${wrong}/ask/${askId}/yes`, {})).status).toBe(404);
+    expect((await staffRedeem({ askId })).status).toBe(400);
+    expect(await (await post(`${card}/ask/${askId}/yes`, {})).text()).toContain("Thank you");
+    expect(((await (await i.call(`/loyalty/asks/${askId}`, i.manager)).json()) as { state: string }).state).toBe("confirmed");
+    // Now it goes through, once.
+    const done = await staffRedeem({ askId });
+    expect(done.status).toBe(200);
+    expect(done.json.balance.points).toBe(6);
+    expect((await staffRedeem({ askId })).status).toBe(400);
+    // A "no" takes nothing, and an ask the staff member withdrew can no longer be confirmed.
+    const second = (await staffRedeem()).json.waiting.ask.id as string;
+    expect(await (await post(`${card}/ask/${second}/no`, {})).text()).toContain("Nothing was taken");
+    expect((await staffRedeem({ askId: second })).status).toBe(400);
+    const third = (await staffRedeem()).json.waiting.ask.id as string;
+    expect((await i.call(`/loyalty/asks/${third}/cancel`, i.manager, "POST", {})).status).toBe(200);
+    expect(await (await post(`${card}/ask/${third}/yes`, {})).text()).toContain("run out");
+    // A new ask withdraws the one before it; an expired one cannot be used.
+    const fourth = (await staffRedeem()).json.waiting.ask.id as string;
+    const fifth = (await staffRedeem()).json.waiting.ask.id as string;
+    expect(fifth).not.toBe(fourth);
+    expect(await (await post(`${card}/ask/${fourth}/yes`, {})).text()).toContain("run out");
+    await i.db.kysely
+      .updateTable("loyalty_asks")
+      .set({ expires_at: Date.now() - 1000 })
+      .where("id", "=", fifth)
+      .execute();
+    expect(await (await post(`${card}/ask/${fifth}/yes`, {})).text()).toContain("run out");
+    expect((await i.call("/loyalty/redeem", i.cook, "POST", { code, rewardId })).status).toBe(403);
+    await i.call("/loyalty/program", i.owner, "PUT", { confirmFrom: 0 });
+  });
+
   it("switches special offers on and off as a separate choice", async () => {
     expect((await post(`${card}/promotions`, { on: "yes" })).status).toBe(303);
     expect(await (await get(card)).text()).toContain("said yes to hearing about special offers");

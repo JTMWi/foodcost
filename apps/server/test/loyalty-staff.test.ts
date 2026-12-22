@@ -140,6 +140,30 @@ describe("the birthday reward", () => {
   });
 });
 
+describe("the odd-activity list", () => {
+  it("is for owners and admins only and reads the ledger alone", async () => {
+    expect((await send("/loyalty/odd-activity", i.manager)).status).toBe(403);
+    expect((await send("/loyalty/odd-activity", i.cook)).status).toBe(403);
+    const first = await send("/loyalty/odd-activity", i.owner);
+    expect(first.status).toBe(200);
+    expect(Array.isArray(first.json)).toBe(true);
+    // Five hand corrections of one card by the same owner inside a week is odd enough to list.
+    const joined = await send("/loyalty/guests", i.manager, "POST", { firstName: "Cy", points: true });
+    for (let n = 0; n < 3; n++) {
+      expect((await send("/loyalty/adjust", i.owner, "POST", { code: joined.json.code, points: 1, note: `Fix ${n}` })).status).toBe(200);
+    }
+    const list = (await send("/loyalty/odd-activity", i.owner)).json as unknown as {
+      rule: string;
+      by: string | null;
+      card: string | null;
+    }[];
+    const flag = list.find((f) => f.rule === "many_corrections");
+    expect(flag).toBeTruthy();
+    expect(flag!.card).toBeNull();
+    expect(JSON.stringify(list)).not.toContain("Cy");
+  });
+});
+
 describe("while the part is off", () => {
   it("every staff route answers appOff", async () => {
     await i.call("/apps", i.owner, "PUT", { loyalty: false });

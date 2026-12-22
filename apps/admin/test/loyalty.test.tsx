@@ -23,6 +23,7 @@ const program = {
   birthDateMode: "off",
   shareSites: true,
   birthdayPoints: 0,
+  confirmFrom: 0,
 };
 const base = {
   "GET /kitchen/loyalty/program": {
@@ -36,6 +37,22 @@ const base = {
 };
 
 describe("the guest loyalty screen", () => {
+  it("lists odd activity for an owner and says when there is none", async () => {
+    rememberAccess("owner", ["loyalty.read", "loyalty.write", "settings.write"]);
+    fakeServer({
+      ...base,
+      "GET /kitchen/loyalty/odd-activity": {
+        body: [{ rule: "many_corrections", by: "Sam", card: "abc123", from: Date.UTC(2026, 11, 18), to: Date.UTC(2026, 11, 19), count: 4 }],
+      },
+    });
+    render(<LoyaltyScreen role="owner" go={() => undefined} />);
+    expect(await screen.findByText(/Sam/)).toBeTruthy();
+    cleanup();
+    fakeServer({ ...base, "GET /kitchen/loyalty/odd-activity": { body: [] } });
+    render(<LoyaltyScreen role="owner" go={() => undefined} />);
+    expect(await screen.findByText("Nothing odd in the last 30 days.")).toBeTruthy();
+  });
+
   it("shows the join link and its QR, the way guests earn, and the rewards", async () => {
     rememberAccess("owner", ["loyalty.read", "loyalty.write"]);
     fakeServer(base);

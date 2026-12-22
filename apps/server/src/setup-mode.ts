@@ -12,7 +12,7 @@ export interface SetupAnswers {
   baseURL: string;
   /** Empty for SQLite. */
   databaseUrl: string;
-  startApp: "kitchen" | "shifts";
+  startApp: "kitchen" | "shifts" | "rental";
   productName: string;
 }
 export interface SetupDeps {
@@ -61,7 +61,8 @@ export function createSetupApp(deps: SetupDeps) {
   const app = new Hono();
   let wrong = 0;
   let finished = false;
-  const startApp = deps.known.START_APP?.trim().toLowerCase() === "shifts" ? "shifts" : "kitchen";
+  const known = deps.known.START_APP?.trim().toLowerCase();
+  const startApp: "kitchen" | "shifts" | "rental" = known === "shifts" || known === "rental" ? known : "kitchen";
 
   app.use(async (c, next) => {
     await next();
@@ -74,7 +75,7 @@ export function createSetupApp(deps: SetupDeps) {
   app.get("/api/setup", (c) =>
     c.json({
       needsFirstUser: false,
-      productName: deps.known.PRODUCT_NAME?.trim() || (startApp === "shifts" ? "Shifty" : "Foodcost"),
+      productName: deps.known.PRODUCT_NAME?.trim() || (startApp === "shifts" ? "Shifty" : startApp === "rental" ? "RentOut" : "Foodcost"),
       startApp,
       serverSetup: setupNeeds(deps.known),
     }),
@@ -117,7 +118,7 @@ export function createSetupApp(deps: SetupDeps) {
     } else if (needs.database && body.database != null && body.database !== "sqlite") {
       return bad("Choose SQLite or PostgreSQL.", "database");
     }
-    let start: "kitchen" | "shifts" = startApp;
+    let start: "kitchen" | "shifts" | "rental" = startApp;
     if (needs.product) {
       if (body.startApp !== "kitchen" && body.startApp !== "shifts") return bad("Choose food costing or shift planning.", "startApp");
       start = body.startApp;

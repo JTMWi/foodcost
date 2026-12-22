@@ -73,6 +73,8 @@ type State =
   | { kind: "ready"; me: Me & { activeCompany: NonNullable<Me["activeCompany"]> }; apps: Apps };
 
 const SHIFTS = "/shifts/";
+/** Equipment rental, RentOut (ADR 0044): its own app, opened the way shift planning is. */
+const RENT = "/rent/";
 /** The tabs of the apps the business uses: without food costing, only shift planning (its own app) and You. */
 const NAV = (apps: Apps, role: string) => [
   ...(apps.kitchen
@@ -90,7 +92,9 @@ const NAV = (apps: Apps, role: string) => [
       ]
     : apps.shifts
       ? [{ id: "shifts", label: t("app.shifts"), href: SHIFTS }]
-      : []),
+      : apps.rental
+        ? [{ id: "rental", label: t("app.rental"), href: RENT }]
+        : []),
   // The last tab is where a business is run (team, apps, backups) and where everyone has their own account:
   // "Admin" for owners and admins, "You" for everyone else. The screen is the same.
   { id: "account", label: runsBusiness(role) ? t("app.admin") : t("app.you"), href: "#account" },
@@ -133,6 +137,7 @@ export function App() {
       const apps = await api<Apps>("/kitchen/apps");
       // An install for shift planning opens its own app; a link to a screen here (#account, #join/...) stays here.
       if (install().startApp === "shifts" && apps.shifts && !window.location.hash) return window.location.replace(SHIFTS);
+      if (install().startApp === "rental" && apps.rental && !window.location.hash) return window.location.replace(RENT);
       // A phone opened with no address in it goes to the tab this person chose to open on (their choice, on every phone).
       if (apps.kitchen && !window.location.hash) {
         const chosen = await api<{ openOn: string | null }>("/kitchen/open-on").then(

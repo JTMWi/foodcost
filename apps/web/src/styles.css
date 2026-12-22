@@ -862,3 +862,9 @@ body {
   border-bottom: 1px solid var(--fc-rule);
   overflow-wrap: anywhere;
 }
+
+/* The "None of the 14 allergens" button: a secondary button, a little bolder than its neighbours. */
+.fc-none-button .fc-button {
+  border-width: 2px;
+  font-weight: 700;
+}

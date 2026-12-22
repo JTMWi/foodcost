@@ -176,6 +176,7 @@ export const BODY = {
   "PUT /roles/:key": obj({ name: any, switches: any, preset: any, taskLevel: any, plan: any }),
   "PUT /server-settings": obj({ values: z.record(z.string(), any).nullish(), mailPassword: str }),
   "POST /server-settings/mail-test": obj({ send: any, values: z.record(z.string(), any).nullish(), mailPassword: str }),
+  "POST /server-settings/mail-oauth/start": obj({ clientId: str, clientSecret: str, authority: str, account: str }),
   "PUT /apps": obj({
     kitchen: any,
     stock: any,
@@ -230,6 +231,7 @@ export const BODY = {
     birthDateMode: any,
     shareSites: any,
     birthdayPoints: any,
+    confirmFrom: any,
   }),
   "PUT /loyalty/wallet": obj({
     issuerId: any,
@@ -244,7 +246,7 @@ export const BODY = {
   "PUT /loyalty/rewards/:id": obj({ name: any, kind: any, menuItemId: any, percent: any, cost: any, unit: any, active: any }),
   "POST /loyalty/guests": obj({ firstName: any, email: any, birthDate: any, points: any, promotions: any }),
   "POST /loyalty/credit": obj({ code: any, saleId: any, totalCents: any, siteId: any, day: any }),
-  "POST /loyalty/redeem": obj({ code: any, rewardId: any, siteId: any }),
+  "POST /loyalty/redeem": obj({ code: any, rewardId: any, siteId: any, askId: any }),
   "POST /loyalty/adjust": obj({ code: any, points: any, stamps: any, siteId: any, note: any }),
   "POST /loyalty/birthday": obj({ code: any, siteId: any }),
   "POST /loyalty/card/replace": obj({ code: any }),
