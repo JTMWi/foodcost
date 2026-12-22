@@ -117,3 +117,11 @@ the card). Staff look at `GET /loyalty/asks/:id` and, once it says `confirmed`, 
 refuses a big reward without a confirmed, unused, unexpired ask of that guest and that reward, and marks it used in one conditional update, so
 no route and no second phone can skip or reuse it. Staff can withdraw an ask (`POST /loyalty/asks/:id/cancel`). Nothing is taken from the
 balance until the redeem goes through; a "no", a withdrawn or an expired ask changes nothing.
+
+## Review of the guest pages and the wallet link (22 Dec)
+
+Read in full: the public pages, the key check, the asks, the wallet settings and the save link. No change to the code was needed. What holds:
+- A card page is found only by company, code and key together; the key is compared in constant time against a hash, and an unknown business, a switched-off part, a closed card or a wrong key all give the same plain 404.
+- The pages send `no-store`, `no-referrer` and `noindex`, run no script, and every post (choices, answer to an ask, closing) needs the secret address, so another site cannot send one for a guest.
+- The Google link holds the card code and the business's words only, never the key, a name or a balance (a test checks both). The Google key is sealed, saved only after the password again, never answered and not in a backup.
+- Known and accepted: a pass already saved in a guest's wallet keeps showing its old code after the card is replaced or closed (the code then opens nothing); the limit per client address (60 asks a minute, 10 new cards an hour) counts every guest as one while `TRUSTED_PROXIES` is empty behind a proxy, which the server already logs once.
