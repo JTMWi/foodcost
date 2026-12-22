@@ -112,6 +112,20 @@ jobs:
         run: |
           test "$(docker compose exec -T db psql -U postgres -d foodcost -tAc "select rolsuper or rolbypassrls from pg_roles where rolname = 'foodcost'")" = "f"
           ! docker compose exec -T app test -e /data/foodcost.db
+      - name: The RentOut image starts as RentOut
+        # The same Dockerfile with START_APP=rental, which is how the publish job builds ghcr.io/<owner>/rentout (ADR 0044).
+        # The layers are the ones just built, so this only adds the last step. It must name itself and show nothing about food.
+        if: matrix.db == 'sqlite'
+        run: |
+          docker build --build-arg START_APP=rental -t rentout-test .
+          docker run -d --name rentout-test -p 8082:3000 --env-file .env -e BASE_URL=http://localhost:8082 rentout-test
+          for i in $(seq 1 40); do curl -fsS http://localhost:8082/api/health >/dev/null && break; sleep 2; done
+          curl -fsS http://localhost:8082/api/setup | grep -q '"productName":"RentOut"'
+          curl -fsS http://localhost:8082/api/setup | grep -q '"startApp":"rental"'
+          curl -fsS http://localhost:8082/rent/ | grep -q '<title>RentOut</title>'
+          ! curl -fsS http://localhost:8082/api/setup | grep -qi 'foodcost'
+          docker logs rentout-test
+          docker rm -f rentout-test
       - name: Logs
         if: always()
         run: docker compose logs
