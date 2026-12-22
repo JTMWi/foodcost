@@ -93,6 +93,14 @@ export interface Plan {
   walls: Wall[];
   items: Item[];
   seats: number;
+  /** How many metres the plan is across (only when one site was asked for). */
+  widthM?: number | null;
+}
+
+/** Metres for a length in thousandths of the plan, as a short number: one decimal under 10 m, whole above. */
+export function metres(thousandths: number, widthM: number): string {
+  const m = (thousandths * widthM) / 1000;
+  return m < 10 ? String(Math.round(m * 10) / 10) : String(Math.round(m));
 }
 export type Change = (send: () => Promise<string | null>) => Promise<void>;
 

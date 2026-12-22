@@ -34,6 +34,7 @@ export function SizeSlider({
   min,
   max,
   unit,
+  note,
   onCommit,
 }: {
   label: string;
@@ -41,6 +42,8 @@ export function SizeSlider({
   min: number;
   max: number;
   unit: string;
+  /** What the value comes to in real life, shown beside it. */
+  note?: (v: number) => string;
   onCommit: (v: number) => void;
 }) {
   const [now, setNow] = useState(value);
@@ -61,6 +64,7 @@ export function SizeSlider({
         }}
       />
       <output>{`${now}${unit}`}</output>
+      {note ? <span className="fc-line__sub">{note(now)}</span> : null}
     </label>
   );
 }

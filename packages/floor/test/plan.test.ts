@@ -19,6 +19,8 @@ import {
   updateTable,
   updateWall,
   updateZone,
+  getPlanWidth,
+  setPlanWidth,
 } from "../src/index.ts";
 import { BY, world } from "./setup.ts";
 
@@ -416,6 +418,16 @@ for (const target of TARGETS) {
       expect(await a((s) => removeMark(s, BY, ids.mWalk!))).toBe(true);
       expect(await a((s) => removeMark(s, BY, ids.mWalk!))).toBe(false);
       expect((await a((s) => listPlan(s, "a-site", "kitchen"))).unplaced.map((u) => u.name)).toEqual(["Cold", "Walk-in"]);
+    });
+
+    it("keeps how many metres a plan is across, per site, for showing sizes only", async () => {
+      expect(await a((s) => getPlanWidth(s, "a-site"))).toBe(12);
+      expect(await a((s) => setPlanWidth(s, { siteId: "a-site", widthM: "9.3" }))).toBe(9.5);
+      expect(await a((s) => getPlanWidth(s, "a-site"))).toBe(9.5);
+      for (const bad of [1, 101, "x", "", true, null])
+        expect((await refused(a((s) => setPlanWidth(s, { siteId: "a-site", widthM: bad })))).field).toBe("widthM");
+      expect((await refused(a((s) => setPlanWidth(s, { siteId: "nowhere", widthM: 10 })))).field).toBe("siteId");
+      expect(await b((s) => getPlanWidth(s, "a-site"))).toBe(12);
     });
 
     it("keeps one business's floor from another", async () => {

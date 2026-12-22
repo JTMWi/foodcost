@@ -146,6 +146,7 @@
   "Choose a text size from 1 to 3.": "Choose a text size from 1 to 3.",
   "Choose a time zone from the list, such as Europe/Brussels.": "Choose a time zone from the list, such as Europe/Brussels.",
   "Choose a unit from the list.": "Choose a unit from the list.",
+  "Type how many metres the plan is across, from {{WIDTH_MIN_M}} to {{WIDTH_MAX_M}}.": "Type how many metres the plan is across, from {{WIDTH_MIN_M}} to {{WIDTH_MAX_M}}.",
   "Choose a whole number of days from 1 to {{LOOK_AHEAD_MAX}}.": "Choose a whole number of days from 1 to {{LOOK_AHEAD_MAX}}.",
   "Choose a whole number of months, at most {{HISTORY_KEEP_MAX}}, or 0 to keep everything.": "Choose a whole number of months, at most {{HISTORY_KEEP_MAX}}, or 0 to keep everything.",
   "Choose a zone of this site, or none.": "Choose a zone of this site, or none.",

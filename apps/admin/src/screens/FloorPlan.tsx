@@ -28,6 +28,7 @@ import {
   type FloorTable,
   type Item,
   type ItemKind,
+  metres,
   type Plan,
   type Point,
   type Shape,
@@ -99,6 +100,26 @@ function pushSide(b: { x0: number; y0: number; x1: number; y1: number }, side: S
   if (side === "left") n.x0 = clamp(v, 0, b.x1 - BOX_MIN);
   if (side === "right") n.x1 = clamp(v, b.x0 + BOX_MIN, 1000);
   return n;
+}
+
+/**
+ * Where a point can be added on an outline: the middle of each side. A box room already has a handle for pushing each side at its
+ * middle, so there the spot is nearer the start of the side. A shape that is not closed by repeating its first point (a table, a
+ * zone) also has the side from its last point back to its first.
+ */
+function addSpots(points: Point[], closes: boolean): { at: number; x: number; y: number }[] {
+  const out: { at: number; x: number; y: number }[] = [];
+  const n = points.length;
+  const box =
+    n === 5 && boxOf(points) !== null && points.every((p, i) => i === 0 || p[0] === points[i - 1]![0] || p[1] === points[i - 1]![1]);
+  const k = box ? 0.2 : 0.5;
+  const last = closes ? n : n - 1;
+  for (let i = 0; i < last; i++) {
+    const a = points[i]!;
+    const b = points[(i + 1) % n]!;
+    out.push({ at: i, x: Math.round(a[0] + (b[0] - a[0]) * k), y: Math.round(a[1] + (b[1] - a[1]) * k) });
+  }
+  return out;
 }
 
 /** The smallest a table is dragged to, in thousandths of the room. */
@@ -516,6 +537,9 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
     <RecordGate record={record}>
       {(loaded) => {
         const plan = loaded!;
+        const widthM = plan.widthM ?? 12;
+        /** The length the scale bar stands for: the longest round number that takes up at most a third of the plan. */
+        const scaleM = [50, 20, 10, 5, 2, 1, 0.5].find((m) => m <= widthM / 3) ?? 0.5;
         wallsNow.current = plan.walls;
         const zoneName = (id: string | null) => plan.zones.find((z) => z.id === id)?.name ?? "";
         const table = plan.tables.find((x) => x.id === selected) ?? null;
@@ -654,6 +678,11 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                 </aside>
               ) : null}
               <div ref={room} className="bo-floor" role="group" aria-label={t("floor.plan", { site: site.name })}>
+                <div className="bo-floor__scale" aria-hidden="true">
+                  <span style={{ width: `${(scaleM * 100) / widthM}%` }} className="bo-floor__scale-bar">
+                    {t("floor.scaleBar", { m: scaleM })}
+                  </span>
+                </div>
                 <svg className="bo-floor__svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
                   {plan.zones.map((z) =>
                     z.area ? (
@@ -889,40 +918,62 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                       />
                     ))
                   : null}
+                {shaping && shaping.points.length < 24
+                  ? addSpots(shaping.points, shaping.what.kind !== "walls").map(({ at, x, y }) => (
+                      <button
+                        key={`add-${at}`}
+                        type="button"
+                        className="bo-floor__add"
+                        aria-label={t("floor.addPointHere")}
+                        style={{ left: `${x / 10}%`, top: `${y / 10}%` }}
+                        onClick={() => {
+                          const next: Point[] = [...shaping.points.slice(0, at + 1), [x, y], ...shaping.points.slice(at + 1)];
+                          setAnchor(at + 1);
+                          void reshape(shaping.what, next, t("floor.pointAdded"));
+                        }}
+                      />
+                    ))
+                  : null}
+              </div>
+              <div className="bo-panel">
+                <p className="fc-line__sub">{t("floor.summary", { count: plan.tables.length, seats: plan.seats })}</p>
+                {table && canWrite ? (
+                  <TableForm
+                    key={`${table.id}-${reload}`}
+                    table={table}
+                    zones={plan.zones}
+                    widthM={widthM}
+                    change={change}
+                    close={() => pick({})}
+                    points={{ at: anchor, reshape: (pts, said) => reshape({ kind: "tables", id: table.id }, pts, said), pick: setAnchor }}
+                  />
+                ) : null}
+                <Furniture
+                  only
+                  siteId={site.id}
+                  widthM={widthM}
+                  items={plan.items}
+                  selected={item}
+                  canWrite={canWrite}
+                  change={change}
+                  pick={(id) => pick(id ? { item: id } : {})}
+                />
+                <Walls
+                  only
+                  siteId={site.id}
+                  widthM={widthM}
+                  walls={plan.walls}
+                  canWrite={canWrite}
+                  selected={wall}
+                  anchor={anchor}
+                  change={change}
+                  pick={(id) => pick(id ? { wall: id } : {})}
+                  pickAnchor={setAnchor}
+                  reshape={(pts, said) => (wall ? reshape({ kind: "walls", id: wall.id }, pts, said) : Promise.resolve())}
+                />
+                {canWrite ? <PlanWidth siteId={site.id} widthM={widthM} change={change} /> : null}
               </div>
             </div>
-            <p className="fc-line__sub">{t("floor.summary", { count: plan.tables.length, seats: plan.seats })}</p>
-
-            {table && canWrite ? (
-              <TableForm
-                key={`${table.id}-${reload}`}
-                table={table}
-                zones={plan.zones}
-                change={change}
-                close={() => pick({})}
-                points={{ at: anchor, reshape: (pts, said) => reshape({ kind: "tables", id: table.id }, pts, said), pick: setAnchor }}
-              />
-            ) : null}
-            {canWrite ? <NewTable siteId={site.id} zones={plan.zones} change={change} /> : null}
-            <Furniture
-              siteId={site.id}
-              items={plan.items}
-              selected={item}
-              canWrite={canWrite}
-              change={change}
-              pick={(id) => pick(id ? { item: id } : {})}
-            />
-            <Walls
-              siteId={site.id}
-              walls={plan.walls}
-              canWrite={canWrite}
-              selected={wall}
-              anchor={anchor}
-              change={change}
-              pick={(id) => pick(id ? { wall: id } : {})}
-              pickAnchor={setAnchor}
-              reshape={(pts, said) => (wall ? reshape({ kind: "walls", id: wall.id }, pts, said) : Promise.resolve())}
-            />
 
             {canWrite ? (
               <PhotoDraft
@@ -968,12 +1019,14 @@ interface CornerTools {
 function TableForm({
   table,
   zones,
+  widthM,
   change,
   close,
   points,
 }: {
   table: FloorTable;
   zones: Zone[];
+  widthM: number;
   change: Change;
   close: () => void;
   points: CornerTools;
@@ -1033,6 +1086,7 @@ function TableForm({
         min={4}
         max={60}
         unit="%"
+        note={(pct) => t("floor.sizeNote", { w: metres(pct * 10, widthM), h: metres(Math.round((table.h * pct * 10) / table.w), widthM) })}
         onCommit={(pct) =>
           void change(async () => {
             // The width in thousandths of the room; the height follows, so the table keeps its proportions, and it stays inside the room.
@@ -1224,59 +1278,41 @@ function TableForm({
   );
 }
 
-function NewTable({ siteId, zones, change }: { siteId: string; zones: Zone[]; change: Change }) {
-  const [name, setName] = useState("");
-  const [seats, setSeats] = useState("");
-  const [zoneId, setZoneId] = useState("");
-  const [error, setError] = useState<{ field: string; text: string } | null>(null);
-  async function add(e: FormEvent) {
-    e.preventDefault();
+/** How many metres the plan is across: the one number the sizes on screen are worked out from. */
+function PlanWidth({ siteId, widthM, change }: { siteId: string; widthM: number; change: Change }) {
+  const [value, setValue] = useState(String(widthM));
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setValue(String(widthM)), [widthM]);
+  async function save() {
+    if (value.trim() === String(widthM)) return;
     setError(null);
     try {
-      await api("/kitchen/floor/tables", {
-        method: "POST",
-        body: { siteId, name, seats: seats.trim() === "" ? null : Number(seats), ...(zoneId ? { zoneId } : {}) },
-      });
-      const added = name.trim();
-      setName("");
-      setSeats("");
-      await change(async () => t("floor.added", { name: added }));
+      const made = await api<{ widthM: number }>("/kitchen/floor/scale", { method: "PUT", body: { siteId, widthM: value.trim() } });
+      await change(async () => t("floor.planWidthSaved", { m: made.widthM }));
     } catch (err) {
-      const field = err && typeof err === "object" && "field" in err ? String((err as { field?: unknown }).field ?? "") : "";
-      setError({ field, text: said(err) });
+      setError(said(err));
     }
   }
-  const on = (field: string) => (error?.field === field ? error.text : null);
   return (
-    <form onSubmit={(e) => void add(e)}>
-      <h2>{t("floor.addTableNamed")}</h2>
-      {error && !["name", "seats", "zoneId"].includes(error.field) ? (
-        <Notice tone="error" toast>
-          {error.text}
-        </Notice>
-      ) : null}
-      <TextField label={t("floor.tableName")} value={name} onChange={setName} hint={t("floor.tableNameHint")} error={on("name")} required />
+    <form
+      className="bo-screen"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
       <TextField
-        label={t("floor.seats")}
+        label={t("floor.planWidth")}
         type="number"
-        inputMode="numeric"
-        value={seats}
-        onChange={setSeats}
-        error={on("seats")}
-        required
+        inputMode="decimal"
+        value={value}
+        onChange={setValue}
+        hint={t("floor.planWidthHint")}
+        error={error}
       />
-      {zones.length ? (
-        <SelectField
-          label={t("floor.zone")}
-          value={zoneId}
-          onChange={setZoneId}
-          options={[{ value: "", label: t("floor.noZone") }, ...zones.map((z) => ({ value: z.id, label: z.name }))]}
-          error={on("zoneId")}
-        />
-      ) : null}
       <Actions>
         <Button type="submit" variant="secondary">
-          {t("floor.add")}
+          {t("floor.planWidthSet")}
         </Button>
       </Actions>
     </form>
