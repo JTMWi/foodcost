@@ -67,7 +67,8 @@ test.describe("home", () => {
     ).toBeVisible();
     const tabs = owner.getByRole("navigation", { name: "Main" });
     await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
-    await tabs.getByRole("link", { name: "Recipes" }).click();
+    await tabs.getByRole("link", { name: "Kitchen" }).click();
+    await owner.getByRole("navigation", { name: "Screens of this menu" }).getByRole("link", { name: "Recipes" }).click();
     await expect(owner.getByRole("heading", { name: "Recipes" })).toBeVisible();
   });
 
@@ -135,7 +136,9 @@ test.describe("team", () => {
     await cook.getByLabel("Choose a password", { exact: true }).fill(COOK.password);
     await cook.getByRole("button", { name: "Create my account and join" }).click();
     await expect(cook.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
-    await cook.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "You" }).click();
+    // A cook has more menus than the bar holds: the account is behind More.
+    await cook.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "More" }).click();
+    await cook.getByRole("link", { name: "You", exact: true }).click();
     await expect(cook.getByText("Cook (no prices)")).toBeVisible();
     await expect(cook.getByRole("link", { name: "Team" })).toHaveCount(0);
     await expect(cook.getByRole("link", { name: "Open the back office" })).toHaveCount(0);
