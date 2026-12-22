@@ -325,6 +325,18 @@ for (const target of TARGETS) {
       expect(await b((s) => removeItem(s, BY, ids.bench!))).toBe(false);
       expect(await a((s) => removeItem(s, BY, ids.bench!))).toBe(true);
       expect(await a((s) => removeItem(s, BY, ids.bench!))).toBe(false);
+      // A new piece always lands inside the room, however tall (stairs) or wide (a bar) it is and however many are already there.
+      const added: string[] = [];
+      for (const kind of ["stairs", "bar", "stairs", "bar", "stairs", "bar", "stairs", "bar", "stairs", "bar"]) {
+        added.push(await a((s) => addItem(s, BY, { siteId: "a-site", kind })));
+      }
+      items = (await a((s) => listPlan(s, "a-site"))).items;
+      expect(items).toHaveLength(10);
+      for (const i of items) {
+        expect(i.x + i.w).toBeLessThanOrEqual(1000);
+        expect(i.y + i.h).toBeLessThanOrEqual(1000);
+      }
+      for (const id of added) await a((s) => removeItem(s, BY, id));
     });
 
     it("keeps the kitchen plan apart from the dining room, and places stations and storage places on it", async () => {

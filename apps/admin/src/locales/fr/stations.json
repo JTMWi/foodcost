@@ -37,7 +37,6 @@
   "stations.dishNone": "{{dish}} n'a plus de poste, donc tous les écrans de cuisine l'affichent.",
   "stations.failed": "Cela n'a pas fonctionné. Vérifie la connexion et réessaie.",
   "stations.readOnly": "Tu peux voir les postes ici. Un propriétaire, un admin ou un manager les modifie.",
-  "stations.back": "Retour au back office",
   "stations.serviceHint": "La phase du repas et les minutes de dressage valent pour tous les sites. Les minutes de dressage, c'est le temps entre le moment où la cuisine accepte la commande et celui où le plat est dans l'assiette.",
   "stations.noCourse": "Aucune phase",
   "stations.wholeCourse": "Phase pour tout {{category}}",

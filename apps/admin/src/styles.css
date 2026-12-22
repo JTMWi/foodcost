@@ -541,11 +541,23 @@ body {
   min-width: 24px;
   min-height: 24px;
   padding: 0;
-  background: var(--fc-header);
-  background-image: repeating-linear-gradient(45deg, transparent 0 6px, rgba(0, 0, 0, 0.18) 6px 8px);
+  background: var(--fc-paper);
+  color: var(--fc-ink);
   border: var(--fc-border) solid var(--fc-ink);
   border-radius: 4px;
   cursor: grab;
+}
+.bo-floor__art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  pointer-events: none;
+}
+.bo-floor__art * {
+  vector-effect: non-scaling-stroke;
 }
 .bo-floor__mark {
   position: absolute;
@@ -583,13 +595,14 @@ body {
 }
 .bo-floor__item--plant {
   border-radius: 50%;
+  border-style: dotted;
 }
-.bo-floor__item--door,
-.bo-floor__item--window {
-  background-image: none;
+.bo-floor__item--door {
+  border-style: dashed;
 }
 .bo-floor__item--window {
   border-style: double;
+  border-width: 4px;
 }
 .bo-floor__item[aria-pressed="true"] {
   outline: 3px solid var(--fc-ink);

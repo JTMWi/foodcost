@@ -27,6 +27,5 @@
   "texts.exportCsv": "Download as a spreadsheet (CSV)",
   "texts.nothingToExport": "You have not changed any text yet.",
   "texts.readOnly": "You can read the texts. An owner or an admin changes them.",
-  "texts.noLanguages": "This app has no texts in this language yet.",
-  "texts.back": "Back to the back office"
+  "texts.noLanguages": "This app has no texts in this language yet."
 }

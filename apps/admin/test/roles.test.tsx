@@ -63,7 +63,7 @@ describe("applying a preset", () => {
 describe("roles screen", () => {
   it("shows holders and which role is modified", async () => {
     fakeServer({ "GET /kitchen/roles": { body: answer } });
-    render(<RolesScreen company="Cafe" go={() => {}} canWrite />);
+    render(<RolesScreen company="Cafe" canWrite />);
     expect(await screen.findByRole("option", { name: "Pastry (modified)" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Show / })).toBeNull();
     fireEvent.change(screen.getByLabelText("Role"), { target: { value: "cook" } });
@@ -75,7 +75,7 @@ describe("roles screen", () => {
       "GET /kitchen/roles": { body: answer },
       "POST /kitchen/roles": { status: 201, body: { key: "r_new", roles: answer.roles } },
     });
-    render(<RolesScreen company="Cafe" go={() => {}} canWrite />);
+    render(<RolesScreen company="Cafe" canWrite />);
     fireEvent.click(await screen.findByRole("button", { name: "Make a new role" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Sous" } });
     fireEvent.change(screen.getByLabelText("Start from"), { target: { value: "cook" } });
@@ -97,7 +97,7 @@ describe("roles screen", () => {
 
   it("takes a small preset back with Undo", async () => {
     fakeServer({ "GET /kitchen/roles": { body: answer } });
-    render(<RolesScreen company="Cafe" go={() => {}} canWrite />);
+    render(<RolesScreen company="Cafe" canWrite />);
     fireEvent.change(await screen.findByLabelText("Role"), { target: { value: "r_pastry1" } });
     expect(screen.getByRole("button", { name: "See costs" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "No prices" }));
@@ -121,7 +121,7 @@ describe("whom a role plans for", () => {
       "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
       "POST /kitchen/roles": { status: 201, body: { key: "r_new", roles: answer.roles } },
     });
-    render(<RolesScreen company="Cafe" go={() => {}} canWrite />);
+    render(<RolesScreen company="Cafe" canWrite />);
     fireEvent.click(await screen.findByRole("button", { name: "Make a new role" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Dish boss" } });
     expect(screen.queryByText("Who this role plans shifts for")).toBeNull();
@@ -164,7 +164,7 @@ describe("team with several roles", () => {
         },
       },
     });
-    render(<TeamScreen company="Cafe" go={() => {}} />);
+    render(<TeamScreen company="Cafe" />);
     fireEvent.change(await screen.findByLabelText("Their email"), { target: { value: "a@example.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Pastry" }));
     fireEvent.click(screen.getByRole("button", { name: "Make an invitation link" }));
@@ -201,7 +201,7 @@ describe("a RentOut install", () => {
       "GET /kitchen/roles": { body: rentalAnswer },
       "GET /kitchen/apps": { body: { kitchen: false, shifts: false, rental: true } },
     });
-    render(<RolesScreen company="RentCo" go={() => {}} canWrite />);
+    render(<RolesScreen company="RentCo" canWrite />);
     await waitFor(() => expect(names()).not.toContain("Cook"));
     expect(names()).toEqual(expect.arrayContaining(["Manager", "Rental staff", "Viewer"]));
     for (const food of ["Chef", "Cook", "Kitchen help", "Front of house"]) expect(names()).not.toContain(food);
@@ -210,7 +210,7 @@ describe("a RentOut install", () => {
   it("still lists a food role someone holds", async () => {
     const held = { ...rentalAnswer, roles: rentalAnswer.roles.map((r) => (r.key === "cook" ? { ...r, holders: 1 } : r)) };
     fakeServer({ "GET /kitchen/roles": { body: held }, "GET /kitchen/apps": { body: { kitchen: false, shifts: false, rental: true } } });
-    render(<RolesScreen company="RentCo" go={() => {}} canWrite />);
+    render(<RolesScreen company="RentCo" canWrite />);
     await waitFor(() => expect(names()).toContain("Rental staff"));
     expect(names()).toContain("Cook");
     expect(names()).not.toContain("Chef");
@@ -221,7 +221,7 @@ describe("a RentOut install", () => {
       "GET /kitchen/roles": { body: rentalAnswer },
       "GET /kitchen/apps": { body: { kitchen: true, shifts: true, rental: false } },
     });
-    render(<RolesScreen company="Cafe" go={() => {}} canWrite />);
+    render(<RolesScreen company="Cafe" canWrite />);
     await waitFor(() => expect(names()).toContain("Cook"));
     expect(names()).not.toContain("Rental staff");
     expect(names()).toContain("Chef");

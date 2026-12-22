@@ -25,7 +25,7 @@ describe("the Texts screen", () => {
       "GET /kitchen/texts": { body: { overrides: {} } },
       "PUT /kitchen/texts": { body: { overrides: { admin: { nl: { "app.loading": "Even geduld…" } } } } },
     });
-    render(<TextsScreen role="owner" go={() => undefined} />);
+    render(<TextsScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "admin" }, { timeout: 15000 }));
     fireEvent.change(screen.getByLabelText("Find a text or its name"), { target: { value: "app.loading" } });
     const box = await screen.findByLabelText("Text of app.loading in Nederlands", {}, { timeout: 15000 });
@@ -43,7 +43,7 @@ describe("the Texts screen", () => {
 
   it("is read-only for someone who may not change settings", async () => {
     fakeServer({ "GET /kitchen/texts": { body: { overrides: {} } } });
-    render(<TextsScreen role="viewer" go={() => undefined} />);
+    render(<TextsScreen role="viewer" />);
     expect(await screen.findByText("You can read the texts. An owner or an admin changes them.")).toBeTruthy();
   });
 });

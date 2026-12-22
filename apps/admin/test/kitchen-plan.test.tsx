@@ -27,7 +27,7 @@ describe("the kitchen plan screen", () => {
   it("draws stations, storage places and furniture, and counts them", async () => {
     rememberAccess("owner", ["floor.read", "floor.write"]);
     const server = fakeServer(base);
-    render(<KitchenPlanScreen role="owner" go={() => {}} />);
+    render(<KitchenPlanScreen role="owner" />);
     expect(await screen.findByRole("button", { name: "Station Grill" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Storage place Walk-in" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Fridge" })).toBeTruthy();
@@ -43,7 +43,7 @@ describe("the kitchen plan screen", () => {
       "POST /kitchen/floor/marks": { status: 201, body: { id: "m3" } },
       "PATCH /kitchen/floor/marks/m1": { body: { ok: true } },
     });
-    render(<KitchenPlanScreen role="owner" go={() => {}} />);
+    render(<KitchenPlanScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Station Cold" }));
     await waitFor(() => expect(server.sent("/kitchen/floor/marks")).toHaveLength(1));
     expect(server.sent("/kitchen/floor/marks")[0]!.body).toEqual({ siteId: "s1", stationId: "st2" });
@@ -58,7 +58,7 @@ describe("the kitchen plan screen", () => {
   it("takes a mark off the plan after a second tap", async () => {
     rememberAccess("owner", ["floor.read", "floor.write"]);
     const server = fakeServer({ ...base, "DELETE /kitchen/floor/marks/m2": { body: { ok: true } } });
-    render(<KitchenPlanScreen role="owner" go={() => {}} />);
+    render(<KitchenPlanScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Storage place Walk-in" }));
     fireEvent.click(await screen.findByRole("button", { name: "Take it off the plan" }));
     expect(server.sent("/kitchen/floor/marks/m2")).toHaveLength(0);
@@ -69,7 +69,7 @@ describe("the kitchen plan screen", () => {
   it("lets someone who may only read look at the plan and change nothing", async () => {
     rememberAccess("viewer", ["floor.read"]);
     const server = fakeServer(base);
-    render(<KitchenPlanScreen role="viewer" go={() => {}} />);
+    render(<KitchenPlanScreen role="viewer" />);
     fireEvent.keyDown(await screen.findByRole("button", { name: "Station Grill" }), { key: "ArrowRight" });
     expect(screen.getByText("You can see the kitchen plan but not change it.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Station Cold" }) as HTMLButtonElement).disabled).toBe(true);
@@ -89,7 +89,7 @@ describe("the kitchen plan screen", () => {
       "PUT /kitchen/screens/sc1/spot": { body: { ok: true } },
       "PUT /kitchen/screens/sc2/spot": { body: { ok: true } },
     });
-    render(<KitchenPlanScreen role="owner" go={() => {}} />);
+    render(<KitchenPlanScreen role="owner" />);
     fireEvent.keyDown(await screen.findByRole("button", { name: "Screen Pass" }), { key: "ArrowDown" });
     await waitFor(() => expect(server.sent("/kitchen/screens/sc1/spot")).toHaveLength(1));
     expect(server.sent("/kitchen/screens/sc1/spot")[0]!.body).toEqual({ x: 300, y: 310 });
@@ -122,7 +122,7 @@ describe("the kitchen plan screen", () => {
       "PATCH /kitchen/floor/walls/w1": { body: { ok: true } },
       "PATCH /kitchen/floor/items/d1": { body: { ok: true } },
     });
-    render(<KitchenPlanScreen role="owner" go={() => {}} />);
+    render(<KitchenPlanScreen role="owner" />);
     // No corner points until a wall is picked.
     expect(screen.queryByRole("button", { name: "Point 1 of the wall" })).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Wall 1" }));
@@ -161,7 +161,7 @@ describe("the kitchen plan screen", () => {
         },
       },
     });
-    render(<KitchenPlanScreen role="viewer" go={() => {}} />);
+    render(<KitchenPlanScreen role="viewer" />);
     fireEvent.click(await screen.findByRole("button", { name: "Wall 1" }));
     expect(screen.queryByRole("button", { name: "Point 1 of the wall" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Draw from photos" })).toBeNull();

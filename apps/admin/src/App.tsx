@@ -215,10 +215,10 @@ export function App() {
     let screen;
     if (section === "home" || !allowed(section)) {
       screen = <Home company={company.name} groups={groups} apps={apps} />;
-    } else if (section === "team") screen = <TeamScreen company={company.name} go={go} person={id} />;
+    } else if (section === "team") screen = <TeamScreen company={company.name} person={id} />;
     else if (section === "invite") screen = <InviteScreen company={company.name} person={id} />;
     else if (section === "roles") {
-      screen = <RolesScreen company={company.name} go={go} canWrite={holdsOwner(company.role)} />;
+      screen = <RolesScreen company={company.name} canWrite={holdsOwner(company.role)} />;
     } else if (section === "business") {
       screen = (
         <>
@@ -228,24 +228,24 @@ export function App() {
           </Body>
         </>
       );
-    } else if (section === "screens") screen = <ScreensScreen role={company.role} go={go} />;
+    } else if (section === "screens") screen = <ScreensScreen role={company.role} />;
     else if (section === "clockRules") screen = <ClockRulesScreen />;
-    else if (section === "menus") screen = <MenusScreen role={company.role} go={go} />;
+    else if (section === "menus") screen = <MenusScreen role={company.role} />;
     else if (section === "quotes") screen = <QuotesScreen role={company.role} go={go} />;
     else if (section === "requests") screen = <RequestsScreen />;
     else if (section === "online") screen = <OnlineScreen />;
     else if (section === "loyalty") screen = <LoyaltyScreen role={company.role} go={go} />;
-    else if (section === "floorPlan") screen = <FloorPlanScreen role={company.role} go={go} />;
-    else if (section === "kitchenPlan") screen = <KitchenPlanScreen role={company.role} go={go} />;
-    else if (section === "stations") screen = <StationsScreen role={company.role} go={go} />;
-    else if (section === "books") screen = <BooksScreen role={company.role} go={go} tillOn={apps.kitchen && apps.till !== false} />;
-    else if (section === "till") screen = <TillScreen role={company.role} go={go} />;
+    else if (section === "floorPlan") screen = <FloorPlanScreen role={company.role} />;
+    else if (section === "kitchenPlan") screen = <KitchenPlanScreen role={company.role} />;
+    else if (section === "stations") screen = <StationsScreen role={company.role} />;
+    else if (section === "books") screen = <BooksScreen role={company.role} tillOn={apps.kitchen && apps.till !== false} />;
+    else if (section === "till") screen = <TillScreen role={company.role} />;
     else if (section === "apps") screen = <AppsScreen onChanged={() => void load()} />;
     else if (section === "notifications") screen = <NotificationsScreen />;
-    else if (section === "texts") screen = <TextsScreen role={company.role} go={go} />;
+    else if (section === "texts") screen = <TextsScreen role={company.role} />;
     else if (section === "twoStep") screen = <TwoStepScreen />;
     else if (section === "security") screen = <SecurityLog />;
-    else if (section === "server") screen = <ServerSettingsScreen go={go} />;
+    else if (section === "server") screen = <ServerSettingsScreen />;
     else if (section === "backups") {
       screen = id ? <BackupLocationForm key={id} id={id === "new" ? null : id} go={go} /> : <BackupScreen go={go} />;
     } else screen = <Home company={company.name} groups={groups} apps={apps} />;

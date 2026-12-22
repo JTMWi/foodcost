@@ -6,7 +6,6 @@
   "menus.add": "Een kaart toevoegen",
   "menus.change": "Wijzigen",
   "menus.changeNamed": "{{name}} wijzigen",
-  "menus.back": "Terug",
   "menus.styleLine": "{{style}}, {{theme}}",
   "menus.pictureLine_one": "Je afbeelding, {{count}} vak",
   "menus.pictureLine_other": "Je afbeelding, {{count}} vakken",

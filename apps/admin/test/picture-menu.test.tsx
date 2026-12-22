@@ -65,7 +65,7 @@ const dishes = {
 const open = async (menus: object[], more: Record<string, object> = {}) => {
   owner();
   const server = fakeServer({ "GET /kitchen/menus": { body: loaded(menus) }, "GET /kitchen/menus/m9/dishes": { body: dishes }, ...more });
-  const view = render(<MenusScreen role="owner" go={() => {}} />);
+  const view = render(<MenusScreen role="owner" />);
   fireEvent.click(await screen.findByRole("button", { name: "Change Board" }));
   await screen.findByRole("group", { name: "The picture with its boxes" });
   return { server, ...view };
@@ -80,7 +80,7 @@ describe("a picture menu in the list", () => {
         body: loaded([board([priceBox, { ...priceBox, id: "b2" }]), board([priceBox], { id: "m8", name: "Drinks" })]),
       },
     });
-    render(<MenusScreen role="owner" go={() => {}} />);
+    render(<MenusScreen role="owner" />);
     expect(await screen.findByText("Your picture, 2 boxes")).toBeTruthy();
     expect(screen.getByText("Your picture, 1 box")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Turn an image into a menu" })).toBeTruthy();
@@ -91,7 +91,7 @@ describe("a picture menu in the list", () => {
     fakeServer({
       "GET /kitchen/menus": { body: { ...loaded([board([priceBox, { ...priceBox, id: "b2", itemId: "old" }])]), gone: { m9: 1 } } },
     });
-    render(<MenusScreen role="owner" go={() => {}} />);
+    render(<MenusScreen role="owner" />);
     expect(await screen.findByText("Your picture, 2 boxes. 1 box shows nothing: its dish is no longer on the menu.")).toBeTruthy();
   });
 
@@ -99,7 +99,7 @@ describe("a picture menu in the list", () => {
     owner();
     fakeServer({ "GET /kitchen/menus": { body: loaded([]) } });
     const went: string[] = [];
-    render(<MenusScreen role="owner" go={(to) => went.push(to)} />);
+    render(<MenusScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Advice for menu design" }));
     expect(screen.getByRole("heading", { name: "Advice for menu design" })).toBeTruthy();
     expect(screen.getByText("Leave the space open where you want to place text or prices.")).toBeTruthy();
@@ -391,7 +391,7 @@ describe("the picture menu editor", () => {
       "PUT /kitchen/menus/m9/picture": { body: { menu: board([]), pages: 3 } },
       "GET /kitchen/menus/m9/dishes": { body: dishes },
     });
-    render(<MenusScreen role="owner" go={() => {}} />);
+    render(<MenusScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Turn an image into a menu" }));
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Board" } });
     // Dine in is chosen to start with, and one kind always stays chosen: takeaway on, then dine in off.
@@ -473,7 +473,7 @@ describe("the picture menu editor", () => {
       "PUT /kitchen/menus/m9/picture": { body: { menu: board([]), pages: 1 } },
       "GET /kitchen/menus/m9/dishes": { body: dishes },
     });
-    render(<MenusScreen role="owner" go={() => {}} />);
+    render(<MenusScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Turn an image into a menu" }));
     expect(screen.getByRole("heading", { name: "New menu from image" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Board" } });

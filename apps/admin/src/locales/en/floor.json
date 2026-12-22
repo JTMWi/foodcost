@@ -3,7 +3,6 @@
   "floor.title": "Floor plan",
   "floor.intro": "The zones and tables of each site, with their seats. Reservations are checked against them, and table service will use the same tables. Drag a table to move it, or select it and use the arrow keys.",
   "floor.site": "Site",
-  "floor.back": "Back to the back office",
   "floor.failed": "That did not work. Try again.",
   "floor.readOnly": "You can see the floor plan but not change it.",
   "floor.plan": "Floor plan of {{site}}",

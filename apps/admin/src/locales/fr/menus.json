@@ -6,7 +6,6 @@
   "menus.add": "Ajouter un menu",
   "menus.change": "Modifier",
   "menus.changeNamed": "Modifier {{name}}",
-  "menus.back": "Retour",
   "menus.styleLine": "{{style}}, {{theme}}",
   "menus.pictureLine_one": "Ton image, {{count}} zone",
   "menus.pictureLine_other": "Ton image, {{count}} zones",

@@ -37,6 +37,7 @@ import {
 import { Furniture, Walls, ZoneEditor } from "./floor-parts.tsx";
 import { PhotoDraft } from "./PhotoDraft.tsx";
 import { settleOnWall } from "./snap.ts";
+import { ItemArt } from "./item-art.tsx";
 import { ColourField, SizeSlider, inkOn } from "./floor-settings.tsx";
 
 interface Site {
@@ -103,7 +104,7 @@ function pushSide(b: { x0: number; y0: number; x1: number; y1: number }, side: S
 /** The smallest a table is dragged to, in thousandths of the room. */
 const RESIZE_MIN = 40;
 
-export function FloorPlanScreen({ role, go }: { role: string; go: (path: string) => void }) {
+export function FloorPlanScreen({ role }: { role: string }) {
   const sites = useRecord<Site[]>(() => api<Site[]>("/kitchen/sites"), "floor-sites");
   const [chosen, setChosen] = useState<string | null>(null);
   return (
@@ -130,11 +131,6 @@ export function FloorPlanScreen({ role, go }: { role: string; go: (path: string)
             );
           }}
         </RecordGate>
-        <Actions>
-          <Button variant="secondary" onClick={() => go("home")}>
-            {t("floor.back")}
-          </Button>
-        </Actions>
       </Body>
     </>
   );
@@ -160,7 +156,22 @@ function AutoRoom({ siteId, change, pick }: { siteId: string; change: Change; pi
 
 function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
   const [reload, setReload] = useState(0);
-  const record = useRecord<Plan>(() => api<Plan>(`/kitchen/floor?siteId=${encodeURIComponent(site.id)}`), `floor-${site.id}-${reload}`);
+  const planPath = `/kitchen/floor?siteId=${encodeURIComponent(site.id)}`;
+  const first = useRecord<Plan>(() => api<Plan>(planPath), `floor-${site.id}`);
+  /** The plan as last read after a change. It replaces the one on screen without a loading step, so the plan never blinks. */
+  const [latest, setLatest] = useState<Plan | null>(null);
+  useEffect(() => {
+    if (reload === 0) return;
+    let current = true;
+    api<Plan>(planPath).then(
+      (plan) => current && setLatest(plan),
+      (e: unknown) => current && setFailed(said(e)),
+    );
+    return () => {
+      current = false;
+    };
+  }, [reload, planPath]);
+  const record = first.status === "ready" && latest ? { status: "ready" as const, value: latest } : first;
   const [message, setMessage] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -551,6 +562,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
               {canWrite ? (
                 <aside className="bo-palette" aria-label={t("floor.palette")}>
                   <Button
+                    variant="secondary"
                     onClick={() => {
                       // One tap: the next free number, the seats of the table in hand (or the last one, or 4), in the same zone.
                       const names = new Set(plan.tables.map((x) => x.name.toLowerCase()));
@@ -697,7 +709,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                         width: `${x.w / 10}%`,
                         height: `${x.h / 10}%`,
                         transform: `rotate(${x.rotation}deg)`,
-                        ...(x.color ? { background: x.color } : {}),
+                        ...(x.color ? { background: x.color, color: inkOn(x.color) } : {}),
                       }}
                       onClick={() => pick({ item: x.id })}
                       onPointerDown={(e) => down(e, x, () => pick({ item: x.id }))}
@@ -712,7 +724,9 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                       onBlur={(e) => {
                         if (e.relatedTarget) refocus.current = null;
                       }}
-                    />
+                    >
+                      <ItemArt kind={x.kind} />
+                    </button>
                   );
                 })}
                 {plan.tables.map((x) => {
