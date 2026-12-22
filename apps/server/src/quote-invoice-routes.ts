@@ -12,7 +12,7 @@ import {
 } from "@foodcost/accounting";
 import { getCompanyApps } from "@foodcost/auth";
 import { InputError, type CompanyScope } from "@foodcost/db";
-import { getQuote, markInvoiced, type Quote } from "@foodcost/quotes";
+import { getQuote, markInvoiced, setTerms, type Quote } from "@foodcost/quotes";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -55,10 +55,10 @@ function netOf(gross: number, percent: number): number {
  * What each invoice of a quote holds, per VAT rate. Pure. The books work VAT out from the net amount of a line, so each piece is the net
  * amount whose own VAT makes the gross amount the quote asked for (`netOf`); where no whole cent does, it is a cent off, never more.
  */
-export function piecesOf(q: Pick<Quote, "totals" | "depositPercent" | "depositCents">): { deposit: Piece[] | null; rest: Piece[] } {
+export function piecesOf(q: Pick<Quote, "totals" | "depositCents">): { deposit: Piece[] | null; rest: Piece[] } {
   const rates = q.totals.byRate;
   const piece = (r: { vatPercent: number }, gross: number): Piece => ({ vatPercent: r.vatPercent, netCents: netOf(gross, r.vatPercent) });
-  if (!q.depositPercent || q.depositCents <= 0) return { deposit: null, rest: rates.map((r) => piece(r, r.grossCents)) };
+  if (q.depositCents <= 0) return { deposit: null, rest: rates.map((r) => piece(r, r.grossCents)) };
   const gross = shares(
     q.depositCents,
     rates.map((r) => r.grossCents),
@@ -106,6 +106,10 @@ export function quoteInvoiceRoutes(app: Hono<Env>, k: Kit) {
       /** The invoices together less the quote: the books work VAT out from the net amount of each line, so it can differ by a few cents. */
       differenceCents: totalOf(deposit ?? []) + totalOf(rest) - q.totals.totalCents,
       depositPercent: q.depositPercent,
+      depositCents: q.depositCents,
+      depositAmountCents: q.depositAmountCents,
+      depositDue: q.depositDue,
+      restDue: q.restDue,
       deposit: { ...step(deposit), made: await sale(q.depositSaleId) },
       rest: { ...step(rest), made: await sale(q.saleId) },
     };
@@ -115,6 +119,18 @@ export function quoteInvoiceRoutes(app: Hono<Env>, k: Kit) {
   app.get("/quotes/:id/invoice", async (c) => {
     if (!allowed(c, "quote", "read") || !allowed(c, "books", "read")) return refuse(c);
     return c.json(await run(c, (s) => view(s, c, c.req.param("id"))));
+  });
+
+  /** The deposit and the pay-before days of an accepted quote, set before the invoices are made. */
+  app.put("/quotes/:id/terms", async (c) => {
+    if (!allowed(c, "quote", "write")) return refuse(c);
+    const input = await body<{ depositPercent?: unknown; depositCents?: unknown; depositDue?: unknown; restDue?: unknown }>(c);
+    return c.json(
+      await run(c, async (s) => {
+        await setTerms(s, c.req.param("id"), input);
+        return view(s, c, c.req.param("id"));
+      }),
+    );
   });
 
   app.post("/quotes/:id/invoice", async (c) => {
@@ -156,7 +172,13 @@ export function quoteInvoiceRoutes(app: Hono<Env>, k: Kit) {
           }));
 
         const label =
-          step === "deposit" ? `deposit of ${q.depositPercent}%` : q.depositSaleId ? "the rest, after the deposit" : "the whole price";
+          step === "deposit"
+            ? q.depositPercent
+              ? `deposit of ${q.depositPercent}%`
+              : "deposit"
+            : q.depositSaleId
+              ? "the rest, after the deposit"
+              : "the whole price";
         const lines = [];
         for (const p of pieces) {
           const code = codeFor(p.vatPercent, date);
@@ -172,7 +194,14 @@ export function quoteInvoiceRoutes(app: Hono<Env>, k: Kit) {
         }
         const sale = await issueSale(
           s,
-          { customerId: customer.id, date, dueDate: input.dueDate, lines, note: `Quote ${q.number}: ${label}` },
+          // The day typed now wins; otherwise the pay-before day set for this invoice with the quote's terms.
+          {
+            customerId: customer.id,
+            date,
+            dueDate: input.dueDate || (step === "deposit" ? q.depositDue : q.restDue) || undefined,
+            lines,
+            note: `Quote ${q.number}: ${label}`,
+          },
           { userId },
         );
         await markInvoiced(s, q.id, step === "deposit" ? "deposit" : "rest", sale.id);

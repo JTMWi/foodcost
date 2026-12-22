@@ -26,6 +26,7 @@ const WORDS = {
     total: "Totaal",
     deposit: "Voorschot",
     depositNote: "Voorschot van {percent}%: {amount}",
+    depositAmountNote: "Voorschot: {amount}",
     inclVat: "Alle prijzen zijn inclusief btw.",
     exclVat: "Alle prijzen zijn exclusief btw.",
     vatNumber: "BTW-nummer",
@@ -61,6 +62,7 @@ const WORDS = {
     total: "Total",
     deposit: "Acompte",
     depositNote: "Acompte de {percent}% : {amount}",
+    depositAmountNote: "Acompte : {amount}",
     inclVat: "Tous les prix s'entendent TVA comprise.",
     exclVat: "Tous les prix s'entendent hors TVA.",
     vatNumber: "N° de TVA",
@@ -96,6 +98,7 @@ const WORDS = {
     total: "Total",
     deposit: "Deposit",
     depositNote: "Deposit of {percent}%: {amount}",
+    depositAmountNote: "Deposit: {amount}",
     inclVat: "All prices include VAT.",
     exclVat: "All prices are before VAT.",
     vatNumber: "VAT number",
@@ -244,7 +247,7 @@ ${str(s.note) ? `<p>${lines(str(s.note))}</p>` : ""}
 <table><thead><tr><th>&nbsp;</th><th class="n">${esc(w.qty)}</th><th class="n">${esc(w.unit)}</th><th class="n">${esc(w.amount)}</th></tr></thead><tbody>${rows.join("")}</tbody>
 <tfoot><tr><td colspan="3">${esc(w.net)}</td><td class="n">${esc(money(lang, num(totals.netCents)))}</td></tr>${rates.join("")}<tr class="total"><td colspan="3">${esc(w.total)}</td><td class="n">${esc(
     money(lang, num(totals.totalCents)),
-  )}</td></tr>${deposit ? `<tr><td colspan="3">${esc(fill(w.depositNote, { percent: String(num(deposit.percent)), amount: money(lang, num(deposit.cents)) }))}</td><td class="n">${esc(money(lang, num(deposit.cents)))}</td></tr>` : ""}</tfoot></table>
+  )}</td></tr>${deposit ? `<tr><td colspan="3">${esc(fill(num(deposit.percent) > 0 ? w.depositNote : w.depositAmountNote, { percent: String(num(deposit.percent)), amount: money(lang, num(deposit.cents)) }))}</td><td class="n">${esc(money(lang, num(deposit.cents)))}</td></tr>` : ""}</tfoot></table>
 <p class="note">${esc(incl ? w.inclVat : w.exclVat)}</p>
 ${str(seller.footer) ? `<p class="note">${lines(str(seller.footer))}</p>` : ""}
 ${answer}

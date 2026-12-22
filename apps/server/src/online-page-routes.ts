@@ -4,7 +4,7 @@ import { getCompanyApps, type StartApp } from "@foodcost/auth";
 import { InputError, withCompany, type Db } from "@foodcost/db";
 import { menuForDisplay } from "@foodcost/kitchen";
 import { cleanGuest, cleanPickup, guestOrderByCode, pageByCode, recordGuestOrder, type OnlinePage } from "@foodcost/online";
-import { bookOrder } from "@foodcost/stock";
+import { bookOrder, refuseWhereTillSigns } from "@foodcost/stock";
 import { clientIp } from "./client-ip.ts";
 
 /**
@@ -98,6 +98,7 @@ export function onlinePageRoutes(app: Hono<Any>, deps: { db: Db; startApp: Start
         const now = Date.now();
         const guest = cleanGuest({ name: o.name, phone: o.phone, note: o.note });
         const readyAt = cleanPickup(o.readyAt, page.leadMinutes, now);
+        await refuseWhereTillSigns(s, page.siteId, "This restaurant cannot take online orders right now. Please call them.");
         const menu = await menuForDisplay(s, { channel: "takeaway", categories: [], pricesIncludeTax: company.prices_include_tax === 1 });
         const byId = new Map(menu.categories.flatMap((cat) => cat.items).map((i) => [i.id, i]));
         const clean = lines.map((l) => {
