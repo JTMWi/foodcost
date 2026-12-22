@@ -7,6 +7,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - Ticking "special offers" on the loyalty join page or on a card no longer agrees to anything by itself. A mail with a link goes to the address on the card, and the guest says yes by opening the link and pressing the button; until then no offers are meant for them. The link works once and for seven days, and the card page lets the guest ask again (not within ten minutes) or stop at any time. The box is shown only when the business asks for an email address and this install can send mail; a card with no address cannot get offers. A yes written before this change counts as no until it is confirmed. Nothing sends special offers yet.
 
+## Next: loyalty in Dutch and French
+
+- The loyalty screens of the back office and the phone app now have Dutch and French words. The guest's own page is still English.
+
 ## Next: main menus in the back office
 
 - The back office sidebar now lists the same main menus as the other apps (Staff, Floor and screens, Management and so on) instead of one long list of screens. The menu you are in opens to show its screens, such as Team, Roles, Business, Apps, Notifications, Texts, Two-step sign-in, Security, Backups and Server under Management. The overview is still the start page, and its cards are unchanged. Screens that live in another app open that app.

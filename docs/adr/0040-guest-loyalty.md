@@ -126,3 +126,11 @@ Review point 3, as John decided: a tick on a form is not an agreement, because a
 - Without a mailer on the server, or when the program asks for no email address, the box is not offered; a join that ticks it without an address is refused with a sentence. A card with no address says why it cannot get offers.
 - The checks per address are the page's own (60 asks a minute, 20 mails an hour). Not built: sending a promotion (a message to the guests whose latest yes is `email`, with a stop link in it), which is a phase of its own.
 
+
+## Review of the guest pages and the wallet link (22 Dec)
+
+Read in full: the public pages, the key check, the asks, the wallet settings and the save link. No change to the code was needed. What holds:
+- A card page is found only by company, code and key together; the key is compared in constant time against a hash, and an unknown business, a switched-off part, a closed card or a wrong key all give the same plain 404.
+- The pages send `no-store`, `no-referrer` and `noindex`, run no script, and every post (choices, answer to an ask, closing) needs the secret address, so another site cannot send one for a guest.
+- The Google link holds the card code and the business's words only, never the key, a name or a balance (a test checks both). The Google key is sealed, saved only after the password again, never answered and not in a backup.
+- Known and accepted: a pass already saved in a guest's wallet keeps showing its old code after the card is replaced or closed (the code then opens nothing); the limit per client address (60 asks a minute, 10 new cards an hour) counts every guest as one while `TRUSTED_PROXIES` is empty behind a proxy, which the server already logs once.
