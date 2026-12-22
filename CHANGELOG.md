@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: main menus in the phone app
+
+- The bottom bar of the phone app now holds the main menus of the business (Home, Kitchen, Stock, Sales, Staff, Floor and screens, Management), only the ones that are switched on and that your role may open, with four of them and "More" when there are more. Under the header, a row of links shows the screens of the menu you are in (in Kitchen: Ingredients, Recipes, Menu). "More" holds the other menus and your own account (You, or Admin). Each menu with set-up screens has a Settings page listing them. Nothing was taken away: every screen is still where it was.
+
 ## Next: RentOut, a way in for equipment rental
 
 - A new install mode for equipment rental, called RentOut (`START_APP=rental`). It opens its own small app at `/rent/` and shows nothing about food costing, stock or shifts. For now it is only the way in: a home screen and the rights (`rental read|write|handover|price`, for owners, admins and managers); items, bookings and the calendar come next (ADR 0044). Foodcost and Shifty are unchanged.
