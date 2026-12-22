@@ -4,6 +4,9 @@ import {
   Body,
   ButtonLink,
   holdsOwner,
+  linkIn,
+  menusForRole,
+  menuWords,
   Notice,
   productName,
   LanguageChoice,
@@ -11,7 +14,9 @@ import {
   Screen,
   ScreenHeader,
   setNumberFormat,
+  standingIn,
   textsOf,
+  type MenuApps,
 } from "@foodcost/ui";
 import { api, ApiError, entersBackOffice, TWO_STEP_SETUP, type Apps, type Me } from "./api.ts";
 import { groupsFor, type Group } from "./hub.ts";
@@ -211,6 +216,8 @@ export function App() {
     const { company, apps, keeper } = state;
     const groups = groupsFor({ role: company.role, apps, keeper });
     const [section = "home", id] = path.split("/");
+    const menus = menusForRole(company.role, apps as MenuApps, { keeper });
+    const standing = standingIn(menus, "admin", path);
     const allowed = (entry: string) => section === "home" || groups.some((g) => g.entries.some((e) => !e.away && e.id === entry));
     let screen;
     if (section === "home" || !allowed(section)) {
@@ -255,24 +262,36 @@ export function App() {
         <nav className="bo-nav" aria-label={t("app.menu")}>
           <ul>
             <li>
-              <a href="/">{t("app.backToApp", { product: productName() })}</a>
-            </li>
-            <li>
               <a href="#home" aria-current={section === "home" ? "page" : undefined}>
                 {t("app.home")}
               </a>
             </li>
-            {groups.flatMap((g) =>
-              g.entries
-                .filter((e) => !e.away)
-                .map((e) => (
-                  <li key={e.id}>
-                    <a href={e.href} aria-current={section === e.id ? "page" : undefined}>
-                      {words().entry[e.id]?.[0]}
+            {menus
+              .filter((m) => m.id !== "home")
+              .map((m) => {
+                const inside = standing?.menu.id === m.id;
+                return (
+                  <li key={m.id}>
+                    <a href={linkIn("admin", m.href)} aria-current={inside ? "true" : undefined}>
+                      {menuWords(m.label)}
                     </a>
+                    {inside && m.tabs.length > 1 ? (
+                      <ul aria-label={menuWords(m.label)}>
+                        {m.tabs.map((x) => (
+                          <li key={x.id}>
+                            <a href={linkIn("admin", x.href)} aria-current={standing.tab?.id === x.id ? "page" : undefined}>
+                              {menuWords(x.label)}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                   </li>
-                )),
-            )}
+                );
+              })}
+            <li>
+              <a href="/">{t("app.backToApp", { product: productName() })}</a>
+            </li>
           </ul>
         </nav>
         <div className="bo-main">

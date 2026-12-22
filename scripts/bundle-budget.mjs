@@ -47,7 +47,8 @@ const BUDGETS = [
   // 98 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file (the texts themselves are fetched on first use).
   // 100 kB on 2026-12-18 (Texts entry on top of 99 for Floor plan). 99 kB: it stood at 98.0 and the Floor plan entry of the hub, its switch under Apps and the words of the new rights (about 0.4 kB) tipped it over; the screen itself is fetched on first use.
   // 101 kB on 2026-12-20: it stood at 100.0 and the Loyalty entry of the hub with its group word and hint (about 0.3 kB) tipped it over; the screen itself is fetched on first use.
-  { app: "apps/admin", kB: 101 },
+  // 103 kB on 2026-12-22: the sidebar draws the shared main menus (navigation plan, phase 4), so the back office now carries the menu description and its words.
+  { app: "apps/admin", kB: 103 },
   // The screens app (ADR 0029): a TV loads this and nothing else; React and the shared words are most of it.
   // 93 kB on 2026-12-14: it was at 92.0 and three shared words (Dine in, Takeaway, Delivery) for the price columns tipped it over; the menu views themselves are fetched on first use.
   // 94 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file (the texts themselves are fetched on first use).
