@@ -255,6 +255,9 @@ export function App() {
         <nav className="bo-nav" aria-label={t("app.menu")}>
           <ul>
             <li>
+              <a href="/">{t("app.backToApp", { product: productName() })}</a>
+            </li>
+            <li>
               <a href="#home" aria-current={section === "home" ? "page" : undefined}>
                 {t("app.home")}
               </a>
@@ -270,9 +273,6 @@ export function App() {
                   </li>
                 )),
             )}
-            <li>
-              <a href="/">{t("app.backToApp", { product: productName() })}</a>
-            </li>
           </ul>
         </nav>
         <div className="bo-main">
