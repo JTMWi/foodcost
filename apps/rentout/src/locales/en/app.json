@@ -1,0 +1,19 @@
+{
+  "app.loading": "Loading…",
+  "app.somethingWentWrong": "Something went wrong. Try again.",
+  "app.home": "Home",
+  "app.admin": "Admin",
+  "app.you": "You",
+  "app.signIn": "Sign in",
+  "app.signInFirst": "Sign in first. {{product}} uses the same sign-in on every screen.",
+  "app.chooseOrSetUp": "Choose or set up your business first.",
+  "app.setUpYourBusiness": "Set up your business",
+  "app.rentalIsSwitchedOff": "Rental is switched off for this business. An owner or admin can switch it on.",
+  "app.openAdmin": "Open Admin",
+  "app.openYou": "Open You",
+  "app.nothingToShowYet": "Nothing here yet. Items, bookings and the calendar come next.",
+  "app.items": "Items",
+  "app.bookings": "Bookings",
+  "app.handoversToday": "To hand out today",
+  "app.returnsToday": "To take back today"
+}

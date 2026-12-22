@@ -426,6 +426,32 @@ for (const target of TARGETS) {
   });
 }
 
+describe("rental staff", () => {
+  it("hands items out and takes them back: reads rentals, never prices, changes nothing", () => {
+    expect(ROLE_NAMES).toContain("rental_staff");
+    for (const [r, a] of [
+      ["rental", "read"],
+      ["rental", "handover"],
+    ] as const)
+      expect(can("rental_staff", r, a), `${r} ${a}`).toBe(true);
+    for (const [r, a] of [
+      ["rental", "write"],
+      ["rental", "price"],
+      ["price", "read"],
+      ["cost", "read"],
+      ["recipe", "read"],
+      ["stock", "read"],
+      ["roster", "read"],
+      ["settings", "write"],
+    ] as const)
+      expect(can("rental_staff", r, a), `${r} ${a}`).toBe(false);
+    expect(taskLevel("rental_staff")).toBe("staff");
+  });
+  it("keeps the manager for permission segmentation: a manager runs rentals, prices included", () => {
+    for (const a of ["read", "write", "handover", "price"] as const) expect(can("manager", "rental", a)).toBe(true);
+  });
+});
+
 describe("front of house", () => {
   it("serves guests: menu, recipes, stock and orders to read, sent back, clock in; no prices, costs or counts", () => {
     expect(ROLE_NAMES).toContain("front_of_house");

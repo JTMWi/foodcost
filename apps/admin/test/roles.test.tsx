@@ -172,3 +172,58 @@ describe("team with several roles", () => {
     expect(server.sent("/kitchen/team/invitations")[0]!.body).toEqual({ email: "a@example.com", roles: ["cook", "r_pastry1"] });
   });
 });
+
+describe("a RentOut install", () => {
+  const rentalAnswer = {
+    ...answer,
+    roles: [
+      role("owner", { locked: true, switches: ALL, taskLevel: "owner" }),
+      role("manager"),
+      role("chef"),
+      role("cook"),
+      role("kitchen_help"),
+      role("front_of_house"),
+      role("rental_staff"),
+      role("viewer"),
+    ],
+    presets: [
+      ...presets,
+      { key: "chef", whole: true, on: [], off: [] },
+      { key: "manager", whole: true, on: [], off: [] },
+      { key: "rental_staff", whole: true, on: ["rental.read"], off: [] },
+      { key: "handle_rentals", whole: false, on: ["rental.read", "rental.write"], off: [] },
+    ],
+  };
+  const names = () => screen.getAllByRole("option").map((o) => o.textContent);
+
+  it("leaves out the food roles and presets, keeps Manager and adds Rental staff", async () => {
+    fakeServer({
+      "GET /kitchen/roles": { body: rentalAnswer },
+      "GET /kitchen/apps": { body: { kitchen: false, shifts: false, rental: true } },
+    });
+    render(<RolesScreen company="RentCo" go={() => {}} canWrite />);
+    await waitFor(() => expect(names()).not.toContain("Cook"));
+    expect(names()).toEqual(expect.arrayContaining(["Manager", "Rental staff", "Viewer"]));
+    for (const food of ["Chef", "Cook", "Kitchen help", "Front of house"]) expect(names()).not.toContain(food);
+  });
+
+  it("still lists a food role someone holds", async () => {
+    const held = { ...rentalAnswer, roles: rentalAnswer.roles.map((r) => (r.key === "cook" ? { ...r, holders: 1 } : r)) };
+    fakeServer({ "GET /kitchen/roles": { body: held }, "GET /kitchen/apps": { body: { kitchen: false, shifts: false, rental: true } } });
+    render(<RolesScreen company="RentCo" go={() => {}} canWrite />);
+    await waitFor(() => expect(names()).toContain("Rental staff"));
+    expect(names()).toContain("Cook");
+    expect(names()).not.toContain("Chef");
+  });
+
+  it("shows Foodcost as before: the food roles stay and Rental staff is not offered", async () => {
+    fakeServer({
+      "GET /kitchen/roles": { body: rentalAnswer },
+      "GET /kitchen/apps": { body: { kitchen: true, shifts: true, rental: false } },
+    });
+    render(<RolesScreen company="Cafe" go={() => {}} canWrite />);
+    await waitFor(() => expect(names()).toContain("Cook"));
+    expect(names()).not.toContain("Rental staff");
+    expect(names()).toContain("Chef");
+  });
+});

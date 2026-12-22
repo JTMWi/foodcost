@@ -31,6 +31,9 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
  * `request` (ADR 0039): `read` sees price requests to suppliers and what they answered, `write` makes and sends them and types the answers.
  * Owners, admins and managers have both; a business gives them to others through a role of its own.
  * `loyalty` (ADR 0040): `read` sees the program, the guests' balances and the log; `write` sets the program and the rewards; `redeem` takes a reward at the till and credits a sale; `adjust` corrects a balance by hand, with a note. Owners, admins and managers have all four; a business gives `redeem` to others through a role of its own.
+ * `rental` (ADR 0044, RentOut): `read` sees the assets, bookings and calendar, `write` makes and changes bookings and assets, `handover` records a
+ * pick-up or a return with its checklist and damage, `price` sets rate cards and fees. Owners, admins and managers have all four; a business gives them to
+ * others through a role of its own.
  * `people` (ADR 0043): `invite` sends an invitation that also makes the person (name, email, phone, positions within one's own reach) without needing `settings write`
  * or `hr`. Owners, admins and managers have it; a business gives it to others through a role of its own.
  * `roles` (read, write) is who sees and edits the roles themselves: owners write, admins read.
@@ -66,6 +69,7 @@ export const statements = {
   request: ["read", "write"],
   loyalty: ["read", "write", "redeem", "adjust"],
   people: ["invite"],
+  rental: ["read", "write", "handover", "price"],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -95,6 +99,7 @@ const adminRights = {
   request: ["read", "write"],
   loyalty: ["read", "write", "redeem", "adjust"],
   people: ["invite"],
+  rental: ["read", "write", "handover", "price"],
 } as const;
 
 const kitchenStaff = {
@@ -142,6 +147,7 @@ export const roles = {
     request: ["read", "write"],
     loyalty: ["read", "write", "redeem", "adjust"],
     people: ["invite"],
+    rental: ["read", "write", "handover", "price"],
     invitation: ["create", "cancel"],
   }),
   // Front of house (John, 2026-12-13): serves guests. Sees the menu, recipes (for allergens), stock and today's orders, marks a dish sent
@@ -153,6 +159,11 @@ export const roles = {
     clock: ["use"],
     order: ["read", "sendback", "book"],
     floor: ["read"],
+  }),
+  // Rental staff (John, 2026-12-22, ADR 0044): hands items out and takes them back in a RentOut install. Sees the rental list, never
+  // the prices (`rental price`) and changes no item or booking.
+  rental_staff: ac.newRole({
+    rental: ["read", "handover"],
   }),
   cook: ac.newRole(kitchenStaff),
   kitchen_help: ac.newRole(kitchenStaff),
@@ -200,6 +211,7 @@ export type TaskLevel = (typeof TASK_LEVELS)[number];
 const LEVEL_OF: Record<RoleName, TaskLevel> = {
   kitchen_help: "staff",
   front_of_house: "staff",
+  rental_staff: "staff",
   cook: "cook",
   chef: "chef",
   manager: "manager",

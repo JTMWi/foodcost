@@ -49,7 +49,16 @@ beforeAll(async () => {
   }))!.id;
   await call("/api/kitchen/confirm-password", owner, "POST", { password: PASSWORD });
   expect(
-    (await call("/api/kitchen/apps", owner, "PUT", { shifts: true, tasks: true, accounting: true, quotes: true, requests: true })).status,
+    (
+      await call("/api/kitchen/apps", owner, "PUT", {
+        shifts: true,
+        tasks: true,
+        accounting: true,
+        quotes: true,
+        requests: true,
+        rental: true,
+      })
+    ).status,
   ).toBe(200);
   people.set("owner", owner);
   for (const role of ROLE_NAMES.filter((r) => r !== "owner")) {

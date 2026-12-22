@@ -57,3 +57,5 @@ See also [0040](0040-guest-loyalty.md): guest loyalty (optional part `loyalty`, 
 See also [0042](0042-online-orders.md): orders from guests (optional part `online`, secret address per site, pay at pickup, nothing paid online yet).
 
 See also [0043](0043-invitation-makes-the-person.md): an invitation that makes the person (switch `people invite`, `invitation_people`, link by id, email as fallback).
+
+See also [0044](0044-rentout.md): RentOut, equipment rental as a product of its own (install mode `rental`, part `rental`, app at `/rent/`).
