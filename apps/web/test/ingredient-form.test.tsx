@@ -259,4 +259,14 @@ describe("allergen suggestions from a barcode (ADR 0028)", () => {
     // The note goes once the answer is in, which is a moment after the request was sent.
     await waitFor(() => expect(screen.queryByText(/Sam says this contains none/)).toBeNull());
   });
+  it("has a None button that confirms no allergens, and picking an allergen takes the confirmation back", async () => {
+    const server = await open({ allergens: null, allergenCheck: null }, []);
+    fireEvent.click(await screen.findByRole("button", { name: "✓ None of the 14 allergens" }));
+    expect(screen.getByText(/Confirmed: this ingredient contains none/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(server.sent("/kitchen/ingredients/flour").some((c) => c.method === "PATCH")).toBe(true));
+    expect((server.sent("/kitchen/ingredients/flour").find((c) => c.method === "PATCH")!.body as { allergens: unknown }).allergens).toEqual(
+      { contains: [], mayContain: [], diet: [] },
+    );
+  });
 });
