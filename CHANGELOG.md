@@ -7,6 +7,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - Ticking "special offers" on the loyalty join page or on a card no longer agrees to anything by itself. A mail with a link goes to the address on the card, and the guest says yes by opening the link and pressing the button; until then no offers are meant for them. The link works once and for seven days, and the card page lets the guest ask again (not within ten minutes) or stop at any time. The box is shown only when the business asks for an email address and this install can send mail; a card with no address cannot get offers. A yes written before this change counts as no until it is confirmed. Nothing sends special offers yet.
 
+## Next: main menus in the back office
+
+- The back office sidebar now lists the same main menus as the other apps (Staff, Floor and screens, Management and so on) instead of one long list of screens. The menu you are in opens to show its screens, such as Team, Roles, Business, Apps, Notifications, Texts, Two-step sign-in, Security, Backups and Server under Management. The overview is still the start page, and its cards are unchanged. Screens that live in another app open that app.
+
 ## Next: main menus in Shifty and the stock app
 
 - Shifty and the stock app now show the same main menus as the phone app: a bar at the bottom with the menus of the business (Home, Staff, Management and so on) and, under the header, a row of the screens of the menu you are in (in Staff: My shifts, Roster, Tasks, People, Requests, Clock, Dimona, Settings). In the stock app they appear on the list screens (Home, Orders, Plans, Numbers, Items), not in the middle of a count or a delivery. A screen that lives in another app opens that app. Nothing was taken away.

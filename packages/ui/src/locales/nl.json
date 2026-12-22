@@ -249,6 +249,8 @@
   "menuTab.apps": "Apps",
   "menuTab.notifications": "Meldingen",
   "menuTab.security": "Beveiliging",
+  "menuTab.twoStep": "Tweestapsverificatie",
+  "menuTab.texts": "Teksten",
   "menuTab.backups": "Back-ups",
   "menuTab.server": "Server",
   "mainMenu.tabs": "Schermen van dit menu"

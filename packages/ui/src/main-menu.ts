@@ -176,6 +176,8 @@ export function mainMenusFor({ may, apps, keeper, allergens }: MenuWho): MainMen
         when(manages, admin("business", "menuTab.business", "business")),
         when(manages, admin("apps", "menuTab.apps", "apps")),
         when(manages, admin("notifications", "menuTab.notifications", "notifications")),
+        when(manages, admin("texts", "menuTab.texts", "texts")),
+        when(manages, admin("twoStep", "menuTab.twoStep", "twoStep")),
         when(manages, admin("security", "menuTab.security", "security")),
         when(manages, admin("backups", "menuTab.backups", "backups")),
         when(!!keeper, admin("server", "menuTab.server", "server")),
