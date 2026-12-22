@@ -49,6 +49,31 @@ describe("loyalty scan", () => {
     expect((server.sent("/kitchen/loyalty/redeem")[0]!.body as { rewardId: string }).rewardId).toBe("r1");
   });
 
+  it("waits for the guest's yes on a big reward and gives it only then (L4)", async () => {
+    let confirmed = false;
+    const server = fakeServer({
+      "GET /kitchen/loyalty/card": () => ({ body: card(60) }),
+      "POST /kitchen/loyalty/redeem": (req) =>
+        (req.body as { askId?: string } | undefined)?.askId
+          ? { status: 200, body: { reward: {}, balance: { points: 10, stamps: 0 } } }
+          : { status: 200, body: { waiting: { ask: { id: "a1", state: "waiting" }, reward: { id: "r2" } } } },
+      "GET /kitchen/loyalty/asks/a1": () => ({ body: { state: confirmed ? "confirmed" : "waiting", expired: false } }),
+    });
+    render(<LoyaltyScan />);
+    fireEvent.change(screen.getByLabelText("Card code"), { target: { value: "FC1-AAAA-BBBB-CCCC" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find" }));
+    expect(await screen.findByText("Card of Ann")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Give Free dessert" }));
+    expect(await screen.findByText("Free dessert needs the guest's yes")).toBeTruthy();
+    expect(screen.getByText(/Nothing is taken yet/)).toBeTruthy();
+    expect(server.sent("/kitchen/loyalty/redeem")).toHaveLength(1);
+    confirmed = true;
+    expect(await screen.findByText("The guest said yes. You can give it now.", undefined, { timeout: 6000 })).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: "Give Free dessert" })[0]!);
+    await waitFor(() => expect(server.sent("/kitchen/loyalty/redeem")).toHaveLength(2));
+    expect((server.sent("/kitchen/loyalty/redeem")[1]!.body as { askId: string }).askId).toBe("a1");
+  }, 15_000);
+
   it("signs a guest up only after the box is ticked", async () => {
     const server = fakeServer({
       "POST /kitchen/loyalty/guests": { status: 201, body: { code: "FC1-XXXX-YYYY-ZZZZ", key: "k" } },

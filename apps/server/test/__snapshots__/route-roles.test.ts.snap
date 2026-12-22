@@ -135,6 +135,7 @@ GET /invoices/:id/file: owner admin manager
 GET /invoices/settings: owner admin manager
 GET /invoices/suppliers: owner admin manager
 GET /language: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /loyalty/asks/:id: owner admin manager
 GET /loyalty/card: owner admin manager
 GET /loyalty/guest: owner admin manager
 GET /loyalty/join-link: owner admin manager
@@ -371,6 +372,7 @@ POST /invoices/apply: owner admin manager
 POST /invoices/preview: owner admin manager front_of_house cook kitchen_help chef viewer
 POST /invoices/settings/test: owner admin
 POST /loyalty/adjust: owner admin manager
+POST /loyalty/asks/:id/cancel: owner admin manager
 POST /loyalty/birthday: owner admin manager
 POST /loyalty/card/replace: owner admin manager
 POST /loyalty/credit: owner admin manager

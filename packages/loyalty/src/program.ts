@@ -26,6 +26,8 @@ export interface Program {
   shareSites: boolean;
   /** Points a guest gets once a year around their birthday; 0 = no birthday reward. Needs the birth date to be asked. */
   birthdayPoints: number;
+  /** The reward size, in the reward's own unit, from which the guest must confirm on their own page; 0 = never. */
+  confirmFrom: number;
 }
 
 export const PROGRAM_DEFAULTS: Program = {
@@ -42,6 +44,7 @@ export const PROGRAM_DEFAULTS: Program = {
   birthDateMode: "off",
   shareSites: true,
   birthdayPoints: 0,
+  confirmFrom: 0,
 };
 
 const whole = (v: unknown, min: number, max: number, field: string, what: string): number => {
@@ -73,6 +76,7 @@ export async function getProgram(scope: CompanyScope): Promise<Program> {
     birthDateMode: row.birth_date_mode,
     shareSites: row.share_sites === 1,
     birthdayPoints: row.birthday_points,
+    confirmFrom: row.confirm_from,
   };
 }
 
@@ -100,6 +104,8 @@ export async function saveProgram(scope: CompanyScope, input: Record<string, unk
   if (input.shareSites !== undefined) next.shareSites = input.shareSites === true;
   if (input.birthdayPoints !== undefined)
     next.birthdayPoints = whole(input.birthdayPoints, 0, 100_000, "birthdayPoints", "the points for a birthday (0 for none)");
+  if (input.confirmFrom !== undefined)
+    next.confirmFrom = whole(input.confirmFrom, 0, 100_000, "confirmFrom", "the reward size from which the guest confirms (0 for never)");
   if (input.itemIds !== undefined) {
     if (!Array.isArray(input.itemIds) || input.itemIds.some((i) => typeof i !== "string" || !i))
       throw new InputError("Choose the items from the menu.", "itemIds");
@@ -123,6 +129,7 @@ export async function saveProgram(scope: CompanyScope, input: Record<string, unk
     birth_date_mode: next.birthDateMode,
     share_sites: next.shareSites ? 1 : 0,
     birthday_points: next.birthdayPoints,
+    confirm_from: next.confirmFrom,
     updated_at: now,
   };
   const exists = await scope.selectFrom("loyalty_programs").select("id").executeTakeFirst();
