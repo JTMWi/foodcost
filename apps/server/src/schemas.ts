@@ -230,6 +230,7 @@ export const BODY = {
     birthDateMode: any,
     shareSites: any,
     birthdayPoints: any,
+    confirmFrom: any,
   }),
   "PUT /loyalty/wallet": obj({
     issuerId: any,
@@ -244,7 +245,7 @@ export const BODY = {
   "PUT /loyalty/rewards/:id": obj({ name: any, kind: any, menuItemId: any, percent: any, cost: any, unit: any, active: any }),
   "POST /loyalty/guests": obj({ firstName: any, email: any, birthDate: any, points: any, promotions: any }),
   "POST /loyalty/credit": obj({ code: any, saleId: any, totalCents: any, siteId: any, day: any }),
-  "POST /loyalty/redeem": obj({ code: any, rewardId: any, siteId: any }),
+  "POST /loyalty/redeem": obj({ code: any, rewardId: any, siteId: any, askId: any }),
   "POST /loyalty/adjust": obj({ code: any, points: any, stamps: any, siteId: any, note: any }),
   "POST /loyalty/birthday": obj({ code: any, siteId: any }),
   "POST /loyalty/card/replace": obj({ code: any }),

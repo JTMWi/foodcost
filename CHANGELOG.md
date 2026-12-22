@@ -7,6 +7,14 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - A new install mode for equipment rental, called RentOut (`START_APP=rental`). It opens its own small app at `/rent/` and shows nothing about food costing, stock or shifts. For now it is only the way in: a home screen and the rights (`rental read|write|handover|price`, for owners, admins and managers); items, bookings and the calendar come next (ADR 0044). Foodcost and Shifty are unchanged.
 
+## Next: the guest confirms big rewards
+
+- Under Loyalty you can now set a reward size from which the guest must confirm (0 means never). When staff give such a reward, nothing is taken at first: the guest sees "Please confirm" on their own card page and taps Yes, and only then can staff give it. The request lasts ten minutes, a No or a withdrawn request takes nothing, and a confirmation can be used once. Smaller rewards work as before.
+
+## Next: odd activity list for loyalty
+
+- Under Loyalty, owners and admins now see "Odd activity": the last 30 days of the loyalty log, with a line when one staff member gave many credits to one card, a very large credit, many rewards or many hand corrections within a week. It only shows a list: nothing is blocked and nobody is told, and it never names a guest.
+
 ## Next: birthday points on the loyalty card
 
 - Under Loyalty you can now set birthday points (0 means none). A guest who told their birth date gets the offer at the till once a year, within a week of their birthday: scanning their card shows "It is around this guest's birthday" and a button to give the points. The birth date is never shown to staff, only the points on offer. The birth date must be asked for before a birthday reward can be set.

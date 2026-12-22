@@ -3,6 +3,8 @@ import { InputError, sealerFromKey, withCompany, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
 import {
   adjustBalance,
+  answerAsk,
+  ASK_MINUTES,
   balanceOf,
   closeGuest,
   consentsOf,
@@ -22,8 +24,10 @@ import {
   listRewards,
   pointsFor,
   PROGRAM_DEFAULTS,
+  needsConfirm,
   redeemReward,
   replaceCard,
+  startRedeem,
   reverseSale,
   saveProgram,
   saveReward,
@@ -324,6 +328,45 @@ for (const target of TARGETS) {
       expect(birthdayIn("nonsense", 2027)).toBeNull();
       await a((s) => saveProgram(s, { birthdayPoints: 0 }, NOW));
       await a((s) => saveProgram(s, { birthDateMode: "off" }, NOW));
+    });
+
+    it("holds a big reward back until the guest confirms: one open ask, answered once, used once, gone after ten minutes", async () => {
+      const g = await a((s) => joinGuest(s, sealer, { points: true, email: "big@x.be" }, NOW));
+      await a((s) => adjustBalance(s, { guestId: g.guestId, points: 100, siteId: null, note: "Start", staffUserId: "u1" }, NOW));
+      const big = await a((s) => saveReward(s, { name: "Big", kind: "percent", percent: 100, cost: 40 }, undefined, NOW));
+      const small = await a((s) => saveReward(s, { name: "Small", kind: "percent", percent: 10, cost: 5 }, undefined, NOW));
+      const one = { guestId: g.guestId, siteId: null, staffUserId: "u1" };
+      // Switch at 0 (never): nothing waits.
+      expect(needsConfirm(await a((s) => getProgram(s)), big)).toBe(false);
+      await a((s) => saveProgram(s, { confirmFrom: 40 }, NOW));
+      expect(needsConfirm(await a((s) => getProgram(s)), big)).toBe(true);
+      expect(needsConfirm(await a((s) => getProgram(s)), small)).toBe(false);
+      expect("done" in (await a((s) => startRedeem(s, { ...one, rewardId: small.id }, NOW)))).toBe(true);
+      // The reward function itself refuses a big one with no ask, so no caller can skip the guest.
+      expect(await refused(a((s) => redeemReward(s, { ...one, rewardId: big.id }, NOW)))).toContain("confirm");
+      const first = await a((s) => startRedeem(s, { ...one, rewardId: big.id }, NOW));
+      if (!("waiting" in first)) throw new Error("expected an ask");
+      const ask = first.waiting.ask;
+      expect(ask.expiresAt).toBe(NOW + ASK_MINUTES * 60_000);
+      expect((await a((s) => balanceOf(s, g.guestId))).points).toBe(95);
+      expect(await refused(a((s) => redeemReward(s, { ...one, rewardId: big.id, askId: ask.id }, NOW)))).toContain("not confirmed");
+      // Another guest cannot answer it.
+      const other = await a((s) => joinGuest(s, sealer, { points: true, email: "o@x.be" }, NOW));
+      await refused(a((s) => answerAsk(s, other.guestId, ask.id, true, NOW)));
+      await a((s) => answerAsk(s, g.guestId, ask.id, true, NOW + 1000));
+      await refused(a((s) => answerAsk(s, g.guestId, ask.id, false, NOW + 2000))); // answered once
+      expect((await a((s) => redeemReward(s, { ...one, rewardId: big.id, askId: ask.id }, NOW + 3000))).balance.points).toBe(55);
+      expect(await refused(a((s) => redeemReward(s, { ...one, rewardId: big.id, askId: ask.id }, NOW + 4000)))).toContain("not confirmed");
+      // An ask for one reward cannot pay for another, and a confirmed ask runs out.
+      const again = await a((s) => startRedeem(s, { ...one, rewardId: big.id }, NOW + 5000));
+      if (!("waiting" in again)) throw new Error("expected an ask");
+      await a((s) => answerAsk(s, g.guestId, again.waiting.ask.id, true, NOW + 6000));
+      const late = NOW + 5000 + (ASK_MINUTES * 60 + 1) * 1000;
+      expect(await refused(a((s) => redeemReward(s, { ...one, rewardId: big.id, askId: again.waiting.ask.id }, late)))).toContain(
+        "run out",
+      );
+      await a((s) => saveProgram(s, { confirmFrom: 0 }, NOW));
+      expect(await refused(a((s) => saveProgram(s, { confirmFrom: -1 })))).toContain("whole number");
     });
   });
 }

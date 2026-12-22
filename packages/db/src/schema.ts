@@ -795,6 +795,8 @@ export interface LoyaltyProgramsTable {
   birth_date_mode: "off" | "optional" | "required";
   share_sites: number;
   birthday_points: number;
+  /** The reward size (in the reward's own unit) from which the guest must confirm; 0 = never. */
+  confirm_from: number;
   updated_at: number;
 }
 /** The menu items that earn when the program counts certain items only. Plain data: no key into the menu. */
@@ -863,6 +865,20 @@ export interface LoyaltyLedgerTable {
   staff_user_id: string | null;
   note: string | null;
   at: number;
+}
+
+/** A staff member's ask to take a big reward, answered by the guest on their own page. Short-lived, no personal data. */
+export interface LoyaltyAsksTable {
+  id: string;
+  company_id: string;
+  guest_id: string;
+  reward_id: string;
+  site_id: string | null;
+  staff_user_id: string | null;
+  state: "waiting" | "confirmed" | "declined" | "cancelled" | "used";
+  created_at: number;
+  expires_at: number;
+  answered_at: number | null;
 }
 
 /** The customer's address for a quote: only a hash of its secret is kept. */
@@ -2078,6 +2094,7 @@ export interface Database {
   loyalty_cards: LoyaltyCardsTable;
   loyalty_consents: LoyaltyConsentsTable;
   loyalty_ledger: LoyaltyLedgerTable;
+  loyalty_asks: LoyaltyAsksTable;
   quote_links: QuoteLinksTable;
   gift_cards: GiftCardsTable;
   gift_card_moves: GiftCardMovesTable;
