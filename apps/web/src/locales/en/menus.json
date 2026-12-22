@@ -1,0 +1,10 @@
+{
+  "menus.tabs": "Screens of this menu",
+  "menus.moreTitle": "More",
+  "menus.moreIntro": "The other menus of this business, and your own account.",
+  "menus.settingsTitle": "Settings",
+  "menus.settingsEmpty": "There is nothing to set up here for your role.",
+  "menus.settingsIntro": "The screens that set up this menu.",
+  "menus.admin": "Admin",
+  "menus.you": "You"
+}

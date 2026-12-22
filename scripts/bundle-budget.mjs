@@ -18,12 +18,14 @@ const BUDGETS = [
   // helpers that ask the switches, about 0.2 kB) tipped it over, together with the serving instructions of the same day.
   // 142 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
   // 2026-12-18: shifts 106 and screen 95 (each 0.2 kB over): the kitchen map words in packages/ui/src/locales/en.json are in every app.
+  // 2026-12-22: shifts 107 (0.1 kB over): the main menu words in packages/ui/src/locales/en.json are in every app.
   // 144 kB on 2026-12-18: the "Show the kitchen plan" button and its lazy import on the Stock screen (about 0.3 kB) tipped it over.
   // 143 kB on 2026-12-17: it stood at 142.0 and the translated names of allergens, waste reasons and departments (about 0.6 kB with their words) tipped it over.
   // 145 kB on 2026-12-19: the Ctrl K key listener and the lazy find box (about 1 kB) tipped it over 144.
   // 146 kB on 2026-12-20: it stood at 145.0 after the scale labels and the Loyalty route and its Account link (about 0.2 kB) tipped it over; the screen itself is fetched on first use.
   // 147 kB on 2026-12-21: it stood at 145.9 and the "Add several" button, its route and its words on the Prices list (about 0.2 kB) tipped it over; the screen itself is fetched on first use.
-  { app: "apps/web", kB: 147 },
+  // 149 kB on 2026-12-22: the main menus (navigation plan, phase 2) in the bottom bar and the row of screens; its More and Settings pages are fetched on first use.
+  { app: "apps/web", kB: 149 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   // 112 kB on 2026-12-17: it stood at 111.0 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
   // 113 kB on 2026-12-18: the walk order of a stocktake (about 0.4 kB) tipped it over 112.
@@ -34,7 +36,7 @@ const BUDGETS = [
   // 103 kB on 2026-12-14: it was at 101.96 and the switch that hides the Dimona list (about 40 bytes on Home and the roster) tipped it over.
   // 104 kB on 2026-12-16: it stood at 103.0 and the language code every app shares (the saved choice, dates in the app's language) tipped it over.
   // 105 kB on 2026-12-17: it stood at 103.8 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
-  { app: "apps/shifts", kB: 106 },
+  { app: "apps/shifts", kB: 107 },
   // The rental app (RentOut, ADR 0044), 2026-12-22: a home screen and the shared look; its screens will be fetched on first use.
   { app: "apps/rentout", kB: 93 },
   // The back office (ADR 0029), 2026-12-13: the hub and the first-script screens; the rest is fetched on first use.
