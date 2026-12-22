@@ -61,8 +61,8 @@ export interface MenuWho {
   allergens?: boolean;
 }
 
-const BASE: Record<MenuApp, string> = { web: "/#", shifts: "/shifts/#", inventory: "/inventory/#", admin: "/admin/#" };
-const tab = (app: MenuApp, id: string, label: string, hash: string): MenuTab => ({ id, label, href: BASE[app] + hash, app });
+export const MENU_BASE: Record<MenuApp, string> = { web: "/#", shifts: "/shifts/#", inventory: "/inventory/#", admin: "/admin/#" };
+const tab = (app: MenuApp, id: string, label: string, hash: string): MenuTab => ({ id, label, href: MENU_BASE[app] + hash, app });
 const web = (id: string, label: string, hash: string) => tab("web", id, label, hash);
 const admin = (id: string, label: string, hash: string) => tab("admin", id, label, hash);
 const shifts = (id: string, label: string, hash: string) => tab("shifts", id, label, hash);

@@ -1,16 +1,24 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   Actions,
+  barItemsIn,
   Body,
+  BottomNav,
   ButtonLink,
   heldBack,
+  MenuTabs,
+  mayDo,
+  menusForRole,
   Notice,
+  openBarItem,
   productName,
   rememberAccess,
   Screen,
   ScreenHeader,
   setNumberFormat,
+  standingIn,
   textsOf,
+  type MenuApps,
 } from "@foodcost/ui";
 import { api, ApiError, type Me } from "./api.ts";
 import { cached, keep, setCompany } from "./offline.ts";
@@ -34,7 +42,7 @@ type State =
   | { kind: "signin" }
   | { kind: "nocompany" }
   | { kind: "off"; company: Company }
-  | { kind: "ready"; me: Me & { activeCompany: Company } }
+  | { kind: "ready"; me: Me & { activeCompany: Company }; apps: Record<string, boolean> }
   | { kind: "error"; message: string };
 
 const readHash = () => window.location.hash.replace(/^#\/?/, "") || "home";
@@ -56,10 +64,12 @@ export function App() {
       setNumberFormat(me.activeCompany.numberFormat);
       rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles, me.activeCompany.plan);
       keep("all", LAST, me);
-      const apps = await api<{ inventory: boolean }>("/kitchen/apps");
+      const apps = await api<Record<string, boolean> & { inventory: boolean }>("/kitchen/apps");
       keep(me.activeCompany.id, "apps", apps);
       setState(
-        apps.inventory ? { kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"] } : { kind: "off", company: me.activeCompany },
+        apps.inventory
+          ? { kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"], apps }
+          : { kind: "off", company: me.activeCompany },
       );
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return setState({ kind: "signin" });
@@ -69,11 +79,11 @@ export function App() {
         setCompany(me.activeCompany.id, me.user.id);
         setNumberFormat(me.activeCompany.numberFormat);
         rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles, me.activeCompany.plan);
-        const apps = cached<{ inventory: boolean }>(me.activeCompany.id, "apps");
+        const apps = cached<Record<string, boolean> & { inventory: boolean }>(me.activeCompany.id, "apps");
         return setState(
           apps?.inventory === false
             ? { kind: "off", company: me.activeCompany }
-            : { kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"] },
+            : { kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"], apps: apps ?? { kitchen: true, inventory: true } },
         );
       }
       setState({ kind: "error", message: e instanceof Error ? e.message : t("app.somethingWentWrong") });
@@ -113,9 +123,36 @@ export function App() {
 
   return (
     <div className="fc-app">
-      <Screen>{content()}</Screen>
+      <Screen>
+        {chrome("top")}
+        {content()}
+        {chrome("bar")}
+      </Screen>
     </div>
   );
+
+  /**
+   * The shared main menus (navigation plan): on the screens that are lists (Home, orders, plans, numbers, items) the bar at the bottom
+   * and the row of the Stock menu's screens at the top; never in the middle of a count or a delivery.
+   */
+  function chrome(part: "top" | "bar") {
+    if (state.kind !== "ready") return null;
+    const [section = "home"] = path.split("/");
+    if (!["home", "orders", "plans", "numbers", "items"].includes(section)) return null;
+    const menus = menusForRole(state.me.activeCompany.role, { kitchen: true, shifts: false, ...state.apps } as MenuApps);
+    const here = standingIn(menus, "inventory", path);
+    const bar = barItemsIn(menus, "inventory", {
+      own: mayDo(state.me.activeCompany.role, "settings", "write", () => false) ? t("app.admin") : t("app.you"),
+    });
+    if (part === "top") return here ? <MenuTabs app="inventory" menu={here.menu} tab={here.tab} /> : null;
+    return (
+      <BottomNav
+        items={bar.items}
+        current={here && bar.items.some((n) => n.id === here.menu.id) ? here.menu.id : "stock"}
+        onNavigate={(id) => openBarItem(bar.items, id, go)}
+      />
+    );
+  }
 
   function content() {
     if (state.kind === "loading")
