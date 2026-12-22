@@ -3,6 +3,7 @@ import {
   Actions,
   Body,
   Button,
+  FilterChips,
   Line,
   Notice,
   RecordGate,
@@ -49,7 +50,6 @@ interface Dish {
 interface Products {
   menuGroups: Required<MenuGroup>[];
   dishes: Dish[];
-  nextCode: string;
 }
 interface Versions {
   versions: { number: number; publishedAt: number; products: number }[];
@@ -66,6 +66,18 @@ const day = (at: number) => new Date(at).toLocaleString(dateLocale(), { dateStyl
 export function TillScreen({ role, go }: { role: string; go: (path: string) => void }) {
   const sites = useRecord<Site[]>(() => api<Site[]>("/kitchen/sites"), "till-sites");
   const menu = may(role, "menu", "write");
+  const devices = may(role, "device", "read");
+  // The page is three short ones: the tills, the menu's till fields and publishing. The menu is where people mostly work.
+  const [section, setSection] = useState<"tills" | "menu" | "publish">(menu ? "menu" : "tills");
+  const sections = [
+    ...(devices ? [{ value: "tills" as const, label: t("till.tabTills") }] : []),
+    ...(menu
+      ? [
+          { value: "menu" as const, label: t("till.tabMenu") },
+          { value: "publish" as const, label: t("till.tabPublish") },
+        ]
+      : []),
+  ];
   // A change of the dishes changes what publishing would send, so the last part reads again.
   const [changed, setChanged] = useState(0);
   return (
@@ -73,18 +85,25 @@ export function TillScreen({ role, go }: { role: string; go: (path: string) => v
       <ScreenHeader kicker={t("till.backOffice")} title={t("till.title")} />
       <Body>
         <p className="fc-line__sub">{t("till.intro")}</p>
+        {sections.length > 1 ? <FilterChips label={t("till.tabs")} value={section} onChange={setSection} options={sections} /> : null}
         <RecordGate record={sites}>
           {(loaded) => (
             <>
-              {may(role, "device", "read") ? (
-                <Hubs sites={loaded!} canWrite={may(role, "device", "write")} seesNumbers={may(role, "hr", "read")} />
+              {devices && section === "tills" ? (
+                <>
+                  <Hubs sites={loaded!} canWrite={may(role, "device", "write")} seesNumbers={may(role, "hr", "read")} />
+                  <GiftCards sites={loaded!} canWrite={may(role, "device", "write")} />
+                  <Display sites={loaded!} canWrite={may(role, "device", "write")} />
+                </>
               ) : null}
-              {may(role, "device", "read") ? <GiftCards sites={loaded!} canWrite={may(role, "device", "write")} /> : null}
-              {may(role, "device", "read") ? <Display sites={loaded!} canWrite={may(role, "device", "write")} /> : null}
-              {menu ? <MenuGroups onSaved={() => setChanged((n) => n + 1)} key={`d${changed}`} /> : null}
-              {menu ? <Dishes onSaved={() => setChanged((n) => n + 1)} stamp={changed} /> : null}
-              {menu ? <TimedPrices stamp={changed} /> : null}
-              {menu ? <Publish sites={loaded!} stamp={changed} /> : null}
+              {menu && section === "menu" ? (
+                <>
+                  <MenuGroups onSaved={() => setChanged((n) => n + 1)} key={`d${changed}`} />
+                  <Dishes onSaved={() => setChanged((n) => n + 1)} stamp={changed} />
+                  <TimedPrices stamp={changed} />
+                </>
+              ) : null}
+              {menu && section === "publish" ? <Publish sites={loaded!} stamp={changed} /> : null}
             </>
           )}
         </RecordGate>
@@ -536,9 +555,23 @@ function MenuGroups({ onSaved }: { onSaved: () => void }) {
       <h2 className="fc-h2" id="till-menu-groups">
         {t("till.menuGroupsTitle")}
       </h2>
-      <p className="fc-line__sub">{t("till.menuGroupsHint")}</p>
-      <RecordGate record={record}>{(loaded) => <MenuGroupForm start={loaded!.menuGroups} onSaved={onSaved} />}</RecordGate>
+      <RecordGate record={record}>{(loaded) => <MenuGroupsFold start={loaded!.menuGroups} onSaved={onSaved} />}</RecordGate>
     </section>
+  );
+}
+
+/** Once there are menu groups the list folds to one line, so the dishes below it are not pushed off the screen. */
+function MenuGroupsFold({ start, onSaved }: { start: MenuGroup[]; onSaved: () => void }) {
+  return (
+    <details className="fc-details" open={start.length === 0 ? true : undefined}>
+      <summary>
+        {start.length === 0
+          ? t("till.menuGroupsNone")
+          : t("till.menuGroupsSummary", { count: start.length, names: start.map((g) => g.name).join(", ") })}
+      </summary>
+      <p className="fc-line__sub">{t("till.menuGroupsHint")}</p>
+      <MenuGroupForm start={start} onSaved={onSaved} />
+    </details>
   );
 }
 
@@ -546,32 +579,46 @@ function MenuGroupForm({ start, onSaved }: { start: MenuGroup[]; onSaved: () => 
   const [rows, setRows] = useState<MenuGroup[]>(start.length ? start : [{ code: "1", name: "" }]);
   const [error, setError] = useState<string | null>(null);
   const set = (i: number, patch: Partial<MenuGroup>) => setRows((list) => list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  async function save(e: FormEvent) {
-    e.preventDefault();
+  async function put(list: MenuGroup[]) {
     setError(null);
     try {
-      await api("/kitchen/tills/menu-groups", { method: "PUT", body: { menuGroups: rows.filter((r) => r.name.trim() || r.code.trim()) } });
+      await api("/kitchen/tills/menu-groups", { method: "PUT", body: { menuGroups: list.filter((r) => r.name.trim() || r.code.trim()) } });
       onSaved();
     } catch (err) {
       setError(said(err));
     }
   }
+  const starter = () => [
+    { code: "1", name: t("till.starterFood") },
+    { code: "2", name: t("till.starterDrinks") },
+    { code: "3", name: t("till.starterOther") },
+  ];
   return (
-    <form onSubmit={(e) => void save(e)}>
+    <form
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        void put(rows);
+      }}
+    >
       {error ? <Notice tone="error">{error}</Notice> : null}
+      {start.length === 0 ? (
+        <Actions>
+          <Button variant="secondary" onClick={() => void put(starter())}>
+            {t("till.starterUse")}
+          </Button>
+        </Actions>
+      ) : null}
       {rows.map((r, i) => (
-        <div key={r.id ?? `new-${i}`} className="bo-screen">
+        <div key={r.id ?? `new-${i}`} className="bo-group-row">
           <TextField label={t("till.menuGroupCode", { n: i + 1 })} value={r.code} onChange={(v) => set(i, { code: v })} />
           <TextField label={t("till.menuGroupName", { n: i + 1 })} value={r.name} onChange={(v) => set(i, { name: v })} />
-          <Actions>
-            <Button
-              variant="secondary"
-              onClick={() => setRows((list) => list.filter((_, j) => j !== i))}
-              label={t("till.menuGroupTakeOffNamed", { n: i + 1 })}
-            >
-              {t("till.menuGroupTakeOff")}
-            </Button>
-          </Actions>
+          <Button
+            variant="secondary"
+            onClick={() => setRows((list) => list.filter((_, j) => j !== i))}
+            label={t("till.menuGroupTakeOffNamed", { n: i + 1 })}
+          >
+            {t("till.menuGroupTakeOff")}
+          </Button>
         </div>
       ))}
       <Actions>
@@ -798,6 +845,9 @@ function DishForm({ start, onSaved }: { start: Products; onSaved: () => void }) 
   const [typed, setTyped] = useState<Record<string, { code: string; menuGroupId: string }>>({});
   const [problem, setProblem] = useState<{ id: string | null; message: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // Which dishes show their product code as a field: the number is given automatically, so only whoever wants another asks for it.
+  const [editing, setEditing] = useState<string[]>([]);
+  const [forAll, setForAll] = useState("");
   const now = (d: Dish) => typed[d.id] ?? { code: d.productCode ?? "", menuGroupId: d.menuGroupId ?? "" };
   const set = (d: Dish, patch: Partial<{ code: string; menuGroupId: string }>) =>
     setTyped((all) => ({ ...all, [d.id]: { ...now(d), ...patch } }));
@@ -809,19 +859,16 @@ function DishForm({ start, onSaved }: { start: Products; onSaved: () => void }) 
     };
   };
   const waiting = start.dishes.filter((d) => Object.keys(changedOf(d)).length > 0);
-  const without = start.dishes.filter((d) => !d.codeFixed && !now(d).code.trim());
+  const without = start.dishes.filter((d) => !now(d).menuGroupId);
+  // The dishes that still need a menu group come first, as they were when the list was read, so a row never jumps while it is being filled in.
+  const ordered = [...start.dishes.filter((d) => !d.menuGroupId), ...start.dishes.filter((d) => d.menuGroupId)];
 
-  /** Gives every dish without a code the next free number: only on the screen, saved with Save. */
-  function numberThem() {
-    const used = new Set(start.dishes.map((d) => now(d).code.trim().toLowerCase()).filter(Boolean));
-    let next = Number(start.nextCode) || 1;
+  /** Puts every dish that has no menu group into the chosen one: only on the screen, saved with Save. */
+  function fillIn() {
     const add: Record<string, { code: string; menuGroupId: string }> = {};
-    for (const d of without) {
-      while (used.has(String(next))) next++;
-      add[d.id] = { ...now(d), code: String(next) };
-      used.add(String(next));
-    }
+    for (const d of without) add[d.id] = { ...now(d), menuGroupId: forAll };
     setTyped((all) => ({ ...all, ...add }));
+    setForAll("");
   }
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -851,32 +898,57 @@ function DishForm({ start, onSaved }: { start: Products; onSaved: () => void }) 
       {message ? <Notice tone="info">{message}</Notice> : null}
       {problem && problem.id === null ? <Notice tone="error">{problem.message}</Notice> : null}
       {start.menuGroups.length === 0 ? <p className="fc-line__sub">{t("till.menuGroupsFirst")}</p> : null}
-      {without.length > 0 ? (
-        <Actions>
-          <Button variant="secondary" onClick={numberThem}>
-            {t("till.numberThem", { count: without.length })}
+      {without.length > 0 && start.menuGroups.length > 0 ? (
+        <div className="bo-group-row">
+          <SelectField
+            label={t("till.forAll", { count: without.length })}
+            value={forAll}
+            onChange={setForAll}
+            options={[{ value: "", label: t("till.forAllChoose") }, ...options.slice(1)]}
+          />
+          <span />
+          <Button variant="secondary" onClick={fillIn} disabled={!forAll}>
+            {t("till.forAllApply", { count: without.length })}
           </Button>
-        </Actions>
+        </div>
       ) : null}
-      {start.dishes.map((d) => (
-        <div key={d.id} className="bo-screen">
-          <Line label={d.name} sub={d.category ?? ""} value="" />
-          {d.codeFixed ? (
-            <p className="fc-line__sub">{t("till.codeFixed", { code: d.productCode ?? "" })}</p>
-          ) : (
-            <TextField
-              label={t("till.codeOf", { name: d.name })}
-              value={now(d).code}
-              onChange={(v) => set(d, { code: v })}
-              error={problem?.id === d.id ? problem.message : undefined}
-            />
-          )}
+      {ordered.map((d) => (
+        <div key={d.id} className="bo-dish">
+          <div className="bo-dish__name">
+            <strong>{d.name}</strong>
+            {d.category ? <span className="fc-line__sub">{d.category}</span> : null}
+          </div>
           <SelectField
             label={t("till.menuGroupOf", { name: d.name })}
             value={now(d).menuGroupId}
             onChange={(v) => set(d, { menuGroupId: v })}
             options={options}
           />
+          <div className="bo-dish__code">
+            {d.codeFixed ? (
+              <p className="fc-line__sub">{t("till.codeFixed", { code: d.productCode ?? "" })}</p>
+            ) : editing.includes(d.id) || problem?.id === d.id ? (
+              <TextField
+                label={t("till.codeOf", { name: d.name })}
+                value={now(d).code}
+                onChange={(v) => set(d, { code: v })}
+                error={problem?.id === d.id ? problem.message : undefined}
+              />
+            ) : (
+              <>
+                <p className="fc-line__sub">
+                  {now(d).code.trim() ? t("till.codeShown", { code: now(d).code.trim() }) : t("till.codeAuto")}
+                </p>
+                <Button
+                  variant="secondary"
+                  onClick={() => setEditing((all) => [...all, d.id])}
+                  label={t("till.codeChangeNamed", { name: d.name })}
+                >
+                  {t("till.codeChange")}
+                </Button>
+              </>
+            )}
+          </div>
         </div>
       ))}
       <Actions>
@@ -897,14 +969,7 @@ function Publish({ sites, stamp }: { sites: Site[]; stamp: number }) {
   );
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const why = (r: string) =>
-    r === "code"
-      ? t("till.needsCode")
-      : r === "menu_group"
-        ? t("till.needsMenuGroup")
-        : r === "price"
-          ? t("till.needsPrice")
-          : t("till.needsVat");
+  const why = (r: string) => (r === "menu_group" ? t("till.needsMenuGroup") : r === "price" ? t("till.needsPrice") : t("till.needsVat"));
   async function publish() {
     setMessage(null);
     setError(null);

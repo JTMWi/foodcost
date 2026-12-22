@@ -124,7 +124,7 @@ for (const target of TARGETS) {
       const { body, leftOut } = await a((s) => draftMenuVersion(s, "site-a", BE));
       expect(body.products.map((p) => p.code)).toEqual(["10099", "10006", "20001"]);
       expect(leftOut).toEqual([
-        { id: ids.bare, name: "No till fields", reasons: ["code", "menu_group"] },
+        { id: ids.bare, name: "No till fields", reasons: ["menu_group"] },
         { id: ids.odd, name: "Odd rate", reasons: ["vat"] },
       ]);
       expect(await a((s) => listMenuVersions(s, "site-a"))).toEqual([]);
@@ -288,6 +288,23 @@ for (const target of TARGETS) {
       expect(await a((s) => listTimedPrices(s))).toHaveLength(1);
       expect(await a((s) => setTimedPrices(s, ids.water!, []))).toEqual([]);
       expect(await a((s) => listTimedPrices(s))).toEqual([]);
+    });
+    it("a dish with a menu group and a price but no code gets the next free number: shown in the draft, kept only when published", async () => {
+      const id = await a((s) =>
+        saveMenuItem(s, ctx(), { name: "Zebra cake", prices: [{ channel: "dine_in", priceCents: 400, vatPercent: 12 }], components: [] }),
+      );
+      const code = (draft: Awaited<ReturnType<typeof draftMenuVersion>>) => draft.body.products.find((p) => p.id === id)?.code;
+      await a((s) => till(s, id, { menu_group_id: "grp-food" }));
+      const before = await a((s) => draftMenuVersion(s, "site-a", BE));
+      expect(before.leftOut.map((l) => l.name)).not.toContain("Zebra cake");
+      expect(code(before)).toBe("20002");
+      const stored = () => a((s) => s.selectFrom("menu_items").select("product_code").where("id", "=", id).executeTakeFirstOrThrow());
+      expect(await stored()).toEqual({ product_code: null });
+      expect((await a((s) => publishMenuVersion(s, "site-a", { ...BE, now: 20_000 }))).isNew).toBe(true);
+      expect(await stored()).toEqual({ product_code: "20002" });
+      // The same menu again: the number it got stays, and nothing new is made.
+      expect(code(await a((s) => draftMenuVersion(s, "site-a", BE)))).toBe("20002");
+      expect((await a((s) => publishMenuVersion(s, "site-a", { ...BE, now: 20_100 }))).isNew).toBe(false);
     });
   });
 }

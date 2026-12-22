@@ -124,6 +124,21 @@ async function publishedCodes(scope: CompanyScope): Promise<Map<string, string>>
   return out;
 }
 
+/** Every product code that is taken (compared without capitals): the codes of the dishes now and every code a published version carried. */
+export async function codesTaken(scope: CompanyScope): Promise<Set<string>> {
+  const taken = new Set((await publishedCodes(scope)).keys());
+  for (const r of await scope.selectFrom("menu_items").select("product_code").where("product_code", "is not", null).execute())
+    taken.add(r.product_code!.toLowerCase());
+  return taken;
+}
+
+/** Hands out the next free whole numbers as codes, one at a time, starting above the largest number taken. */
+export function numberGiver(taken: Set<string>): () => string {
+  let next = 1;
+  for (const code of taken) if (/^\d{1,9}$/.test(code)) next = Math.max(next, Number(code) + 1);
+  return () => String(next++);
+}
+
 /** The dishes with their till fields, by name, and the next number that is free as a code. */
 export async function tillDishes(scope: CompanyScope): Promise<{ dishes: TillDish[]; nextCode: string }> {
   const rows = await scope
@@ -135,11 +150,7 @@ export async function tillDishes(scope: CompanyScope): Promise<{ dishes: TillDis
     .execute();
   const live = new Set((await listMenuGroups(scope)).map((d) => d.id));
   const published = await publishedCodes(scope);
-  const taken = new Set(published.keys());
-  for (const r of await scope.selectFrom("menu_items").select("product_code").where("product_code", "is not", null).execute())
-    taken.add(r.product_code!.toLowerCase());
-  let next = 1;
-  for (const code of taken) if (/^\d{1,9}$/.test(code)) next = Math.max(next, Number(code) + 1);
+  const nextCode = numberGiver(await codesTaken(scope))();
   return {
     dishes: rows.map((r) => ({
       id: r.id,
@@ -149,7 +160,7 @@ export async function tillDishes(scope: CompanyScope): Promise<{ dishes: TillDis
       menuGroupId: r.menu_group_id && live.has(r.menu_group_id) ? r.menu_group_id : null,
       codeFixed: r.product_code != null && published.get(r.product_code.toLowerCase()) === r.id,
     })),
-    nextCode: String(next),
+    nextCode,
   };
 }
 

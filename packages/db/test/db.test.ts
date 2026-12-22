@@ -209,7 +209,9 @@ for (const target of TARGETS) {
           .execute();
       });
       await withCompany(db, "a", (s) => undoChange(s, ctx, "ch-dept"));
-      expect(await withCompany(db, "a", (s) => s.selectFrom("menu_groups").select("name").where("id", "=", "g-old").executeTakeFirst())).toEqual({
+      expect(
+        await withCompany(db, "a", (s) => s.selectFrom("menu_groups").select("name").where("id", "=", "g-old").executeTakeFirst()),
+      ).toEqual({
         name: "Food",
       });
     });

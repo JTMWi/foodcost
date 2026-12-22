@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { CompanyScope } from "@foodcost/db";
 import { grossFromNet, vatCode } from "@foodcost/costing";
+import { codesTaken, numberGiver } from "./till-fields.ts";
 import {
   CONTRACT_VERSION,
   menuVersionFaults,
@@ -23,7 +24,7 @@ import { daysOf } from "./timed-prices.ts";
  */
 
 /** Why a dish is not in a version: what it still needs before a till can sell it. */
-export type LeftOutReason = "code" | "menu_group" | "price" | "vat";
+export type LeftOutReason = "menu_group" | "price" | "vat";
 export interface LeftOut {
   id: string;
   name: string;
@@ -53,7 +54,7 @@ export async function draftMenuVersion(
   scope: CompanyScope,
   siteId: string,
   opts: { country: string; currency: string; pricesIncludeTax: boolean },
-): Promise<{ body: Body; leftOut: LeftOut[] }> {
+): Promise<{ body: Body; leftOut: LeftOut[]; given: { id: string; code: string }[] }> {
   const site = await scope.selectFrom("sites").select("id").where("id", "=", siteId).executeTakeFirst();
   if (!site) throw new InputError("Choose the site.", "siteId");
   const items = await scope
@@ -126,10 +127,11 @@ export async function draftMenuVersion(
           .sort((a, b) => a.fromMinute - b.fromMinute || (a.id < b.id ? -1 : 1));
   const products: MenuProduct[] = [];
   const leftOut: LeftOut[] = [];
+  const given: { id: string; code: string }[] = [];
+  const nextCode = numberGiver(await codesTaken(scope));
   const channelOrder = ["dine_in", "takeaway", "delivery"];
   for (const m of items) {
     const reasons: LeftOutReason[] = [];
-    if (!m.product_code) reasons.push("code");
     if (!m.menu_group_id || !menuGroups.some((d) => d.id === m.menu_group_id)) reasons.push("menu_group");
     const own = prices
       .filter((p) => p.menu_item_id === m.id)
@@ -145,6 +147,9 @@ export async function draftMenuVersion(
       leftOut.push({ id: m.id, name: m.name, reasons });
       continue;
     }
+    // A dish with no product code gets the next free number: shown here, and saved only when the menu is published.
+    const code = m.product_code ?? nextCode();
+    if (!m.product_code) given.push({ id: m.id, code });
     const labels = dishLabels(
       book,
       parts.filter((c) => c.menu_item_id === m.id).map((c) => labelPart(book, c)),
@@ -152,7 +157,7 @@ export async function draftMenuVersion(
     const station = made.find((x) => x.menu_item_id === m.id)?.station_id ?? null;
     products.push({
       id: m.id,
-      code: m.product_code!,
+      code,
       name: m.name,
       kind: m.kind,
       menuGroupId: m.menu_group_id!,
@@ -185,6 +190,7 @@ export async function draftMenuVersion(
       products,
     },
     leftOut,
+    given,
   };
 }
 
@@ -220,11 +226,11 @@ export async function publishMenuVersion(
   opts: { country: string; currency: string; pricesIncludeTax: boolean; userId: string | null; now?: number },
 ): Promise<Published> {
   await scope.lock(`menu-version:${siteId}`);
-  const { body, leftOut } = await draftMenuVersion(scope, siteId, opts);
+  const { body, leftOut, given } = await draftMenuVersion(scope, siteId, opts);
   if (!body.products.length)
     throw new InputError(
       leftOut.length
-        ? "No dish can go to a till yet: each needs a product code, a menu group and a price with a VAT rate a till knows."
+        ? "No dish can go to a till yet: each needs a menu group and a price with a VAT rate a till knows."
         : "There are no dishes to publish.",
     );
   const last = await scope
@@ -239,6 +245,8 @@ export async function publishMenuVersion(
   if (last && menuOf(bodyOf(JSON.parse(last.snapshot) as MenuVersion)) === menuOf(body))
     return { version: info(last), isNew: false, leftOut };
   const now = opts.now ?? Date.now();
+  // The numbers shown in the draft become the dishes' product codes: from now on they are theirs, and never given to another dish.
+  for (const g of given) await scope.updateTable("menu_items").set({ product_code: g.code }).where("id", "=", g.id).execute();
   const version: MenuVersion = { ...body, number: (last?.number ?? 0) + 1, publishedAt: now };
   const wrong = [...problems(menuVersionSchema, version).map((p) => `${p.path} ${p.message}`), ...menuVersionFaults(version)];
   if (wrong.length)

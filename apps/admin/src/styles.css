@@ -789,3 +789,45 @@ body {
     border: 0;
   }
 }
+
+/* Till page: menu groups and dishes in compact rows, so a long menu is not a long scroll. */
+.bo-group-row {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, 6rem) minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: end;
+  margin-block: 6px;
+}
+.bo-dish {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 15rem);
+  gap: 2px 12px;
+  align-items: center;
+  padding-block: 8px;
+  border-bottom: 1px dashed var(--fc-rule);
+}
+.bo-dish__name {
+  display: flex;
+  flex-direction: column;
+}
+.bo-dish__code {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.bo-dish__code p {
+  margin: 0;
+}
+@media (max-width: 480px) {
+  .bo-dish {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bo-group-row {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+  .bo-group-row > :last-child {
+    grid-column: 1 / -1;
+  }
+}

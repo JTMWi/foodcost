@@ -156,4 +156,13 @@ export {
   type TillDisplay,
 } from "./till-display.ts";
 export { listTimedPrices, setTimedPrices, type TimedPriceInput, type TimedPriceRow } from "./timed-prices.ts";
-export { listMenuGroups, saveMenuGroups, setTillFields, tillDishes, type MenuGroup, type TillDish } from "./till-fields.ts";
+export {
+  codesTaken,
+  numberGiver,
+  listMenuGroups,
+  saveMenuGroups,
+  setTillFields,
+  tillDishes,
+  type MenuGroup,
+  type TillDish,
+} from "./till-fields.ts";

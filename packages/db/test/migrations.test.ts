@@ -468,7 +468,12 @@ for (const target of TARGETS) {
       expect(await db.selectFrom("production_plans").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0016 only adds indexes: the saved change is still there.
       expect(
-        await db.selectFrom("changes").select(["id", "batch_id", "entity_id", "label"]).where("company_id", "=", "up").where("id", "=", "c1").execute(),
+        await db
+          .selectFrom("changes")
+          .select(["id", "batch_id", "entity_id", "label"])
+          .where("company_id", "=", "up")
+          .where("id", "=", "c1")
+          .execute(),
       ).toEqual([{ id: "c1", batch_id: "b1", entity_id: "r1", label: "Bread" }]);
       // 0019: a contract is neither through an agency nor a changing roster until someone says so; a site has no hours yet.
       expect(

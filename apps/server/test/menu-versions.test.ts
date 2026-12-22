@@ -38,7 +38,7 @@ describe("menu versions", () => {
   it("says what would go to a till before anything is published", async () => {
     const r = await both.call(`/menu-versions?siteId=${ids.site}`, both.owner);
     expect(r.status).toBe(200);
-    expect(await json(r)).toEqual({ versions: [], ready: 1, leftOut: [{ id: ids.bread, name: "Bread", reasons: ["code", "menu_group"] }] });
+    expect(await json(r)).toEqual({ versions: [], ready: 1, leftOut: [{ id: ids.bread, name: "Bread", reasons: ["menu_group"] }] });
   });
 
   it("publishes, answers the same version for the same menu, and gives it back in the contract's shape", async () => {
