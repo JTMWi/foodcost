@@ -16,7 +16,16 @@ export interface Preset {
 }
 
 /** The ready-made roles a new role may start from. Owner is left out: it is the one role nobody copies. */
-export const WHOLE_PRESETS: readonly RoleName[] = ["admin", "manager", "chef", "cook", "kitchen_help", "front_of_house", "viewer"];
+export const WHOLE_PRESETS: readonly RoleName[] = [
+  "admin",
+  "manager",
+  "chef",
+  "cook",
+  "kitchen_help",
+  "front_of_house",
+  "rental_staff",
+  "viewer",
+];
 
 const whole = (name: RoleName): Preset => {
   const on = bundleSwitches(name);

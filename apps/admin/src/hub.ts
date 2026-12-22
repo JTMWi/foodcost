@@ -37,6 +37,7 @@ const AREA_PART: Record<string, (apps: Apps) => boolean> = {
   stock: (a) => a.kitchen && a.stock !== false,
   books: (a) => a.accounting === true,
   floor: (a) => a.floor !== false,
+  rental: (a) => a.rental === true,
   quote: (a) => a.kitchen && a.quotes === true,
   request: (a) => a.kitchen && a.requests === true,
   loyalty: (a) => a.loyalty !== false,
@@ -53,6 +54,28 @@ const AREA_PART: Record<string, (apps: Apps) => boolean> = {
  * only shortens the Roles screen; a role keeps every switch it has. Nothing known about the parts shows everything.
  */
 export const areaShown = (area: string, apps: Apps | null) => !apps || (AREA_PART[area]?.(apps) ?? true);
+
+/** A RentOut install: equipment rental with no food costing, so the food roles and presets have nothing to do. */
+export const rentalOnly = (apps: Apps | null) => apps != null && apps.rental === true && !apps.kitchen;
+
+/** The ready-made roles that only make sense around food (ADR 0044). */
+const FOOD_ROLES = ["chef", "cook", "kitchen_help", "front_of_house"];
+
+/**
+ * Whether a ready-made role is offered to give or to start from. Food roles go in a RentOut install and the rental role only
+ * shows where rental is on; Manager and the others stay everywhere. It only shortens lists: someone who holds a role keeps it
+ * (the screens still list a role that is held, invited or saved).
+ */
+export const roleShown = (key: string, apps: Apps | null) => {
+  if (!apps) return true;
+  if (FOOD_ROLES.includes(key)) return !rentalOnly(apps);
+  if (key === "rental_staff") return apps.rental === true;
+  return true;
+};
+
+/** Whether a preset is offered: a whole role by `roleShown`, a small one when every switch it names is of a part that is on. */
+export const presetShown = (p: { key: string; whole: boolean; on: readonly string[]; off: readonly string[] }, apps: Apps | null) =>
+  p.whole ? roleShown(p.key, apps) : [...p.on, ...p.off].every((s) => areaShown(s.split(".")[0]!, apps));
 
 /** The groups a person sees, from what their roles allow. Empty groups are left out. */
 export function groupsFor({ role, apps, keeper }: Who): Group[] {

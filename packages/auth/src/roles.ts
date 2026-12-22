@@ -160,6 +160,11 @@ export const roles = {
     order: ["read", "sendback", "book"],
     floor: ["read"],
   }),
+  // Rental staff (John, 2026-12-22, ADR 0044): hands items out and takes them back in a RentOut install. Sees the rental list, never
+  // the prices (`rental price`) and changes no item or booking.
+  rental_staff: ac.newRole({
+    rental: ["read", "handover"],
+  }),
   cook: ac.newRole(kitchenStaff),
   kitchen_help: ac.newRole(kitchenStaff),
   // A chef plans shifts only for the positions an owner lists (ADR 0027): `roster write` here plans nobody until then.
@@ -206,6 +211,7 @@ export type TaskLevel = (typeof TASK_LEVELS)[number];
 const LEVEL_OF: Record<RoleName, TaskLevel> = {
   kitchen_help: "staff",
   front_of_house: "staff",
+  rental_staff: "staff",
   cook: "cook",
   chef: "chef",
   manager: "manager",

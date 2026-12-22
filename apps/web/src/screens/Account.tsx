@@ -31,6 +31,7 @@ const ROLE = (apps: Apps): Record<string, string> => ({
   // Where only shifts are planned, the role of ordinary staff has nothing to do with cooking or prices.
   cook: apps.kitchen ? t("account.cookNoPrices") : t("account.staff"),
   front_of_house: t("account.frontOfHouse"),
+  rental_staff: t("account.rentalStaff"),
   kitchen_help: apps.kitchen ? t("account.kitchenHelpNoPrices") : t("account.kitchenHelp"),
   chef: apps.kitchen ? t("account.chefNoPrices") : t("account.chef"),
   viewer: t("account.viewerReadOnly"),
