@@ -38,11 +38,11 @@ describe("the shift planning app", () => {
     expect(main.getByRole("link", { name: /^Positions/ }).textContent).toMatch(/2$/);
     expect(main.getByRole("link", { name: /^Sites/ }).textContent).toMatch(/1$/);
     expect(screen.getByRole("link", { name: /^Food costing/ }).getAttribute("href")).toBe("/");
-    const nav = within(screen.getByRole("navigation"));
-    expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "My shifts", "Roster", "Tasks", "People", "Admin"]);
+    const nav = within(screen.getByRole("navigation", { name: "Main" }));
+    expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "Kitchen", "Stock", "Sales", "More"]);
     expect(main.getByRole("link", { name: /^My shifts/ }).getAttribute("href")).toBe("#my");
     expect(main.getByRole("link", { name: /^Roster/ }).getAttribute("href")).toBe("#roster");
-    expect(nav.getByRole("link", { name: "Admin" }).getAttribute("href")).toBe("/#account");
+    expect(nav.getByRole("link", { name: "More" }).getAttribute("href")).toBe("/#more");
     // Someone who may open the back office gets the whole window on a monitor (the class the wide layout hangs on).
     expect(document.querySelector(".fc-screen")?.className).toBe("fc-screen fc-screen--desk");
   });
@@ -61,6 +61,36 @@ describe("the shift planning app", () => {
     expect(screen.queryByText("Other apps")).toBeNull();
   });
 
+  it("shows the screens of the Staff menu as a row under the header, and the bar leads to the other menus", async () => {
+    setInstall({ productName: "Shifty", startApp: "shifts" });
+    window.location.hash = "#people";
+    fakeServer({
+      "GET /me": { body: me("admin") },
+      "GET /kitchen/apps": { body: { kitchen: false, inventory: false, shifts: true, tasks: true, loyalty: false } },
+      ...lists,
+      "GET /kitchen/people": { body: { people: [{ id: "p1", name: "Ann", positionIds: [] }] } },
+    });
+    render(<App />);
+    const row = await screen.findByRole("navigation", { name: "Screens of this menu" });
+    const links = within(row).getAllByRole("link");
+    expect(links.map((a) => `${a.textContent}:${a.getAttribute("href")}`)).toEqual([
+      "My shifts:#my",
+      "Roster:#roster",
+      "Tasks:#tasks",
+      "People:#people",
+      "Requests:#roster/asks",
+      "Clock:#clock",
+      "Dimona:#dimona",
+      "Settings:/#settings/staff",
+    ]);
+    expect(within(row).getByRole("link", { name: "People" }).getAttribute("aria-current")).toBe("page");
+    const bar = within(screen.getByRole("navigation", { name: "Main" }));
+    await waitFor(() =>
+      expect(bar.getAllByRole("link").map((a) => a.textContent)).toEqual(["Shifty", "Staff", "Floor and screens", "Management", "Admin"]),
+    );
+    expect(bar.getByRole("link", { name: "Management" }).getAttribute("href")).toBe("/admin/#team");
+  });
+
   it("gives ordinary staff their own shifts and reads no list of people for them, whatever the address", async () => {
     for (const hash of ["#people", "#roster", "#roster/asks", "#roster/times/p1", "#sites"]) {
       window.location.hash = hash;
@@ -74,7 +104,7 @@ describe("the shift planning app", () => {
         within(screen.getByRole("navigation"))
           .getAllByRole("link")
           .map((a) => a.textContent),
-      ).toEqual(["Home", "My shifts", "You"]);
+      ).toEqual(["Home", "Staff", "You"]);
       expect(document.querySelector(".fc-screen")?.className, hash).toBe("fc-screen");
       expect(
         server.calls.map((c) => c.path),
@@ -127,7 +157,7 @@ describe("the shift planning app", () => {
     render(<App />);
     expect(await screen.findByRole("heading", { name: "My shifts" })).toBeTruthy();
     expect(await screen.findByText(/isn't linked to a person/)).toBeTruthy();
-    expect(within(screen.getByRole("navigation")).getByRole("link", { name: "My shifts" }).getAttribute("aria-current")).toBe("page");
+    expect(within(screen.getByRole("navigation")).getByRole("link", { name: "Staff" }).getAttribute("aria-current")).toBe("page");
     cleanup();
     window.location.hash = "#my/times";
     render(<App />);

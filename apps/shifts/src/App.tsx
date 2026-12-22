@@ -2,15 +2,21 @@ import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } 
 import {
   Actions,
   Body,
+  barItemsIn,
   BottomNav,
   ButtonLink,
   install,
+  MenuTabs,
+  menusForRole,
   Notice,
+  openBarItem,
   productName,
   rememberAccess,
   Screen,
   ScreenHeader,
+  standingIn,
   textsOf,
+  type MenuApps,
 } from "@foodcost/ui";
 import { api, ApiError, changesPeople, correctsClock, plansRoster, seesPeople, worksAtDesk, type Apps, type Me } from "./api.ts";
 import { isDay, mondayOf, today } from "./days.ts";
@@ -243,18 +249,18 @@ export function App() {
     else if (section === "sites") screen = <SiteList company={company} go={go} />;
     else screen = <Home company={company} apps={state.apps} go={go} />;
 
-    const nav = [
-      { id: "home", label: homeName(), href: "#home" },
-      { id: "my", label: t("app.myShifts"), href: "#my" },
-      ...(seesPeople(role) ? [{ id: "roster", label: t("app.roster"), href: "#roster" }] : []),
-      ...(tasksOn ? [{ id: "tasks", label: t("app.tasks"), href: "#tasks" }] : []),
-      ...(seesPeople(role) ? [{ id: "people", label: t("app.people"), href: "#people" }] : []),
-      // "Admin" for those who run the business, "You" for everyone else: the same screen at the front door.
-      { id: "account", label: changesPeople(role) ? t("app.admin") : t("app.you"), href: ACCOUNT },
-    ];
+    // The shared main menus (navigation plan): the bottom bar holds the menus, the row under the header the screens of the one the person is in.
+    const menus = menusForRole(role, state.apps as MenuApps);
+    const here = standingIn(menus, "shifts", path);
+    const bar = barItemsIn(menus, "shifts", {
+      own: changesPeople(role) ? t("app.admin") : t("app.you"),
+      homeLabel: homeName(),
+      ownHref: ACCOUNT,
+    });
     return (
       <Screen desk={worksAtDesk(role)}>
         <div className="app-main">
+          {here ? <MenuTabs app="shifts" menu={here.menu} tab={here.tab} /> : null}
           <Suspense
             fallback={
               <Body>
@@ -265,7 +271,11 @@ export function App() {
             {screen}
           </Suspense>
         </div>
-        <BottomNav items={nav} current={nav.some((n) => n.id === section) ? section : "home"} onNavigate={go} />
+        <BottomNav
+          items={bar.items}
+          current={here && bar.items.some((n) => n.id === here.menu.id) ? here.menu.id : "home"}
+          onNavigate={(id) => openBarItem(bar.items, id, go)}
+        />
       </Screen>
     );
   }
