@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Actions, Button, Line, Notice, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, errorText } from "../api.ts";
 import en from "../locales/en/mailOauth.json";
@@ -27,42 +27,23 @@ export function MailMicrosoft({ shown, onChange }: { shown: MailOauthShown; onCh
   const [secret, setSecret] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [link, setLink] = useState<string | null>(null);
-  const [waiting, setWaiting] = useState(false);
   const [gone, setGone] = useState(false);
-  const refresh = useRef(onChange);
-  refresh.current = onChange;
-
-  // While the window is open, ask the server now and then whether the sign-in came back.
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setInterval(() => refresh.current(), 2000);
-    return () => clearInterval(timer);
-  }, [waiting]);
-  useEffect(() => {
-    if (waiting && !shown.waiting) setWaiting(false);
-  }, [shown.waiting, waiting]);
 
   async function connect() {
     if (!clientId.trim() || !account.trim()) return setProblem(t("mailOauth.needFields"));
     setBusy(true);
     setProblem(null);
-    setLink(null);
     setGone(false);
-    // The window is opened by the tap itself, so the browser does not take it for a pop-up; the address follows.
-    const win = window.open("", "_blank");
     try {
       const got = await api<{ url: string }>("/kitchen/server-settings/mail-oauth/start", {
         method: "POST",
         body: { clientId: clientId.trim(), account: account.trim(), authority, ...(secret ? { clientSecret: secret } : {}) },
       });
-      if (win) win.location.href = got.url;
-      else setLink(got.url);
+      // This tab goes to Microsoft (after any password question, so no empty window is left behind) and comes back
+      // through the server's own page.
       setSecret("");
-      setWaiting(true);
-      onChange();
+      window.location.assign(got.url);
     } catch (e) {
-      win?.close();
       setProblem(errorText(e));
     } finally {
       setBusy(false);
@@ -74,7 +55,6 @@ export function MailMicrosoft({ shown, onChange }: { shown: MailOauthShown; onCh
     try {
       await api("/kitchen/server-settings/mail-oauth", { method: "DELETE" });
       setGone(true);
-      setWaiting(false);
       onChange();
     } catch (e) {
       setProblem(errorText(e));
@@ -102,12 +82,6 @@ export function MailMicrosoft({ shown, onChange }: { shown: MailOauthShown; onCh
       {shown.result && !shown.result.ok ? <Notice tone="error">{t("mailOauth.failed", { reason: shown.result.reason })}</Notice> : null}
       {gone ? <Notice tone="info">{t("mailOauth.disconnected")}</Notice> : null}
       {problem ? <Notice tone="error">{problem}</Notice> : null}
-      {waiting ? <Notice tone="info">{t("mailOauth.waiting")}</Notice> : null}
-      {link ? (
-        <p className="fc-line__sub">
-          {t("mailOauth.popupBlocked")} <a href={link}>{t("mailOauth.openSignIn")}</a>
-        </p>
-      ) : null}
       {shown.inEnv ? null : (
         <>
           <TextField label={t("mailOauth.clientId")} hint={t("mailOauth.clientIdHint")} value={clientId} onChange={setClientId} />

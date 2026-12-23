@@ -311,8 +311,8 @@ describe("server settings", () => {
       waiting: false,
       result: null,
     };
-    const open = vi.fn(() => ({ location: { href: "" }, close: vi.fn() }));
-    vi.stubGlobal("open", open);
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
     const server = fakeServer({
       "GET /kitchen/server-settings": { body: answer({ mailOauth: shown }) },
       "POST /kitchen/server-settings/mail-oauth/start": {
@@ -332,8 +332,7 @@ describe("server settings", () => {
       account: "bistro@hotmail.com",
       authority: "consumers",
     });
-    expect(await screen.findByText(/Waiting for you to sign in to Microsoft/)).toBeTruthy();
-    expect(open).toHaveBeenCalled();
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?x=1"));
   });
 
   it("warns when the saved mail settings leave mail off", async () => {

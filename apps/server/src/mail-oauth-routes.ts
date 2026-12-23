@@ -164,7 +164,7 @@ export function mailOauthRoutes(
       `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
         `<title>${ok ? "Connected" : "Not connected"}</title></head><body>` +
         `<h1>${ok ? "Connected" : "Not connected"}</h1><p>${html(message)}</p>` +
-        `<p>${ok ? "You can close this window and go back to Server settings." : "Close this window, or go back to Server settings and try again."}</p>` +
+        `<p>${ok ? "Go back to Server settings to test it." : "Go back to Server settings and try again."}</p>` +
         `<p><a href="/admin/#server">Back to Server settings</a></p></body></html>`,
       status,
     );
