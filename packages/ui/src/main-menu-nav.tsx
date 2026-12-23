@@ -49,10 +49,12 @@ export function barItemsIn(
     label: m.id === "home" && homeLabel ? homeLabel : menuWords(m.label),
     href: linkIn(app, m.href),
   }));
-  const last = more.length
-    ? { id: "more", label: menuWords(MORE_MENUS), href: app === "web" ? "#more" : "/#more" }
-    : { id: "account", label: own, href: ownHref ?? (app === "web" ? "#account" : "/#account") };
-  return { items: [...items, last], more };
+  const account = { id: "account", label: own, href: ownHref ?? (app === "web" ? "#account" : "/#account") };
+  if (!more.length) return { items: [...items, account], more };
+  // On a phone the rest is behind "More"; in the sidebar of a desk screen every menu and the person's own tab stand in it.
+  const rest: NavItem[] = more.map((m) => ({ id: m.id, label: menuWords(m.label), href: linkIn(app, m.href), desk: "only" }));
+  const moreItem: NavItem = { id: "more", label: menuWords(MORE_MENUS), href: app === "web" ? "#more" : "/#more", desk: "never" };
+  return { items: [...items, moreItem, ...rest, { ...account, desk: "only" }], more };
 }
 
 /** What a tap on a bar item does: a screen of this app is `go`, another address is a visit. */
