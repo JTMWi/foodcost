@@ -20,7 +20,7 @@ rules it follows: https://claude.ai/artifact/Pa7M1nd7aHUsdbsgWxKwWk (reviewed by
 - **Orders taken in foodcost** (a later QR or kiosk order) always end in the site's till: pushed into the bought
   till's API, or into our till as its robot user.
 - **The catalogue carries what a GKS till needs** (migration 0014): a product code the person sets (the official
-  tests use ids such as 10006), a department with code and name, a quantity type, an open-price flag, a kind
+  tests use ids such as 10006), a menu group with code and name, a quantity type, an open-price flag, a kind
   (dish, voucher, deposit), a VAT code per price where the percentage can't tell it (`vatCode` in
   `@foodcost/costing`), and price shares on components for menus with mixed rates. A site carries its trading
   name, receipt address, receipt language and whether cash is taken; a company its VAT number.

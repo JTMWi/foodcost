@@ -3,6 +3,49 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: every menu in the sidebar, screens as tabs
+
+- On a wide screen (from 1100 px) the sidebar of the phone app, Shifty and the back office now holds every menu you can open: Home, Kitchen, Stock, Sales, Staff, Floor and screens, Accounting, Management and your own tab. Before, some were behind More. Phones keep four menus and More.
+- On a phone, a menu behind More now lights up More. Before, Shifty and the stock app lit up Home.
+- In the back office the screens of a menu are a row of tabs along the top of the page, like in the other apps, and no longer fold out in the sidebar.
+
+## Next: find and go on Home, new names, fewer buttons
+
+- Home now has a button "Find a screen, setting or recipe" that opens find and go (the same box as Ctrl K). It now finds every screen and setting of the menus you can use, not only the old tabs.
+- Three screens have new names: "Kitchen order", "Supplier order" and "Till: products". Notifications keeps its name.
+- Two buttons are gone because the row of screens under the header now does the same: "Vendors" on Ingredients (Suppliers is under Stock, or under Kitchen when Stock is off) and "Change places and items" on Stock (Places and items).
+
+## Next: special offers need a second yes by mail
+
+- Ticking "special offers" on the loyalty join page or on a card no longer agrees to anything by itself. A mail with a link goes to the address on the card, and the guest says yes by opening the link and pressing the button; until then no offers are meant for them. The link works once and for seven days, and the card page lets the guest ask again (not within ten minutes) or stop at any time. The box is shown only when the business asks for an email address and this install can send mail; a card with no address cannot get offers. A yes written before this change counts as no until it is confirmed. Nothing sends special offers yet.
+
+## Next: orders only where they are signed, and quote deposits as an amount
+
+- At a site connected to a registered till of ours, Book order in the phone app, the online order page and "turn a quote into work" no longer take orders, because nothing there would be signed: the phone app hides Book order (and says so where it would have been), the others answer with a plain sentence. Sites without such a till, and the till's own orders, are unchanged.
+- A quote's deposit can be a percentage or a fixed amount, and the quote carries the day each invoice must be paid before. Both are set on the quote, and again when an accepted quote becomes a job (before its invoices are made); the invoices take those days by default (migration 0102).
+
+## Next: loyalty in Dutch and French
+
+- The loyalty screens of the back office and the phone app now have Dutch and French words. The guest's own page is still English.
+
+## Next: main menus in the back office
+
+- The back office sidebar now lists the same main menus as the other apps (Staff, Floor and screens, Management and so on) instead of one long list of screens. The menu you are in opens to show its screens, such as Team, Roles, Business, Apps, Notifications, Texts, Two-step sign-in, Security, Backups and Server under Management. The overview is still the start page, and its cards are unchanged. Screens that live in another app open that app.
+
+## Next: main menus in Shifty and the stock app
+
+- Shifty and the stock app now show the same main menus as the phone app: a bar at the bottom with the menus of the business (Home, Staff, Management and so on) and, under the header, a row of the screens of the menu you are in (in Staff: My shifts, Roster, Tasks, People, Requests, Clock, Dimona, Settings). In the stock app they appear on the list screens (Home, Orders, Plans, Numbers, Items), not in the middle of a count or a delivery. A screen that lives in another app opens that app. Nothing was taken away.
+
+## Next: main menus in the phone app
+
+- The bottom bar of the phone app now holds the main menus of the business (Home, Kitchen, Stock, Sales, Staff, Floor and screens, Management), only the ones that are switched on and that your role may open, with four of them and "More" when there are more. Under the header, a row of links shows the screens of the menu you are in (in Kitchen: Ingredients, Recipes, Menu). "More" holds the other menus and your own account (You, or Admin). Each menu with set-up screens has a Settings page listing them. Nothing was taken away: every screen is still where it was.
+
+## Next: the Till page is shorter, and departments are menu groups
+
+- What a till called a department is now a menu group, everywhere (the department of a task, such as front of house, keeps its name). Your menu groups, the dishes in them and your older backups carry over as they were. The till contract is now 0.11.0: the menu a till receives names `menuGroups` and `menuGroupId`, so a till has to take that version too.
+- Back office, Till: the page is in three parts (Tills, Menu groups and dishes, Publish) instead of one long scroll. Menu groups fold to one line once they are set up, and a new business can start with Food, Drinks and Other in one tap. Dishes are one row each, those without a menu group first, and one choice puts all of them in a group.
+- A dish no longer needs a product code typed in. It gets the next free number when you publish the menu, and "Change" on the dish lets you type another. The button "Give the dishes without a code a number" is gone. Publishing now says in one sentence what it does.
+
 ## Next: RentOut, a way in for equipment rental
 
 - A new install mode for equipment rental, called RentOut (`START_APP=rental`). It opens its own small app at `/rent/` and shows nothing about food costing, stock or shifts. For now it is only the way in: a home screen and the rights (`rental read|write|handover|price`, for owners, admins and managers); items, bookings and the calendar come next (ADR 0044). Foodcost and Shifty are unchanged.

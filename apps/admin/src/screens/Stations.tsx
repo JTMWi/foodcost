@@ -48,7 +48,7 @@ const said = (e: unknown) => (e instanceof Error && e.message ? e.message : t("s
  * The kitchen stations of a site and the station that makes each dish there (ADR 0029, amendment "stations"). A dish is given its
  * station one at a time, or a whole category at once. Managers change this like they change screens; others only read it.
  */
-export function StationsScreen({ role, go }: { role: string; go: (path: string) => void }) {
+export function StationsScreen({ role }: { role: string }) {
   const sites = useRecord<Site[]>(() => api<Site[]>("/kitchen/sites"), "station-sites");
   const [chosen, setChosen] = useState<string | null>(null);
   return (
@@ -75,11 +75,6 @@ export function StationsScreen({ role, go }: { role: string; go: (path: string) 
             );
           }}
         </RecordGate>
-        <Actions>
-          <Button variant="secondary" onClick={() => go("home")}>
-            {t("stations.back")}
-          </Button>
-        </Actions>
       </Body>
     </>
   );

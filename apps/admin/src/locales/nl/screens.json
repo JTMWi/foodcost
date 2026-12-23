@@ -6,7 +6,6 @@
   "screens.add": "Een scherm toevoegen",
   "screens.change": "Wijzigen",
   "screens.changeNamed": "{{name}} wijzigen",
-  "screens.back": "Terug naar het overzicht",
   "screens.neverSeen": "Nog niet gezien",
   "screens.seenJustNow": "Net gezien",
   "screens.seenMinutes_one": "{{count}} minuut geleden gezien",

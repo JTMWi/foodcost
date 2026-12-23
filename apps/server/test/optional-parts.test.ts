@@ -201,6 +201,8 @@ describe("parts that work together", () => {
     await call("/screens", owner, "POST", { code: p.code, siteId, name: "Pass", mode: "kitchen", config: {} });
     const tv = cookies((await screenCall("/pair/poll", "", "POST", { secret: p.secret })).headers);
 
+    // The till part's tests paired a till at this site; these orders are about the parts, so the site signs nowhere.
+    await both.db.kysely.updateTable("sites").set({ fiscal_mode: "none" }).where("id", "=", siteId).execute();
     await call("/apps", owner, "PUT", { stock: false });
     const booked = await call("/orders", cook, "POST", { siteId, label: "Table 1", lines: [{ menuItemId: soup, qty: 2 }] });
     expect(booked.status, await booked.clone().text()).toBe(201);

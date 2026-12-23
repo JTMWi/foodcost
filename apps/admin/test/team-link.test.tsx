@@ -47,7 +47,7 @@ async function makeInvitation() {
   });
   // No clipboard and no copy command, as on http at a network address.
   document.execCommand = () => false;
-  render(<TeamScreen company="Cafe" go={() => {}} />);
+  render(<TeamScreen company="Cafe" />);
   fireEvent.change(await screen.findByLabelText("Their email"), { target: { value: "ana@example.com" } });
   fireEvent.click(screen.getByRole("button", { name: "Make an invitation link" }));
   await screen.findByText(link);
@@ -91,7 +91,7 @@ describe("reset link for a person", () => {
     });
     document.execCommand = () => false;
     vi.stubGlobal("matchMedia", (q: string) => ({ matches: false, media: q }));
-    render(<TeamScreen company="Cafe" go={() => {}} />);
+    render(<TeamScreen company="Cafe" />);
     fireEvent.click(await screen.findByRole("button", { name: "Change Sam" }));
     fireEvent.click(screen.getByRole("button", { name: "Or make a link to choose a new password" }));
     expect(await screen.findByText("Reset link for Sam")).toBeTruthy();
@@ -176,7 +176,7 @@ describe("a member who is not in the list of people", () => {
         return { status: 201, body: { id: "p-lena", name: "Lena Vos", created: true } };
       },
     });
-    render(<TeamScreen company="Cafe" go={() => {}} />);
+    render(<TeamScreen company="Cafe" />);
     fireEvent.click(await screen.findByRole("button", { name: "Add Lena Vos as a person" }));
     expect(await screen.findByText("Lena Vos is now in the list of people.")).toBeTruthy();
     expect(server.sent("/kitchen/team/members/m3/person")).toHaveLength(1);
@@ -188,7 +188,7 @@ describe("a member who is not in the list of people", () => {
       "GET /kitchen/team": { body: { ...team, shiftsOn: false, members: [{ ...member, person: null }] } },
       "GET /kitchen/team/invite-options": { body: options },
     });
-    render(<TeamScreen company="Cafe" go={() => {}} />);
+    render(<TeamScreen company="Cafe" />);
     await screen.findByRole("button", { name: "Change Lena Vos" });
     expect(screen.queryByRole("button", { name: /as a person/ })).toBeNull();
   });

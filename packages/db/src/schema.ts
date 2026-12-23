@@ -726,6 +726,11 @@ export interface QuotesTable {
   note: string | null;
   /** A share of the total asked in advance, 1 to 100; null = none. */
   deposit_percent: number | null;
+  /** The deposit as a fixed amount in cents instead of a percentage; null = none. Only one of the two is set. */
+  deposit_cents: number | null;
+  /** The pay-before days (ISO dates) of the deposit invoice and of the invoice for the rest; null = none. */
+  deposit_due: string | null;
+  rest_due: string | null;
   sale_id: string | null;
   /** The invoice for the deposit (`ledger_sales` id), plain data; null = none. */
   deposit_sale_id: string | null;
@@ -879,6 +884,17 @@ export interface LoyaltyAsksTable {
   created_at: number;
   expires_at: number;
   answered_at: number | null;
+}
+
+/** The second step of agreeing to special offers: the hash of the secret in the mailed link. Holds no personal data. */
+export interface LoyaltyOptinsTable {
+  id: string;
+  company_id: string;
+  guest_id: string;
+  token_hash: string;
+  created_at: number;
+  expires_at: number;
+  confirmed_at: number | null;
 }
 
 /** The customer's address for a quote: only a hash of its secret is kept. */
@@ -1757,7 +1773,7 @@ export interface MenuItemsTable {
   target_food_cost_percent: number | null;
   /** The number a till knows this product by. Set by the person, unique, never given to another product. */
   product_code: string | null;
-  department_id: string | null;
+  menu_group_id: string | null;
   /** What one unit sold is: a piece, or a weight or volume keyed in at the till. */
   quantity_type: Generated<QuantityType>;
   /** 1: the price is typed at the till (dish of the day). */
@@ -1789,8 +1805,8 @@ export type MenuItemKind = "dish" | "voucher_multi" | "voucher_single" | "deposi
 /** VAT codes a Belgian till sends: A 21%, B 12%, C 6%, D 0%, X outside VAT. */
 export type VatCode = "A" | "B" | "C" | "D" | "X";
 
-/** A till department (food, drinks, ...): every product a till sells names one. */
-export interface DepartmentsTable {
+/** A menu group (food, drinks, ...): every product a till sells names one. */
+export interface MenuGroupsTable {
   id: string;
   company_id: string;
   /** Short code sent to the till, unique in the company. */
@@ -2095,6 +2111,7 @@ export interface Database {
   loyalty_consents: LoyaltyConsentsTable;
   loyalty_ledger: LoyaltyLedgerTable;
   loyalty_asks: LoyaltyAsksTable;
+  loyalty_optins: LoyaltyOptinsTable;
   quote_links: QuoteLinksTable;
   gift_cards: GiftCardsTable;
   gift_card_moves: GiftCardMovesTable;
@@ -2149,7 +2166,7 @@ export interface Database {
   kitchen_orders: KitchenOrdersTable;
   kitchen_order_lines: KitchenOrderLinesTable;
   kitchen_order_notices: KitchenOrderNoticesTable;
-  departments: DepartmentsTable;
+  menu_groups: MenuGroupsTable;
   menu_versions: MenuVersionsTable;
   stock_locations: StockLocationsTable;
   stock_items: StockItemsTable;

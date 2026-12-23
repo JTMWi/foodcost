@@ -58,7 +58,9 @@ test("the wizard is gone for good, and the owner finds the server settings in th
   await expect(page).toHaveURL(/\/shifts\/$/);
   await page.goto("/#account");
   await page.getByRole("link", { name: "Open the back office" }).click();
-  await page.getByRole("navigation", { name: "Back office menu" }).getByRole("link", { name: "Server settings" }).click();
+  const sidebar = page.getByRole("navigation", { name: "Back office menu" });
+  await sidebar.getByRole("link", { name: "Management" }).click();
+  await page.getByRole("navigation", { name: "Screens of this menu" }).getByRole("link", { name: "Server", exact: true }).click();
   await expect(page.getByLabel("Address people open")).toHaveValue(BASE);
   await expect(page.getByLabel("App the front page opens")).toHaveValue("shifts");
 

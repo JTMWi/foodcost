@@ -143,6 +143,21 @@ function sameAsRecorded(now: Row | undefined, recorded: Row | undefined): boolea
 }
 
 /**
+ * Names a line of history may still carry from before a table or column was renamed (the history is append-only, so such a line keeps the
+ * old name): migration 0104 made the till's departments menu groups.
+ */
+const LEGACY_NAMES = {
+  tables: { departments: "menu_groups" } as Record<string, string>,
+  columns: { menu_items: { department_id: "menu_group_id" } } as Record<string, Record<string, string>>,
+};
+/** A recorded row with any old column names read as the current ones. */
+function asNow(table: string, row: Row): Row {
+  const renames = LEGACY_NAMES.columns[table];
+  if (!renames) return row;
+  return Object.fromEntries(Object.entries(row).map(([k, v]) => [renames[k] ?? k, v]));
+}
+
+/**
  * Puts a row back the way it was before `changeId`. Refuses when the row
  * changed again since, instead of silently losing the newer edit. Undoing an
  * undo is a redo.
@@ -153,12 +168,12 @@ export async function undoChange(scope: CompanyScope, ctx: ChangeContext, change
   const already = await scope.selectFrom("changes").select("id").where("reverts", "=", changeId).executeTakeFirst();
   if (already) throw new UndoRefusedError("That change was already undone.");
 
-  const table = change.entity;
+  const table = LEGACY_NAMES.tables[change.entity] ?? change.entity;
   const now = await currentRow(scope, table, change.entity_id);
-  const expected = change.after ? (JSON.parse(change.after) as Row) : undefined;
+  const expected = change.after ? asNow(table, JSON.parse(change.after) as Row) : undefined;
   if (!sameAsRecorded(now, expected)) throw new HistoryConflictError(change.label);
 
-  const before = change.before ? (JSON.parse(change.before) as Row) : undefined;
+  const before = change.before ? asNow(table, JSON.parse(change.before) as Row) : undefined;
   const q = loose(scope);
   if (!before) await q.deleteFrom(table).where("id", "=", change.entity_id).execute();
   else if (!now) await q.insertInto(table, Object.fromEntries(Object.entries(before).filter(([k]) => k !== "company_id"))).execute();

@@ -4,7 +4,7 @@ import { rememberAccess } from "@foodcost/ui";
 import { TillScreen } from "../src/screens/Till.tsx";
 import { fakeServer } from "./server.ts";
 
-/* The Till page of the back office: connect a till, the departments, each dish's product code and department, publish the menu. */
+/* The Till page of the back office: connect a till, the menu groups, each dish's product code and menu group, publish the menu. */
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -15,19 +15,19 @@ const sites = [
   { id: "s2", name: "Second" },
 ];
 const products = {
-  departments: [
+  menuGroups: [
     { id: "d1", code: "1", name: "Food" },
     { id: "d2", code: "2", name: "Drinks" },
   ],
   dishes: [
-    { id: "m1", name: "Cake", category: "Desserts", productCode: null, departmentId: null, codeFixed: false },
-    { id: "m2", name: "Soup", category: null, productCode: "200", departmentId: "d1", codeFixed: true },
-    { id: "m3", name: "Steak", category: "Mains", productCode: "100", departmentId: "d1", codeFixed: false },
-    { id: "m4", name: "Tea", category: null, productCode: null, departmentId: null, codeFixed: false },
+    { id: "m1", name: "Cake", category: "Desserts", productCode: null, menuGroupId: null, codeFixed: false },
+    { id: "m2", name: "Soup", category: null, productCode: "200", menuGroupId: "d1", codeFixed: true },
+    { id: "m3", name: "Steak", category: "Mains", productCode: "100", menuGroupId: "d1", codeFixed: false },
+    { id: "m4", name: "Tea", category: null, productCode: null, menuGroupId: null, codeFixed: false },
   ],
   nextCode: "201",
 };
-const versions = { versions: [], ready: 2, leftOut: [{ id: "m1", name: "Cake", reasons: ["code", "department"] }] };
+const versions = { versions: [], ready: 2, leftOut: [{ id: "m1", name: "Cake", reasons: ["menu_group"] }] };
 const base = {
   "GET /kitchen/sites": { body: sites },
   "GET /kitchen/tills": { body: { tills: [{ id: "h1", name: "Counter", siteId: "s1", lastSeenAt: null }] } },
@@ -73,7 +73,7 @@ describe("the Till screen", () => {
       ...base,
       "PUT /kitchen/tills/products/m3/timed-prices": { body: { prices: [] } },
     });
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
     expect(await screen.findByText("Steak: Lunch")).toBeTruthy();
     expect(screen.getByText("Mon, Tue, Wed, Thu, Fri, 11:30 to 14:00, Dine in")).toBeTruthy();
     fireEvent.change(await screen.findByLabelText(/^Dish/), { target: { value: "m3" } });
@@ -103,7 +103,8 @@ describe("the Till screen", () => {
       ...base,
       "POST /kitchen/tills/gift-cards": { status: 201, body: { id: "g3", code: "ABCD-EFGH-JKLM", last4: "JKLM" } },
     });
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Tills" }));
     expect(await screen.findByText("Card ending 7K3Q: 40.00 left of 50.00")).toBeTruthy();
     expect(screen.getByText("Can be used")).toBeTruthy();
     expect(screen.getByText("Nothing left")).toBeTruthy();
@@ -122,7 +123,8 @@ describe("the Till screen", () => {
   it("sets how Training shows, the layout and the order of the tabs for a site", async () => {
     all();
     const server = fakeServer(base);
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Tills" }));
     fireEvent.change(await screen.findByLabelText(/^Training mode shows as/), { target: { value: "background" } });
     fireEvent.change(screen.getByLabelText(/^Layout/), { target: { value: "ticket_left" } });
     fireEvent.click(screen.getByRole("button", { name: "Move Tickets up" }));
@@ -135,7 +137,8 @@ describe("the Till screen", () => {
   it("lists the connected till and connects one to a site that has none, with the code in capitals", async () => {
     all();
     const server = fakeServer({ ...base, "POST /kitchen/tills": { status: 201, body: { id: "h2" } } });
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Tills" }));
     expect(await screen.findByText("At Main. Not heard from yet.")).toBeTruthy();
     // Main has its till, so only Second is left and no site is asked.
     expect(screen.queryByLabelText("Site of the till")).toBeNull();
@@ -153,7 +156,8 @@ describe("the Till screen", () => {
       "GET /kitchen/confirm-password": { body: { recent: true } },
       "DELETE /kitchen/tills/h1": { body: { ok: true } },
     });
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Tills" }));
     fireEvent.click(await screen.findByRole("button", { name: "Remove Counter" }));
     expect(server.sent("/kitchen/tills/h1")).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Yes, remove Counter" }));
@@ -168,7 +172,7 @@ describe("the Till screen", () => {
       "GET /kitchen/confirm-password": { body: { recent: true } },
       "PUT /kitchen/tills/h1/national-numbers": { body: { ok: true } },
     });
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
     expect(await screen.findByText("This till does not receive national numbers.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Send national numbers to Counter" }));
     expect(await screen.findByText("Counter now receives national numbers.")).toBeTruthy();
@@ -177,24 +181,24 @@ describe("the Till screen", () => {
     cleanup();
     // Someone who changes devices but may not read national numbers is not offered the switch.
     rememberAccess("manager", ["device.read", "device.write"]);
-    render(<TillScreen role="manager" go={() => {}} />);
+    render(<TillScreen role="manager" />);
     expect(await screen.findByRole("button", { name: "Remove Counter" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Send national numbers to Counter" })).toBeNull();
   });
 
-  it("saves the departments as typed, without the rows left empty", async () => {
+  it("saves the menu groups as typed, without the rows left empty", async () => {
     all();
-    const server = fakeServer({ ...base, "PUT /kitchen/tills/departments": { body: { departments: [] } } });
-    render(<TillScreen role="owner" go={() => {}} />);
-    fireEvent.change(await screen.findByLabelText("Name of department 2"), { target: { value: "Bar" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add a department" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add a department" }));
-    fireEvent.change(screen.getByLabelText("Code of department 3"), { target: { value: "3" } });
-    fireEvent.change(screen.getByLabelText("Name of department 3"), { target: { value: "Shop" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save the departments" }));
-    await waitFor(() => expect(server.sent("/kitchen/tills/departments").length).toBe(1));
-    expect(server.sent("/kitchen/tills/departments")[0]!.body).toEqual({
-      departments: [
+    const server = fakeServer({ ...base, "PUT /kitchen/tills/menu-groups": { body: { menuGroups: [] } } });
+    render(<TillScreen role="owner" />);
+    fireEvent.change(await screen.findByLabelText("Name of menu group 2"), { target: { value: "Bar" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add a menu group" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a menu group" }));
+    fireEvent.change(screen.getByLabelText("Code of menu group 3"), { target: { value: "3" } });
+    fireEvent.change(screen.getByLabelText("Name of menu group 3"), { target: { value: "Shop" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the menu groups" }));
+    await waitFor(() => expect(server.sent("/kitchen/tills/menu-groups").length).toBe(1));
+    expect(server.sent("/kitchen/tills/menu-groups")[0]!.body).toEqual({
+      menuGroups: [
         { id: "d1", code: "1", name: "Food" },
         { id: "d2", code: "2", name: "Bar" },
         { code: "3", name: "Shop" },
@@ -202,27 +206,72 @@ describe("the Till screen", () => {
     });
   });
 
-  it("numbers the dishes without a code from the next free number, and sends only what changed", async () => {
+  it("puts the dishes without a menu group in one, shows the product codes as given later, and sends only what changed", async () => {
     all();
     const server = fakeServer({
       ...base,
       "PUT /kitchen/tills/products/m1": { body: { ok: true } },
       "PUT /kitchen/tills/products/m4": { body: { ok: true } },
     });
-    render(<TillScreen role="owner" go={() => {}} />);
-    // A published dish shows its code and has no field for it.
+    render(<TillScreen role="owner" />);
+    // A published dish shows its code and has no field for it; a dish with no code says it gets one when published.
     expect(await screen.findByText("Product code 200. It was published to a till, so it stays.")).toBeTruthy();
     expect(screen.queryByLabelText("Product code of Soup")).toBeNull();
+    expect(screen.getAllByText("Product code: given when you publish")).toHaveLength(2);
+    expect(screen.queryByLabelText("Product code of Cake")).toBeNull();
+    expect(screen.getByText("Product code 100")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Nothing to save" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Give the 2 dishes without a code a number" }));
-    expect((screen.getByLabelText("Product code of Cake") as HTMLInputElement).value).toBe("201");
-    expect((screen.getByLabelText("Product code of Tea") as HTMLInputElement).value).toBe("202");
-    fireEvent.change(screen.getByLabelText("Department of Tea"), { target: { value: "d2" } });
+    // One choice for the two dishes that have no menu group.
+    const apply = screen.getByRole("button", { name: "Put 2 dishes in it" }) as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Menu group for the 2 dishes without one"), { target: { value: "d2" } });
+    fireEvent.click(apply);
+    expect((screen.getByLabelText("Menu group of Cake") as HTMLSelectElement).value).toBe("d2");
+    expect((screen.getByLabelText("Menu group of Tea") as HTMLSelectElement).value).toBe("d2");
+    fireEvent.change(screen.getByLabelText("Menu group of Cake"), { target: { value: "d1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save 2 dishes" }));
     await waitFor(() => expect(server.sent("/kitchen/tills/products/m4").length).toBe(1));
-    expect(server.sent("/kitchen/tills/products/m1")[0]!.body).toEqual({ productCode: "201" });
-    expect(server.sent("/kitchen/tills/products/m4")[0]!.body).toEqual({ productCode: "202", departmentId: "d2" });
+    expect(server.sent("/kitchen/tills/products/m1")[0]!.body).toEqual({ menuGroupId: "d1" });
+    expect(server.sent("/kitchen/tills/products/m4")[0]!.body).toEqual({ menuGroupId: "d2" });
     expect(server.sent("/kitchen/tills/products/m3")).toEqual([]);
+  });
+
+  it("lets someone type another product code, and keeps the field on the dish the server refused", async () => {
+    all();
+    const server = fakeServer({ ...base, "PUT /kitchen/tills/products/m3": { body: { ok: true } } });
+    render(<TillScreen role="owner" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Change the product code of Steak" }));
+    fireEvent.change(screen.getByLabelText("Product code of Steak"), { target: { value: "150" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save 1 dish" }));
+    await waitFor(() => expect(server.sent("/kitchen/tills/products/m3").length).toBe(1));
+    expect(server.sent("/kitchen/tills/products/m3")[0]!.body).toEqual({ productCode: "150" });
+  });
+
+  it("starts an empty list with Food, Drinks and Other in one tap, and folds a list that is there", async () => {
+    all();
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/tills/products": { body: { ...products, menuGroups: [] } },
+      "PUT /kitchen/tills/menu-groups": { body: { menuGroups: [] } },
+    });
+    render(<TillScreen role="owner" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start with Food, Drinks and Other" }));
+    await waitFor(() => expect(server.sent("/kitchen/tills/menu-groups").length).toBe(1));
+    expect(server.sent("/kitchen/tills/menu-groups")[0]!.body).toEqual({
+      menuGroups: [
+        { code: "1", name: "Food" },
+        { code: "2", name: "Drinks" },
+        { code: "3", name: "Other" },
+      ],
+    });
+  });
+
+  it("folds a menu group list that is set up to one line", async () => {
+    all();
+    fakeServer(base);
+    render(<TillScreen role="owner" />);
+    const summary = await screen.findByText("2 menu groups: Food, Drinks");
+    expect(summary.closest("details")!.hasAttribute("open")).toBe(false);
   });
 
   it("shows the server's refusal at the dish it is about", async () => {
@@ -234,8 +283,9 @@ describe("the Till screen", () => {
         body: { error: "The code 100 is the code of Steak. Two products never share a code.", field: "productCode" },
       },
     });
-    render(<TillScreen role="owner" go={() => {}} />);
-    fireEvent.change(await screen.findByLabelText("Product code of Cake"), { target: { value: "100" } });
+    render(<TillScreen role="owner" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Change the product code of Cake" }));
+    fireEvent.change(screen.getByLabelText("Product code of Cake"), { target: { value: "100" } });
     fireEvent.click(screen.getByRole("button", { name: "Save 1 dish" }));
     expect(await screen.findByText(/Two products never share a code/)).toBeTruthy();
     expect(screen.getByLabelText(/^Product code of Cake/).getAttribute("aria-invalid")).toBe("true");
@@ -251,9 +301,10 @@ describe("the Till screen", () => {
           ? { status: 201, body: { version: { number: 1, products: 2 }, isNew: true, leftOut: [] } }
           : { body: { version: { number: 1, products: 2 }, isNew: false, leftOut: [] } },
     });
-    render(<TillScreen role="owner" go={() => {}} />);
+    render(<TillScreen role="owner" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
     expect(await screen.findByText("2 dishes are ready for the till.")).toBeTruthy();
-    expect(screen.getByText("Cake still needs: a product code, a department")).toBeTruthy();
+    expect(screen.getByText("Cake still needs: a menu group")).toBeTruthy();
     expect(screen.getByText("Nothing is published for this site yet.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Site to publish for"), { target: { value: "s2" } });
     await waitFor(() => expect(server.sent("/kitchen/menu-versions").some((c) => c.path.endsWith("siteId=s2"))).toBe(true));
@@ -267,10 +318,10 @@ describe("the Till screen", () => {
   it("shows someone who may only change screens the tills and nothing of the menu", async () => {
     rememberAccess("manager", ["device.read"]);
     const server = fakeServer(base);
-    render(<TillScreen role="manager" go={() => {}} />);
+    render(<TillScreen role="manager" />);
     expect(await screen.findByText("At Main. Not heard from yet.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Remove Counter" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Departments" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Menu groups" })).toBeNull();
     expect(server.sent("/kitchen/tills/products")).toEqual([]);
     expect(within(document.body).queryByRole("button", { name: "Publish the menu" })).toBeNull();
   });

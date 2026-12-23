@@ -58,7 +58,7 @@ export type UnitKind =
   | "group"
   | "ingredient"
   | "recipe"
-  | "department"
+  | "menu_group"
   | "menu"
   | "screenMenu"
   | "schedule"
@@ -80,7 +80,7 @@ export const KIND_LABELS: Record<UnitKind, string> = {
   group: "Ingredient groups",
   ingredient: "Ingredients",
   recipe: "Recipes",
-  department: "Till departments",
+  menu_group: "Menu groups",
   menu: "Menu items",
   screenMenu: "Screen menus",
   schedule: "Menu schedules",
@@ -174,7 +174,7 @@ const KINDS: KindSpec[] = [
     removable: true,
     recreate: true,
   },
-  { kind: "department", table: "departments", children: [], natural: (r) => low(r.code), unique: true, removable: true, recreate: true },
+  { kind: "menu_group", table: "menu_groups", children: [], natural: (r) => low(r.code), unique: true, removable: true, recreate: true },
   {
     kind: "menu",
     table: "menu_items",
@@ -260,7 +260,7 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   ingredient_packs: { ingredient_id: "ingredients" },
   recipes: { prep_ingredient_id: "ingredients" },
   recipe_lines: { recipe_id: "recipes", ingredient_id: "ingredients", group_id: "ingredient_groups", sub_recipe_id: "recipes" },
-  menu_items: { station_id: "stations", department_id: "departments" },
+  menu_items: { station_id: "stations", menu_group_id: "menu_groups" },
   menu_item_prices: { menu_item_id: "menu_items" },
   menu_item_components: { menu_item_id: "menu_items", recipe_id: "recipes", ingredient_id: "ingredients" },
   menu_item_stations: { menu_item_id: "menu_items", site_id: "sites", station_id: "stations" },

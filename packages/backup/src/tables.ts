@@ -202,6 +202,9 @@ export const COLUMNS = {
     valid_until: true,
     note: true,
     deposit_percent: true,
+    deposit_cents: true,
+    deposit_due: true,
+    rest_due: true,
     sale_id: true,
     deposit_sale_id: true,
     plan_ids: true,
@@ -331,7 +334,7 @@ export const COLUMNS = {
     yield_percent: true,
     note: true,
   }),
-  departments: c<"departments">({ id: true, code: true, name: true, position: true, archived_at: true, created_at: true }),
+  menu_groups: c<"menu_groups">({ id: true, code: true, name: true, position: true, archived_at: true, created_at: true }),
   menu_items: c<"menu_items">({
     id: true,
     name: true,
@@ -340,7 +343,7 @@ export const COLUMNS = {
     station_id: true,
     target_food_cost_percent: true,
     product_code: true,
-    department_id: true,
+    menu_group_id: true,
     quantity_type: true,
     open_price: true,
     kind: true,
@@ -923,6 +926,7 @@ export type BackupTable = keyof typeof COLUMNS;
 export const BACKUP_TABLES = Object.keys(COLUMNS) as BackupTable[];
 
 export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> = {
+  loyalty_optins: "the hash of a mailed link that lives seven days and holds no personal data: nothing to bring back",
   loyalty_asks: "a staff member's ask to take a big reward lives ten minutes and holds no personal data: nothing to bring back",
   gift_cards:
     "money owed to guests: a restore of it needs its own care (a card must never come back with a balance it has already spent); until then it is in the server copy and the nightly database copy only",
@@ -986,6 +990,7 @@ export const SETTING_PART: Record<string, Part | "base"> = {
   "apps.till": "base",
   "apps.accounting": "base",
   "apps.floor": "base",
+  "floor.size": "base",
   "apps.quotes": "base",
   "apps.requests": "base",
   "apps.loyalty": "base",

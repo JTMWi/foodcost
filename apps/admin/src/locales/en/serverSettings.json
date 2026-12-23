@@ -42,7 +42,6 @@
   "serverSettings.settingsFile": "Settings file",
   "serverSettings.whatTheSetUpWizardAnd": "What the set-up wizard and this screen write, in the format of an .env file: {{file}}. It holds the secrets, so keep a copy as private as a backup.",
   "serverSettings.downloadTheSettingsFile": "Download the settings file",
-  "serverSettings.back": "Back",
   "serverSettings.envSetsThis": "The .env file on the server sets this ({{name}}). Save another value here and it is used instead of the one in .env, from the next restart.",
   "serverSettings.usedInsteadOfEnv": "This is used instead of what the .env file on the server says ({{name}}={{value}}). The .env file itself is not changed.",
   "serverSettings.backToEnv": "{{label}}: use the value from .env again",
@@ -121,5 +120,8 @@
   "serverSettings.selfSignedNo": "No, the mail host's certificate must check out (the default)",
   "serverSettings.selfSignedYes": "Yes, accept a certificate the host signed itself",
   "serverSettings.selfSignedHint": "Only for a mail host of your own that has no certificate from a known authority.",
-  "serverSettings.selfSignedOnHint": "The connection stays encrypted, but this server no longer checks that the mail host is the one you meant, so someone on the network could pose as it and read the mail. Use it only on a closed network."
+  "serverSettings.selfSignedOnHint": "The connection stays encrypted, but this server no longer checks that the mail host is the one you meant, so someone on the network could pose as it and read the mail. Use it only on a closed network.",
+  "serverSettings.mailKind": "How should mail be sent?",
+  "serverSettings.mailKindSmtp": "A mail host (SMTP)",
+  "serverSettings.mailKindMicrosoft": "A Microsoft account (Hotmail, Outlook.com)"
 }

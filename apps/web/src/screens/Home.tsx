@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Body,
+  Button,
   greeting,
   Notice,
   ScreenHeader,
@@ -26,7 +27,16 @@ const localDay = () => new Date().toLocaleDateString("en-CA");
  * The first screen: a greeting and the person's own shifts and hours, from `GET /my/home` (shift planning is
  * its own app, so this is asked for only when that app is on). A person with no staff record gets the greeting only.
  */
-export function Home({ me, apps }: { me: Me & { activeCompany: NonNullable<Me["activeCompany"]> }; apps: Apps }) {
+export function Home({
+  me,
+  apps,
+  onFind,
+}: {
+  me: Me & { activeCompany: NonNullable<Me["activeCompany"]> };
+  apps: Apps;
+  /** Opens find and go (Ctrl K); the phone has no keyboard for it, so Home has a button. */
+  onFind?: () => void;
+}) {
   const [data, setData] = useState<HomeData | null>(null);
   const [planner, setPlanner] = useState<PlannerData | null>(null);
   const [kitchen, setKitchen] = useState<KitchenData | null>(null);
@@ -66,6 +76,11 @@ export function Home({ me, apps }: { me: Me & { activeCompany: NonNullable<Me["a
     <>
       <ScreenHeader kicker={me.activeCompany.name} title={greeting(me.user.name, new Date().getHours())} />
       <Body>
+        {onFind ? (
+          <Button variant="secondary" onClick={onFind}>
+            {t("home.find")}
+          </Button>
+        ) : null}
         {error ? (
           <Notice tone="error" toast>
             {error}

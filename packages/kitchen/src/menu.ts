@@ -250,7 +250,7 @@ export async function saveMenuItem(scope: CompanyScope, ctx: ChangeContext, inpu
         serving_photos: null,
         ...fields,
         product_code: null,
-        department_id: null,
+        menu_group_id: null,
         quantity_type: "piece",
         open_price: 0,
         kind: "dish",

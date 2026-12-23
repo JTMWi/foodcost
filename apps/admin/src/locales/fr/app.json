@@ -68,7 +68,7 @@
   "app.clockRules": "Règles de pointage",
   "app.clockRulesHint": "D'où les gens peuvent pointer avec leur propre téléphone : le WiFi du site, le QR code du kiosque, un badge à la porte ou la position du téléphone.",
   "app.till": "Caisse",
-  "app.tillHint": "Pour notre propre caisse, en cours de développement : connecte une caisse, donne aux plats leur code produit et leur département, et publie le menu pour elle.",
+  "app.tillHint": "Pour notre propre caisse, en cours de développement : connecte une caisse, donne aux plats leur code produit et leur groupe de menu, et publie le menu pour elle.",
   "app.stations": "Postes de cuisine",
   "app.stationsHint": "Les postes de ta cuisine, comme les pâtes ou les desserts, et lequel prépare chaque plat, pour qu'une commande aille au bon écran de cuisine.",
   "app.menus": "Menus sur écrans",

@@ -144,7 +144,18 @@ describe("the quotes screen", () => {
       "GET /kitchen/quotes/q2": { body: full },
       "GET /kitchen/quotes/q2/link": { body: { exists: false, createdAt: null } },
       "GET /kitchen/quotes/q2/invoice": {
-        body: { may: false, audience: "private", depositPercent: null, deposit: { made: null }, rest: { made: null }, differenceCents: 0 },
+        body: {
+          may: false,
+          audience: "private",
+          depositPercent: null,
+          depositAmountCents: null,
+          depositCents: 0,
+          depositDue: null,
+          restDue: null,
+          deposit: { made: null },
+          rest: { made: null },
+          differenceCents: 0,
+        },
       },
       "GET /kitchen/quotes/q2/work": () => ({
         body: {
@@ -217,6 +228,10 @@ describe("the quotes screen", () => {
           may: true,
           audience: "private",
           depositPercent: 30,
+          depositAmountCents: null,
+          depositCents: 3000,
+          depositDue: null,
+          restDue: null,
           deposit: { totalCents: 3000, made: depositMade ? { id: "s1", number: "2027/0001", totalCents: 3000 } : null },
           rest: { totalCents: 7000, made: null },
           differenceCents: 0,

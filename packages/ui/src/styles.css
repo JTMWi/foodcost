@@ -507,6 +507,32 @@ label.fc-button {
   color: var(--fc-ink);
   box-shadow: inset 0 4px 0 var(--fc-ink);
 }
+/* Menus that a phone keeps behind "More" stand in the desk sidebar instead (see the desk block below). */
+.fc-nav a[data-desk="only"] {
+  display: none;
+}
+
+/* The screens of the menu a person stands in: a row of links under the header, scrolled sideways when it is long. */
+.fc-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: var(--fc-border) solid var(--fc-ink);
+  padding: 0 12px;
+}
+.fc-tabs a {
+  flex: none;
+  padding: 10px 12px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--fc-ink-muted);
+}
+.fc-tabs a[aria-current="page"] {
+  color: var(--fc-ink);
+  box-shadow: inset 0 -4px 0 var(--fc-ink);
+}
 
 /* ---------- Signature: Pass ticket ---------- */
 [data-fc-theme="ticket"] .fc-header {
@@ -1042,6 +1068,12 @@ label.fc-button {
     border-top: 0;
     border-right: var(--fc-border) solid var(--fc-ink);
     overflow-y: auto;
+  }
+  .fc-screen--desk > .fc-nav a[data-desk="only"] {
+    display: block;
+  }
+  .fc-screen--desk > .fc-nav a[data-desk="never"] {
+    display: none;
   }
   .fc-screen--desk > .fc-nav a {
     flex: 0 0 auto;

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Actions, Button, Notice, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api } from "../api.ts";
 import { ColourField, SizeSlider } from "./floor-settings.tsx";
@@ -6,6 +6,7 @@ import en from "../locales/en/floor.json";
 import {
   clamp,
   inside,
+  metres,
   ROOM_KINDS,
   ITEM_SIZES,
   itemName,
@@ -26,6 +27,8 @@ const t = textsOf("admin", en);
 export function Furniture({
   siteId,
   room = "dining",
+  only = false,
+  widthM,
   items,
   selected,
   canWrite,
@@ -34,6 +37,10 @@ export function Furniture({
 }: {
   siteId: string;
   room?: "dining" | "kitchen";
+  /** Only the form of the piece picked on the plan (the side panel), with no list and no way to add: the plan's palette adds. */
+  only?: boolean;
+  /** Metres across the plan, to say what a size comes to. */
+  widthM?: number;
   items: Item[];
   selected: Item | null;
   canWrite: boolean;
@@ -53,6 +60,18 @@ export function Furniture({
       setProblem(said(err));
     }
   }
+  if (only)
+    return canWrite && selected ? (
+      <ItemForm
+        key={`${selected.id}-${selected.w}-${selected.rotation}`}
+        item={selected}
+        widthM={widthM}
+        change={change}
+        removing={removing}
+        setRemoving={setRemoving}
+        pick={pick}
+      />
+    ) : null;
   return (
     <section>
       <h2>{t("floor.furniture")}</h2>
@@ -82,6 +101,7 @@ export function Furniture({
         <ItemForm
           key={`${selected.id}-${selected.w}-${selected.rotation}`}
           item={selected}
+          widthM={widthM}
           change={change}
           removing={removing}
           setRemoving={setRemoving}
@@ -109,12 +129,14 @@ export function Furniture({
 
 function ItemForm({
   item,
+  widthM,
   change,
   removing,
   setRemoving,
   pick,
 }: {
   item: Item;
+  widthM?: number | undefined;
   change: Change;
   removing: boolean;
   setRemoving: (on: boolean) => void;
@@ -162,6 +184,15 @@ function ItemForm({
         min={20}
         max={300}
         unit="%"
+        {...(widthM
+          ? {
+              note: (pct: number) =>
+                t("floor.sizeNote", {
+                  w: metres(Math.round((base.w * pct) / 100), widthM),
+                  h: metres(Math.round((base.h * pct) / 100), widthM),
+                }),
+            }
+          : {})}
         onCommit={(pct) =>
           void change(async () => {
             // The proportions of the piece stay; it is kept inside the room.
@@ -336,6 +367,8 @@ export function ZoneEditor({
 export function Walls({
   siteId,
   room = "dining",
+  only = false,
+  widthM,
   walls,
   canWrite,
   selected,
@@ -347,6 +380,10 @@ export function Walls({
 }: {
   siteId: string;
   room?: "dining" | "kitchen";
+  /** Only the form of the wall picked on the plan (the side panel), with no list and no way to add. */
+  only?: boolean;
+  /** Metres across the plan, to say how big a wall or room is. */
+  widthM?: number;
   walls: Wall[];
   canWrite: boolean;
   selected: Wall | null;
@@ -359,6 +396,10 @@ export function Walls({
   const [thickness, setThickness] = useState("");
   const [removing, setRemoving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // With no list to pick from, the thickness field follows the wall picked on the plan.
+  useEffect(() => {
+    if (selected) setThickness(String(selected.thickness));
+  }, [selected?.id, selected?.thickness]); // eslint-disable-line react-hooks/exhaustive-deps -- only a different wall or a changed thickness resets the field
   async function add() {
     setProblem(null);
     // Each new wall starts across the room, a little lower than the one before.
@@ -413,6 +454,84 @@ export function Walls({
       setProblem(said(err));
     }
   }
+  const sizeOf = (w: Wall) => {
+    const xs = w.points.map((p) => p[0]);
+    const ys = w.points.map((p) => p[1]);
+    return { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  };
+  const closed = (w: Wall) =>
+    w.points.length > 3 && w.points[0]![0] === w.points[w.points.length - 1]![0] && w.points[0]![1] === w.points[w.points.length - 1]![1];
+  const editor =
+    canWrite && selected ? (
+      <form className="bo-screen" onSubmit={(e) => void saveThickness(e)}>
+        <h3>{t("floor.wallSelected", { n: walls.findIndex((w) => w.id === selected.id) + 1 })}</h3>
+        <p className="fc-line__sub">{t("floor.wallHint")}</p>
+        {widthM ? (
+          <p className="fc-line__sub">
+            {closed(selected)
+              ? t("floor.roomSize", { w: metres(sizeOf(selected).w, widthM), h: metres(sizeOf(selected).h, widthM) })
+              : t("floor.wallLength", { m: metres(Math.round(Math.hypot(sizeOf(selected).w, sizeOf(selected).h)), widthM) })}
+          </p>
+        ) : null}
+        <TextField
+          label={t("floor.wallThickness")}
+          type="number"
+          inputMode="numeric"
+          value={thickness}
+          onChange={setThickness}
+          hint={t("floor.wallThicknessHint")}
+        />
+        <Actions>
+          <Button type="submit">{t("floor.saveWall")}</Button>
+          <Button
+            variant="secondary"
+            onClick={() => void reshape(withExtra(selected.points, anchor ?? selected.points.length - 2), t("floor.cornerAdded"))}
+          >
+            {t("floor.addWallPoint")}
+          </Button>
+          {selected.points.length > 2 ? (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                const drop = anchor ?? selected.points.length - 1;
+                pickAnchor(null);
+                void reshape(
+                  selected.points.filter((_, i) => i !== drop),
+                  t("floor.cornerRemoved"),
+                );
+              }}
+            >
+              {t("floor.removeWallPoint")}
+            </Button>
+          ) : null}
+        </Actions>
+        {removing ? (
+          <Actions>
+            <Button
+              onClick={() =>
+                void change(async () => {
+                  await api(`/kitchen/floor/walls/${selected.id}`, { method: "DELETE" });
+                  pick(null);
+                  return t("floor.wallRemoved");
+                })
+              }
+            >
+              {t("floor.removeWallSure")}
+            </Button>
+            <Button variant="secondary" onClick={() => setRemoving(false)}>
+              {t("floor.cancel")}
+            </Button>
+          </Actions>
+        ) : (
+          <Actions>
+            <Button variant="secondary" onClick={() => setRemoving(true)}>
+              {t("floor.removeWall")}
+            </Button>
+          </Actions>
+        )}
+      </form>
+    ) : null;
+  if (only) return editor;
   return (
     <section>
       <h2>{t("floor.walls")}</h2>
@@ -439,68 +558,7 @@ export function Walls({
           </button>
         ))}
       </div>
-      {canWrite && selected ? (
-        <form className="bo-screen" onSubmit={(e) => void saveThickness(e)}>
-          <h3>{t("floor.wallSelected", { n: walls.findIndex((w) => w.id === selected.id) + 1 })}</h3>
-          <p className="fc-line__sub">{t("floor.wallHint")}</p>
-          <TextField
-            label={t("floor.wallThickness")}
-            type="number"
-            inputMode="numeric"
-            value={thickness}
-            onChange={setThickness}
-            hint={t("floor.wallThicknessHint")}
-          />
-          <Actions>
-            <Button type="submit">{t("floor.saveWall")}</Button>
-            <Button
-              variant="secondary"
-              onClick={() => void reshape(withExtra(selected.points, anchor ?? selected.points.length - 2), t("floor.cornerAdded"))}
-            >
-              {t("floor.addWallPoint")}
-            </Button>
-            {selected.points.length > 2 ? (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  const drop = anchor ?? selected.points.length - 1;
-                  pickAnchor(null);
-                  void reshape(
-                    selected.points.filter((_, i) => i !== drop),
-                    t("floor.cornerRemoved"),
-                  );
-                }}
-              >
-                {t("floor.removeWallPoint")}
-              </Button>
-            ) : null}
-          </Actions>
-          {removing ? (
-            <Actions>
-              <Button
-                onClick={() =>
-                  void change(async () => {
-                    await api(`/kitchen/floor/walls/${selected.id}`, { method: "DELETE" });
-                    pick(null);
-                    return t("floor.wallRemoved");
-                  })
-                }
-              >
-                {t("floor.removeWallSure")}
-              </Button>
-              <Button variant="secondary" onClick={() => setRemoving(false)}>
-                {t("floor.cancel")}
-              </Button>
-            </Actions>
-          ) : (
-            <Actions>
-              <Button variant="secondary" onClick={() => setRemoving(true)}>
-                {t("floor.removeWall")}
-              </Button>
-            </Actions>
-          )}
-        </form>
-      ) : null}
+      {editor}
       {canWrite ? (
         <Actions>
           <Button variant="secondary" onClick={() => void add()}>

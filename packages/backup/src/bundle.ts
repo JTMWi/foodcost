@@ -216,6 +216,14 @@ export async function decodeBackup(input: Uint8Array, passphrases: string[]): Pr
     if (!parts.length || parts.length !== named.length) throw new BackupOpenError("That backup file is damaged.");
   }
   const tables = (raw.tables ?? {}) as Record<string, unknown>;
+  // A file made before migration 0102 calls menu groups "departments" (the table and the column of a dish): read them under their new names.
+  if (!("menu_groups" in tables) && Array.isArray(tables.departments)) tables.menu_groups = tables.departments;
+  if (Array.isArray(tables.menu_items))
+    tables.menu_items = (tables.menu_items as unknown[]).map((r) =>
+      r && typeof r === "object" && "department_id" in r && !("menu_group_id" in r)
+        ? Object.fromEntries(Object.entries(r).map(([k, v]) => [k === "department_id" ? "menu_group_id" : k, v]))
+        : r,
+    );
   const out = {} as Record<BackupTable, Row[]>;
   for (const t of BACKUP_TABLES) {
     const rows = tables[t] ?? [];

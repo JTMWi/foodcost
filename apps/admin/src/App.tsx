@@ -4,6 +4,10 @@ import {
   Body,
   ButtonLink,
   holdsOwner,
+  linkIn,
+  menusForRole,
+  MenuTabs,
+  menuWords,
   Notice,
   productName,
   LanguageChoice,
@@ -11,7 +15,9 @@ import {
   Screen,
   ScreenHeader,
   setNumberFormat,
+  standingIn,
   textsOf,
+  type MenuApps,
 } from "@foodcost/ui";
 import { api, ApiError, entersBackOffice, TWO_STEP_SETUP, type Apps, type Me } from "./api.ts";
 import { groupsFor, type Group } from "./hub.ts";
@@ -211,14 +217,16 @@ export function App() {
     const { company, apps, keeper } = state;
     const groups = groupsFor({ role: company.role, apps, keeper });
     const [section = "home", id] = path.split("/");
+    const menus = menusForRole(company.role, apps as MenuApps, { keeper });
+    const standing = standingIn(menus, "admin", path);
     const allowed = (entry: string) => section === "home" || groups.some((g) => g.entries.some((e) => !e.away && e.id === entry));
     let screen;
     if (section === "home" || !allowed(section)) {
       screen = <Home company={company.name} groups={groups} apps={apps} />;
-    } else if (section === "team") screen = <TeamScreen company={company.name} go={go} person={id} />;
+    } else if (section === "team") screen = <TeamScreen company={company.name} person={id} />;
     else if (section === "invite") screen = <InviteScreen company={company.name} person={id} />;
     else if (section === "roles") {
-      screen = <RolesScreen company={company.name} go={go} canWrite={holdsOwner(company.role)} />;
+      screen = <RolesScreen company={company.name} canWrite={holdsOwner(company.role)} />;
     } else if (section === "business") {
       screen = (
         <>
@@ -228,24 +236,24 @@ export function App() {
           </Body>
         </>
       );
-    } else if (section === "screens") screen = <ScreensScreen role={company.role} go={go} />;
+    } else if (section === "screens") screen = <ScreensScreen role={company.role} />;
     else if (section === "clockRules") screen = <ClockRulesScreen />;
-    else if (section === "menus") screen = <MenusScreen role={company.role} go={go} />;
+    else if (section === "menus") screen = <MenusScreen role={company.role} />;
     else if (section === "quotes") screen = <QuotesScreen role={company.role} go={go} />;
     else if (section === "requests") screen = <RequestsScreen />;
     else if (section === "online") screen = <OnlineScreen />;
     else if (section === "loyalty") screen = <LoyaltyScreen role={company.role} go={go} />;
-    else if (section === "floorPlan") screen = <FloorPlanScreen role={company.role} go={go} />;
-    else if (section === "kitchenPlan") screen = <KitchenPlanScreen role={company.role} go={go} />;
-    else if (section === "stations") screen = <StationsScreen role={company.role} go={go} />;
-    else if (section === "books") screen = <BooksScreen role={company.role} go={go} tillOn={apps.kitchen && apps.till !== false} />;
-    else if (section === "till") screen = <TillScreen role={company.role} go={go} />;
+    else if (section === "floorPlan") screen = <FloorPlanScreen role={company.role} />;
+    else if (section === "kitchenPlan") screen = <KitchenPlanScreen role={company.role} />;
+    else if (section === "stations") screen = <StationsScreen role={company.role} />;
+    else if (section === "books") screen = <BooksScreen role={company.role} tillOn={apps.kitchen && apps.till !== false} />;
+    else if (section === "till") screen = <TillScreen role={company.role} />;
     else if (section === "apps") screen = <AppsScreen onChanged={() => void load()} />;
     else if (section === "notifications") screen = <NotificationsScreen />;
-    else if (section === "texts") screen = <TextsScreen role={company.role} go={go} />;
+    else if (section === "texts") screen = <TextsScreen role={company.role} />;
     else if (section === "twoStep") screen = <TwoStepScreen />;
     else if (section === "security") screen = <SecurityLog />;
-    else if (section === "server") screen = <ServerSettingsScreen go={go} />;
+    else if (section === "server") screen = <ServerSettingsScreen />;
     else if (section === "backups") {
       screen = id ? <BackupLocationForm key={id} id={id === "new" ? null : id} go={go} /> : <BackupScreen go={go} />;
     } else screen = <Home company={company.name} groups={groups} apps={apps} />;
@@ -259,23 +267,25 @@ export function App() {
                 {t("app.home")}
               </a>
             </li>
-            {groups.flatMap((g) =>
-              g.entries
-                .filter((e) => !e.away)
-                .map((e) => (
-                  <li key={e.id}>
-                    <a href={e.href} aria-current={section === e.id ? "page" : undefined}>
-                      {words().entry[e.id]?.[0]}
+            {menus
+              .filter((m) => m.id !== "home")
+              .map((m) => {
+                const inside = standing?.menu.id === m.id;
+                return (
+                  <li key={m.id}>
+                    <a href={linkIn("admin", m.href)} aria-current={inside ? "true" : undefined}>
+                      {menuWords(m.label)}
                     </a>
                   </li>
-                )),
-            )}
+                );
+              })}
             <li>
               <a href="/">{t("app.backToApp", { product: productName() })}</a>
             </li>
           </ul>
         </nav>
         <div className="bo-main">
+          {standing ? <MenuTabs app="admin" menu={standing.menu} tab={standing.tab} /> : null}
           <Suspense
             fallback={
               <Body>

@@ -42,7 +42,6 @@
   "serverSettings.settingsFile": "Fichier de paramètres",
   "serverSettings.whatTheSetUpWizardAnd": "Ce que l'assistant de configuration et cet écran écrivent, au format d'un fichier .env : {{file}}. Il contient les secrets : garde-en une copie aussi privée qu'une sauvegarde.",
   "serverSettings.downloadTheSettingsFile": "Télécharger le fichier de paramètres",
-  "serverSettings.back": "Retour",
   "serverSettings.envSetsThis": "Le fichier .env du serveur définit ceci ({{name}}). Enregistre une autre valeur ici et elle sera utilisée à la place de celle de .env, dès le prochain redémarrage.",
   "serverSettings.usedInsteadOfEnv": "Ceci est utilisé à la place de ce que dit le fichier .env du serveur ({{name}}={{value}}). Le fichier .env lui-même n'est pas modifié.",
   "serverSettings.backToEnv": "{{label}} : réutiliser la valeur de .env",
@@ -121,5 +120,8 @@
   "serverSettings.selfSignedNo": "Non, le certificat du serveur de mail doit être valide (par défaut)",
   "serverSettings.selfSignedYes": "Oui, accepter un certificat que le serveur a signé lui-même",
   "serverSettings.selfSignedHint": "Seulement pour un serveur de mail à toi qui n'a pas de certificat d'une autorité connue.",
-  "serverSettings.selfSignedOnHint": "La connexion reste chiffrée, mais ce serveur ne vérifie plus que le serveur de mail est bien celui que tu voulais : quelqu'un sur le réseau pourrait se faire passer pour lui et lire les mails. À utiliser uniquement sur un réseau fermé."
+  "serverSettings.selfSignedOnHint": "La connexion reste chiffrée, mais ce serveur ne vérifie plus que le serveur de mail est bien celui que tu voulais : quelqu'un sur le réseau pourrait se faire passer pour lui et lire les mails. À utiliser uniquement sur un réseau fermé.",
+  "serverSettings.mailKind": "Comment envoyer le courrier ?",
+  "serverSettings.mailKindSmtp": "Un hôte de courrier (SMTP)",
+  "serverSettings.mailKindMicrosoft": "Un compte Microsoft (Hotmail, Outlook.com)"
 }

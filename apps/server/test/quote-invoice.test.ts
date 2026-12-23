@@ -92,6 +92,36 @@ describe("invoices from an accepted quote", () => {
     expect(Math.abs(made.totalCents - quote.totals.totalCents)).toBeLessThanOrEqual(2);
   });
 
+  it("takes the deposit as an amount and the pay-before days when the quote becomes a job, and uses them on the invoices", async () => {
+    const id = await accepted();
+    const terms = (body: object) => i.call(`/quotes/${id}/terms`, i.owner, "PUT", body);
+    expect((await i.call(`/quotes/${id}/terms`, i.cook, "PUT", { depositCents: 5000 })).status).toBe(403);
+    expect((await terms({ depositPercent: 20, depositCents: 5000 })).status).toBe(400);
+    expect((await terms({ depositCents: 5000, depositDue: "next week" })).status).toBe(400);
+    const set = await terms({ depositCents: 5000, depositDue: "2027-02-03", restDue: "2027-03-01" });
+    expect(set.status, await set.clone().text()).toBe(200);
+    const view = await json(set);
+    expect(view).toMatchObject({
+      depositCents: 5000,
+      depositAmountCents: 5000,
+      depositPercent: null,
+      depositDue: "2027-02-03",
+      restDue: "2027-03-01",
+    });
+    expect(Math.abs(view.deposit.totalCents - 5000)).toBeLessThanOrEqual(2);
+
+    expect((await i.call(`/quotes/${id}/invoice`, i.owner, "POST", { step: "deposit", date: "2027-02-01" })).status).toBe(200);
+    // The deposit is fixed once its invoice exists; the day for the rest can still move.
+    expect((await terms({ depositCents: 6000, depositDue: "2027-02-03", restDue: "2027-03-01" })).status).toBe(400);
+    expect((await terms({ depositCents: 5000, depositDue: "2027-02-04", restDue: "2027-03-01" })).status).toBe(400);
+    expect((await terms({ depositCents: 5000, depositDue: "2027-02-03", restDue: "2027-03-05" })).status).toBe(200);
+    expect((await i.call(`/quotes/${id}/invoice`, i.owner, "POST", { step: "rest", date: "2027-02-02" })).status).toBe(200);
+    expect((await terms({ depositCents: 5000, depositDue: "2027-02-03", restDue: "2027-03-06" })).status).toBe(400);
+    const receivables = JSON.stringify(await json(await i.call("/books/sales", i.owner)));
+    expect(receivables).toContain("2027-02-03");
+    expect(receivables).toContain("2027-03-05");
+  });
+
   it("invoices a company that has a VAT number, and the invoice can be downloaded as a Peppol file", async () => {
     expect(
       (

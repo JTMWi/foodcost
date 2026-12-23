@@ -24,11 +24,12 @@ test("sign up, create a business, add an ingredient", async ({ page }) => {
 
   // Signed in: Home greets, then the recipe list, still empty.
   await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Recipes" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Kitchen" }).click();
+  await page.getByRole("navigation", { name: "Screens of this menu" }).getByRole("link", { name: "Recipes" }).click();
   await expect(page.getByRole("heading", { name: "Recipes" })).toBeVisible();
   await expect(page.getByText("No recipes yet.")).toBeVisible();
 
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Ingredients" }).click();
+  await page.getByRole("navigation", { name: "Screens of this menu" }).getByRole("link", { name: "Ingredients" }).click();
   await expect(page.getByText("No ingredients yet. Add the first thing you buy.")).toBeVisible();
   await page.getByRole("button", { name: "Add an ingredient" }).click();
 

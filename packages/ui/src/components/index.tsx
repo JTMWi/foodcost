@@ -699,16 +699,21 @@ export interface NavItem {
   id: string;
   label: string;
   href: string;
+  /** "only": drawn only in the sidebar of a desk screen; "never": left out of it (the phone's "More"). */
+  desk?: "only" | "never";
 }
 
 export function BottomNav({ items, current, onNavigate }: { items: NavItem[]; current: string; onNavigate?: (id: string) => void }) {
+  // A menu that only the desk sidebar shows is, on a phone, inside "More": that item stands for it.
+  const inMore = items.find((i) => i.id === current)?.desk === "only";
   return (
     <nav className="fc-nav" aria-label={t("components.main")}>
       {items.map((i) => (
         <a
           key={i.id}
           href={i.href}
-          aria-current={i.id === current ? "page" : undefined}
+          data-desk={i.desk}
+          aria-current={i.id === current || (inMore && i.id === "more") ? "page" : undefined}
           onClick={(e) => {
             if (onNavigate) {
               e.preventDefault();

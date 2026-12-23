@@ -98,7 +98,7 @@ async function sendLogo(file: File): Promise<void> {
 }
 
 /** Built menus (ADR 0029, phase 6): menus with a look, the logo, and schedules. Managers may too; the server checks again. */
-export function MenusScreen({ role, go }: { role: string; go: (path: string) => void }) {
+export function MenusScreen({ role }: { role: string }) {
   const [reload, setReload] = useState(0);
   const record = useRecord<Loaded>(() => api<Loaded>("/kitchen/menus"), `menus-${reload}`);
   const [editing, setEditing] = useState<string | "new" | "new-picture" | "brief" | null>(null);
@@ -180,11 +180,6 @@ export function MenusScreen({ role, go }: { role: string; go: (path: string) => 
                 <Logo logo={data.logo} canWrite={canWrite} onDone={done} />
                 <AddedFonts fonts={data.fonts} canWrite={canWrite} onDone={done} />
                 <Schedules menus={data.menus} schedules={data.schedules} canWrite={canWrite} onDone={done} />
-                <Actions>
-                  <Button variant="secondary" onClick={() => go("home")}>
-                    {t("menus.back")}
-                  </Button>
-                </Actions>
               </>
             );
           }}

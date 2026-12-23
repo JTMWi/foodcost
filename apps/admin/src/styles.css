@@ -96,9 +96,19 @@ body {
   }
   .bo-nav ul {
     flex-direction: column;
+    gap: 0;
+    padding-top: 8px;
+    padding-bottom: 8px;
     border-bottom: 0;
     position: sticky;
     top: 0;
+    max-height: 100vh;
+    box-sizing: border-box;
+    overflow-y: auto;
+  }
+  .bo-nav a {
+    padding-top: 5px;
+    padding-bottom: 5px;
   }
   .fc-header,
   .fc-header__tools {
@@ -387,10 +397,62 @@ body {
   gap: 6px;
   align-content: flex-start;
 }
+.bo-panel {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+}
+.bo-floor__scale {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  padding-left: 8px;
+  pointer-events: none;
+  font-size: 12px;
+  color: var(--fc-ink);
+}
+.bo-floor__scale-bar {
+  display: block;
+  box-sizing: border-box;
+  padding-top: 2px;
+  text-align: center;
+  border: 2px solid var(--fc-ink);
+  border-top: 0;
+}
+.bo-floor__add {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  border: 0;
+  cursor: copy;
+  z-index: 1;
+}
+.bo-floor__add::before {
+  content: "+";
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: auto;
+  font-size: 16px;
+  line-height: 17px;
+  text-align: center;
+  color: var(--fc-ink);
+  background: var(--fc-field);
+  border: 2px dashed var(--fc-ink);
+  border-radius: 50%;
+}
 @media (min-width: 900px) {
   .bo-floor-stage {
     grid-template-columns: 160px minmax(0, 720px);
     align-items: start;
+  }
+  .bo-panel {
+    grid-column: 2;
   }
   .bo-palette {
     flex-direction: column;
@@ -541,11 +603,23 @@ body {
   min-width: 24px;
   min-height: 24px;
   padding: 0;
-  background: var(--fc-header);
-  background-image: repeating-linear-gradient(45deg, transparent 0 6px, rgba(0, 0, 0, 0.18) 6px 8px);
+  background: var(--fc-paper);
+  color: var(--fc-ink);
   border: var(--fc-border) solid var(--fc-ink);
   border-radius: 4px;
   cursor: grab;
+}
+.bo-floor__art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  pointer-events: none;
+}
+.bo-floor__art * {
+  vector-effect: non-scaling-stroke;
 }
 .bo-floor__mark {
   position: absolute;
@@ -583,13 +657,14 @@ body {
 }
 .bo-floor__item--plant {
   border-radius: 50%;
+  border-style: dotted;
 }
-.bo-floor__item--door,
-.bo-floor__item--window {
-  background-image: none;
+.bo-floor__item--door {
+  border-style: dashed;
 }
 .bo-floor__item--window {
   border-style: double;
+  border-width: 4px;
 }
 .bo-floor__item[aria-pressed="true"] {
   outline: 3px solid var(--fc-ink);
@@ -778,4 +853,98 @@ body {
     max-width: none;
     border: 0;
   }
+}
+
+/* Till page: menu groups and dishes in compact rows, so a long menu is not a long scroll. */
+.bo-group-row {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, 6rem) minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: end;
+  margin-block: 6px;
+}
+.bo-dish {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 15rem);
+  gap: 2px 12px;
+  align-items: center;
+  padding-block: 8px;
+  border-bottom: 1px dashed var(--fc-rule);
+}
+.bo-dish__name {
+  display: flex;
+  flex-direction: column;
+}
+.bo-dish__code {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.bo-dish__code p {
+  margin: 0;
+}
+@media (max-width: 480px) {
+  .bo-dish {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bo-group-row {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+  .bo-group-row > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The floor plan has its settings beside it, so the plan and what scales it are in view together. */
+@media (min-width: 1500px) {
+  .fc-screen--desk .fc-body:has(.bo-floor-stage) {
+    max-width: 1320px;
+  }
+  .fc-screen--desk .bo-floor-stage {
+    grid-template-columns: 160px minmax(0, 720px) minmax(260px, 1fr);
+    gap: 20px;
+  }
+  .fc-screen--desk .bo-panel {
+    position: sticky;
+    top: 72px;
+  }
+}
+
+.bo-wheel {
+  position: relative;
+  width: 160px;
+  height: 160px;
+  max-width: 100%;
+  margin: 8px 0;
+  border-radius: 50%;
+  border: var(--fc-border) solid var(--fc-ink);
+  background:
+    radial-gradient(circle closest-side, #808080, rgba(128, 128, 128, 0)),
+    conic-gradient(from 0deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  cursor: crosshair;
+  touch-action: none;
+}
+.bo-wheel__knob {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  border: 3px solid var(--fc-ink);
+  border-radius: 50%;
+  background: var(--fc-field);
+  pointer-events: none;
+}
+.bo-colour__hex {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.bo-colour__hex input {
+  width: 9ch;
+  min-height: 44px;
+  font: inherit;
+  padding: 0 8px;
 }

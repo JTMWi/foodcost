@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Button, textsOf } from "@foodcost/ui";
 import en from "../locales/en/floor.json";
+import { hexToHsl, hslToHex, isHex, wheelAt, wheelPlace, type Hsl } from "./colour-wheel.ts";
 
 const t = textsOf("admin", en);
 
@@ -34,6 +35,7 @@ export function SizeSlider({
   min,
   max,
   unit,
+  note,
   onCommit,
 }: {
   label: string;
@@ -41,6 +43,8 @@ export function SizeSlider({
   min: number;
   max: number;
   unit: string;
+  /** What the value comes to in real life, shown beside it. */
+  note?: (v: number) => string;
   onCommit: (v: number) => void;
 }) {
   const [now, setNow] = useState(value);
@@ -61,24 +65,75 @@ export function SizeSlider({
         }}
       />
       <output>{`${now}${unit}`}</output>
+      {note ? <span className="fc-line__sub">{note(now)}</span> : null}
     </label>
   );
 }
 
-/** The colour picker of the browser, with a way back to the look's own colour; saves by itself when it rests. */
+/**
+ * A colour wheel (the angle is the hue, the distance from the middle how strong it is) with a lightness slider and the colour as
+ * `#rrggbb` to type, and a way back to the look's own colour; saves by itself when it rests.
+ */
 export function ColourField({ label, value, onCommit }: { label: string; value: string | null; onCommit: (v: string | null) => void }) {
   const [now, setNow] = useState(value);
+  const [typed, setTyped] = useState(value ?? "");
+  const [hsl, setHsl] = useState<Hsl>(() => (value ? hexToHsl(value) : { h: 0, s: 0, l: 80 }));
   const later = useLater(onCommit);
+  const wheel = useRef<HTMLDivElement>(null);
+  const holding = useRef(false);
+  function choose(next: Hsl) {
+    const hex = hslToHex(next);
+    setHsl(next);
+    setNow(hex);
+    setTyped(hex);
+    later(hex);
+  }
+  function at(e: PointerEvent<HTMLDivElement>) {
+    const box = wheel.current?.getBoundingClientRect();
+    if (!box || box.width === 0) return;
+    const r = box.width / 2;
+    const { h, s } = wheelAt((e.clientX - (box.left + r)) / r, (e.clientY - (box.top + r)) / r);
+    choose({ ...hsl, h, s });
+  }
+  const knob = wheelPlace(hsl.h, hsl.s);
   return (
     <div className="bo-colour">
-      <label>
-        <span>{label}</span>
+      <span>{label}</span>
+      <div
+        ref={wheel}
+        className="bo-wheel"
+        role="presentation"
+        onPointerDown={(e) => {
+          holding.current = true;
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          at(e);
+        }}
+        onPointerMove={(e) => holding.current && at(e)}
+        onPointerUp={() => (holding.current = false)}
+        onPointerCancel={() => (holding.current = false)}
+      >
+        <span className="bo-wheel__knob" style={{ left: `${50 + knob.x * 50}%`, top: `${50 + knob.y * 50}%` }} />
+      </div>
+      <label className="bo-slider">
+        <span>{t("floor.colourLight")}</span>
+        <input type="range" min={5} max={95} value={hsl.l} onChange={(e) => choose({ ...hsl, l: Number(e.target.value) })} />
+      </label>
+      <label className="bo-colour__hex">
+        <span>{t("floor.colourCode")}</span>
         <input
-          type="color"
-          value={now ?? "#cccccc"}
+          type="text"
+          value={typed}
+          maxLength={7}
+          spellCheck={false}
+          aria-label={label}
           onChange={(e) => {
-            setNow(e.target.value);
-            later(e.target.value);
+            const v = e.target.value.trim();
+            setTyped(v);
+            if (isHex(v)) {
+              setHsl(hexToHsl(v));
+              setNow(v);
+              later(v);
+            }
           }}
         />
       </label>
@@ -87,6 +142,7 @@ export function ColourField({ label, value, onCommit }: { label: string; value: 
           variant="secondary"
           onClick={() => {
             setNow(null);
+            setTyped("");
             onCommit(null);
           }}
         >

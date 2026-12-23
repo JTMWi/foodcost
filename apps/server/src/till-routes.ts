@@ -4,10 +4,10 @@ import { InputError } from "@foodcost/db";
 import { issueGiftCard, listGiftCards, voidGiftCard } from "@foodcost/stock";
 import {
   getTillDisplay,
-  listDepartments,
+  listMenuGroups,
   listTimedPrices,
   setTimedPrices,
-  saveDepartments,
+  saveMenuGroups,
   setTillDisplay,
   setTillFields,
   tillDishes,
@@ -18,20 +18,20 @@ import { type Env, type Kit } from "./route-kit.ts";
  * The hubs of our own till, from the back office (ADR 0011): whoever may change devices types the code a hub shows and picks its
  * site; the hub then collects its token once. A site has one hub. Removing one stops it at once and asks for the password again,
  * because a till that can't reach Foodcost keeps selling but sends nothing back. Also here: the till fields of a dish (product code,
- * department) and the list of departments, for whoever may change the menu.
+ * menu group) and the list of menu groups, for whoever may change the menu.
  */
 export function tillRoutes(app: Hono<Env>, k: Kit) {
   const { db, allowed, refuse, body, log, passwordAgain, run, changeContext } = k;
-  // What a till needs to know of each dish: its product code and department. The fixed paths come before "/tills/:id".
+  // What a till needs to know of each dish: its product code and menu group. The fixed paths come before "/tills/:id".
   app.get("/tills/products", async (c) => {
     if (!allowed(c, "menu", "write")) return refuse(c);
-    return c.json(await run(c, async (s) => ({ departments: await listDepartments(s), ...(await tillDishes(s)) })));
+    return c.json(await run(c, async (s) => ({ menuGroups: await listMenuGroups(s), ...(await tillDishes(s)) })));
   });
   app.put("/tills/products/:id", async (c) => {
     if (!allowed(c, "menu", "write")) return refuse(c);
-    const input = await body<{ productCode?: unknown; departmentId?: unknown }>(c);
+    const input = await body<{ productCode?: unknown; menuGroupId?: unknown }>(c);
     await run(c, (s) =>
-      setTillFields(s, { menuItemId: c.req.param("id"), productCode: input.productCode, departmentId: input.departmentId }),
+      setTillFields(s, { menuItemId: c.req.param("id"), productCode: input.productCode, menuGroupId: input.menuGroupId }),
     );
     return c.json({ ok: true });
   });
@@ -45,10 +45,10 @@ export function tillRoutes(app: Hono<Env>, k: Kit) {
     const input = await body<{ prices?: unknown }>(c);
     return c.json({ prices: await run(c, (s) => setTimedPrices(s, c.req.param("id"), input.prices)) });
   });
-  app.put("/tills/departments", async (c) => {
+  app.put("/tills/menu-groups", async (c) => {
     if (!allowed(c, "menu", "write")) return refuse(c);
-    const input = await body<{ departments?: unknown }>(c);
-    return c.json({ departments: await run(c, (s) => saveDepartments(s, changeContext(c), input.departments)) });
+    const input = await body<{ menuGroups?: unknown }>(c);
+    return c.json({ menuGroups: await run(c, (s) => saveMenuGroups(s, changeContext(c), input.menuGroups)) });
   });
   // How a site's till screen looks (Training shown as a band or a background, layout preset, order of the tabs): managers only.
   app.get("/tills/display", async (c) => {

@@ -38,7 +38,7 @@ describe("the Kitchen stations screen", () => {
       "GET /kitchen/stations": (call) =>
         call.path.includes("siteId=s2") ? { body: { stations: [], dishes: main.dishes } } : { body: main },
     });
-    render(<StationsScreen role="owner" go={() => {}} />);
+    render(<StationsScreen role="owner" />);
     expect(await screen.findByRole("button", { name: "Rename Pasta" })).toBeTruthy();
     expect(screen.getByText("1 dish")).toBeTruthy();
     expect(screen.getByText("0 dishes")).toBeTruthy();
@@ -61,7 +61,7 @@ describe("the Kitchen stations screen", () => {
       "PATCH /kitchen/stations/st1": { body: { ok: true } },
       "DELETE /kitchen/stations/st2": { body: { ok: true } },
     });
-    render(<StationsScreen role="owner" go={() => {}} />);
+    render(<StationsScreen role="owner" />);
     fireEvent.change(await screen.findByLabelText(/^New station/), { target: { value: "Grill" } });
     fireEvent.click(screen.getByRole("button", { name: "Add the station" }));
     await waitFor(() =>
@@ -87,7 +87,7 @@ describe("the Kitchen stations screen", () => {
       "GET /kitchen/stations": { body: { ...main, stations: [] } },
       "POST /kitchen/stations/defaults": { status: 201, body: { added: 5 } },
     });
-    render(<StationsScreen role="owner" go={() => {}} />);
+    render(<StationsScreen role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Add the usual stations" }));
     expect(await screen.findByText("5 stations are added. Give them their dishes below.")).toBeTruthy();
     expect(server.sent("/kitchen/stations/defaults")[0]?.body).toEqual({
@@ -104,7 +104,7 @@ describe("the Kitchen stations screen", () => {
       "PUT /kitchen/stations/dish": { body: { ok: true } },
       "PUT /kitchen/stations/category": { body: { changed: 1 } },
     });
-    render(<StationsScreen role="owner" go={() => {}} />);
+    render(<StationsScreen role="owner" />);
     fireEvent.change(await screen.findByLabelText("Station of Bread"), { target: { value: "st2" } });
     expect(await screen.findByText("Bread is now made at Desserts.")).toBeTruthy();
     fireEvent.change(await screen.findByLabelText("Station of Penne"), { target: { value: "" } });
@@ -121,7 +121,7 @@ describe("the Kitchen stations screen", () => {
   it("shows a cook the list without anything to change", async () => {
     rememberAccess("viewer", ["device.read"]);
     fakeServer({ "GET /kitchen/sites": { body: [sites[0]] }, "GET /kitchen/stations": { body: main } });
-    render(<StationsScreen role="viewer" go={() => {}} />);
+    render(<StationsScreen role="viewer" />);
     expect(await screen.findByText(/An owner, an admin or a manager changes them/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add the station" })).toBeNull();
     expect(screen.queryByLabelText("Station of Penne")).toBeNull();
@@ -136,7 +136,7 @@ describe("the Kitchen stations screen", () => {
       "PUT /kitchen/stations/dish": { body: { ok: true } },
       "PUT /kitchen/stations/category": { body: { changed: 2 } },
     });
-    render(<StationsScreen role="owner" go={() => {}} />);
+    render(<StationsScreen role="owner" />);
     expect(((await screen.findByLabelText("Course of Penne")) as HTMLSelectElement).value).toBe("main");
     expect((screen.getByLabelText("Minutes to plate for Penne") as HTMLInputElement).value).toBe("12");
     // Nothing to save until the number changes.
@@ -169,7 +169,7 @@ describe("the Kitchen stations screen", () => {
       "GET /kitchen/stations": { body: main },
       "PUT /kitchen/stations/courses": { body: { courses: [] } },
     });
-    render(<StationsScreen role="owner" go={() => {}} />);
+    render(<StationsScreen role="owner" />);
     expect(await screen.findByText("Starter, Main course")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Change the courses" }));
     fireEvent.change(screen.getByLabelText("Course 2"), { target: { value: "Mains" } });
@@ -203,7 +203,7 @@ describe("add-ons and messages from the kitchen", () => {
       },
       "PUT /kitchen/stations/dish": { body: { ok: true } },
     });
-    render(<StationsScreen role="owner" go={() => {}} />);
+    render(<StationsScreen role="owner" />);
     expect(await screen.findByText("Add-ons: Extra cheese")).toBeTruthy();
     expect(screen.getAllByText("No add-ons.")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Change the add-ons of Penne" }));
@@ -234,7 +234,7 @@ describe("add-ons and messages from the kitchen", () => {
       "GET /kitchen/stations": { body: { ...main, noticeMinutes: 2 } },
       "PUT /kitchen/stations/notice": { body: { noticeMinutes: 5 } },
     });
-    render(<StationsScreen role="owner" go={() => {}} />);
+    render(<StationsScreen role="owner" />);
     const field = (await screen.findByLabelText("Minutes to confirm before the others get it")) as HTMLInputElement;
     expect(field.value).toBe("2");
     expect(screen.queryByRole("button", { name: "Save the minutes" })).toBeNull();

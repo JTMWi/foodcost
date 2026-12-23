@@ -68,7 +68,7 @@
   "app.clockRules": "Klokregels",
   "app.clockRulesHint": "Waar mensen met hun eigen telefoon mogen klokken: de wifi van de site, de QR-code op de kiosk, een tag aan de deur of de locatie van de telefoon.",
   "app.till": "Kassa",
-  "app.tillHint": "Voor onze eigen kassa, die in opbouw is: koppel een kassa, geef gerechten hun productcode en afdeling, en publiceer de kaart ervoor.",
+  "app.tillHint": "Voor onze eigen kassa, die in opbouw is: koppel een kassa, geef gerechten hun productcode en menugroep, en publiceer de kaart ervoor.",
   "app.stations": "Keukenstations",
   "app.stationsHint": "De stations van je keuken, zoals pasta of desserts, en welk station elk gerecht maakt, zodat een bestelling naar het juiste keukenscherm gaat.",
   "app.menus": "Kaarten op schermen",

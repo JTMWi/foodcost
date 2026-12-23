@@ -22,6 +22,7 @@ import {
   useStockGroup,
 } from "@foodcost/ui";
 import { api, ApiError, countsStock, booksOrders, seesOrders, setsUpStock } from "../api.ts";
+import { useAtTill } from "../at-till.ts";
 import { parseNumber, qty, unitOptions } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
@@ -83,6 +84,7 @@ const saveLocations = (ids: string[]) => {
 };
 
 export function StockCount({ role, go }: { role: string; go: (path: string) => void }) {
+  const atTill = useAtTill();
   const [view, setView] = useState<StockView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [where, setWhere] = useState<string[]>(savedLocations);
@@ -298,7 +300,7 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
               {t("stock.takeStockOff")}
             </Button>
           ) : null}
-          {booksOrders(role) ? (
+          {booksOrders(role) && !atTill.all ? (
             <Button variant="secondary" onClick={() => go("stock/orders/new")}>
               {t("stock.bookOrder")}
             </Button>
@@ -321,11 +323,6 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
           {setup ? (
             <Button variant={view.locations.length ? "secondary" : "primary"} onClick={() => go("stock/locations/new")}>
               {t("stock.addALocation")}
-            </Button>
-          ) : null}
-          {setup && view.locations.length ? (
-            <Button variant="secondary" onClick={() => go("stock/setup")}>
-              {t("stock.changePlacesAndItems")}
             </Button>
           ) : null}
         </Actions>

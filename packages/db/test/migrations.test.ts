@@ -166,6 +166,9 @@ describe("pendingMigrations", () => {
         "0099-till-registered",
         "0100-loyalty-birthday",
         "0101-loyalty-confirm",
+        "0102-quote-terms",
+        "0103-loyalty-optin",
+        "0104-menu-groups",
       ],
       isNew: false,
       unknown: [],
@@ -300,9 +303,26 @@ for (const target of TARGETS) {
         .insertInto("devices")
         .values({ id: "d1", company_id: "up", site_id: "s1", kind: "kds", name: "Pass", created_at: at })
         .execute();
+      await db.insertInto("departments").values({ id: "g1", company_id: "up", code: "1", name: "Food", created_at: at }).execute();
       await db
         .insertInto("menu_items")
-        .values({ id: "mi1", company_id: "up", name: "Soup", name_key: "soup", created_at: at, updated_at: at })
+        .values({ id: "mi1", company_id: "up", name: "Soup", name_key: "soup", department_id: "g1", created_at: at, updated_at: at })
+        .execute();
+      await db
+        .insertInto("changes")
+        .values({
+          id: "ch1",
+          company_id: "up",
+          batch_id: "b1",
+          source: "app",
+          entity: "departments",
+          entity_id: "g1",
+          op: "update",
+          label: "Department Food",
+          before: '{"name":"Meals"}',
+          after: '{"name":"Food"}',
+          at,
+        })
         .execute();
       await db
         .insertInto("employment_contracts")
@@ -325,6 +345,16 @@ for (const target of TARGETS) {
         .execute();
 
       await migrateToLatest(admin);
+
+      // 0104: what a till called a department is a menu group: the row and the dish that names it follow.
+      expect(await db.selectFrom("menu_groups").select(["id", "code", "name"]).where("company_id", "=", "up").execute()).toEqual([
+        { id: "g1", code: "1", name: "Food" },
+      ]);
+      expect(await db.selectFrom("menu_items").select(["id", "menu_group_id"]).where("id", "=", "mi1").execute()).toEqual([
+        { id: "mi1", menu_group_id: "g1" },
+      ]);
+      // History is append-only, so the old line keeps its old table name; an undo reads it as the new one.
+      expect(await db.selectFrom("changes").select(["entity"]).where("id", "=", "ch1").execute()).toEqual([{ entity: "departments" }]);
 
       // 0090: a code that was there says nothing about a pack or a supplier, so it stays on the ingredient's own pack.
       expect(
@@ -440,7 +470,12 @@ for (const target of TARGETS) {
       expect(await db.selectFrom("production_plans").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0016 only adds indexes: the saved change is still there.
       expect(
-        await db.selectFrom("changes").select(["id", "batch_id", "entity_id", "label"]).where("company_id", "=", "up").execute(),
+        await db
+          .selectFrom("changes")
+          .select(["id", "batch_id", "entity_id", "label"])
+          .where("company_id", "=", "up")
+          .where("id", "=", "c1")
+          .execute(),
       ).toEqual([{ id: "c1", batch_id: "b1", entity_id: "r1", label: "Bread" }]);
       // 0019: a contract is neither through an agency nor a changing roster until someone says so; a site has no hours yet.
       expect(
