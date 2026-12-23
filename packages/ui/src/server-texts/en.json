@@ -1,4 +1,5 @@
 {
+  "A Google app needs its client secret: copy it from the Google Cloud console, Credentials.": "A Google app needs its client secret: copy it from the Google Cloud console, Credentials.",
   "A USDA key has only letters, digits, dashes and underscores.": "A USDA key has only letters, digits, dashes and underscores.",
   "A barcode is 3 to 40 letters, digits, dots, dashes or underscores.": "A barcode is 3 to 40 letters, digits, dots, dashes or underscores.",
   "A bill has at most 50 lines.": "A bill has at most 50 lines.",
@@ -357,8 +358,7 @@
   "Give from 1 to 20 reasons.": "Give from 1 to 20 reasons.",
   "Give it a {{what}}.": "Give it a {{what}}.",
   "Give the VAT number as text.": "Give the VAT number as text.",
-  "Give the address of the Microsoft account the mail should go out from.": "Give the address of the Microsoft account the mail should go out from.",
-  "Give the application (client) ID of your Microsoft app: five groups of letters and digits, like 0ae18060-b5c3-43f8-921e-80a81985b2f5.": "Give the application (client) ID of your Microsoft app: five groups of letters and digits, like 0ae18060-b5c3-43f8-921e-80a81985b2f5.",
+  "Give the address of the account the mail should go out from.": "Give the address of the account the mail should go out from.",
   "Give the break in whole minutes.": "Give the break in whole minutes.",
   "Give the colour as six digits, like #b4472a.": "Give the colour as six digits, like #b4472a.",
   "Give the date as year-month-day, or leave it empty.": "Give the date as year-month-day, or leave it empty.",

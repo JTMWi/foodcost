@@ -2,7 +2,7 @@
   "mailOauth.title": "Mail versturen via Microsoft (Hotmail, Outlook.com)",
   "mailOauth.lead": "Microsoft accepteert van een server geen gewoon wachtwoord meer voor mail. In plaats daarvan meldt u zich in een venster aan bij Microsoft en onthoudt deze server die aanmelding. Daarvoor is een gratis eigen app bij Microsoft nodig: de stappen staan in de gids in de documentatie van het project.",
   "mailOauth.redirectLine": "Omleidingsadres om aan Microsoft te geven",
-  "mailOauth.redirectProblem": "Microsoft accepteert alleen een beveiligd (https) adres, of een adres op localhost. {{problem}}",
+  "mailOauth.redirectProblem": "Alleen een beveiligd (https) adres, of een adres op localhost, werkt voor aanmelden. {{problem}}",
   "mailOauth.clientId": "Toepassings-ID (client-ID)",
   "mailOauth.clientIdHint": "Van de overzichtspagina van uw app in Microsoft Entra: vijf groepen letters en cijfers.",
   "mailOauth.account": "Microsoft-account om vanaf te versturen",
@@ -24,5 +24,17 @@
   "mailOauth.inEnv": "De koppeling staat in het .env-bestand op de server (MAIL_OAUTH_...). Wijzig ze daar.",
   "mailOauth.disconnected": "Ontkoppeld. Na de volgende herstart gebruikt mail weer de instellingen van de mailhost (of stopt).",
   "mailOauth.needFields": "Vul eerst het toepassings-ID en het account in.",
-  "mailOauth.on": "Gekoppeld"
+  "mailOauth.on": "Gekoppeld",
+  "mailOauth.titleGoogle": "Mail versturen via een Google-account (Gmail)",
+  "mailOauth.leadGoogle": "Google laat deze server alleen mail versturen nadat u zich bij Google aanmeldt. Daarvoor is een gratis eigen app in Google Cloud nodig. Deze server verstuurt via de Gmail-API met alleen toestemming om te versturen: lezen van uw mail kan niet.",
+  "mailOauth.stepsGoogle": "In de Google Cloud-console: maak een project en zet de Gmail-API aan. Stel onder Google Auth Platform het toestemmingsscherm in (type Extern) en zet de publicatiestatus op In productie, anders beëindigt Google de aanmelding na 7 dagen. Maak dan een OAuth-client van het type Webtoepassing, plak het omleidingsadres hieronder bij Geautoriseerde omleidings-URI's en kopieer de client-ID en het clientgeheim hierheen. Google waarschuwt dat de app niet geverifieerd is: kies Geavanceerd en ga door. Alleen u gebruikt hem.",
+  "mailOauth.redirectLineGoogle": "Omleidingsadres om aan Google te geven",
+  "mailOauth.clientIdGoogle": "Client-ID",
+  "mailOauth.clientIdHintGoogle": "Van uw OAuth-client in de Google Cloud-console. Het eindigt op .apps.googleusercontent.com.",
+  "mailOauth.accountGoogle": "Google-account om vanaf te versturen",
+  "mailOauth.accountHintGoogle": "Het adres waarmee u zich aanmeldt, zoals bistro@gmail.com.",
+  "mailOauth.secretGoogle": "Clientgeheim",
+  "mailOauth.secretHintGoogle": "Gekopieerd van uw OAuth-client. Het wordt in het instellingenbestand bewaard en nooit meer getoond.",
+  "mailOauth.connectGoogle": "Google koppelen",
+  "mailOauth.reconnectGoogle": "Google opnieuw koppelen"
 }

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuth, migrateAuth, type AuthConfig } from "@foodcost/auth";
 import { connect, migrateToLatest } from "@foodcost/db";
-import type { TokenPost } from "@foodcost/mail";
+import type { ApiPost, TokenPost } from "@foodcost/mail";
 import { fakeSmtp, testCertificate } from "../../../packages/mail/test/fake-smtp.ts";
 import { createApp } from "../src/app.ts";
 import { mergeSettings, readSettingsFile, writeSettingsFile } from "../src/settings-file.ts";
@@ -32,6 +32,11 @@ const tokenPost: TokenPost = (_url, form) => {
   forms.push(form);
   return Promise.resolve(tokenAnswer);
 };
+const apiCalls: { url: string; auth: string | undefined; raw: string }[] = [];
+const apiPost: ApiPost = (url, headers, body) => {
+  apiCalls.push({ url, auth: headers.authorization, raw: (body as { raw: string }).raw });
+  return Promise.resolve({ status: 200, json: {} });
+};
 const start = (extra: Record<string, unknown> = {}) =>
   call("/server-settings/mail-oauth/start", "POST", { clientId: APP, account: "Bistro@Hotmail.com", ...extra });
 const stateOf = async (res: Response) => new URL(((await res.json()) as { url: string }).url).searchParams.get("state")!;
@@ -56,7 +61,7 @@ beforeAll(async () => {
       env,
       source,
       replaced,
-      mailExtras: { ca: testCertificate(), tokenPost, connect: { host: "127.0.0.1", port: host.port } },
+      mailExtras: { ca: testCertificate(), tokenPost, apiPost, connect: { host: "127.0.0.1", port: host.port } },
     },
   });
   call = async (path, method = "GET", body, cookie = owner) =>
@@ -153,5 +158,42 @@ describe("Connect Microsoft", () => {
     const left = readSettingsFile(file);
     expect(Object.keys(left).filter((k) => k.startsWith("MAIL_OAUTH_"))).toEqual([]);
     expect((await view()).account).toBeNull();
+  });
+});
+
+describe("Connect Google", () => {
+  const GID = "1234567890-abcdefg.apps.googleusercontent.com";
+  it("asks for the client secret, signs in at Google and sends a test mail through the Gmail API", async () => {
+    const noSecret = await start({ provider: "google", clientId: GID, account: "bistro@gmail.com" });
+    expect(noSecret.status).toBe(400);
+    expect(((await noSecret.json()) as { field: string }).field).toBe("clientSecret");
+    expect((await start({ provider: "google", clientId: APP, clientSecret: "s", account: "bistro@gmail.com" })).status).toBe(400);
+
+    const res = await start({ provider: "google", clientId: GID, clientSecret: "GOCSPX-s", account: "bistro@gmail.com" });
+    expect(res.status).toBe(200);
+    const url = new URL(((await res.json()) as { url: string }).url);
+    expect(url.origin + url.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
+    expect(url.searchParams.get("access_type")).toBe("offline");
+    tokenAnswer = { status: 200, json: { refresh_token: "refresh-g", id_token: idToken({ email: "bistro@gmail.com" }) } };
+    const done = await call(`${CALLBACK}?state=${url.searchParams.get("state")}&code=gc`);
+    expect(done.status).toBe(200);
+    expect(forms.at(-1)).toMatchObject({ client_secret: "GOCSPX-s", client_id: GID });
+    expect(readSettingsFile(file)).toMatchObject({
+      MAIL_OAUTH_PROVIDER: "google",
+      MAIL_OAUTH_ACCOUNT: "bistro@gmail.com",
+      MAIL_OAUTH_REFRESH_TOKEN: "refresh-g",
+    });
+    const text = await (await call("/server-settings")).text();
+    expect(text).not.toContain("refresh-g");
+    expect(text).not.toContain("GOCSPX-s");
+    expect(JSON.parse(text).mailOauth).toMatchObject({ provider: "google", account: "bistro@gmail.com", secretSet: true });
+
+    tokenAnswer = { status: 200, json: { access_token: "g-access", expires_in: 3600 } };
+    const sent = await call("/server-settings/mail-test", "POST", { send: true });
+    expect(sent.status).toBe(200);
+    expect(apiCalls).toHaveLength(1);
+    expect(apiCalls[0]).toMatchObject({ url: "https://gmail.googleapis.com/gmail/v1/users/me/messages/send", auth: "Bearer g-access" });
+    expect(Buffer.from(apiCalls[0]!.raw, "base64url").toString("utf8")).toMatch(/^To: owner@example\.com/im);
+    expect((await call("/server-settings/mail-oauth", "DELETE")).status).toBe(200);
   });
 });

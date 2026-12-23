@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import { Actions, Body, Button, Line, Notice, productName, ScreenHeader, SelectField, TextField, textsOf, dateLocale } from "@foodcost/ui";
 import { api, ApiError, confirmPassword } from "../api.ts";
 import en from "../locales/en/serverSettings.json";
-import { MailMicrosoft, type MailOauthShown } from "./MailMicrosoft.tsx";
+import { MailAccount, type MailOauthShown } from "./MailAccount.tsx";
 
 const t = textsOf("admin", en);
 
@@ -148,7 +148,7 @@ export function ServerSettingsScreen() {
   const [mailPassword, setMailPassword] = useState("");
   const [tested, setTested] = useState<MailStatus["lastCheck"]>(null);
   /** Which way of sending mail is being set up; until chosen, the one in use (a connected Microsoft account, else a mail host). */
-  const [chosenKind, setChosenKind] = useState<"smtp" | "microsoft" | null>(null);
+  const [chosenKind, setChosenKind] = useState<"smtp" | "microsoft" | "google" | null>(null);
 
   const take = (got: ServerSettingsAnswer) => {
     setAnswer(got);
@@ -351,7 +351,7 @@ export function ServerSettingsScreen() {
   );
   const passwordRow = answer?.settings.find((s) => s.name === MAIL_PASSWORD);
   const mail = answer?.mail;
-  const mailKind = chosenKind ?? (answer?.mailOauth?.account ? "microsoft" : "smtp");
+  const mailKind = chosenKind ?? (answer?.mailOauth?.account ? (answer.mailOauth.provider === "google" ? "google" : "microsoft") : "smtp");
   /** A mail field typed in and not saved: the test would try the old values. */
   const mailChanged = mailPassword !== "" || mailFields.some((s) => startOf(s, answer!.settings) !== (draft[s.name] ?? "").trim());
 
@@ -388,10 +388,11 @@ export function ServerSettingsScreen() {
                     <SelectField
                       label={t("serverSettings.mailKind")}
                       value={mailKind}
-                      onChange={(v) => setChosenKind(v === "microsoft" ? "microsoft" : "smtp")}
+                      onChange={(v) => setChosenKind(v === "microsoft" || v === "google" ? v : "smtp")}
                       options={[
                         { value: "smtp", label: t("serverSettings.mailKindSmtp") },
                         { value: "microsoft", label: t("serverSettings.mailKindMicrosoft") },
+                        { value: "google", label: t("serverSettings.mailKindGoogle") },
                       ]}
                     />
                   ) : null}
@@ -530,8 +531,10 @@ export function ServerSettingsScreen() {
                 </Actions>
               </>
             ) : null}
-            {answer.mailOauth && mailKind === "microsoft" ? (
-              <MailMicrosoft
+            {answer.mailOauth && mailKind !== "smtp" ? (
+              <MailAccount
+                key={mailKind}
+                provider={mailKind}
                 shown={answer.mailOauth}
                 onChange={() =>
                   void api<ServerSettingsAnswer>("/kitchen/server-settings").then(

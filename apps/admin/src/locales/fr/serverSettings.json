@@ -123,5 +123,6 @@
   "serverSettings.selfSignedOnHint": "La connexion reste chiffrée, mais ce serveur ne vérifie plus que le serveur de mail est bien celui que tu voulais : quelqu'un sur le réseau pourrait se faire passer pour lui et lire les mails. À utiliser uniquement sur un réseau fermé.",
   "serverSettings.mailKind": "Comment envoyer le courrier ?",
   "serverSettings.mailKindSmtp": "Un hôte de courrier (SMTP)",
-  "serverSettings.mailKindMicrosoft": "Un compte Microsoft (Hotmail, Outlook.com)"
+  "serverSettings.mailKindMicrosoft": "Un compte Microsoft (Hotmail, Outlook.com)",
+  "serverSettings.mailKindGoogle": "Un compte Google (Gmail)"
 }

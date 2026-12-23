@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: send mail through a Google account (Gmail)
+
+- Under Server settings, Mail, the new dropdown "How should mail be sent?" now also offers "A Google account (Gmail)". As with Microsoft you give the client ID and secret of a free app of your own (Google Cloud, OAuth client of type Web application) and your address, sign in at Google, and the server keeps the sign-in. Mail goes out through the Gmail API with the send-only permission, so the server can't read your mail. Used from the next restart; the test buttons try it first. Disconnect takes it away.
+
 ## Next: every menu in the sidebar, screens as tabs
 
 - On a wide screen (from 1100 px) the sidebar of the phone app, Shifty and the back office now holds every menu you can open: Home, Kitchen, Stock, Sales, Staff, Floor and screens, Accounting, Management and your own tab. Before, some were behind More. Phones keep four menus and More.

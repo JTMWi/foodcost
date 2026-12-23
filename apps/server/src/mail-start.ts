@@ -1,5 +1,5 @@
 import { createMailer, mailConfigOf, type MailExtras, type Mailer } from "@foodcost/mail";
-import { guardedTokenPost } from "./token-post.ts";
+import { guardedApiPost, guardedTokenPost } from "./token-post.ts";
 import { rememberRefreshToken } from "./settings-file.ts";
 
 /**
@@ -8,6 +8,7 @@ import { rememberRefreshToken } from "./settings-file.ts";
  */
 export const liveMailExtras = (settingsFile: string): MailExtras => ({
   tokenPost: guardedTokenPost,
+  apiPost: guardedApiPost,
   onRefreshToken: (token) => {
     try {
       rememberRefreshToken(settingsFile, token);
