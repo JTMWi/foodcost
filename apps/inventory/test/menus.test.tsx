@@ -40,7 +40,7 @@ describe("the menus of the stock app", () => {
     ).toEqual([
       "Count:/#stock",
       "Suppliers:/#prices/vendors",
-      "Orders:#orders",
+      "Supplier order:#orders",
       "Production:#plans",
       "Places and items:/#stock/setup",
       "Numbers:#numbers",

@@ -325,11 +325,6 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
               {t("stock.addALocation")}
             </Button>
           ) : null}
-          {setup && view.locations.length ? (
-            <Button variant="secondary" onClick={() => go("stock/setup")}>
-              {t("stock.changePlacesAndItems")}
-            </Button>
-          ) : null}
         </Actions>
       </Body>
     </>

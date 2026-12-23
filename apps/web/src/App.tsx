@@ -1,5 +1,17 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
-import { Body, BottomNav, install, MenuTabs, Notice, rememberAccess, Screen, setNumberFormat, textsOf } from "@foodcost/ui";
+import {
+  Body,
+  BottomNav,
+  install,
+  linkIn,
+  MenuTabs,
+  menuWords,
+  Notice,
+  rememberAccess,
+  Screen,
+  setNumberFormat,
+  textsOf,
+} from "@foodcost/ui";
 import {
   runsBusiness,
   booksOrders,
@@ -79,6 +91,10 @@ const SHIFTS = "/shifts/";
 /** Equipment rental, RentOut (ADR 0044): its own app, opened the way shift planning is. */
 const RENT = "/rent/";
 /** The tabs of the apps the business uses: without food costing, only shift planning (its own app) and You. */
+/** Every screen and setting of the menus this person sees, for find and go: a screen of another app opens that app. */
+const screensOf = (menus: ReturnType<typeof menusFor>) =>
+  menus.flatMap((m) => m.tabs.flatMap((x) => (x.links ?? [x]).map((l) => ({ label: menuWords(l.label), href: linkIn("web", l.href) }))));
+
 const NAV = (apps: Apps, role: string) => [
   ...(apps.kitchen
     ? [
@@ -302,7 +318,7 @@ export function App() {
     const isNew = id === "new";
     let screen;
     if (section === "home") {
-      screen = <Home key={me.activeCompany.id} me={me} apps={apps} />;
+      screen = <Home key={me.activeCompany.id} me={me} apps={apps} onFind={apps.kitchen ? () => setFinding(true) : undefined} />;
     } else if (section === "prices" && id === "vendors") {
       screen = action ? (
         <VendorForm key={action} id={action === "new" ? null : action} role={role} go={go} />
@@ -437,7 +453,7 @@ export function App() {
         <PasswordPrompt />
         {apps.kitchen && finding ? (
           <Suspense fallback={null}>
-            <QuickFind tabs={NAV(apps, role).map((n) => ({ label: n.label, href: n.href }))} onClose={() => setFinding(false)} />
+            <QuickFind tabs={screensOf(menusFor(me, apps))} onClose={() => setFinding(false)} />
           </Suspense>
         ) : null}
         <UndoBar />

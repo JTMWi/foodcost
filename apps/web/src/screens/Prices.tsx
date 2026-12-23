@@ -145,9 +145,6 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
                 {t("prices.lookAlikes")}
               </Button>
             ) : null}
-            <Button variant="secondary" onClick={() => go("prices/vendors")}>
-              {t("prices.vendors")}
-            </Button>
             {seesCosts(role) ? (
               <Button variant="secondary" onClick={() => go("prices/changes")}>
                 {t("prices.viewPriceChanges")}

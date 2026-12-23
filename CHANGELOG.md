@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: find and go on Home, new names, fewer buttons
+
+- Home now has a button "Find a screen, setting or recipe" that opens find and go (the same box as Ctrl K). It now finds every screen and setting of the menus you can use, not only the old tabs.
+- Three screens have new names: "Kitchen order", "Supplier order" and "Till: products". Notifications keeps its name.
+- Two buttons are gone because the row of screens under the header now does the same: "Vendors" on Ingredients (Suppliers is under Stock, or under Kitchen when Stock is off) and "Change places and items" on Stock (Places and items).
+
 ## Next: special offers need a second yes by mail
 
 - Ticking "special offers" on the loyalty join page or on a card no longer agrees to anything by itself. A mail with a link goes to the address on the card, and the guest says yes by opening the link and pressing the button; until then no offers are meant for them. The link works once and for seven days, and the card page lets the guest ask again (not within ten minutes) or stop at any time. The box is shown only when the business asks for an email address and this install can send mail; a card with no address cannot get offers. A yes written before this change counts as no until it is confirmed. Nothing sends special offers yet.
