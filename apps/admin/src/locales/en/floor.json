@@ -33,6 +33,8 @@
   "floor.chairsCount_one": "{{count}} chair",
   "floor.chairsCount_other": "{{count}} chairs",
   "floor.chairAdd": "Add a chair",
+  "floor.chairsEven": "Even out chairs",
+  "floor.chairsEvened": "The chairs of {{name}} are spread evenly.",
   "floor.chairRemove": "Remove a chair",
   "floor.chairAdded": "A chair is added to {{name}}.",
   "floor.chairRemoved": "A chair is taken from {{name}}.",

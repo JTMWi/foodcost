@@ -20,6 +20,8 @@ import {
   chairsOf,
   clamp,
   nextChair,
+  snapChair,
+  chairsAreAuto,
   cornersOf,
   itemName,
   said,
@@ -422,12 +424,12 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
     if (g?.moved && at && at.id === table.id && at.index === index)
       void saveChairs(
         table,
-        chairsOf(table).map((c, i): [number, number] => (i === index ? [at.fx, at.fy] : c)),
+        chairsOf(table).map((c, i): [number, number] => (i === index ? snapChair(table, [at.fx, at.fy]) : c)),
       );
   }
   function chairKeys(e: KeyboardEvent<HTMLButtonElement>, table: FloorTable, index: number) {
     if (!canWrite) return;
-    const step = e.shiftKey ? 0.25 : 0.05;
+    const step = e.shiftKey ? 0.25 : 0.12;
     const by: Record<string, [number, number]> = {
       ArrowLeft: [-step, 0],
       ArrowRight: [step, 0],
@@ -440,7 +442,9 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
     refocus.current = `chair-${table.id}-${index}`;
     void saveChairs(
       table,
-      chairsOf(table).map((c, i): [number, number] => (i === index ? [clamp(c[0] + d[0], -1, 2), clamp(c[1] + d[1], -1, 2)] : c)),
+      chairsOf(table).map((c, i): [number, number] =>
+        i === index ? snapChair(table, [clamp(c[0] + d[0], -1, 2), clamp(c[1] + d[1], -1, 2)]) : c,
+      ),
     );
   }
   const resize = (table: Box, w: number, h: number) =>
@@ -1131,7 +1135,7 @@ function TableForm({
               const have = chairsOf(table);
               await api(`/kitchen/floor/tables/${table.id}`, {
                 method: "PATCH",
-                body: { seats: table.seats - 1, chairs: have.slice(0, -1) },
+                body: { seats: table.seats - 1, chairs: chairsAreAuto(table) ? null : have.slice(0, -1) },
               });
               return t("floor.chairRemoved", { name: table.name });
             })
@@ -1147,7 +1151,7 @@ function TableForm({
             void change(async () => {
               await api(`/kitchen/floor/tables/${table.id}`, {
                 method: "PATCH",
-                body: { seats: table.seats + 1, chairs: [...chairsOf(table), nextChair(table)] },
+                body: { seats: table.seats + 1, chairs: chairsAreAuto(table) ? null : [...chairsOf(table), nextChair(table)] },
               });
               return t("floor.chairAdded", { name: table.name });
             })
@@ -1157,6 +1161,19 @@ function TableForm({
         >
           +
         </Button>
+        {chairsAreAuto(table) ? null : (
+          <Button
+            variant="secondary"
+            onClick={() =>
+              void change(async () => {
+                await api(`/kitchen/floor/tables/${table.id}`, { method: "PATCH", body: { chairs: null } });
+                return t("floor.chairsEvened", { name: table.name });
+              })
+            }
+          >
+            {t("floor.chairsEven")}
+          </Button>
+        )}
       </div>
       <ColourField
         label={t("floor.colour")}
