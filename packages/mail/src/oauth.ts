@@ -49,7 +49,10 @@ function refused(status: number, json: unknown, doing: string): OAuthError {
   // The first line of Microsoft's own words (it holds a trace id on the next lines), and never a token.
   const why = oneLine(typeof body.error_description === "string" ? body.error_description.split(/\r?\n/)[0] : "");
   const again = code === "invalid_grant" || code === "interaction_required" ? " Connect Microsoft again." : "";
-  return new OAuthError(`Microsoft refused the saved sign-in while ${doing} (${code}${why ? `: ${why}` : ""}).${again}`, code);
+  return new OAuthError(
+    `Microsoft refused ${doing === "sending mail" ? "the saved sign-in while sending mail" : "the sign-in"} (${code}${why ? `: ${why}` : ""}).${again}`,
+    code,
+  );
 }
 
 /** The access token for sending, kept until shortly before it ends. A refresh token Microsoft rotates is passed on. */

@@ -147,6 +147,8 @@ export function ServerSettingsScreen() {
   /** A new mail password as typed; never filled from the server, which does not send it. */
   const [mailPassword, setMailPassword] = useState("");
   const [tested, setTested] = useState<MailStatus["lastCheck"]>(null);
+  /** Which way of sending mail is being set up; until chosen, the one in use (a connected Microsoft account, else a mail host). */
+  const [chosenKind, setChosenKind] = useState<"smtp" | "microsoft" | null>(null);
 
   const take = (got: ServerSettingsAnswer) => {
     setAnswer(got);
@@ -349,6 +351,7 @@ export function ServerSettingsScreen() {
   );
   const passwordRow = answer?.settings.find((s) => s.name === MAIL_PASSWORD);
   const mail = answer?.mail;
+  const mailKind = chosenKind ?? (answer?.mailOauth?.account ? "microsoft" : "smtp");
   /** A mail field typed in and not saved: the test would try the old values. */
   const mailChanged = mailPassword !== "" || mailFields.some((s) => startOf(s, answer!.settings) !== (draft[s.name] ?? "").trim());
 
@@ -381,8 +384,19 @@ export function ServerSettingsScreen() {
                 <>
                   <h2 className="fc-h2">{t("serverSettings.mail")}</h2>
                   <p className="fc-line__sub">{t("serverSettings.mailLead")}</p>
-                  {mailFields.map(row)}
-                  {passwordRow?.writable ? (
+                  {answer.mailOauth ? (
+                    <SelectField
+                      label={t("serverSettings.mailKind")}
+                      value={mailKind}
+                      onChange={(v) => setChosenKind(v === "microsoft" ? "microsoft" : "smtp")}
+                      options={[
+                        { value: "smtp", label: t("serverSettings.mailKindSmtp") },
+                        { value: "microsoft", label: t("serverSettings.mailKindMicrosoft") },
+                      ]}
+                    />
+                  ) : null}
+                  {mailKind === "smtp" ? mailFields.map(row) : null}
+                  {mailKind !== "smtp" ? null : passwordRow?.writable ? (
                     <>
                       <TextField
                         label={t("serverSettings.mailPasswordField")}
@@ -516,7 +530,7 @@ export function ServerSettingsScreen() {
                 </Actions>
               </>
             ) : null}
-            {answer.mailOauth ? (
+            {answer.mailOauth && mailKind === "microsoft" ? (
               <MailMicrosoft
                 shown={answer.mailOauth}
                 onChange={() =>

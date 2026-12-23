@@ -1,6 +1,6 @@
 {
   "mailOauth.title": "Send mail through Microsoft (Hotmail, Outlook.com)",
-  "mailOauth.lead": "Microsoft no longer accepts a plain password from a server for mail. Instead you sign in to Microsoft in a window, and this server keeps the sign-in. It needs a free app of your own at Microsoft: the steps are in the guide on the server's page in the project's documentation.",
+  "mailOauth.lead": "Microsoft no longer accepts a plain password from a server for mail. Instead you sign in to Microsoft, and this server keeps the sign-in. It needs a free app of your own at Microsoft: the steps are in the guide on the server's page in the project's documentation.",
   "mailOauth.redirectLine": "Redirect address to give Microsoft",
   "mailOauth.redirectProblem": "Microsoft only accepts a secure (https) address, or one on localhost. {{problem}}",
   "mailOauth.clientId": "Application (client) ID",
@@ -17,9 +17,6 @@
   "mailOauth.connect": "Connect Microsoft",
   "mailOauth.reconnect": "Connect Microsoft again",
   "mailOauth.disconnect": "Disconnect",
-  "mailOauth.waiting": "Waiting for you to sign in to Microsoft in the other window…",
-  "mailOauth.popupBlocked": "Your browser blocked the window. Open the sign-in here instead:",
-  "mailOauth.openSignIn": "Sign in to Microsoft",
   "mailOauth.connectedAs": "Connected as {{account}}",
   "mailOauth.connectedSub": "Mail goes out through this account after the next restart of the server. Use the buttons above to test it first.",
   "mailOauth.runningAs": "Mail is sent through {{account}} right now.",
@@ -27,5 +24,6 @@
   "mailOauth.inEnv": "The connection is set in the .env file on the server (MAIL_OAUTH_...). Change it there.",
   "mailOauth.disconnected": "Disconnected. Mail uses the mail host settings again (or stops) after the next restart.",
   "mailOauth.needFields": "Fill in the application ID and the account first.",
-  "mailOauth.on": "Connected"
+  "mailOauth.on": "Connected",
+  "mailOauth.steps": "In Microsoft Entra, open your app, then Authentication, Add a platform, Web, and paste the redirect address below exactly as it is shown. Keep \"Allow public client flows\" on and personal Microsoft accounts allowed. If Entra asks for a secret for the Web platform, make one under Certificates and secrets and type it here."
 }

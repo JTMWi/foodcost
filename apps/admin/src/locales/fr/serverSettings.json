@@ -120,5 +120,8 @@
   "serverSettings.selfSignedNo": "Non, le certificat du serveur de mail doit être valide (par défaut)",
   "serverSettings.selfSignedYes": "Oui, accepter un certificat que le serveur a signé lui-même",
   "serverSettings.selfSignedHint": "Seulement pour un serveur de mail à toi qui n'a pas de certificat d'une autorité connue.",
-  "serverSettings.selfSignedOnHint": "La connexion reste chiffrée, mais ce serveur ne vérifie plus que le serveur de mail est bien celui que tu voulais : quelqu'un sur le réseau pourrait se faire passer pour lui et lire les mails. À utiliser uniquement sur un réseau fermé."
+  "serverSettings.selfSignedOnHint": "La connexion reste chiffrée, mais ce serveur ne vérifie plus que le serveur de mail est bien celui que tu voulais : quelqu'un sur le réseau pourrait se faire passer pour lui et lire les mails. À utiliser uniquement sur un réseau fermé.",
+  "serverSettings.mailKind": "Comment envoyer le courrier ?",
+  "serverSettings.mailKindSmtp": "Un hôte de courrier (SMTP)",
+  "serverSettings.mailKindMicrosoft": "Un compte Microsoft (Hotmail, Outlook.com)"
 }
