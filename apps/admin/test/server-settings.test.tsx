@@ -314,12 +314,17 @@ describe("server settings", () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign });
     const server = fakeServer({
-      "GET /kitchen/server-settings": { body: answer({ mailOauth: shown }) },
+      "GET /kitchen/server-settings": { body: answer({ settings: mailSettings({}), mailOauth: shown }) },
       "POST /kitchen/server-settings/mail-oauth/start": {
         body: { url: "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?x=1" },
       },
     });
     render(<ServerSettingsScreen />);
+    // Only the mail host's fields show until the other way is chosen.
+    expect(await screen.findByLabelText("Mail host (SMTP)")).toBeTruthy();
+    expect(screen.queryByText(shown.redirectUri)).toBeNull();
+    fireEvent.change(screen.getByLabelText("How should mail be sent?"), { target: { value: "microsoft" } });
+    expect(screen.queryByLabelText("Mail host (SMTP)")).toBeNull();
     expect(await screen.findByText(shown.redirectUri)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Connect Microsoft" }));
     expect(await screen.findByText("Fill in the application ID and the account first.")).toBeTruthy();

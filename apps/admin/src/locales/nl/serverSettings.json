@@ -120,5 +120,8 @@
   "serverSettings.selfSignedNo": "Nee, het certificaat van de mailhost moet kloppen (de standaard)",
   "serverSettings.selfSignedYes": "Ja, accepteer een certificaat dat de host zelf ondertekende",
   "serverSettings.selfSignedHint": "Alleen voor een eigen mailhost zonder certificaat van een bekende autoriteit.",
-  "serverSettings.selfSignedOnHint": "De verbinding blijft versleuteld, maar deze server controleert niet meer of de mailhost degene is die je bedoelde, dus iemand op het netwerk kan zich als hem voordoen en de mail lezen. Gebruik het alleen op een gesloten netwerk."
+  "serverSettings.selfSignedOnHint": "De verbinding blijft versleuteld, maar deze server controleert niet meer of de mailhost degene is die je bedoelde, dus iemand op het netwerk kan zich als hem voordoen en de mail lezen. Gebruik het alleen op een gesloten netwerk.",
+  "serverSettings.mailKind": "Hoe moet mail verstuurd worden?",
+  "serverSettings.mailKindSmtp": "Een mailhost (SMTP)",
+  "serverSettings.mailKindMicrosoft": "Een Microsoft-account (Hotmail, Outlook.com)"
 }

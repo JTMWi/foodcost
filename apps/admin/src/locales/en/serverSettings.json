@@ -120,5 +120,8 @@
   "serverSettings.selfSignedNo": "No, the mail host's certificate must check out (the default)",
   "serverSettings.selfSignedYes": "Yes, accept a certificate the host signed itself",
   "serverSettings.selfSignedHint": "Only for a mail host of your own that has no certificate from a known authority.",
-  "serverSettings.selfSignedOnHint": "The connection stays encrypted, but this server no longer checks that the mail host is the one you meant, so someone on the network could pose as it and read the mail. Use it only on a closed network."
+  "serverSettings.selfSignedOnHint": "The connection stays encrypted, but this server no longer checks that the mail host is the one you meant, so someone on the network could pose as it and read the mail. Use it only on a closed network.",
+  "serverSettings.mailKind": "How should mail be sent?",
+  "serverSettings.mailKindSmtp": "A mail host (SMTP)",
+  "serverSettings.mailKindMicrosoft": "A Microsoft account (Hotmail, Outlook.com)"
 }
