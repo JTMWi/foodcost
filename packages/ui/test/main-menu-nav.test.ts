@@ -24,7 +24,19 @@ describe("the main menus drawn by an app", () => {
 
   it("holds four menus and More in the bar, and all of them with the person's own tab while there are four or fewer", () => {
     const many = barItemsIn(all(), "web", { own: "You" });
-    expect(many.items.map((i) => i.label)).toEqual(["Home", "Kitchen", "Stock", "Sales", "More"]);
+    // What a phone shows: four menus and More; the desk sidebar shows the rest (and the own tab) in their place.
+    expect(many.items.filter((i) => i.desk !== "only").map((i) => i.label)).toEqual(["Home", "Kitchen", "Stock", "Sales", "More"]);
+    expect(many.items.filter((i) => i.desk !== "never").map((i) => i.label)).toEqual([
+      "Home",
+      "Kitchen",
+      "Stock",
+      "Sales",
+      "Staff",
+      "Floor and screens",
+      "Accounting",
+      "Management",
+      "You",
+    ]);
     expect(many.more.map((m) => m.id)).toEqual(["staff", "floor", "books", "manage"]);
     const few = barItemsIn(all().slice(0, 2), "shifts", { own: "Admin", homeLabel: "Shifty" });
     expect(few.items.map((i) => `${i.label}:${i.href}`)).toEqual(["Shifty:/#home", "Kitchen:/#prices", "Admin:/#account"]);

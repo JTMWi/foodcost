@@ -68,7 +68,10 @@ describe("the back office", () => {
     });
     show();
     const side = await screen.findByRole("navigation", { name: "Back office menu" });
-    const tabs = within(side).getByRole("list", { name: "Management" });
+    expect(within(side).queryByRole("list", { name: "Management" })).toBeNull();
+    expect(within(side).getByRole("link", { name: "Management" }).getAttribute("aria-current")).toBe("true");
+    // The screens of the menu are tabs along the top of the page, not a fold-out in the sidebar.
+    const tabs = screen.getByRole("navigation", { name: "Screens of this menu" });
     expect(
       within(tabs)
         .getAllByRole("link")

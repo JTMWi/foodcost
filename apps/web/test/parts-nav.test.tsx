@@ -42,6 +42,7 @@ const tabs = async () => {
   const nav = await screen.findByRole("navigation");
   return within(nav)
     .getAllByRole("link")
+    .filter((a) => a.getAttribute("data-desk") !== "only")
     .map((a) => `${a.textContent}:${a.getAttribute("href")}`);
 };
 
@@ -67,9 +68,14 @@ describe("the tabs of the phone app", () => {
     window.location.hash = "#more";
     show({});
     expect(await screen.findByRole("heading", { name: "More" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Floor and screens" }).getAttribute("href")).toBe("/admin/#floorPlan");
-    expect(screen.getByRole("link", { name: "Management" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Admin" }).getAttribute("href")).toBe("#account");
+    const page = within(screen.getByRole("main"));
+    expect(page.getByRole("link", { name: "Floor and screens" }).getAttribute("href")).toBe("/admin/#floorPlan");
+    expect(page.getByRole("link", { name: "Management" })).toBeTruthy();
+    expect(page.getByRole("link", { name: "Admin" }).getAttribute("href")).toBe("#account");
+    // The desk sidebar holds the same menus (a phone shows them behind More).
+    const side = within(screen.getByRole("navigation", { name: "Main" }));
+    expect(side.getByRole("link", { name: "Management" }).getAttribute("data-desk")).toBe("only");
+    expect(side.getByRole("link", { name: "More" }).getAttribute("data-desk")).toBe("never");
   });
 
   it("lists the set-up screens of a menu on its Settings page", async () => {

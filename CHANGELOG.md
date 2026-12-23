@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: every menu in the sidebar, screens as tabs
+
+- On a wide screen (from 1100 px) the sidebar of the phone app, Shifty and the back office now holds every menu you can open: Home, Kitchen, Stock, Sales, Staff, Floor and screens, Accounting, Management and your own tab. Before, some were behind More. Phones keep four menus and More.
+- On a phone, a menu behind More now lights up More. Before, Shifty and the stock app lit up Home.
+- In the back office the screens of a menu are a row of tabs along the top of the page, like in the other apps, and no longer fold out in the sidebar.
+
 ## Next: find and go on Home, new names, fewer buttons
 
 - Home now has a button "Find a screen, setting or recipe" that opens find and go (the same box as Ctrl K). It now finds every screen and setting of the menus you can use, not only the old tabs.

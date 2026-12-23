@@ -6,6 +6,7 @@ import {
   holdsOwner,
   linkIn,
   menusForRole,
+  MenuTabs,
   menuWords,
   Notice,
   productName,
@@ -275,17 +276,6 @@ export function App() {
                     <a href={linkIn("admin", m.href)} aria-current={inside ? "true" : undefined}>
                       {menuWords(m.label)}
                     </a>
-                    {inside && m.tabs.length > 1 ? (
-                      <ul aria-label={menuWords(m.label)}>
-                        {m.tabs.map((x) => (
-                          <li key={x.id}>
-                            <a href={linkIn("admin", x.href)} aria-current={standing.tab?.id === x.id ? "page" : undefined}>
-                              {menuWords(x.label)}
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
                   </li>
                 );
               })}
@@ -295,6 +285,7 @@ export function App() {
           </ul>
         </nav>
         <div className="bo-main">
+          {standing ? <MenuTabs app="admin" menu={standing.menu} tab={standing.tab} /> : null}
           <Suspense
             fallback={
               <Body>

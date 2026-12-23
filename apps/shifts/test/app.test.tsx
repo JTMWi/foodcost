@@ -39,7 +39,10 @@ describe("the shift planning app", () => {
     expect(main.getByRole("link", { name: /^Sites/ }).textContent).toMatch(/1$/);
     expect(screen.getByRole("link", { name: /^Food costing/ }).getAttribute("href")).toBe("/");
     const nav = within(screen.getByRole("navigation", { name: "Main" }));
-    expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "Kitchen", "Stock", "Sales", "More"]);
+    const phone = nav.getAllByRole("link").filter((a) => a.getAttribute("data-desk") !== "only");
+    expect(phone.map((a) => a.textContent)).toEqual(["Home", "Kitchen", "Stock", "Sales", "More"]);
+    // On a desk the sidebar holds every menu; the ones a phone keeps behind More are drawn only there.
+    expect(nav.getByRole("link", { name: "Management" }).getAttribute("data-desk")).toBe("only");
     expect(main.getByRole("link", { name: /^My shifts/ }).getAttribute("href")).toBe("#my");
     expect(main.getByRole("link", { name: /^Roster/ }).getAttribute("href")).toBe("#roster");
     expect(nav.getByRole("link", { name: "More" }).getAttribute("href")).toBe("/#more");
