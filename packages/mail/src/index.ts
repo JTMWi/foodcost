@@ -284,7 +284,7 @@ export function explainMailError(error: unknown, config: Pick<MailConfig, "host"
     )
   )
     reason = `The mail host has turned off sign-in with a password for this account. This is common with Outlook.com, Hotmail and Microsoft 365: Microsoft no longer accepts a normal password over SMTP. Your options: (1) if the account offers it, make an app password in your Microsoft account's security settings (it needs two-step verification) and use that as the mail password; (2) use another mail provider that accepts a password or an app password; (3) send through a mail relay or SMTP service that accepts a user name and password. A Microsoft 365 administrator can also switch "Authenticated SMTP" back on for one mailbox.`;
-  else if (is(/Microsoft refused the saved sign-in|sign-in was refused|Microsoft signed you in/i))
+  else if (is(/Microsoft refused the (saved )?sign-in|sign-in was refused|Microsoft signed you in/i))
     reason = `The saved Microsoft sign-in no longer works. Press "Connect Microsoft" under Server settings, Mail, and sign in again.`;
   else if (code === "EAUTH")
     reason = config.user
