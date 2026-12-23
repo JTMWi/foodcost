@@ -7,7 +7,7 @@ let i: Install;
 let companyId: string;
 let card = "";
 beforeAll(async () => {
-  i = await install(undefined, undefined, sealerFromKey(Buffer.alloc(32, 9).toString("base64")));
+  i = await install(undefined, undefined, sealerFromKey(Buffer.alloc(32, 9).toString("base64")), { send: async () => {} });
   companyId = i.companyId;
 }, 60_000);
 afterAll(async () => {
@@ -147,11 +147,60 @@ describe("the guest's card", () => {
     await i.call("/loyalty/program", i.owner, "PUT", { confirmFrom: 0 });
   });
 
-  it("switches special offers on and off as a separate choice", async () => {
-    expect((await post(`${card}/promotions`, { on: "yes" })).status).toBe(303);
-    expect(await (await get(card)).text()).toContain("said yes to hearing about special offers");
-    await post(`${card}/promotions`, { on: "no" });
-    expect(await (await get(card)).text()).toContain("not getting special offers");
+  it("says special offers need an email address when the card has none", async () => {
+    const text = await (await get(card)).text();
+    expect(text).toContain("yours has none");
+    expect(text).not.toContain("Send me special offers");
+  });
+
+  it("agrees to special offers only after the guest opens the link in the mail and presses the button (double opt-in)", async () => {
+    const joined = await post(`/api/guest/join/${companyId}`, {
+      firstName: "Lea",
+      email: "lea@example.com",
+      points: "yes",
+      promotions: "yes",
+    });
+    expect(joined.status).toBe(303);
+    const lea = joined.headers.get("location")!;
+    // ticking the box agrees to nothing yet
+    const waiting = await (await get(lea)).text();
+    expect(waiting).toContain("We sent you a mail");
+    expect(waiting).not.toContain("said yes to hearing");
+    const rows = await i.db.kysely.selectFrom("mail_outbox").selectAll().where("kind", "=", "loyalty").execute();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.to_email).toBe("lea@example.com");
+    expect(rows[0]!.subject).toContain("Confirm special offers");
+    const link = /(https?:\/\/\S+\/api\/guest\/optin\/\S+)/.exec(rows[0]!.body)![1]!;
+    const path = new URL(link).pathname;
+    // a wrong secret and a scanner that only opens the link change nothing
+    expect((await get(path.slice(0, -2) + "xx")).status).toBe(404);
+    const preview = await get(path);
+    expect(preview.status).toBe(200);
+    expect(await preview.text()).toContain("Yes, send me special offers");
+    expect(await (await get(lea)).text()).not.toContain("said yes to hearing");
+    // asking again at once is told to wait, and sends no second mail
+    expect(await (await post(`${lea}/promotions`, { on: "yes" })).text()).toContain("a moment ago");
+    expect(await i.db.kysely.selectFrom("mail_outbox").select("id").where("kind", "=", "loyalty").execute()).toHaveLength(1);
+    // the button is the second step
+    const done = await post(path, {});
+    expect(done.status).toBe(200);
+    expect(await done.text()).toContain("Thank you");
+    expect(await (await get(lea)).text()).toContain("said yes to hearing about special offers");
+    // the link works once
+    expect((await post(path, {})).status).toBe(404);
+    // stopping is one tap and needs no mail
+    expect((await post(`${lea}/promotions`, { on: "no" })).status).toBe(303);
+    expect(await (await get(lea)).text()).toContain("not getting special offers");
+    // asking again from the card sends a new mail only after the wait
+    await i.db.kysely.updateTable("loyalty_optins").set({ created_at: 1 }).execute();
+    expect(await (await post(`${lea}/promotions`, { on: "yes" })).text()).toContain("We sent you a mail");
+    expect(await i.db.kysely.selectFrom("mail_outbox").select("id").where("kind", "=", "loyalty").execute()).toHaveLength(2);
+  });
+
+  it("refuses to take special offers for a join without an email address", async () => {
+    const r = await post(`/api/guest/join/${companyId}`, { firstName: "Max", points: "yes", promotions: "yes" });
+    expect(r.status).toBe(400);
+    expect(await r.text()).toContain("need your email address");
   });
 
   it("exports what is kept, then closes the card only with the box ticked", async () => {

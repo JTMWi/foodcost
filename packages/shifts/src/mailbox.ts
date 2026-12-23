@@ -83,7 +83,7 @@ export interface QueuedMail {
   to: string;
   subject: string;
   body: string;
-  kind: "published" | "timeoff" | "swap" | "test" | "order";
+  kind: "published" | "timeoff" | "swap" | "test" | "order" | "loyalty";
   /** Queuing the same key again is a no-op. */
   key: string;
 }
