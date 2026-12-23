@@ -167,6 +167,7 @@ describe("pendingMigrations", () => {
         "0100-loyalty-birthday",
         "0101-loyalty-confirm",
         "0102-quote-terms",
+        "0103-loyalty-optin",
       ],
       isNew: false,
       unknown: [],

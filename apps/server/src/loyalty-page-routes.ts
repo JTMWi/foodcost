@@ -6,17 +6,22 @@ import { InputError, withCompany, type Db, type Sealer } from "@foodcost/db";
 import {
   answerAsk,
   balanceOf,
+  confirmOptIn,
   consentsOf,
   eraseGuest,
   exportGuest,
   getProgram,
-  giveConsent,
   guestOfKey,
   joinGuest,
   listRewards,
+  OPTIN_DAYS,
+  optinState,
+  optinWaiting,
+  startOptIn,
   waitingAsk,
   withdrawConsent,
 } from "@foodcost/loyalty";
+import { queueMail } from "@foodcost/roster";
 import { clientIp } from "./client-ip.ts";
 import { googleSaveLink, walletSigner } from "./loyalty-wallet.ts";
 
@@ -79,9 +84,18 @@ const qrSvg = (data: string): string => {
 
 export function loyaltyPageRoutes(
   app: Hono<Any>,
-  deps: { db: Db; startApp: StartApp; sealer: Sealer | null; baseURL: string; trustedProxies: BlockList | null },
+  deps: {
+    db: Db;
+    startApp: StartApp;
+    sealer: Sealer | null;
+    baseURL: string;
+    trustedProxies: BlockList | null;
+    /** Whether this install can send mail. Without it special offers are not offered at all: the second step could never be taken. */
+    mailOn?: boolean;
+  },
 ) {
   const { db, startApp, sealer, baseURL, trustedProxies } = deps;
+  const mailOn = deps.mailOn === true;
   const asks = new Map<string, { at: number; n: number }>();
   const joins = new Map<string, { at: number; n: number }>();
   const limited = (c: Context, seen: Map<string, { at: number; n: number }>, window: number, most: number): boolean => {
@@ -100,7 +114,7 @@ export function loyaltyPageRoutes(
       "Cache-Control": "no-store",
       "X-Robots-Tag": "noindex",
     });
-  const html = (body: string, status: 200 | 400 = 200) => new Response(body, { status, headers: HEADERS });
+  const html = (body: string, status: 200 | 400 | 404 = 200) => new Response(body, { status, headers: HEADERS });
 
   app.get("/api/guest-page.css", (c) =>
     c.body(GUEST_PAGE_CSS, 200, { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=3600" }),
@@ -126,6 +140,30 @@ export function loyaltyPageRoutes(
     return c.body(qrSvg(`${baseURL}/api/guest/join/${b.id}`), 200, { "Content-Type": "image/svg+xml", "Cache-Control": "no-store" });
   });
 
+  /** Starts the second step of agreeing to special offers: a link goes to the address on the card, and nothing is agreed until it is opened. */
+  const askForOffers = async (b: { id: string; name: string }, guestId: string) => {
+    if (!mailOn || !sealer) throw new InputError("Special offers cannot be sent from here.");
+    await withCompany(db, b.id, async (s) => {
+      const m = await startOptIn(s, sealer, guestId);
+      await queueMail(s, {
+        staffId: null,
+        to: m.email,
+        subject: `Confirm special offers from ${b.name}`,
+        body: `Hello${m.firstName ? ` ${m.firstName}` : ""},
+
+Someone asked on a ${b.name} loyalty card for special offers to be sent to this address. To say yes, open this link and press the button:
+
+${baseURL}/api/guest/optin/${encodeURIComponent(b.id)}/${m.token}
+
+The link works for ${OPTIN_DAYS} days. If this was not you, do nothing: no offers will be sent to you.
+
+${b.name}`,
+        kind: "loyalty",
+        key: `loyalty-optin:${m.token.slice(0, 16)}`,
+      });
+    });
+  };
+
   const joinPage = async (
     b: { id: string; name: string },
     error: string | null,
@@ -147,7 +185,11 @@ ${ask(program.firstNameMode, "firstName", "First name", "text")}
 ${ask(program.emailMode, "email", "Email address", "email")}
 ${ask(program.birthDateMode, "birthDate", "Birth date", "date")}
 <label class="tick"><input type="checkbox" name="points" value="yes" required>I agree that ${esc(b.name)} keeps my card number, the details above and the points I collect, only to give me points and rewards. I can close my card and have it all deleted at any time.</label>
-<label class="tick"><input type="checkbox" name="promotions" value="yes">I would also like to hear about special offers from ${esc(b.name)}. This is separate, and I can switch it off at any time.</label>
+${
+  mailOn && program.emailMode !== "off"
+    ? `<label class="tick"><input type="checkbox" name="promotions" value="yes">I would also like to hear about special offers from ${esc(b.name)}. This is separate, I can switch it off at any time, and I will get a mail first to confirm it.</label>`
+    : ""
+}
 <p class="soft">You must be ${16} or older to have a card. Nothing about what you buy is kept with your card.</p>
 <div class="buttons"><button type="submit">Get my card</button></div>
 </form>`,
@@ -173,8 +215,10 @@ ${ask(program.birthDateMode, "birthDate", "Birth date", "date")}
     const typed = { firstName: val("firstName"), email: val("email"), birthDate: val("birthDate") };
     try {
       const joined = await withCompany(db, b.id, (s) =>
-        joinGuest(s, sealer, { ...typed, points: val("points") === "yes", promotions: val("promotions") === "yes", how: "page" }),
+        joinGuest(s, sealer, { ...typed, points: val("points") === "yes", promotions: mailOn && val("promotions") === "yes", how: "page" }),
       );
+      // The card is made either way; a failed mail only means the guest asks again on the card.
+      if (joined.promotionsAsked) await askForOffers(b, joined.guestId).catch(() => null);
       return c.redirect(cardAddress(b.id, joined.code, joined.key), 303);
     } catch (e) {
       if (!(e instanceof InputError)) throw e;
@@ -198,9 +242,10 @@ ${ask(program.birthDateMode, "birthDate", "Birth date", "date")}
       consent: await consentsOf(s, g.guestId),
       wallet: await walletSigner(s, sealer),
       ask: await waitingAsk(s, g.guestId),
+      optin: await optinState(s, g.guestId),
     }));
     const here = cardAddress(g.b.id, code, key);
-    const { program, balance, rewards, consent, wallet, ask } = data;
+    const { program, balance, rewards, consent, wallet, ask, optin } = data;
     const asked = ask ? rewards.find((r) => r.id === ask.rewardId) : null;
     const walletLink = wallet ? googleSaveLink(wallet, g.b.id, code) : null;
     return html(
@@ -227,9 +272,24 @@ ${
     : `<p class="soft">No rewards are set up yet.</p>`
 }
 <h2>Your choices</h2>
-<form method="post" action="${here}/promotions"><input type="hidden" name="on" value="${consent.promotions ? "no" : "yes"}">
-<p>${consent.promotions ? "You have said yes to hearing about special offers." : "You are not getting special offers."}</p>
-<div class="buttons"><button class="second" type="submit">${consent.promotions ? "Stop special offers" : "Send me special offers"}</button></div></form>
+${
+  consent.promotions
+    ? `<form method="post" action="${here}/promotions"><input type="hidden" name="on" value="no">
+<p>You have said yes to hearing about special offers.</p>
+<div class="buttons"><button class="second" type="submit">Stop special offers</button></div></form>`
+    : !mailOn
+      ? ""
+      : optin.pending
+        ? `<form method="post" action="${here}/promotions"><input type="hidden" name="on" value="yes">
+<p>We sent you a mail. Open the link in it and press the button to say yes to special offers. Until then you get none.</p>
+<div class="buttons"><button class="second" type="submit">Send the mail again</button></div></form>
+<form method="post" action="${here}/promotions"><input type="hidden" name="on" value="no"><div class="buttons"><button class="second" type="submit">I do not want special offers</button></div></form>`
+        : optin.hasEmail
+          ? `<form method="post" action="${here}/promotions"><input type="hidden" name="on" value="yes">
+<p>You are not getting special offers. If you want them, we will mail a link to the address on your card, and you say yes there.</p>
+<div class="buttons"><button class="second" type="submit">Send me special offers</button></div></form>`
+          : `<p class="soft">You are not getting special offers. They need an email address on your card, and yours has none.</p>`
+}
 <p><a class="button second" href="${here}/export">Download what is kept about me</a></p>
 <h2>Close my card</h2>
 <p class="soft">This deletes your details and your points. It cannot be undone.</p>
@@ -272,10 +332,57 @@ ${
     const g = await open(companyId, code, key);
     if (!g) return miss(c);
     const form = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
-    await withCompany(db, g.b.id, (s) =>
-      form.on === "yes" ? giveConsent(s, g.guestId, "promotions", "page") : withdrawConsent(s, g.guestId, "promotions", "page"),
+    if (form.on !== "yes") {
+      await withCompany(db, g.b.id, (s) => withdrawConsent(s, g.guestId, "promotions", "page"));
+      return c.redirect(cardAddress(g.b.id, code, key), 303);
+    }
+    if (limited(c, joins, 3_600_000, 20))
+      return c.text("Too many mails asked for from here. Try again later.", 429, { "Retry-After": "3600" });
+    try {
+      await askForOffers(g.b, g.guestId);
+    } catch (e) {
+      if (!(e instanceof InputError)) throw e;
+      return cardPage(g, code, key, e.message);
+    }
+    return cardPage(g, code, key, "We sent you a mail. Open the link in it and press the button to say yes.");
+  });
+
+  const gone = `<p>This link has been used or has run out. If you still want special offers, ask for them again on your card.</p>`;
+
+  /** The link in the mail. Opening it only shows a button, so a mail scanner that fetches links agrees to nothing. */
+  app.get("/api/guest/optin/:companyId/:token", async (c) => {
+    if (tooMany(c)) return slow(c);
+    const { companyId, token } = c.req.param();
+    const b = await business(companyId);
+    if (!b) return miss(c);
+    const waiting = await withCompany(db, b.id, (s) => optinWaiting(s, token));
+    if (!waiting) return html(page(`${b.name}: special offers`, `<h1>${esc(b.name)}</h1>${gone}`), 404);
+    return html(
+      page(
+        `${b.name}: special offers`,
+        `<h1>${esc(b.name)}</h1><p>Press the button to say yes to special offers from ${esc(b.name)}. You can stop them at any time on your card.</p>
+<form method="post" action="/api/guest/optin/${esc(encodeURIComponent(b.id))}/${esc(encodeURIComponent(token))}"><div class="buttons"><button type="submit">Yes, send me special offers</button></div></form>`,
+      ),
     );
-    return c.redirect(cardAddress(g.b.id, code, key), 303);
+  });
+
+  app.post("/api/guest/optin/:companyId/:token", async (c) => {
+    if (tooMany(c)) return slow(c);
+    const { companyId, token } = c.req.param();
+    const b = await business(companyId);
+    if (!b) return miss(c);
+    try {
+      await withCompany(db, b.id, (s) => confirmOptIn(s, token));
+    } catch (e) {
+      if (!(e instanceof InputError)) throw e;
+      return html(page(`${b.name}: special offers`, `<h1>${esc(b.name)}</h1>${gone}`), 404);
+    }
+    return html(
+      page(
+        `${b.name}: special offers`,
+        `<h1>${esc(b.name)}</h1><p role="status">Thank you. You will get special offers from ${esc(b.name)}. You can stop them at any time on your card.</p>`,
+      ),
+    );
   });
 
   app.get("/api/guest/card/:companyId/:code/:key/export", async (c) => {

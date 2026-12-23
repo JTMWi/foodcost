@@ -333,7 +333,7 @@ export function createApp({
 
   quotePageRoutes(app, { db, startApp, trustedProxies });
   onlinePageRoutes(app, { db, startApp: startApp ?? "kitchen", trustedProxies });
-  loyaltyPageRoutes(app, { db, startApp: startApp ?? "kitchen", sealer, baseURL, trustedProxies });
+  loyaltyPageRoutes(app, { db, startApp: startApp ?? "kitchen", sealer, baseURL, trustedProxies, mailOn: mailer !== null });
 
   app.get("/api/me", async (c) => {
     const headers = c.req.raw.headers;

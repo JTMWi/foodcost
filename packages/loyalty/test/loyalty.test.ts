@@ -13,7 +13,10 @@ import {
   exportGuest,
   expireIdle,
   getProgram,
-  giveConsent,
+  confirmOptIn,
+  optinState,
+  optinWaiting,
+  startOptIn,
   guestOfCode,
   guestOfKey,
   guestsWhoAgreed,
@@ -213,7 +216,9 @@ for (const target of TARGETS) {
 
     it("keeps promotions to the guests who agreed, and stops them when the guest takes it back", async () => {
       expect(await a((s) => guestsWhoAgreed(s, "promotions"))).toEqual([]);
-      await a((s) => giveConsent(s, guest.guestId, "promotions", "page", NOW + 8000));
+      const mail = await a((s) => startOptIn(s, sealer, guest.guestId, NOW + 7000));
+      expect(await a((s) => guestsWhoAgreed(s, "promotions"))).toEqual([]); // asked, not yet agreed
+      await a((s) => confirmOptIn(s, mail.token, NOW + 8000));
       expect(await a((s) => guestsWhoAgreed(s, "promotions"))).toEqual([guest.guestId]);
       expect(await b((s) => guestsWhoAgreed(s, "promotions"))).toEqual([]);
       await a((s) => withdrawConsent(s, guest.guestId, "promotions", "page", NOW + 9000));
@@ -251,6 +256,69 @@ for (const target of TARGETS) {
         "This card is closed.",
       );
       expect(await a((s) => expireIdle(s, NOW + 26 * 31 * DAY))).toBe(0);
+    });
+
+    it("counts special offers only after the guest opens the link in the mail (double opt-in)", async () => {
+      const g = await a((s) => joinGuest(s, sealer, { points: true, promotions: true, firstName: "Ann", email: "ann@example.com" }, NOW));
+      expect(g.promotionsAsked).toBe(true);
+      expect(await a((s) => consentsOf(s, g.guestId))).toEqual({ points: true, promotions: false });
+      const mail = await a((s) => startOptIn(s, sealer, g.guestId, NOW + 1000));
+      expect(mail).toMatchObject({ email: "ann@example.com", firstName: "Ann" });
+      expect(await a((s) => optinState(s, g.guestId, NOW + 2000))).toEqual({ pending: true, hasEmail: true });
+      // the secret itself is not kept
+      const kept = await a((s) => s.selectFrom("loyalty_optins").selectAll().where("guest_id", "=", g.guestId).execute());
+      expect(JSON.stringify(kept)).not.toContain(mail.token);
+      // asking again at once is refused, after ten minutes it makes a new link and the old one stops
+      expect(await refused(a((s) => startOptIn(s, sealer, g.guestId, NOW + 60_000)))).toMatch(/a moment ago/);
+      const second = await a((s) => startOptIn(s, sealer, g.guestId, NOW + 11 * 60_000));
+      expect(await a((s) => optinWaiting(s, mail.token, NOW + 12 * 60_000))).toBe(false);
+      expect(await a((s) => optinWaiting(s, second.token, NOW + 12 * 60_000))).toBe(true);
+      // looking at the link changes nothing; another business cannot use it
+      expect(await b((s) => optinWaiting(s, second.token, NOW + 12 * 60_000))).toBe(false);
+      expect(await a((s) => consentsOf(s, g.guestId))).toEqual({ points: true, promotions: false });
+      await a((s) => confirmOptIn(s, second.token, NOW + 13 * 60_000));
+      expect(await a((s) => consentsOf(s, g.guestId))).toEqual({ points: true, promotions: true });
+      expect(await a((s) => optinState(s, g.guestId, NOW + 14 * 60_000))).toEqual({ pending: false, hasEmail: true });
+      // a link works once
+      expect(await refused(a((s) => confirmOptIn(s, second.token, NOW + 14 * 60_000)))).toMatch(/used or has run out/);
+      const log = (await a((s) => exportGuest(s, sealer, g.guestId))).consents.filter((c) => c.purpose === "promotions");
+      expect(log.map((c) => `${c.given}:${c.how}`)).toEqual(["true:email"]);
+      // taking it back clears the link and stops the offers
+      await a((s) => withdrawConsent(s, g.guestId, "promotions", "page", NOW + 15 * 60_000));
+      expect(await a((s) => consentsOf(s, g.guestId))).toEqual({ points: true, promotions: false });
+    });
+
+    it("lets a link run out after seven days, and refuses one for a closed card or a card with no address", async () => {
+      const g = await a((s) => joinGuest(s, sealer, { points: true, promotions: true, email: "old@example.com" }, NOW));
+      const mail = await a((s) => startOptIn(s, sealer, g.guestId, NOW));
+      expect(await a((s) => optinWaiting(s, mail.token, NOW + 8 * DAY))).toBe(false);
+      expect(await a((s) => optinState(s, g.guestId, NOW + 8 * DAY))).toEqual({ pending: false, hasEmail: true });
+      const again = await a((s) => startOptIn(s, sealer, g.guestId, NOW + 9 * DAY));
+      await a((s) => eraseGuest(s, g.guestId, "request", NOW + 9 * DAY + 1));
+      expect(await a((s) => optinWaiting(s, again.token, NOW + 9 * DAY + 2))).toBe(false);
+      expect(await refused(a((s) => startOptIn(s, sealer, g.guestId, NOW + 10 * DAY)))).toBe("This card is closed.");
+      const bare = await a((s) => joinGuest(s, sealer, { points: true }, NOW));
+      expect(await refused(a((s) => startOptIn(s, sealer, bare.guestId, NOW)))).toMatch(/no email address/);
+      expect(await refused(a((s) => joinGuest(s, sealer, { points: true, promotions: true }, NOW)))).toMatch(/need your email address/);
+    });
+
+    it("does not count a yes to special offers that was written without the mail step", async () => {
+      const g = await a((s) => joinGuest(s, sealer, { points: true, email: "x@example.com" }, NOW));
+      await a((s) =>
+        s
+          .insertInto("loyalty_consents", {
+            id: "old-yes",
+            guest_id: g.guestId,
+            purpose: "promotions",
+            text_version: 1,
+            given: 1,
+            how: "page",
+            at: NOW + 5,
+          })
+          .execute(),
+      );
+      expect(await a((s) => consentsOf(s, g.guestId))).toEqual({ points: true, promotions: false });
+      expect((await a((s) => guestsWhoAgreed(s, "promotions"))).includes(g.guestId)).toBe(false);
     });
 
     it("erases a guest on request and keeps the ledger without a name", async () => {
