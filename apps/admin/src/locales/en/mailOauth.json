@@ -24,5 +24,6 @@
   "mailOauth.inEnv": "The connection is set in the .env file on the server (MAIL_OAUTH_...). Change it there.",
   "mailOauth.disconnected": "Disconnected. Mail uses the mail host settings again (or stops) after the next restart.",
   "mailOauth.needFields": "Fill in the application ID and the account first.",
-  "mailOauth.on": "Connected"
+  "mailOauth.on": "Connected",
+  "mailOauth.steps": "In Microsoft Entra, open your app, then Authentication, Add a platform, Web, and paste the redirect address below exactly as it is shown. Keep \"Allow public client flows\" on and personal Microsoft accounts allowed. If Entra asks for a secret for the Web platform, make one under Certificates and secrets and type it here."
 }

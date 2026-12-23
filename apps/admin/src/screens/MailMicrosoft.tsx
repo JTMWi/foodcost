@@ -68,6 +68,7 @@ export function MailMicrosoft({ shown, onChange }: { shown: MailOauthShown; onCh
     <>
       <h2 className="fc-h2">{t("mailOauth.title")}</h2>
       <p className="fc-line__sub">{t("mailOauth.lead")}</p>
+      <p className="fc-line__sub">{t("mailOauth.steps")}</p>
       {shown.inEnv ? <p className="fc-line__sub">{t("mailOauth.inEnv")}</p> : null}
       <Line label={t("mailOauth.redirectLine")} sub={shown.redirectUri} value="" />
       {shown.redirectProblem ? <Notice tone="error">{t("mailOauth.redirectProblem", { problem: shown.redirectProblem })}</Notice> : null}
