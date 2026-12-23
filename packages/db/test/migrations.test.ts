@@ -167,7 +167,8 @@ describe("pendingMigrations", () => {
         "0100-loyalty-birthday",
         "0101-loyalty-confirm",
         "0102-quote-terms",
-        "0103-menu-groups",
+        "0103-loyalty-optin",
+        "0104-menu-groups",
       ],
       isNew: false,
       unknown: [],
@@ -345,7 +346,7 @@ for (const target of TARGETS) {
 
       await migrateToLatest(admin);
 
-      // 0103: what a till called a department is a menu group: the row and the dish that names it follow.
+      // 0104: what a till called a department is a menu group: the row and the dish that names it follow.
       expect(await db.selectFrom("menu_groups").select(["id", "code", "name"]).where("company_id", "=", "up").execute()).toEqual([
         { id: "g1", code: "1", name: "Food" },
       ]);

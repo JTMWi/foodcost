@@ -103,7 +103,8 @@ import { tillRegistered } from "./0099-till-registered.ts";
 import { loyaltyBirthday } from "./0100-loyalty-birthday.ts";
 import { loyaltyConfirm } from "./0101-loyalty-confirm.ts";
 import { quoteTerms } from "./0102-quote-terms.ts";
-import { menuGroups } from "./0103-menu-groups.ts";
+import { loyaltyOptin } from "./0103-loyalty-optin.ts";
+import { menuGroups } from "./0104-menu-groups.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -228,7 +229,8 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0100-loyalty-birthday": loyaltyBirthday(kind),
     "0101-loyalty-confirm": loyaltyConfirm(kind),
     "0102-quote-terms": quoteTerms,
-    "0103-menu-groups": menuGroups(kind),
+    "0103-loyalty-optin": loyaltyOptin(kind),
+    "0104-menu-groups": menuGroups(kind),
   });
 }
 
