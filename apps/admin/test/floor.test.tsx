@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { rememberAccess } from "@foodcost/ui";
-import { autoChairs, nextChair } from "../src/screens/floor-shared.ts";
+import { autoChairs, chairsAreAuto, nextChair, sideCounts, snapChair } from "../src/screens/floor-shared.ts";
 import { FloorPlanScreen } from "../src/screens/FloorPlan.tsx";
 import { fakeServer } from "./server.ts";
 
@@ -225,9 +225,72 @@ describe("the floor plan screen", () => {
     expect(await screen.findAllByRole("button", { name: /^Chair \d of T1$/ })).toHaveLength(2);
     fireEvent.click(await screen.findByRole("button", { name: "Add a chair" }));
     await waitFor(() => expect(server.sent("/kitchen/floor/tables/t1")).toHaveLength(1));
-    const body = server.sent("/kitchen/floor/tables/t1")[0]!.body as { seats: number; chairs: number[][] };
+    const body = server.sent("/kitchen/floor/tables/t1")[0]!.body as { seats: number; chairs: number[][] | null };
     expect(body.seats).toBe(3);
-    expect(body.chairs).toHaveLength(3);
+    // Chairs the plan spread itself stay the plan's to spread: it evens them out again for the new count.
+    expect(body.chairs).toBeNull();
+  });
+
+  it("evens out chairs placed by hand with one button, which sends null so the plan spreads them", async () => {
+    rememberAccess("owner", ["floor.read", "floor.write"]);
+    const tables = JSON.parse(JSON.stringify(base["GET /kitchen/floor"]!.body));
+    tables.tables[0].chairs = [
+      [0.1, -0.2],
+      [0.2, -0.2],
+    ];
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/floor": { body: tables },
+      "PATCH /kitchen/floor/tables/t1": { body: { ok: true } },
+    });
+    render(<FloorPlanScreen role="owner" />);
+    fireEvent.click(await screen.findByRole("button", { name: "T1, 2 seats, Terrace" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Even out chairs" }));
+    await waitFor(() => expect(server.sent("/kitchen/floor/tables/t1")).toHaveLength(1));
+    expect(server.sent("/kitchen/floor/tables/t1")[0]!.body).toEqual({ chairs: null });
+  });
+
+  it("seats people evenly: equal gaps, mirrored sides, an odd one at the head", () => {
+    expect(sideCounts(8, 190, 110)).toEqual({ top: 3, bottom: 3, left: 1, right: 1 });
+    expect(sideCounts(7, 190, 110)).toEqual({ top: 3, bottom: 3, left: 0, right: 1 });
+    expect(sideCounts(4, 110, 110)).toEqual({ top: 1, bottom: 1, left: 1, right: 1 });
+    const seats = autoChairs(8, "rect", 190, 110);
+    expect(seats).toHaveLength(8);
+    const top = seats.filter((c) => c[1] < 0).map((c) => c[0]);
+    const bottom = seats.filter((c) => c[1] > 1).map((c) => c[0]);
+    expect(top).toEqual([0.167, 0.5, 0.833]);
+    expect([...bottom].sort()).toEqual([0.167, 0.5, 0.833]);
+    expect(seats.filter((c) => c[0] < 0 || c[0] > 1).map((c) => c[1])).toEqual([0.5, 0.5]);
+    expect(chairsAreAuto({ shape: "rect", w: 190, h: 110, seats: 8, chairs: seats })).toBe(true);
+    expect(
+      chairsAreAuto({
+        shape: "rect",
+        w: 190,
+        h: 110,
+        seats: 2,
+        chairs: [
+          [0.1, -0.2],
+          [0.2, -0.2],
+        ],
+      }),
+    ).toBe(false);
+  });
+
+  it("snaps a dragged chair to the nearest seat place on its side, centred on the middle", () => {
+    const t = { shape: "rect" as const, w: 190, h: 110 };
+    const [x, y] = snapChair(t, [0.49, -0.9]);
+    expect(x).toBe(0.5);
+    expect(y).toBeLessThan(0);
+    // Pulled beside the table's right side, it lands on that side, at a place mirrored on the left.
+    const right = snapChair(t, [1.2, 0.3]);
+    const left = snapChair(t, [-0.2, 0.3]);
+    expect(right[0]).toBeGreaterThan(1);
+    expect(left[0]).toBeLessThan(0);
+    expect(right[1]).toBe(left[1]);
+    // The round table snaps to every 15 degrees.
+    const [rx, ry] = snapChair({ shape: "round", w: 100, h: 100 }, [0.52, -0.3]);
+    expect(rx).toBe(0.5);
+    expect(ry).toBeLessThan(0);
   });
 
   it("works out chair places: round and square tables, all outside the box, and one more goes where there is room", () => {
