@@ -1,13 +1,33 @@
 import { useEffect, useMemo, useState } from "react";
 import { Actions, Body, Button, Line, Missing, Notice, ScreenHeader, TextAreaField, textsOf, unitShort } from "@foodcost/ui";
 import { api, errorText } from "../api.ts";
-import { checkRows, readPasted, type PastedRow } from "../add-several.ts";
+import { checkRows, readPasted, type PastedRow, type Problem } from "../add-several.ts";
 import { money, qty as showQty } from "../format.ts";
 import { offerUndo } from "../undo.tsx";
 import type { Ingredient } from "./Prices.tsx";
 import en from "../locales/en/addSeveral.json";
 
 const t = textsOf("web", en);
+
+/** The words for each thing that can be wrong with a line (written out so each text is found by `pnpm texts`). */
+function problemText(p: Problem): string {
+  switch (p) {
+    case "noName":
+      return t("addSeveral.problem.noName");
+    case "unit":
+      return t("addSeveral.problem.unit");
+    case "price":
+      return t("addSeveral.problem.price");
+    case "pack":
+      return t("addSeveral.problem.pack");
+    case "supplier":
+      return t("addSeveral.problem.supplier");
+    case "duplicate":
+      return t("addSeveral.problem.duplicate");
+    case "repeated":
+      return t("addSeveral.problem.repeated");
+  }
+}
 
 /** The most ingredients one save takes (the server refuses more). */
 const MAX = 200;
@@ -91,7 +111,7 @@ export function AddSeveral({ currency, go }: { currency: string; go: (path: stri
                   sub={
                     <>
                       {[r.qty != null && r.unit ? `${showQty(r.qty)} ${unitShort(r.unit)}` : null, r.supplier].filter(Boolean).join(", ")}
-                      {r.problems.length ? <Missing>{r.problems.map((p) => t(`addSeveral.problem.${p}`)).join(" ")}</Missing> : null}
+                      {r.problems.length ? <Missing>{r.problems.map((p) => problemText(p)).join(" ")}</Missing> : null}
                     </>
                   }
                   value={
