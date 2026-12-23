@@ -24,6 +24,7 @@ import {
 import { queueMail } from "@foodcost/roster";
 import { clientIp } from "./client-ip.ts";
 import { googleSaveLink, walletSigner } from "./loyalty-wallet.ts";
+import { GUEST_LANGS, GUEST_LANG_NAMES, guestHtml, guestLang, guestText, type GuestKey, type GuestLang } from "./loyalty-page-texts.ts";
 
 /**
  * The guest's own pages (ADR 0040, phase 2), the same idea as the quote page (ADR 0038): no sign-in and no script; the secret in the
@@ -36,6 +37,8 @@ const HEADERS = {
   "Cache-Control": "no-store",
   "Referrer-Policy": "no-referrer",
   "X-Robots-Tag": "noindex, nofollow",
+  // The words depend on the phone's language, so a shared cache must not mix them up.
+  Vary: "Accept-Language",
 };
 
 // These routes read no session variable, so any app environment fits (app.ts has its own, apart from the kitchen routes).
@@ -70,10 +73,28 @@ button.danger{background:transparent;border-color:var(--bad);color:var(--bad)}
 .error{border:1px solid var(--bad);color:var(--bad);border-radius:.4rem;padding:.6rem .8rem}
 ul.rewards{list-style:none;padding:0;margin:.5rem 0}
 ul.rewards li{display:flex;justify-content:space-between;gap:1rem;padding:.4rem 0;border-bottom:1px solid var(--line)}
+nav.langs{margin:2.5rem 0 0;text-align:center;color:var(--soft)}
+nav.langs a{color:var(--brand);margin:0 .4rem}
+nav.langs span{margin:0 .4rem;font-weight:700}
 `;
 
-const page = (title: string, inner: string) =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><link rel="stylesheet" href="/api/guest-page.css"></head><body><main>${inner}</main></body></html>`;
+/** The language of one request, and whether the guest chose it by a link (then the choice is carried to the next page). */
+type Lg = { lang: GuestLang; chosen: boolean };
+const langOf = (c: Context): Lg => guestLang(c.req.query("lang"), c.req.header("accept-language"));
+/** What goes after a page address so the next page keeps the language: nothing for the English default nobody asked for. */
+const keep = (g: Lg) => (g.chosen || g.lang !== "en" ? `?lang=${g.lang}` : "");
+
+/** `switchTo` is the plain address of this page: the three links go to it with `?lang=`. A page with no address of its own has no links. */
+const page = (g: Lg, title: string, inner: string, switchTo: string | null = null) =>
+  `<!doctype html><html lang="${g.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><link rel="stylesheet" href="/api/guest-page.css"></head><body><main>${inner}${
+    switchTo
+      ? `<nav class="langs" aria-label="${esc(guestText(g.lang, "language"))}">${GUEST_LANGS.map((l) =>
+          l === g.lang
+            ? `<span lang="${l}" aria-current="true">${esc(GUEST_LANG_NAMES[l])}</span>`
+            : `<a lang="${l}" hreflang="${l}" href="${esc(switchTo)}?lang=${l}">${esc(GUEST_LANG_NAMES[l])}</a>`,
+        ).join("")}</nav>`
+      : ""
+  }</main></body></html>`;
 
 const qrSvg = (data: string): string => {
   const q = qrcode(0, "M");
@@ -108,11 +129,12 @@ export function loyaltyPageRoutes(
     return false;
   };
   const tooMany = (c: Context) => limited(c, asks, 60_000, 60);
-  const slow = (c: Context) => c.text("Too many requests. Try again in a minute.", 429, { "Retry-After": "60" });
+  const slow = (c: Context) => c.text(guestText(langOf(c).lang, "tooMany"), 429, { "Retry-After": "60", Vary: "Accept-Language" });
   const miss = (c: Context) =>
-    c.text("This address is not valid. Ask the business for a new card or link.", 404, {
+    c.text(guestText(langOf(c).lang, "notValid"), 404, {
       "Cache-Control": "no-store",
       "X-Robots-Tag": "noindex",
+      Vary: "Accept-Language",
     });
   const html = (body: string, status: 200 | 400 | 404 = 200) => new Response(body, { status, headers: HEADERS });
 
@@ -131,6 +153,9 @@ export function loyaltyPageRoutes(
 
   const cardAddress = (companyId: string, code: string, key: string) =>
     `/api/guest/card/${encodeURIComponent(companyId)}/${encodeURIComponent(code)}/${encodeURIComponent(key)}`;
+  const joinAddress = (companyId: string) => `/api/guest/join/${encodeURIComponent(companyId)}`;
+  const optinAddress = (companyId: string, token: string) =>
+    `/api/guest/optin/${encodeURIComponent(companyId)}/${encodeURIComponent(token)}`;
 
   /** The QR a poster carries: only this install's public join address. */
   app.get("/api/guest/join-qr/:companyId", async (c) => {
@@ -141,8 +166,8 @@ export function loyaltyPageRoutes(
   });
 
   /** Starts the second step of agreeing to special offers: a link goes to the address on the card, and nothing is agreed until it is opened. */
-  const askForOffers = async (b: { id: string; name: string }, guestId: string) => {
-    if (!mailOn || !sealer) throw new InputError("Special offers cannot be sent from here.");
+  const askForOffers = async (b: { id: string; name: string }, guestId: string, lang: GuestLang) => {
+    if (!mailOn || !sealer) throw new InputError(guestText(lang, "offersUnavailable"));
     await withCompany(db, b.id, async (s) => {
       const m = await startOptIn(s, sealer, guestId);
       await queueMail(s, {
@@ -165,34 +190,38 @@ ${b.name}`,
   };
 
   const joinPage = async (
+    g: Lg,
     b: { id: string; name: string },
     error: string | null,
     typed: Record<string, string> = {},
     status: 200 | 400 = 200,
   ) => {
     const program = await withCompany(db, b.id, (s) => getProgram(s));
-    const ask = (mode: string, name: string, label: string, type: string) =>
+    const h = (key: GuestKey, vars: Record<string, string | number> = {}) => guestHtml(g.lang, key, vars);
+    const ask = (mode: string, name: string, label: GuestKey, type: string) =>
       mode === "off"
         ? ""
-        : `<label>${esc(label)}${mode === "optional" ? " (optional)" : ""}<input type="${type}" name="${name}" value="${esc(typed[name] ?? "")}"${mode === "required" ? " required" : ""} autocomplete="${name === "email" ? "email" : name === "firstName" ? "given-name" : "bday"}"></label>`;
+        : `<label>${h(label)}${mode === "optional" ? ` ${h("optional")}` : ""}<input type="${type}" name="${name}" value="${esc(typed[name] ?? "")}"${mode === "required" ? " required" : ""} autocomplete="${name === "email" ? "email" : name === "firstName" ? "given-name" : "bday"}"></label>`;
     return html(
       page(
-        `${b.name}: loyalty card`,
-        `<h1>${esc(b.name)}</h1><p class="soft">Get a card on your phone and collect points. You can use it with no account and no app.</p>
+        g,
+        guestText(g.lang, "joinTitle", { name: b.name }),
+        `<h1>${esc(b.name)}</h1><p class="soft">${h("joinIntro")}</p>
 ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}
-<form method="post" action="/api/guest/join/${esc(encodeURIComponent(b.id))}">
-${ask(program.firstNameMode, "firstName", "First name", "text")}
-${ask(program.emailMode, "email", "Email address", "email")}
-${ask(program.birthDateMode, "birthDate", "Birth date", "date")}
-<label class="tick"><input type="checkbox" name="points" value="yes" required>I agree that ${esc(b.name)} keeps my card number, the details above and the points I collect, only to give me points and rewards. I can close my card and have it all deleted at any time.</label>
+<form method="post" action="${esc(joinAddress(b.id))}${keep(g)}">
+${ask(program.firstNameMode, "firstName", "firstName", "text")}
+${ask(program.emailMode, "email", "email", "email")}
+${ask(program.birthDateMode, "birthDate", "birthDate", "date")}
+<label class="tick"><input type="checkbox" name="points" value="yes" required>${h("agreePoints", { name: b.name })}</label>
 ${
   mailOn && program.emailMode !== "off"
-    ? `<label class="tick"><input type="checkbox" name="promotions" value="yes">I would also like to hear about special offers from ${esc(b.name)}. This is separate, I can switch it off at any time, and I will get a mail first to confirm it.</label>`
+    ? `<label class="tick"><input type="checkbox" name="promotions" value="yes">${h("agreePromo", { name: b.name })}</label>`
     : ""
 }
-<p class="soft">You must be ${16} or older to have a card. Nothing about what you buy is kept with your card.</p>
-<div class="buttons"><button type="submit">Get my card</button></div>
+<p class="soft">${h("ageNote", { age: 16 })}</p>
+<div class="buttons"><button type="submit">${h("getCard")}</button></div>
 </form>`,
+        joinAddress(b.id),
       ),
       status,
     );
@@ -201,12 +230,14 @@ ${
   app.get("/api/guest/join/:companyId", async (c) => {
     if (tooMany(c)) return slow(c);
     const b = await business(c.req.param("companyId"));
-    return b ? joinPage(b, null) : miss(c);
+    return b ? joinPage(langOf(c), b, null) : miss(c);
   });
 
   app.post("/api/guest/join/:companyId", async (c) => {
     if (tooMany(c)) return slow(c);
-    if (limited(c, joins, 3_600_000, 10)) return c.text("Too many cards made from here. Try again later.", 429, { "Retry-After": "3600" });
+    const g = langOf(c);
+    if (limited(c, joins, 3_600_000, 10))
+      return c.text(guestText(g.lang, "tooManyCards"), 429, { "Retry-After": "3600", Vary: "Accept-Language" });
     const b = await business(c.req.param("companyId"));
     if (!b) return miss(c);
     if (!sealer) return miss(c);
@@ -218,11 +249,11 @@ ${
         joinGuest(s, sealer, { ...typed, points: val("points") === "yes", promotions: mailOn && val("promotions") === "yes", how: "page" }),
       );
       // The card is made either way; a failed mail only means the guest asks again on the card.
-      if (joined.promotionsAsked) await askForOffers(b, joined.guestId).catch(() => null);
-      return c.redirect(cardAddress(b.id, joined.code, joined.key), 303);
+      if (joined.promotionsAsked) await askForOffers(b, joined.guestId, g.lang).catch(() => null);
+      return c.redirect(cardAddress(b.id, joined.code, joined.key) + keep(g), 303);
     } catch (e) {
       if (!(e instanceof InputError)) throw e;
-      return joinPage(b, e.message, typed, 400);
+      return joinPage(g, b, e.message, typed, 400);
     }
   });
 
@@ -234,7 +265,13 @@ ${
     return guestId ? { b, guestId } : null;
   };
 
-  const cardPage = async (g: { b: { id: string; name: string }; guestId: string }, code: string, key: string, notice: string | null) => {
+  const cardPage = async (
+    lg: Lg,
+    g: { b: { id: string; name: string }; guestId: string },
+    code: string,
+    key: string,
+    notice: string | null,
+  ) => {
     const data = await withCompany(db, g.b.id, async (s) => ({
       program: await getProgram(s),
       balance: await balanceOf(s, g.guestId),
@@ -244,57 +281,62 @@ ${
       ask: await waitingAsk(s, g.guestId),
       optin: await optinState(s, g.guestId),
     }));
-    const here = cardAddress(g.b.id, code, key);
+    const plain = cardAddress(g.b.id, code, key);
+    const here = esc(plain);
+    const q = keep(lg);
+    const h = (k: GuestKey, vars: Record<string, string | number> = {}) => guestHtml(lg.lang, k, vars);
     const { program, balance, rewards, consent, wallet, ask, optin } = data;
     const asked = ask ? rewards.find((r) => r.id === ask.rewardId) : null;
     const walletLink = wallet ? googleSaveLink(wallet, g.b.id, code) : null;
     return html(
       page(
-        `${g.b.name}: your card`,
+        lg,
+        guestText(lg.lang, "cardTitle", { name: g.b.name }),
         `<h1>${esc(g.b.name)}</h1>
 ${notice ? `<p role="status">${esc(notice)}</p>` : ""}
-<div class="card">${qrSvg(code)}<p class="code">${esc(code)}</p><p class="soft">Show this at the till when you pay.</p>${
-          walletLink ? `<p><a class="button second" href="${esc(walletLink)}">Add to Google Wallet</a></p>` : ""
+<div class="card">${qrSvg(code)}<p class="code">${esc(code)}</p><p class="soft">${h("showAtTill")}</p>${
+          walletLink ? `<p><a class="button second" href="${esc(walletLink)}">${h("addWallet")}</a></p>` : ""
         }</div>
-<p class="soft">Keep this page. It is your card: add it to your phone's home screen or bookmark it. Anyone with this address can see your points, so do not share it.</p>
+<p class="soft">${h("keepPage")}</p>
 ${
   ask && asked
-    ? `<div class="card"><h2>Please confirm</h2><p>${esc(g.b.name)} asks to take <strong>${esc(asked.name)}</strong> (${asked.cost} ${asked.unit}) from your card. Only say yes if you are at the till and asked for it.</p>
-<form method="post" action="${here}/ask/${esc(encodeURIComponent(ask.id))}/yes"><div class="buttons"><button type="submit">Yes, use ${asked.cost} ${asked.unit}</button></div></form>
-<form method="post" action="${here}/ask/${esc(encodeURIComponent(ask.id))}/no"><div class="buttons"><button class="second" type="submit">No, this was not me</button></div></form></div>`
+    ? `<div class="card"><h2>${h("confirmH")}</h2><p>${h("confirmText", { name: g.b.name, reward: asked.name, cost: asked.cost, unit: asked.unit })}</p>
+<form method="post" action="${here}/ask/${esc(encodeURIComponent(ask.id))}/yes${q}"><div class="buttons"><button type="submit">${h("yesUse", { cost: asked.cost, unit: asked.unit })}</button></div></form>
+<form method="post" action="${here}/ask/${esc(encodeURIComponent(ask.id))}/no${q}"><div class="buttons"><button class="second" type="submit">${h("noNotMe")}</button></div></form></div>`
     : ""
 }
-<h2>Your points</h2>
-<p class="big">${balance.points} points${program.stampsOn ? ` · ${balance.stamps} of ${program.stampGoal} stamps` : ""}</p>
+<h2>${h("yourPoints")}</h2>
+<p class="big">${h("points", { points: balance.points })}${program.stampsOn ? ` · ${h("stamps", { stamps: balance.stamps, goal: program.stampGoal })}` : ""}</p>
 ${
   rewards.length
-    ? `<ul class="rewards">${rewards.map((r) => `<li><span>${esc(r.name)}</span><span>${r.cost} ${r.unit}</span></li>`).join("")}</ul>`
-    : `<p class="soft">No rewards are set up yet.</p>`
+    ? `<ul class="rewards">${rewards.map((r) => `<li><span>${esc(r.name)}</span><span>${esc(r.cost)} ${esc(r.unit)}</span></li>`).join("")}</ul>`
+    : `<p class="soft">${h("noRewards")}</p>`
 }
-<h2>Your choices</h2>
+<h2>${h("yourChoices")}</h2>
 ${
   consent.promotions
-    ? `<form method="post" action="${here}/promotions"><input type="hidden" name="on" value="no">
-<p>You have said yes to hearing about special offers.</p>
-<div class="buttons"><button class="second" type="submit">Stop special offers</button></div></form>`
+    ? `<form method="post" action="${here}/promotions${q}"><input type="hidden" name="on" value="no">
+<p>${h("offersYes")}</p>
+<div class="buttons"><button class="second" type="submit">${h("stopOffers")}</button></div></form>`
     : !mailOn
       ? ""
       : optin.pending
-        ? `<form method="post" action="${here}/promotions"><input type="hidden" name="on" value="yes">
-<p>We sent you a mail. Open the link in it and press the button to say yes to special offers. Until then you get none.</p>
-<div class="buttons"><button class="second" type="submit">Send the mail again</button></div></form>
-<form method="post" action="${here}/promotions"><input type="hidden" name="on" value="no"><div class="buttons"><button class="second" type="submit">I do not want special offers</button></div></form>`
+        ? `<form method="post" action="${here}/promotions${q}"><input type="hidden" name="on" value="yes">
+<p>${h("mailWaiting")}</p>
+<div class="buttons"><button class="second" type="submit">${h("sendAgain")}</button></div></form>
+<form method="post" action="${here}/promotions${q}"><input type="hidden" name="on" value="no"><div class="buttons"><button class="second" type="submit">${h("noOffers")}</button></div></form>`
         : optin.hasEmail
-          ? `<form method="post" action="${here}/promotions"><input type="hidden" name="on" value="yes">
-<p>You are not getting special offers. If you want them, we will mail a link to the address on your card, and you say yes there.</p>
-<div class="buttons"><button class="second" type="submit">Send me special offers</button></div></form>`
-          : `<p class="soft">You are not getting special offers. They need an email address on your card, and yours has none.</p>`
+          ? `<form method="post" action="${here}/promotions${q}"><input type="hidden" name="on" value="yes">
+<p>${h("offersNo")}</p>
+<div class="buttons"><button class="second" type="submit">${h("sendOffers")}</button></div></form>`
+          : `<p class="soft">${h("offersNoEmail")}</p>`
 }
-<p><a class="button second" href="${here}/export">Download what is kept about me</a></p>
-<h2>Close my card</h2>
-<p class="soft">This deletes your details and your points. It cannot be undone.</p>
-<form method="post" action="${here}/erase"><label class="tick"><input type="checkbox" name="sure" value="yes" required>Yes, close my card and delete my details.</label>
-<div class="buttons"><button class="danger" type="submit">Close my card</button></div></form>`,
+<p><a class="button second" href="${here}/export">${h("download")}</a></p>
+<h2>${h("closeH")}</h2>
+<p class="soft">${h("closeText")}</p>
+<form method="post" action="${here}/erase${q}"><label class="tick"><input type="checkbox" name="sure" value="yes" required>${h("closeSure")}</label>
+<div class="buttons"><button class="danger" type="submit">${h("closeBtn")}</button></div></form>`,
+        plain,
       ),
     );
   };
@@ -303,7 +345,7 @@ ${
     if (tooMany(c)) return slow(c);
     const { companyId, code, key } = c.req.param();
     const g = await open(companyId, code, key);
-    return g ? cardPage(g, code, key, null) : miss(c);
+    return g ? cardPage(langOf(c), g, code, key, null) : miss(c);
   });
 
   /** The guest's answer to a big reward's ask (L4). Only the card's own secret address can answer, and only its own waiting ask. */
@@ -312,18 +354,14 @@ ${
     const { companyId, code, key, askId, answer } = c.req.param();
     const g = await open(companyId, code, key);
     if (!g || (answer !== "yes" && answer !== "no")) return miss(c);
+    const lg = langOf(c);
     try {
       await withCompany(db, g.b.id, (s) => answerAsk(s, g.guestId, askId, answer === "yes"));
     } catch (e) {
       if (!(e instanceof InputError)) throw e;
-      return cardPage(g, code, key, e.message);
+      return cardPage(lg, g, code, key, e.message);
     }
-    return cardPage(
-      g,
-      code,
-      key,
-      answer === "yes" ? "Thank you. Tell the staff you said yes." : "Cancelled. Nothing was taken from your card.",
-    );
+    return cardPage(lg, g, code, key, guestText(lg.lang, answer === "yes" ? "askYes" : "askNo"));
   });
 
   app.post("/api/guest/card/:companyId/:code/:key/promotions", async (c) => {
@@ -331,23 +369,24 @@ ${
     const { companyId, code, key } = c.req.param();
     const g = await open(companyId, code, key);
     if (!g) return miss(c);
+    const lg = langOf(c);
     const form = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
     if (form.on !== "yes") {
       await withCompany(db, g.b.id, (s) => withdrawConsent(s, g.guestId, "promotions", "page"));
-      return c.redirect(cardAddress(g.b.id, code, key), 303);
+      return c.redirect(cardAddress(g.b.id, code, key) + keep(lg), 303);
     }
     if (limited(c, joins, 3_600_000, 20))
-      return c.text("Too many mails asked for from here. Try again later.", 429, { "Retry-After": "3600" });
+      return c.text(guestText(lg.lang, "tooManyMails"), 429, { "Retry-After": "3600", Vary: "Accept-Language" });
     try {
-      await askForOffers(g.b, g.guestId);
+      await askForOffers(g.b, g.guestId, lg.lang);
     } catch (e) {
       if (!(e instanceof InputError)) throw e;
-      return cardPage(g, code, key, e.message);
+      return cardPage(lg, g, code, key, e.message);
     }
-    return cardPage(g, code, key, "We sent you a mail. Open the link in it and press the button to say yes.");
+    return cardPage(lg, g, code, key, guestText(lg.lang, "promoSent"));
   });
 
-  const gone = `<p>This link has been used or has run out. If you still want special offers, ask for them again on your card.</p>`;
+  const gone = (lg: Lg) => `<p>${guestHtml(lg.lang, "gone")}</p>`;
 
   /** The link in the mail. Opening it only shows a button, so a mail scanner that fetches links agrees to nothing. */
   app.get("/api/guest/optin/:companyId/:token", async (c) => {
@@ -355,13 +394,17 @@ ${
     const { companyId, token } = c.req.param();
     const b = await business(companyId);
     if (!b) return miss(c);
+    const lg = langOf(c);
+    const title = guestText(lg.lang, "optinTitle", { name: b.name });
     const waiting = await withCompany(db, b.id, (s) => optinWaiting(s, token));
-    if (!waiting) return html(page(`${b.name}: special offers`, `<h1>${esc(b.name)}</h1>${gone}`), 404);
+    if (!waiting) return html(page(lg, title, `<h1>${esc(b.name)}</h1>${gone(lg)}`, optinAddress(b.id, token)), 404);
     return html(
       page(
-        `${b.name}: special offers`,
-        `<h1>${esc(b.name)}</h1><p>Press the button to say yes to special offers from ${esc(b.name)}. You can stop them at any time on your card.</p>
-<form method="post" action="/api/guest/optin/${esc(encodeURIComponent(b.id))}/${esc(encodeURIComponent(token))}"><div class="buttons"><button type="submit">Yes, send me special offers</button></div></form>`,
+        lg,
+        title,
+        `<h1>${esc(b.name)}</h1><p>${guestHtml(lg.lang, "optinAsk", { name: b.name })}</p>
+<form method="post" action="${esc(optinAddress(b.id, token))}${keep(lg)}"><div class="buttons"><button type="submit">${guestHtml(lg.lang, "optinBtn")}</button></div></form>`,
+        optinAddress(b.id, token),
       ),
     );
   });
@@ -371,18 +414,15 @@ ${
     const { companyId, token } = c.req.param();
     const b = await business(companyId);
     if (!b) return miss(c);
+    const lg = langOf(c);
+    const title = guestText(lg.lang, "optinTitle", { name: b.name });
     try {
       await withCompany(db, b.id, (s) => confirmOptIn(s, token));
     } catch (e) {
       if (!(e instanceof InputError)) throw e;
-      return html(page(`${b.name}: special offers`, `<h1>${esc(b.name)}</h1>${gone}`), 404);
+      return html(page(lg, title, `<h1>${esc(b.name)}</h1>${gone(lg)}`), 404);
     }
-    return html(
-      page(
-        `${b.name}: special offers`,
-        `<h1>${esc(b.name)}</h1><p role="status">Thank you. You will get special offers from ${esc(b.name)}. You can stop them at any time on your card.</p>`,
-      ),
-    );
+    return html(page(lg, title, `<h1>${esc(b.name)}</h1><p role="status">${guestHtml(lg.lang, "optinDone", { name: b.name })}</p>`));
   });
 
   app.get("/api/guest/card/:companyId/:code/:key/export", async (c) => {
@@ -403,9 +443,10 @@ ${
     const { companyId, code, key } = c.req.param();
     const g = await open(companyId, code, key);
     if (!g) return miss(c);
+    const lg = langOf(c);
     const form = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
-    if (form.sure !== "yes") return cardPage(g, code, key, "Tick the box to close your card.");
+    if (form.sure !== "yes") return cardPage(lg, g, code, key, guestText(lg.lang, "sureNeeded"));
     await withCompany(db, g.b.id, (s) => eraseGuest(s, g.guestId, "page"));
-    return html(page("Card closed", `<h1>${esc(g.b.name)}</h1><p>Your card is closed. Your details and your points are deleted.</p>`));
+    return html(page(lg, guestText(lg.lang, "closedTitle"), `<h1>${esc(g.b.name)}</h1><p>${guestHtml(lg.lang, "closedText")}</p>`));
   });
 }
