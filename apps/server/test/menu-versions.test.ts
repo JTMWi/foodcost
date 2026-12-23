@@ -29,8 +29,8 @@ beforeAll(async () => {
   // The till fields of a dish have no screen or route yet.
   const companyId = (await both.db.kysely.selectFrom("companies").select("id").executeTakeFirstOrThrow()).id;
   await withCompany(both.db, companyId, async (s) => {
-    await s.insertInto("departments", { id: "dep-food", code: "1", name: "Food", position: 1, archived_at: null, created_at: 1 }).execute();
-    await s.updateTable("menu_items").set({ product_code: "10001", department_id: "dep-food" }).where("id", "=", ids.soup!).execute();
+    await s.insertInto("menu_groups", { id: "grp-food", code: "1", name: "Food", position: 1, archived_at: null, created_at: 1 }).execute();
+    await s.updateTable("menu_items").set({ product_code: "10001", menu_group_id: "grp-food" }).where("id", "=", ids.soup!).execute();
   });
 });
 
@@ -38,7 +38,7 @@ describe("menu versions", () => {
   it("says what would go to a till before anything is published", async () => {
     const r = await both.call(`/menu-versions?siteId=${ids.site}`, both.owner);
     expect(r.status).toBe(200);
-    expect(await json(r)).toEqual({ versions: [], ready: 1, leftOut: [{ id: ids.bread, name: "Bread", reasons: ["code", "department"] }] });
+    expect(await json(r)).toEqual({ versions: [], ready: 1, leftOut: [{ id: ids.bread, name: "Bread", reasons: ["menu_group"] }] });
   });
 
   it("publishes, answers the same version for the same menu, and gives it back in the contract's shape", async () => {

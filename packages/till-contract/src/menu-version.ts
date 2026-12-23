@@ -29,7 +29,7 @@ export const ALLERGENS = [
 ] as const;
 export type Allergen = (typeof ALLERGENS)[number];
 
-export interface MenuDepartment {
+export interface MenuGroup {
   id: string;
   /** The short code a till reports sales under. */
   code: string;
@@ -77,7 +77,7 @@ export interface MenuProduct {
   code: string;
   name: string;
   kind: ProductKind;
-  departmentId: string;
+  menuGroupId: string;
   /** The heading it is listed under on a menu; null: none. */
   category: string | null;
   quantityType: QuantityType;
@@ -117,7 +117,7 @@ export interface MenuVersion {
   publishedAt: number;
   /** ISO 4217. */
   currency: string;
-  departments: MenuDepartment[];
+  menuGroups: MenuGroup[];
   /** In serving order. */
   courses: MenuCourse[];
   stations: MenuStation[];
@@ -139,14 +139,14 @@ export const menuVersionSchema: Schema = {
   title: "MenuVersion",
   type: "object",
   additionalProperties: false,
-  required: ["contract", "siteId", "number", "publishedAt", "currency", "departments", "courses", "stations", "products"],
+  required: ["contract", "siteId", "number", "publishedAt", "currency", "menuGroups", "courses", "stations", "products"],
   properties: {
     contract: { type: "string", pattern: "^\\d+\\.\\d+\\.\\d+$" },
     siteId: text(64),
     number: { type: "integer", minimum: 1 },
     publishedAt: { type: "integer", minimum: 0 },
     currency: { type: "string", pattern: "^[A-Z]{3}$" },
-    departments: {
+    menuGroups: {
       type: "array",
       items: {
         type: "object",
@@ -167,7 +167,7 @@ export const menuVersionSchema: Schema = {
           "code",
           "name",
           "kind",
-          "departmentId",
+          "menuGroupId",
           "category",
           "quantityType",
           "openPrice",
@@ -183,7 +183,7 @@ export const menuVersionSchema: Schema = {
           code: text(40),
           name: text(200),
           kind: { type: "string", enum: PRODUCT_KINDS },
-          departmentId: text(64),
+          menuGroupId: text(64),
           category: textOrNull(200),
           quantityType: { type: "string", enum: QUANTITY_TYPES },
           openPrice: { type: "boolean" },
@@ -256,18 +256,18 @@ export function menuVersionFaults(v: MenuVersion): string[] {
     v.products.map((p) => p.code),
   );
   twice(
-    "Department id",
-    v.departments.map((d) => d.id),
+    "Menu group id",
+    v.menuGroups.map((d) => d.id),
   );
   twice(
-    "Department code",
-    v.departments.map((d) => d.code),
+    "Menu group code",
+    v.menuGroups.map((d) => d.code),
   );
-  const departments = new Set(v.departments.map((d) => d.id));
+  const menuGroups = new Set(v.menuGroups.map((d) => d.id));
   const courses = new Set(v.courses.map((c) => c.id));
   const stations = new Set(v.stations.map((s) => s.id));
   for (const p of v.products) {
-    if (!departments.has(p.departmentId)) out.push(`Product ${p.code} names a department that is not in the version`);
+    if (!menuGroups.has(p.menuGroupId)) out.push(`Product ${p.code} names a menu group that is not in the version`);
     if (p.course !== null && !courses.has(p.course)) out.push(`Product ${p.code} names a course that is not in the version`);
     if (p.stationId !== null && !stations.has(p.stationId)) out.push(`Product ${p.code} names a station that is not in the version`);
     twice(

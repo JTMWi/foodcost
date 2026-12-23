@@ -13,7 +13,7 @@ reference https://claude.ai/artifact/GwEz9FWjHsKj5yFSFq2NQB.
   live `onSale` / `onOrderFired`, plus `capabilities` so screens can say what a given till can and cannot do.
   Each till gets its own adapter; nothing else in the app knows a till's API.
 - Catalogue items carry what a GKS 2.0 till needs, so our own till can reuse them: a stable `productId` that is
-  never reused, a department, a quantity type, a price and VAT code (A/B/C/D/X) per sales channel, and
+  never reused, a department (menu group), a quantity type, a price and VAT code (A/B/C/D/X) per sales channel, and
   components with price shares for deals, so VAT splits per rate.
 - Sales carry the till's own ids (safe retries), the business day the till booked them on (separate from the
   calendar date; `sites.business_day_starts_minute`, default 05:00), and a training flag. Training tickets never

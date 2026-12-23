@@ -53,7 +53,7 @@ https://claude.ai/artifact/Pa7M1nd7aHUsdbsgWxKwWk, "How the private till integra
 John decided to start the till (plan: https://claude.ai/artifact/MYmhLJC6kakA5TiFt4s27X). Phase 1 is on this side:
 - `packages/till-contract` exists, MIT, with its own `LICENSE`, no dependency and no import from the repository. It
   brings its own small schema checker, so neither side needs a schema library. Its first message is `MenuVersion`.
-- A menu version holds only dishes a till can sell: with a product code, a department, a price and a VAT code. The
+- A menu version holds only dishes a till can sell: with a menu group, a price and a VAT code. The
   others are left out and named with the reason, so publishing never fails on one unfinished dish. Prices go over
   VAT included, because a till sells to guests; a price typed at the till goes over as 0.
 - Publishing the same menu again answers the last version instead of using a new number.
@@ -81,7 +81,7 @@ John decided to start the till (plan: https://claude.ai/artifact/MYmhLJC6kakA5Ti
   later once a published menu version carried it, because the till's records name products by code. A published dish keeps its
   code; before the first version with it, the code may still change. Setting a code is not an undoable edit, so the change history
   can never move one.
-- A department that is taken off the list is archived, not deleted: older versions name it.
+- A menu group (called a department before migration 0104 and contract 0.11.0) that is taken off the list is archived, not deleted: older versions name it.
 - The till's side of the routes (`tillClient`) and a pretend service (`simulateService`) are in the MIT contract package rather
   than in a package of their own: the till repository needs the same client and the same test data, and both are a few lines
   without a dependency. The simulator command is the only file there that touches the file system.

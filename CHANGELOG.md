@@ -28,6 +28,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - The bottom bar of the phone app now holds the main menus of the business (Home, Kitchen, Stock, Sales, Staff, Floor and screens, Management), only the ones that are switched on and that your role may open, with four of them and "More" when there are more. Under the header, a row of links shows the screens of the menu you are in (in Kitchen: Ingredients, Recipes, Menu). "More" holds the other menus and your own account (You, or Admin). Each menu with set-up screens has a Settings page listing them. Nothing was taken away: every screen is still where it was.
 
+## Next: the Till page is shorter, and departments are menu groups
+
+- What a till called a department is now a menu group, everywhere (the department of a task, such as front of house, keeps its name). Your menu groups, the dishes in them and your older backups carry over as they were. The till contract is now 0.11.0: the menu a till receives names `menuGroups` and `menuGroupId`, so a till has to take that version too.
+- Back office, Till: the page is in three parts (Tills, Menu groups and dishes, Publish) instead of one long scroll. Menu groups fold to one line once they are set up, and a new business can start with Food, Drinks and Other in one tap. Dishes are one row each, those without a menu group first, and one choice puts all of them in a group.
+- A dish no longer needs a product code typed in. It gets the next free number when you publish the menu, and "Change" on the dish lets you type another. The button "Give the dishes without a code a number" is gone. Publishing now says in one sentence what it does.
+
 ## Next: RentOut, a way in for equipment rental
 
 - A new install mode for equipment rental, called RentOut (`START_APP=rental`). It opens its own small app at `/rent/` and shows nothing about food costing, stock or shifts. For now it is only the way in: a home screen and the rights (`rental read|write|handover|price`, for owners, admins and managers); items, bookings and the calendar come next (ADR 0044). Foodcost and Shifty are unchanged.

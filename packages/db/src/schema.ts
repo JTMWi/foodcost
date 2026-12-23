@@ -1773,7 +1773,7 @@ export interface MenuItemsTable {
   target_food_cost_percent: number | null;
   /** The number a till knows this product by. Set by the person, unique, never given to another product. */
   product_code: string | null;
-  department_id: string | null;
+  menu_group_id: string | null;
   /** What one unit sold is: a piece, or a weight or volume keyed in at the till. */
   quantity_type: Generated<QuantityType>;
   /** 1: the price is typed at the till (dish of the day). */
@@ -1805,8 +1805,8 @@ export type MenuItemKind = "dish" | "voucher_multi" | "voucher_single" | "deposi
 /** VAT codes a Belgian till sends: A 21%, B 12%, C 6%, D 0%, X outside VAT. */
 export type VatCode = "A" | "B" | "C" | "D" | "X";
 
-/** A till department (food, drinks, ...): every product a till sells names one. */
-export interface DepartmentsTable {
+/** A menu group (food, drinks, ...): every product a till sells names one. */
+export interface MenuGroupsTable {
   id: string;
   company_id: string;
   /** Short code sent to the till, unique in the company. */
@@ -2166,7 +2166,7 @@ export interface Database {
   kitchen_orders: KitchenOrdersTable;
   kitchen_order_lines: KitchenOrderLinesTable;
   kitchen_order_notices: KitchenOrderNoticesTable;
-  departments: DepartmentsTable;
+  menu_groups: MenuGroupsTable;
   menu_versions: MenuVersionsTable;
   stock_locations: StockLocationsTable;
   stock_items: StockItemsTable;

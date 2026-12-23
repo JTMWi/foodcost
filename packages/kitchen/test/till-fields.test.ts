@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withCompany, type ChangeContext, type CompanyScope, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
-import { InputError, listDepartments, publishMenuVersion, saveDepartments, saveMenuItem, setTillFields, tillDishes } from "../src/index.ts";
+import { InputError, listMenuGroups, publishMenuVersion, saveMenuGroups, saveMenuItem, setTillFields, tillDishes } from "../src/index.ts";
 
 /*
  * The till fields of a dish (ADR 0010, 0011). The cases that matter: two products never share a product code, a code a till ever
@@ -66,9 +66,9 @@ for (const target of TARGETS) {
     });
     afterAll(async () => close());
 
-    it("saves the departments in order, archives one that is left out and brings it back by its code", async () => {
+    it("saves the menu groups in order, archives one that is left out and brings it back by its code", async () => {
       const first = await a((s) =>
-        saveDepartments(s, ctx(), [
+        saveMenuGroups(s, ctx(), [
           { code: "1", name: "Food" },
           { code: "2", name: " Drinks " },
         ]),
@@ -80,10 +80,10 @@ for (const target of TARGETS) {
       ids.food = first[0]!.id;
       ids.drinks = first[1]!.id;
       // Renamed and moved by id; Food is left out.
-      const second = await a((s) => saveDepartments(s, ctx(), [{ id: ids.drinks, code: "2", name: "Bar" }]));
+      const second = await a((s) => saveMenuGroups(s, ctx(), [{ id: ids.drinks, code: "2", name: "Bar" }]));
       expect(second).toEqual([{ id: ids.drinks, code: "2", name: "Bar" }]);
       const third = await a((s) =>
-        saveDepartments(s, ctx(), [
+        saveMenuGroups(s, ctx(), [
           { code: "1", name: "Kitchen" },
           { id: ids.drinks, code: "2", name: "Bar" },
         ]),
@@ -92,28 +92,28 @@ for (const target of TARGETS) {
         { id: ids.food, code: "1", name: "Kitchen" },
         { id: ids.drinks, code: "2", name: "Bar" },
       ]);
-      expect(await withCompany(db, "b", listDepartments)).toEqual([]);
+      expect(await withCompany(db, "b", listMenuGroups)).toEqual([]);
     });
 
     it("refuses a list with a code or a name twice, or a code a till can't take", async () => {
-      const two = (x: object, y: object) => refusal((s) => saveDepartments(s, ctx(), [x, y]));
+      const two = (x: object, y: object) => refusal((s) => saveMenuGroups(s, ctx(), [x, y]));
       expect(await two({ code: "9", name: "A" }, { code: "9", name: "B" })).toBe("The code 9 is in the list twice.");
       expect(await two({ code: "8", name: "Same" }, { code: "9", name: "same" })).toBe('"Same" is in the list twice.');
-      expect(await refusal((s) => saveDepartments(s, ctx(), [{ code: "a b", name: "A" }]))).toMatch(/Give "A" a code/);
-      expect(await refusal((s) => saveDepartments(s, ctx(), [{ code: "1", name: "" }]))).toMatch(/Give every department a name/);
-      expect(await refusal((s) => saveDepartments(s, ctx(), "x"))).toBe("Send the list of departments.");
-      expect((await a(listDepartments)).length).toBe(2);
+      expect(await refusal((s) => saveMenuGroups(s, ctx(), [{ code: "a b", name: "A" }]))).toMatch(/Give "A" a code/);
+      expect(await refusal((s) => saveMenuGroups(s, ctx(), [{ code: "1", name: "" }]))).toMatch(/Give every menu group a name/);
+      expect(await refusal((s) => saveMenuGroups(s, ctx(), "x"))).toBe("Send the list of menu groups.");
+      expect((await a(listMenuGroups)).length).toBe(2);
     });
 
-    it("gives a dish a code and a department, and leaves alone what is not sent", async () => {
-      await a((s) => setTillFields(s, { menuItemId: ids.steak, productCode: " 100 ", departmentId: ids.food }));
-      await a((s) => setTillFields(s, { menuItemId: ids.steak, departmentId: ids.drinks }));
+    it("gives a dish a code and a menu group, and leaves alone what is not sent", async () => {
+      await a((s) => setTillFields(s, { menuItemId: ids.steak, productCode: " 100 ", menuGroupId: ids.food }));
+      await a((s) => setTillFields(s, { menuItemId: ids.steak, menuGroupId: ids.drinks }));
       await a((s) => setTillFields(s, { menuItemId: ids.soup, productCode: "A-7" }));
       const { dishes, nextCode } = await a(tillDishes);
       expect(dishes).toEqual([
-        { id: ids.cake, name: "Cake", category: null, productCode: null, departmentId: null, codeFixed: false },
-        { id: ids.soup, name: "Soup", category: null, productCode: "A-7", departmentId: null, codeFixed: false },
-        { id: ids.steak, name: "Steak", category: null, productCode: "100", departmentId: ids.drinks, codeFixed: false },
+        { id: ids.cake, name: "Cake", category: null, productCode: null, menuGroupId: null, codeFixed: false },
+        { id: ids.soup, name: "Soup", category: null, productCode: "A-7", menuGroupId: null, codeFixed: false },
+        { id: ids.steak, name: "Steak", category: null, productCode: "100", menuGroupId: ids.drinks, codeFixed: false },
       ]);
       expect(nextCode).toBe("101");
       // Saving the dish's own form keeps both.
@@ -125,7 +125,7 @@ for (const target of TARGETS) {
           ids.steak,
         ),
       );
-      expect((await a(tillDishes)).dishes[2]).toMatchObject({ productCode: "100", departmentId: ids.drinks });
+      expect((await a(tillDishes)).dishes[2]).toMatchObject({ productCode: "100", menuGroupId: ids.drinks });
     });
 
     it("never lets two products share a code, capitals or not", async () => {
@@ -138,14 +138,14 @@ for (const target of TARGETS) {
       expect(await refusal((s) => setTillFields(s, { menuItemId: ids.cake, productCode: "no spaces" }))).toMatch(
         /A product code is 1 to 20/,
       );
-      expect(await refusal((s) => setTillFields(s, { menuItemId: ids.cake, departmentId: "nope" }))).toBe(
-        "Choose a department from the list.",
+      expect(await refusal((s) => setTillFields(s, { menuItemId: ids.cake, menuGroupId: "nope" }))).toBe(
+        "Choose a menu group from the list.",
       );
       expect(await refusal((s) => setTillFields(s, { menuItemId: "nope", productCode: "5" }))).toBe("That dish is no longer on the menu.");
     });
 
     it("lets a code change until a till got it; then the dish keeps it and nobody else ever gets it", async () => {
-      await a((s) => setTillFields(s, { menuItemId: ids.soup, productCode: "200", departmentId: ids.food }));
+      await a((s) => setTillFields(s, { menuItemId: ids.soup, productCode: "200", menuGroupId: ids.food }));
       const made = await a((s) => publishMenuVersion(s, "site-a", BE));
       expect(made.isNew).toBe(true);
       const { dishes } = await a(tillDishes);
@@ -158,8 +158,8 @@ for (const target of TARGETS) {
         "Soup was published to a till with the code 200, so it keeps that code. For another code, make a new dish.",
       );
       expect(await refusal((s) => setTillFields(s, { menuItemId: ids.soup, productCode: "" }))).toMatch(/keeps that code/);
-      // Its department may still change, and sending the same code is no change.
-      await a((s) => setTillFields(s, { menuItemId: ids.soup, productCode: "200", departmentId: ids.drinks }));
+      // Its menu group may still change, and sending the same code is no change.
+      await a((s) => setTillFields(s, { menuItemId: ids.soup, productCode: "200", menuGroupId: ids.drinks }));
 
       // The soup is deleted for good: its code stays taken, and the next free number skips it.
       await a((s) => s.deleteFrom("menu_items").where("id", "=", ids.soup!).execute());

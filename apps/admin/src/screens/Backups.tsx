@@ -77,7 +77,7 @@ type Kind =
   | "group"
   | "ingredient"
   | "recipe"
-  | "department"
+  | "menu_group"
   | "menu"
   | "screenMenu"
   | "schedule"
@@ -163,7 +163,7 @@ const ONE = (): Record<Kind, string> => ({
   group: t("backups.ingredientGroup"),
   ingredient: "ingredient",
   recipe: "recipe",
-  department: t("backups.tillDepartment"),
+  menu_group: t("backups.tillMenuGroup"),
   menu: t("backups.menuItem"),
   screenMenu: t("backups.screenMenu"),
   schedule: t("backups.menuSchedule"),

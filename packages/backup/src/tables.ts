@@ -334,7 +334,7 @@ export const COLUMNS = {
     yield_percent: true,
     note: true,
   }),
-  departments: c<"departments">({ id: true, code: true, name: true, position: true, archived_at: true, created_at: true }),
+  menu_groups: c<"menu_groups">({ id: true, code: true, name: true, position: true, archived_at: true, created_at: true }),
   menu_items: c<"menu_items">({
     id: true,
     name: true,
@@ -343,7 +343,7 @@ export const COLUMNS = {
     station_id: true,
     target_food_cost_percent: true,
     product_code: true,
-    department_id: true,
+    menu_group_id: true,
     quantity_type: true,
     open_price: true,
     kind: true,

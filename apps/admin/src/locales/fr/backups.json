@@ -144,7 +144,7 @@
   "backups.twoWaysOutWithoutAKey": "Il y a deux façons : demande à la personne qui gère le serveur de remettre l'ancienne clé, ou arrête de chiffrer les nouvelles sauvegardes.",
   "backups.setThePassphraseAgainHere": "Les sauvegardes faites jusqu'ici ne s'ouvrent qu'avec la phrase secrète avec laquelle elles ont été faites.",
   "backups.setThePassphraseAgain": "Redéfinir la phrase secrète",
-  "backups.tillDepartment": "département de caisse",
+  "backups.tillMenuGroup": "groupe de menu",
   "backups.screenMenu": "menu d'écran",
   "backups.menuSchedule": "horaire de menu",
   "backups.screen": "écran",

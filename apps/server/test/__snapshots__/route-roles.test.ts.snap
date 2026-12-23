@@ -590,8 +590,8 @@ PUT /tasks/library/:id/media: owner admin manager
 PUT /tasks/repeats/:id: owner admin manager
 PUT /texts: owner admin
 PUT /tills/:id/national-numbers: owner admin
-PUT /tills/departments: owner admin manager
 PUT /tills/display: owner admin manager
+PUT /tills/menu-groups: owner admin manager
 PUT /tills/products/:id: owner admin manager
 PUT /tills/products/:id/timed-prices: owner admin manager"
 `;
