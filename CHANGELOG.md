@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: send mail through a Google account (Gmail)
+
+- Under Server settings, Mail, the new dropdown "How should mail be sent?" now also offers "A Google account (Gmail)". As with Microsoft you give the client ID and secret of a free app of your own (Google Cloud, OAuth client of type Web application) and your address, sign in at Google, and the server keeps the sign-in. Mail goes out through the Gmail API with the send-only permission, so the server can't read your mail. Used from the next restart; the test buttons try it first. Disconnect takes it away.
+
 ## Next: the guest's card page in Dutch and French
 
 - The guest's own pages (join, card, special offers, closing the card) now start in the language the phone asks for: English, Dutch or French, in the informal form. Small links at the bottom switch language; the choice travels in the page address (`?lang=`), so nothing is stored about the guest and no cookie is set. With no match the page stays English.

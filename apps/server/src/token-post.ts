@@ -1,18 +1,23 @@
 import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { request } from "node:https";
 import { isPrivateIp } from "@foodcost/db";
-import type { TokenPost } from "@foodcost/mail";
+import type { ApiPost, TokenPost } from "@foodcost/mail";
 
 /*
- * The one way this server asks Microsoft for a sign-in token (ADR 0025, amendment of 2026-12-22): a form post over
+ * The one way this server asks Microsoft or Google for a sign-in token, and hands a Google mail to the Gmail API (ADR 0025, amendment of 2026-12-22): a form post over
  * https, every address the name resolves to checked with `isPrivateIp`, a short wait and a small answer. Only
- * login.microsoftonline.com is ever named by the mail package, and the answer is read as JSON, never kept as text.
+ * the sign-in and mail addresses of those two are ever named by the mail package, and the answer is read as JSON, never kept as text.
  */
 const PRIVATE = "The sign-in address is on a private network, which isn't allowed.";
 const MAX_BYTES = 64 * 1024;
 
-export const guardedTokenPost: TokenPost = (url, form) =>
-  new Promise((resolve, reject) => {
+function guardedPost(
+  url: string,
+  contentType: string,
+  extra: Record<string, string>,
+  body: string,
+): Promise<{ status: number; json: unknown }> {
+  return new Promise((resolve, reject) => {
     let u: URL;
     try {
       u = new URL(url);
@@ -20,7 +25,6 @@ export const guardedTokenPost: TokenPost = (url, form) =>
       return reject(new Error("That isn't a valid web address."));
     }
     if (u.protocol !== "https:") return reject(new Error("Only https addresses work for a sign-in."));
-    const body = new URLSearchParams(form).toString();
     const lookup = (
       hostname: string,
       options: object,
@@ -38,7 +42,8 @@ export const guardedTokenPost: TokenPost = (url, form) =>
       {
         method: "POST",
         headers: {
-          "content-type": "application/x-www-form-urlencoded",
+          ...extra,
+          "content-type": contentType,
           "content-length": Buffer.byteLength(body),
           accept: "application/json",
         },
@@ -65,7 +70,13 @@ export const guardedTokenPost: TokenPost = (url, form) =>
         res.on("error", reject);
       },
     );
-    out.on("timeout", () => out.destroy(new Error("Microsoft did not answer in 15 seconds.")));
+    out.on("timeout", () => out.destroy(new Error("The sign-in service did not answer in 15 seconds.")));
     out.on("error", reject);
     out.end(body);
   });
+}
+
+export const guardedTokenPost: TokenPost = (url, form) =>
+  guardedPost(url, "application/x-www-form-urlencoded", {}, new URLSearchParams(form).toString());
+
+export const guardedApiPost: ApiPost = (url, headers, body) => guardedPost(url, "application/json", headers, JSON.stringify(body));

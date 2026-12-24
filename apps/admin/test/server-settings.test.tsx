@@ -333,11 +333,52 @@ describe("server settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Connect Microsoft" }));
     await waitFor(() => expect(server.sent("/kitchen/server-settings/mail-oauth/start")).toHaveLength(1));
     expect(server.sent("/kitchen/server-settings/mail-oauth/start")[0]!.body).toEqual({
+      provider: "microsoft",
       clientId: "0ae18060-b5c3-43f8-921e-80a81985b2f5",
       account: "bistro@hotmail.com",
       authority: "consumers",
     });
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?x=1"));
+  });
+
+  it("connects a Google account: the client secret is sent, and a connected Microsoft account is not shown as Google's", async () => {
+    const shown = {
+      provider: "microsoft" as const,
+      redirectUri: "https://bar.example.com/api/kitchen/server-settings/mail-oauth/callback",
+      redirectProblem: null,
+      account: "bistro@hotmail.com",
+      clientId: "0ae18060-b5c3-43f8-921e-80a81985b2f5",
+      authority: "consumers" as const,
+      secretSet: false,
+      runningAs: null,
+      inEnv: false,
+      waiting: false,
+      result: null,
+    };
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    const server = fakeServer({
+      "GET /kitchen/server-settings": { body: answer({ settings: mailSettings({}), mailOauth: shown }) },
+      "POST /kitchen/server-settings/mail-oauth/start": { body: { url: "https://accounts.google.com/o/oauth2/v2/auth?x=1" } },
+    });
+    render(<ServerSettingsScreen />);
+    // A connected Microsoft account opens on Microsoft.
+    expect(await screen.findByText("Connected as bistro@hotmail.com")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("How should mail be sent?"), { target: { value: "google" } });
+    expect(screen.queryByText("Connected as bistro@hotmail.com")).toBeNull();
+    expect(screen.queryByLabelText("Kind of account")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Client ID"), { target: { value: "1234567890-abc.apps.googleusercontent.com" } });
+    fireEvent.change(screen.getByLabelText("Google account to send from"), { target: { value: "bistro@gmail.com" } });
+    fireEvent.change(screen.getByLabelText("Client secret"), { target: { value: "GOCSPX-s" } });
+    fireEvent.click(screen.getByRole("button", { name: "Connect Google" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/v2/auth?x=1"));
+    expect(server.sent("/kitchen/server-settings/mail-oauth/start")[0]!.body).toEqual({
+      provider: "google",
+      clientId: "1234567890-abc.apps.googleusercontent.com",
+      account: "bistro@gmail.com",
+      authority: "consumers",
+      clientSecret: "GOCSPX-s",
+    });
   });
 
   it("warns when the saved mail settings leave mail off", async () => {
