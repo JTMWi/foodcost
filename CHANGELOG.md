@@ -7,6 +7,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - Under Server settings, Mail, the new dropdown "How should mail be sent?" now also offers "A Google account (Gmail)". As with Microsoft you give the client ID and secret of a free app of your own (Google Cloud, OAuth client of type Web application) and your address, sign in at Google, and the server keeps the sign-in. Mail goes out through the Gmail API with the send-only permission, so the server can't read your mail. Used from the next restart; the test buttons try it first. Disconnect takes it away.
 
+## Next: the guest's card page in Dutch and French
+
+- The guest's own pages (join, card, special offers, closing the card) now start in the language the phone asks for: English, Dutch or French, in the informal form. Small links at the bottom switch language; the choice travels in the page address (`?lang=`), so nothing is stored about the guest and no cookie is set. With no match the page stays English.
+- Not translated yet: the mail that confirms special offers, and the few refusals that come from the loyalty package itself (for example "agree to collect points"); these stay English.
+
 ## Next: every menu in the sidebar, screens as tabs
 
 - On a wide screen (from 1100 px) the sidebar of the phone app, Shifty and the back office now holds every menu you can open: Home, Kitchen, Stock, Sales, Staff, Floor and screens, Accounting, Management and your own tab. Before, some were behind More. Phones keep four menus and More.
@@ -30,7 +35,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 ## Next: loyalty in Dutch and French
 
-- The loyalty screens of the back office and the phone app now have Dutch and French words. The guest's own page is still English.
+- The loyalty screens of the back office and the phone app now have Dutch and French words. The guest's own page follows in the next entry.
 
 ## Next: main menus in the back office
 
