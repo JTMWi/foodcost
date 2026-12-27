@@ -166,7 +166,7 @@ set `TRUSTED_PROXIES` to the proxy's address (in `.env`, or in the back office u
 | `SHIFTS_ROOT` | no | Folder with the built shift planning app (default `apps/shifts/dist`), served at `/shifts/` |
 | `SCREEN_ROOT` | no | Folder with the built screens app (default `apps/screen/dist`), served at `/screen/` |
 | `ADMIN_ROOT` | no | Folder with the built back office (default `apps/admin/dist`), served at `/admin/` |
-| `START_APP` | no | `kitchen` (default), `shifts` or `rental`: the app the front page opens, and what a business uses until it chooses in the back office, Apps. See "Shift planning on its own" |
+| `START_APP` | no | `kitchen` (default), `shifts`, `rental` or `stock` (stock alone, ADR 0046, `docker-compose.stock.yml`): the app the front page opens, and what a business uses until it chooses in the back office, Apps. See "Shift planning on its own" |
 | `PRODUCT_NAME` | no | What the screens and the sign-in call the app (default `Foodcost`, or `Shifty` with `START_APP=shifts`; at most 40 characters) |
 
 ### Older settings

@@ -61,3 +61,5 @@ See also [0043](0043-invitation-makes-the-person.md): an invitation that makes t
 See also [0045](0045-bar.md): bar support, step 1 (centilitre and decilitre, a cost target per menu group, "Set up a bar").
 
 See also [0044](0044-rentout.md): RentOut, equipment rental as a product of its own (install mode `rental`, part `rental`, app at `/rent/`).
+
+See also [0046](0046-stock-alone.md): stock alone, an install without recipes and food costing (install mode `stock`).

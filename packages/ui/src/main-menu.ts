@@ -88,7 +88,8 @@ const settingsTab = (menu: string, links: (MenuTab | null)[]): MenuTab | null =>
 
 /** The main menus this person sees, in the order the sidebar draws them. */
 export function mainMenusFor({ may, apps, keeper, allergens }: MenuWho): MainMenu[] {
-  const stockOn = apps.kitchen && apps.stock !== false;
+  // Stock stands on food costing, except in an install made for stock alone (ADR 0046), whose answer names stock as on while food costing is off.
+  const stockOn = apps.kitchen ? apps.stock !== false : apps.stock === true;
   const inventoryOn = stockOn && apps.inventory !== false;
   const screensOn = apps.screens !== false;
   const manages = may("settings", "write");
@@ -126,7 +127,11 @@ export function mainMenusFor({ may, apps, keeper, allergens }: MenuWho): MainMen
         suppliers,
         priceRequests,
         when(inventoryOn && may("stock", "setup"), stockApp("orders", "menuTab.orders", "orders")),
-        when(inventoryOn && (may("stock", "setup") || may("task", "write")), stockApp("production", "menuTab.production", "plans")),
+        // Planned batches are made from recipes: without food costing there are none.
+        when(
+          apps.kitchen && inventoryOn && (may("stock", "setup") || may("task", "write")),
+          stockApp("production", "menuTab.production", "plans"),
+        ),
         when(may("stock", "setup"), web("places", "menuTab.places", "stock/setup")),
         when(inventoryOn && may("report", "read"), stockApp("numbers", "menuTab.numbers", "numbers")),
         settingsTab("stock", [when(manages, web("barcodeServices", "menuTab.barcodeServices", "stock/barcode-services"))]),
