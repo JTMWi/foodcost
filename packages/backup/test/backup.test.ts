@@ -367,6 +367,7 @@ for (const target of TARGETS) {
         tables: Object.fromEntries(BACKUP_TABLES.map((t) => [t, []])) as unknown as Bundle["tables"],
         media: new Map(),
         papers: new Map(),
+        rentalFiles: new Map(),
         pictures: new Map([
           ["js", Buffer.from("alert(document.cookie)")],
           ["png", Buffer.from(PNG2)],
