@@ -139,6 +139,7 @@ GET /loyalty/asks/:id: owner admin manager
 GET /loyalty/card: owner admin manager
 GET /loyalty/guest: owner admin manager
 GET /loyalty/join-link: owner admin manager
+GET /loyalty/mailings: owner admin manager
 GET /loyalty/odd-activity: owner admin
 GET /loyalty/program: owner admin manager
 GET /loyalty/wallet: owner admin
@@ -380,6 +381,7 @@ POST /loyalty/card/replace: owner admin manager
 POST /loyalty/credit: owner admin manager
 POST /loyalty/guest/erase: owner admin manager
 POST /loyalty/guests: owner admin manager
+POST /loyalty/mailings: owner admin manager
 POST /loyalty/redeem: owner admin manager
 POST /loyalty/rewards: owner admin manager
 POST /mail/test: owner admin

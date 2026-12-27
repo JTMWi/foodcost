@@ -897,6 +897,28 @@ export interface LoyaltyOptinsTable {
   confirmed_at: number | null;
 }
 
+/** A mailing of special offers: the words staff wrote and how many guests it went to (ADR 0040). */
+export interface LoyaltyMailingsTable {
+  id: string;
+  company_id: string;
+  subject: string;
+  body: string;
+  language: string;
+  created_by: string;
+  created_at: number;
+  recipients: number;
+}
+
+/** One guest's stop link for one mailing: only a hash of its secret is kept, and a guest gets a mailing once. */
+export interface LoyaltyMailSendsTable {
+  id: string;
+  company_id: string;
+  mailing_id: string;
+  guest_id: string;
+  token_hash: string;
+  created_at: number;
+}
+
 /** The customer's address for a quote: only a hash of its secret is kept. */
 export interface QuoteLinksTable {
   id: string;
@@ -2112,6 +2134,8 @@ export interface Database {
   loyalty_ledger: LoyaltyLedgerTable;
   loyalty_asks: LoyaltyAsksTable;
   loyalty_optins: LoyaltyOptinsTable;
+  loyalty_mailings: LoyaltyMailingsTable;
+  loyalty_mail_sends: LoyaltyMailSendsTable;
   quote_links: QuoteLinksTable;
   gift_cards: GiftCardsTable;
   gift_card_moves: GiftCardMovesTable;

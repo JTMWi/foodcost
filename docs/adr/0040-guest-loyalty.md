@@ -138,3 +138,13 @@ Read in full: the public pages, the key check, the asks, the wallet settings and
 ## The guest pages in Dutch, French and English (23 Dec)
 
 John chose "phone language, guest can switch". A guest has no sign-in and no person setting, and nothing may be stored about them for this, so the language is worked out on every request: a tapped link (`?lang=nl|fr|en`) wins, else the phone's `Accept-Language` in its own order of preference, else English. The choice is carried in the address of the next page (forms and the redirect after joining add `?lang=` when the guest tapped a link or the language is not English); no cookie, no stored field. Pages say `Vary: Accept-Language` and set `<html lang>`. The words are in `apps/server/src/loyalty-page-texts.ts` (informal je/tu, glossary D3), as one dictionary per language with a test that English pages are unchanged. Left English on purpose for now: the confirmation mail for special offers (the mail queue holds English only) and the refusals thrown by `@foodcost/loyalty` (shown as written).
+
+## Sending special offers (27 December 2026, migration 0105)
+
+John chose to build the sending as one step: a person with `loyalty write` writes a subject and a message and sends it to every guest who has an open card, an email address and a confirmed promotions yes (the double opt-in of migration 0103). Nobody else is ever on the list, and the purpose stays the same: the address is used for offers the guest agreed to, nothing else.
+
+- Sending needs the password again and is written to the security log (`loyalty.mailing_sent`, a count only). It is refused when the server has no mail set up, and it sends to at most 5000 guests. Each guest gets a mailing once.
+- The mail is the staff's own words in a frame (greeting, business name, why you get this, stop link). The language of the frame is chosen by the sender, because we do not store a guest's language.
+- Each mail has its own stop link `/api/guest/stop/<company>/<token>`. Only the SHA-256 of the token is kept (`loyalty_mail_sends`). Opening it only shows a button, so a mail scanner changes nothing; pressing it withdraws the promotions consent with `how` `email`. The page gives the same 404 for any wrong link.
+- `loyalty_mailings` keeps the subject, message, language and the number of recipients; it holds no guest. `loyalty_mail_sends` links a guest to a mailing and is deleted when the card is closed or the guest is erased. Neither table is in the backup.
+- The confirmation mail now follows the language of the page the guest used. The messages of `InputError`s from the package stay English.
