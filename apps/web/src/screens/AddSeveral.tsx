@@ -85,15 +85,7 @@ export function AddSeveral({ currency, go }: { currency: string; go: (path: stri
 
   return (
     <>
-      <ScreenHeader
-        kicker={t("addSeveral.prices")}
-        title={t("addSeveral.addSeveral")}
-        tools={
-          <Button variant="secondary" onClick={() => go("prices")}>
-            {t("addSeveral.back")}
-          </Button>
-        }
-      />
+      <ScreenHeader kicker={t("addSeveral.prices")} title={t("addSeveral.addSeveral")} />
       <Body>
         {error ? (
           <Notice tone="error" toast>

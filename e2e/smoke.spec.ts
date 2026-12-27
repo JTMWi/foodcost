@@ -31,7 +31,7 @@ test("sign up, create a business, add an ingredient", async ({ page }) => {
 
   await page.getByRole("navigation", { name: "Screens of this menu" }).getByRole("link", { name: "Ingredients" }).click();
   await expect(page.getByText("No ingredients yet. Add the first thing you buy.")).toBeVisible();
-  await page.getByRole("button", { name: "Add an ingredient" }).click();
+  await page.getByRole("link", { name: "Add an ingredient" }).click();
 
   await expect(page.getByRole("heading", { name: "New ingredient" })).toBeVisible();
   await page.getByLabel("Name", { exact: true }).fill("Flour");

@@ -551,6 +551,30 @@ label.fc-button {
   order: 2;
 }
 
+/* A second row of tabs for the screens of one tab (Ingredients): the open one is a black box. */
+.fc-subtabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 10px 12px;
+  border-bottom: var(--fc-border) solid var(--fc-ink);
+}
+.fc-subtabs a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: var(--fc-border) solid var(--fc-ink);
+  font: 600 14px var(--fc-font-body);
+  text-decoration: none;
+  color: var(--fc-ink);
+}
+.fc-subtabs a[aria-current="page"] {
+  background: var(--fc-ink);
+  color: var(--fc-paper);
+}
+
 /* ---------- Signature: Pass ticket ---------- */
 [data-fc-theme="ticket"] .fc-header {
   font-stretch: 78%;

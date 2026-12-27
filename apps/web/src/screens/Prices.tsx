@@ -86,6 +86,31 @@ const NUTRITION_FIELDS = (): { key: keyof Nutrition & string; label: string; hin
   },
 ];
 
+/** The screens that belong to Ingredients, as a row of tabs under the main tabs. It stays on all of them; the open one is a black box. */
+export function IngredientTabs({ role, id }: { role: string; id: string | undefined }) {
+  const tabs = [
+    { key: "", label: t("prices.allIngredients"), ok: true },
+    { key: "new", label: t("prices.addAnIngredient"), ok: editsPrices(role) },
+    { key: "several", label: t("prices.addSeveral"), ok: editsPrices(role) },
+    { key: "invoices", label: t("prices.importAnInvoice"), ok: editsPrices(role) },
+    { key: "similar", label: t("prices.lookAlikes"), ok: editsPrices(role) },
+    { key: "changes", label: t("prices.viewPriceChanges"), ok: seesCosts(role) },
+    { key: "supplier-prices", label: t("prices.supplierPriceChanges"), ok: seesCosts(role) && seesPrices(role) && readsReports(role) },
+  ].filter((x) => x.ok);
+  if (tabs.length < 2) return null;
+  // An ingredient's own page is part of the list.
+  const open = tabs.some((x) => x.key === (id ?? "")) ? (id ?? "") : "";
+  return (
+    <nav className="fc-subtabs" aria-label={t("prices.tabsLabel")}>
+      {tabs.map((x) => (
+        <a key={x.key} href={x.key ? `#prices/${x.key}` : "#prices"} aria-current={x.key === open ? "page" : undefined}>
+          {x.label}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
 export function PriceList({ currency, role, go }: { currency: string; role: string; go: (path: string) => void }) {
   const [items, setItems] = useState<Ingredient[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -127,36 +152,6 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
             : t("prices.loading")
         }
         title={t("prices.prices")}
-        tools={
-          <>
-            {editsPrices(role) ? <Button onClick={() => go("prices/new")}>{t("prices.addAnIngredient")}</Button> : null}
-            {editsPrices(role) ? (
-              <Button variant="secondary" onClick={() => go("prices/several")}>
-                {t("prices.addSeveral")}
-              </Button>
-            ) : null}
-            {editsPrices(role) ? (
-              <Button variant="secondary" onClick={() => go("prices/invoices")}>
-                {t("prices.importAnInvoice")}
-              </Button>
-            ) : null}
-            {editsPrices(role) ? (
-              <Button variant="secondary" onClick={() => go("prices/similar")}>
-                {t("prices.lookAlikes")}
-              </Button>
-            ) : null}
-            {seesCosts(role) ? (
-              <Button variant="secondary" onClick={() => go("prices/changes")}>
-                {t("prices.viewPriceChanges")}
-              </Button>
-            ) : null}
-            {seesCosts(role) && seesPrices(role) && readsReports(role) ? (
-              <Button variant="secondary" onClick={() => go("prices/supplier-prices")}>
-                {t("prices.supplierPriceChanges")}
-              </Button>
-            ) : null}
-          </>
-        }
       />
       <Body>
         {error ? (

@@ -22,7 +22,7 @@ import { Account } from "./screens/Account.tsx";
 import { appLinks, barItems, menusFor, standing } from "./menus.tsx";
 import { Home } from "./screens/Home.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
-import { IngredientForm, PriceList } from "./screens/Prices.tsx";
+import { IngredientForm, IngredientTabs, PriceList } from "./screens/Prices.tsx";
 import { RecipeDetail, RecipeEditor, RecipeList } from "./screens/Recipes.tsx";
 import type { SetupNeeds } from "./screens/ServerSetup.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
@@ -328,6 +328,8 @@ export function App() {
     // Without food costing this app is only the way to the other app and the account: its own two tabs, as before.
     const bar = apps.kitchen ? barItems(menus, role, appLinks(me, apps)) : { items: NAV(apps, role), more: [] };
     const isNew = id === "new";
+    // Ingredients keeps one row of its own screens on all of them; the other screens under "prices" belong to other tabs.
+    const ownsIngredientTabs = section === "prices" && !["vendors", "nutrition", "invoice-readers", "suppliers"].includes(id ?? "");
     let screen;
     if (section === "home") {
       screen = <Home key={me.activeCompany.id} me={me} apps={apps} findTabs={apps.kitchen ? screensOf(menus) : undefined} />;
@@ -350,7 +352,7 @@ export function App() {
     } else if (section === "prices" && id === "several") {
       screen = <AddSeveral currency={currency} go={go} />;
     } else if (section === "prices" && id === "similar") {
-      screen = <LookAlikes go={go} role={role} />;
+      screen = <LookAlikes role={role} />;
     } else if (section === "prices" && id === "changes") {
       screen = <PriceChanges currency={currency} go={go} />;
     } else if (section === "prices") {
@@ -460,6 +462,7 @@ export function App() {
         ) : null}
         <div className="app-main">
           {here ? <MenuTabs app="web" menu={here.menu} tab={here.tab} /> : null}
+          {ownsIngredientTabs ? <IngredientTabs role={role} id={id} /> : null}
           <WarmApps app="web" menus={menus} />
           <Suspense fallback={<Loading />}>{screen}</Suspense>
         </div>
