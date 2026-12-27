@@ -147,7 +147,7 @@ describe("updating the database at start", () => {
       "0102-quote-terms",
       "0103-loyalty-optin",
       "0104-menu-groups",
-      "0105-rental-items",
+      "0106-rental-items",
     ]);
     expect(done.copy).toBe(join(home, "server", "foodcost-before-upgrade-20261211-220509.db"));
     expect(serverFiles(home)).toEqual(["foodcost-before-upgrade-20261211-220509.db"]);
@@ -245,7 +245,7 @@ describe("updating the database at start", () => {
           "0102-quote-terms",
           "0103-loyalty-optin",
           "0104-menu-groups",
-          "0105-rental-items",
+          "0106-rental-items",
         ],
       },
     ]);
@@ -394,7 +394,7 @@ describe("updating the database at start", () => {
       "0102-quote-terms",
       "0103-loyalty-optin",
       "0104-menu-groups",
-      "0105-rental-items",
+      "0106-rental-items",
     ]);
 
     // With the override it goes on, and says in the log that there is no copy.
@@ -488,7 +488,7 @@ describe("updating the database at start", () => {
         "0102-quote-terms",
         "0103-loyalty-optin",
         "0104-menu-groups",
-        "0105-rental-items",
+        "0106-rental-items",
       ],
       copy: null,
     });
