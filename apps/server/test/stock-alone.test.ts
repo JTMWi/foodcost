@@ -3,7 +3,7 @@ import { appsOfPath, isStockList } from "../src/app-routes.ts";
 import { cleanUp, install, type Install } from "./shift-install.ts";
 
 /*
- * Stock alone (ADR 0045): an install made for it (`START_APP=stock`) keeps its own ingredient and supplier list, so stock stands on
+ * Stock alone (ADR 0046): an install made for it (`START_APP=stock`) keeps its own ingredient and supplier list, so stock stands on
  * nothing there, and everything about recipes and costing stays closed. Every other install reads as before.
  */
 let stock: Install;

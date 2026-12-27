@@ -41,7 +41,7 @@ import { csvOr, type Env, type Kit } from "./route-kit.ts";
 /** Stock: locations, items, counts, stocktakes, use, moves and stock reports. */
 export function stockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp = "kitchen") {
   const { db, allowed, refuse, changeContext, run, body } = k;
-  // Stock alone (ADR 0045) keeps no recipes: what is made from one, or sold as a dish, is refused there.
+  // Stock alone (ADR 0046) keeps no recipes: what is made from one, or sold as a dish, is refused there.
   const refuseRecipes = async (c: Context<Env>) => {
     const apps = await run(c, (s) => getCompanyApps(s, startApp));
     return apps.kitchen ? null : c.json({ error: "Recipes are not part of this install.", appOff: "kitchen" }, 403);

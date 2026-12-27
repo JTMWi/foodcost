@@ -17,7 +17,7 @@ const TASKS = /^\/(tasks|my\/tasks)(\/|$)/;
 const STOCK = /^\/(stock|stocktakes)(\/|$)/;
 /**
  * What only makes sense with recipes: planned batches, asks between sites and the order notes that read plans. Stock alone
- * (`START_APP=stock`, ADR 0045) never opens them; in every other install food costing is on whenever stock is.
+ * (`START_APP=stock`, ADR 0046) never opens them; in every other install food costing is on whenever stock is.
  */
 const STOCK_RECIPES = /^\/stock\/(production|production-asks|orders\/plan-notes)(\/|$)/;
 /**

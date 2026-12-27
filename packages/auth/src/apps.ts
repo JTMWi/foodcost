@@ -197,7 +197,7 @@ export const appDefaults = (start: StartApp): CompanyApps =>
 
 /** What was chosen, with every part whose need is off switched off (needs of needs too). */
 export const needsOf = (name: keyof CompanyApps, start?: StartApp): readonly (keyof CompanyApps)[] =>
-  // An install made for stock alone keeps its own ingredient and supplier list, so stock stands on nothing there (ADR 0045).
+  // An install made for stock alone keeps its own ingredient and supplier list, so stock stands on nothing there (ADR 0046).
   start === "stock" && name === "stock" ? [] : APP_NEEDS[name];
 
 export function withNeeds(chosen: CompanyApps, start?: StartApp): CompanyApps {

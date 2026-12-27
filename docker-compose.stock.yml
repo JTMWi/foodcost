@@ -1,0 +1,7 @@
+# Stock alone (ADR 0046): the same server and image as Foodcost, started for stock only (no recipes, menu or costing).
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.stock.yml docker compose up -d
+# Or put COMPOSE_FILE=... in .env. A business can switch food costing on later in the back office, Apps.
+services:
+  app:
+    environment:
+      START_APP: stock
