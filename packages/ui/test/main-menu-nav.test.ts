@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barItemsIn, linkIn, mainMenusFor, openBarItem, standingIn } from "../src/index";
+import { appLinksFor, barItemsIn, linkIn, mainMenusFor, openBarItem, standingIn } from "../src/index";
 
 const all = () =>
   mainMenusFor({
@@ -25,9 +25,9 @@ describe("the main menus drawn by an app", () => {
   it("holds four menus and More in the bar, and all of them with the person's own tab while there are four or fewer", () => {
     const many = barItemsIn(all(), "web", { own: "You" });
     // What a phone shows: four menus and More; the desk sidebar shows the rest (and the own tab) in their place.
-    expect(many.items.filter((i) => i.desk !== "only").map((i) => i.label)).toEqual(["Home", "Kitchen", "Stock", "Sales", "More"]);
+    expect(many.items.filter((i) => i.desk !== "only").map((i) => i.label)).toEqual(["Overview", "Kitchen", "Stock", "Sales", "More"]);
     expect(many.items.filter((i) => i.desk !== "never").map((i) => i.label)).toEqual([
-      "Home",
+      "Overview",
       "Kitchen",
       "Stock",
       "Sales",
@@ -40,6 +40,25 @@ describe("the main menus drawn by an app", () => {
     expect(many.more.map((m) => m.id)).toEqual(["staff", "floor", "books", "manage"]);
     const few = barItemsIn(all().slice(0, 2), "shifts", { own: "Admin", homeLabel: "Shifty" });
     expect(few.items.map((i) => `${i.label}:${i.href}`)).toEqual(["Shifty:/#home", "Kitchen:/#prices", "Admin:/#account"]);
+  });
+
+  it("puts the links to other apps in their own block of the sidebar and behind More on a phone", () => {
+    const apps = { kitchen: true, shifts: true };
+    const links = appLinksFor("web", { may: () => true, apps });
+    // Never the app the person stands in.
+    expect(links.map((l) => l.app)).toEqual(["shifts", "admin"]);
+    expect(appLinksFor("admin", { may: (a) => a !== "backoffice", apps }).map((l) => l.app)).toEqual(["web", "shifts"]);
+    expect(
+      appLinksFor("web", { may: (a) => a !== "backoffice", apps: { kitchen: false, shifts: false, rental: true } }).map((l) => l.app),
+    ).toEqual(["rentout"]);
+    const bar = barItemsIn(all().slice(0, 3), "web", { own: "You", links });
+    // A phone: three menus, the person's own tab and More; the links are sidebar-only items in the "apps" group.
+    expect(bar.items.filter((i) => i.desk !== "only").map((i) => i.label)).toEqual(["Overview", "Kitchen", "Stock", "You", "More"]);
+    expect(bar.items.filter((i) => i.group === "apps").map((i) => `${i.label}:${i.href}`)).toEqual([
+      "Shift planning:/shifts/#home",
+      "Back office:/admin/#home",
+    ]);
+    expect(bar.items.every((i) => i.group !== "apps" || i.desk === "only")).toBe(true);
   });
 
   it("opens a screen of the app with `go` and another address with a visit", () => {

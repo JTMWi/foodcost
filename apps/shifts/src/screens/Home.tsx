@@ -20,7 +20,7 @@ const t = textsOf("shifts", en);
 const HomeBlocks = lazy(() => import("@foodcost/ui/home").then((m) => ({ default: m.HomeBlocks })));
 const RemindersList = lazy(() => import("./Checks.tsx").then((m) => ({ default: m.RemindersList })));
 
-/** The first screen: what is set up so far, and the way to the other apps. */
+/** The first screen: what is set up so far. */
 export function Home({ company, apps, go }: { company: Company; apps: Apps; go: (path: string) => void }) {
   const [counts, setCounts] = useState<{ people: number; positions: number; sites: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -135,12 +135,6 @@ export function Home({ company, apps, go }: { company: Company; apps: Apps; go: 
             />
           </>
         )}
-        {apps.kitchen ? (
-          <>
-            <h2 className="fc-h2">{t("home.otherApps")}</h2>
-            <LinkLine href="/" label={t("home.foodCosting")} sub={t("home.recipesPricesMenuAndStock")} value="" />
-          </>
-        ) : null}
       </Body>
     </>
   );

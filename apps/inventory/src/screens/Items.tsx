@@ -120,11 +120,16 @@ export function Items({ company, go }: { company: Company; go: (path: string) =>
                   i.minQty != null ? t("items.keep", { amount: `${qty(i.minQty)} ${unitShort(i.unit)}` }) : null,
                   i.parQty != null ? t("items.par", { amount: `${qty(i.parQty)} ${unitShort(i.unit)}` }) : null,
                   i.servings != null ? t("items.wholeServingsLeft", { count: i.servings }) : null,
+                  i.drinks != null ? t(i.estimatedIn?.length ? "items.drinksLeftAbout" : "items.drinksLeft", { count: i.drinks }) : null,
                 ]
                   .filter(Boolean)
                   .join(", ") || undefined
               }
-              value={packsAndLoose(i.total, i.unit, i.packName, i.packSize)}
+              value={
+                i.estimatedIn?.length
+                  ? t("items.aboutAmount", { amount: packsAndLoose(i.total, i.unit, i.packName, i.packSize) })
+                  : packsAndLoose(i.total, i.unit, i.packName, i.packSize)
+              }
             />
           ))}
           {shown.length === 0 ? (
@@ -225,6 +230,13 @@ export function ItemDetail({ id, company, go, back }: { id: string; company: Com
           <Suspense fallback={null}>
             <ItemMap siteId={stock.site.id} places={stock.locations.filter((l) => l.id in it.levels)} />
           </Suspense>
+        ) : null}
+        {it.drinks != null ? (
+          <Line
+            label={t("items.drinksLeftLabel")}
+            sub={it.estimatedIn?.length ? t("items.drinksEstimate") : t("items.drinksHint", { loss: qty(it.lossPercent ?? 0) })}
+            value={qty(it.drinks)}
+          />
         ) : null}
         {it.servings != null ? <Line label={t("items.wholeServings")} sub={t("items.wholeServingsHint")} value={qty(it.servings)} /> : null}
         {countsStock(company.role) ? (

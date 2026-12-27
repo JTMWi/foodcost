@@ -6,7 +6,7 @@
  */
 export interface Install {
   productName: string;
-  startApp: "kitchen" | "shifts" | "rental";
+  startApp: "kitchen" | "shifts" | "rental" | "stock";
 }
 
 const KEPT = "foodcost.install";
@@ -16,7 +16,10 @@ function parse(raw: unknown): Install | null {
   if (!raw || typeof raw !== "object") return null;
   const { productName, startApp } = raw as Record<string, unknown>;
   if (typeof productName !== "string" || !productName.trim()) return null;
-  return { productName: productName.trim().slice(0, 40), startApp: startApp === "shifts" || startApp === "rental" ? startApp : "kitchen" };
+  return {
+    productName: productName.trim().slice(0, 40),
+    startApp: startApp === "shifts" || startApp === "rental" || startApp === "stock" ? startApp : "kitchen",
+  };
 }
 
 /** Asks the server; without an answer the last one this device got stands, and "Foodcost" before any. */

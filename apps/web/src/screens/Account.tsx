@@ -16,6 +16,7 @@ import {
   useAppearance,
   type Appearance,
   textsOf,
+  forgetStart,
 } from "@foodcost/ui";
 import { api, entersBackOffice, runsBusiness, seesCosts, takesLoyalty, type Apps, type Me } from "../api.ts";
 import { BackupNotice } from "./BackupNotice.tsx";
@@ -56,6 +57,7 @@ export function Account({ me, apps, onSignedOut, onSwitched }: { me: Me; apps: A
       // Told while the sign-in still holds (ADR 0033).
       await (await import("../forget-push.ts")).forgetPush();
       await api("/auth/sign-out", { method: "POST", body: {} });
+      forgetStart();
       onSignedOut();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("account.couldnTSignOutTryAgain"));
@@ -87,7 +89,7 @@ export function Account({ me, apps, onSignedOut, onSwitched }: { me: Me; apps: A
             value={ROLE(apps)[me.activeCompany.role] ?? me.activeCompany.role}
           />
         ) : null}
-        {apps.shifts || apps.rental || backOffice ? (
+        {!apps.kitchen && (apps.shifts || apps.rental || backOffice) ? (
           <Actions>
             {apps.rental && !apps.kitchen ? (
               <ButtonLink href="/rent/" variant="primary">

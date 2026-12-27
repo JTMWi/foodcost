@@ -622,6 +622,7 @@ function MenuEditorForm({
                   value={p.qty}
                   onChange={(v) => setPart(p.key, { qty: v })}
                   inputMode="decimal"
+                  required
                 />
                 <SelectField label={t("menu.unit")} value={p.unit} onChange={(v) => setPart(p.key, { unit: v })} options={unitsFor(p)} />
               </div>

@@ -199,6 +199,7 @@ label.fc-button {
 
 /* Text field */
 .fc-field {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -249,6 +250,13 @@ label.fc-button {
   border: var(--fc-border) solid var(--fc-ink);
   border-radius: var(--fc-radius-control);
   background: var(--fc-field);
+}
+.fc-field__req {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 12px;
+  color: var(--fc-ink-muted);
 }
 .fc-field__error {
   font-size: 14px;
@@ -508,7 +516,8 @@ label.fc-button {
   box-shadow: inset 0 4px 0 var(--fc-ink);
 }
 /* Menus that a phone keeps behind "More" stand in the desk sidebar instead (see the desk block below). */
-.fc-nav a[data-desk="only"] {
+.fc-nav a[data-desk="only"],
+.fc-nav .fc-nav__heading {
   display: none;
 }
 
@@ -532,6 +541,38 @@ label.fc-button {
 .fc-tabs a[aria-current="page"] {
   color: var(--fc-ink);
   box-shadow: inset 0 -4px 0 var(--fc-ink);
+}
+/* The row sits under the screen's black band, so the band starts at the same height on every menu, Home too (a menu with one
+   screen has no row). Only where the band is a direct child; any other layout keeps the row on top. */
+:is(.app-main, .fc-screen):has(> .fc-header) > .fc-tabs {
+  order: 1;
+}
+:is(.app-main, .fc-screen):has(> .fc-header) > :not(.fc-header, .fc-header__tools, .fc-tabs) {
+  order: 2;
+}
+
+/* A second row of tabs for the screens of one tab (Ingredients): the open one is a black box. */
+.fc-subtabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 10px 12px;
+  border-bottom: var(--fc-border) solid var(--fc-ink);
+}
+.fc-subtabs a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: var(--fc-border) solid var(--fc-ink);
+  font: 600 14px var(--fc-font-body);
+  text-decoration: none;
+  color: var(--fc-ink);
+}
+.fc-subtabs a[aria-current="page"] {
+  background: var(--fc-ink);
+  color: var(--fc-paper);
 }
 
 /* ---------- Signature: Pass ticket ---------- */
@@ -1079,9 +1120,24 @@ label.fc-button {
     flex: 0 0 auto;
     text-align: left;
     min-height: 0;
-    padding: 11px 12px;
+    padding: 7px 12px;
     font-size: 15px;
     border-radius: var(--fc-radius-control);
+  }
+  /* "Other apps": one block at the foot of the sidebar, set apart by a rule and a small heading. */
+  .fc-screen--desk > .fc-nav .fc-nav__heading {
+    display: block;
+    margin-top: auto;
+    padding: 14px 12px 4px;
+    border-top: 1px solid var(--fc-ink-muted);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--fc-ink-muted);
+  }
+  .fc-screen--desk > .fc-nav .fc-nav__heading ~ a {
+    font-size: 14px;
   }
   .fc-screen--desk > .fc-nav a[aria-current="page"] {
     box-shadow: none;

@@ -31,22 +31,22 @@ describe("the shift planning app", () => {
       ...lists,
     });
     render(<App />);
-    expect(await screen.findByRole("heading", { name: "Home" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeTruthy();
     // 3 people, 2 positions, 1 site.
     const main = within(screen.getByRole("main"));
     await waitFor(() => expect(main.getByRole("link", { name: /^People/ }).textContent).toMatch(/3$/));
     expect(main.getByRole("link", { name: /^Positions/ }).textContent).toMatch(/2$/);
     expect(main.getByRole("link", { name: /^Sites/ }).textContent).toMatch(/1$/);
-    expect(screen.getByRole("link", { name: /^Food costing/ }).getAttribute("href")).toBe("/");
+    expect(main.queryByRole("link", { name: /^Food costing/ })).toBeNull();
     const nav = within(screen.getByRole("navigation", { name: "Main" }));
     const phone = nav.getAllByRole("link").filter((a) => a.getAttribute("data-desk") !== "only");
-    expect(phone.map((a) => a.textContent)).toEqual(["Home", "Kitchen", "Stock", "Sales", "More"]);
+    expect(phone.map((a) => a.textContent)).toEqual(["Overview", "Kitchen", "Stock", "Sales", "More"]);
     // On a desk the sidebar holds every menu; the ones a phone keeps behind More are drawn only there.
     expect(nav.getByRole("link", { name: "Management" }).getAttribute("data-desk")).toBe("only");
     expect(main.getByRole("link", { name: /^My shifts/ }).getAttribute("href")).toBe("#my");
     expect(main.getByRole("link", { name: /^Roster/ }).getAttribute("href")).toBe("#roster");
     expect(nav.getByRole("link", { name: "More" }).getAttribute("href")).toBe("/#more");
-    // Someone who may open the back office gets the whole window on a monitor (the class the wide layout hangs on).
+    // Everyone gets the same sidebar on a monitor (the class the wide layout hangs on).
     expect(document.querySelector(".fc-screen")?.className).toBe("fc-screen fc-screen--desk");
   });
 
@@ -61,7 +61,11 @@ describe("the shift planning app", () => {
     expect(await screen.findByRole("heading", { name: "Shifty" })).toBeTruthy();
     await waitFor(() => expect(within(screen.getByRole("main")).getByRole("link", { name: /^People/ }).textContent).toMatch(/3$/));
     expect(screen.queryByRole("link", { name: /^Food costing/ })).toBeNull();
-    expect(screen.queryByText("Other apps")).toBeNull();
+    // The block "Other apps" holds only what this install has: the back office, never food costing.
+    const apps = within(screen.getByRole("navigation", { name: "Main" }))
+      .getAllByRole("link")
+      .filter((a) => a.getAttribute("data-group") === "apps");
+    expect(apps.map((a) => `${a.textContent}:${a.getAttribute("href")}`)).toEqual(["Back office:/admin/#home"]);
   });
 
   it("shows the screens of the Staff menu as a row under the header, and the bar leads to the other menus", async () => {
@@ -89,7 +93,15 @@ describe("the shift planning app", () => {
     expect(within(row).getByRole("link", { name: "People" }).getAttribute("aria-current")).toBe("page");
     const bar = within(screen.getByRole("navigation", { name: "Main" }));
     await waitFor(() =>
-      expect(bar.getAllByRole("link").map((a) => a.textContent)).toEqual(["Shifty", "Staff", "Floor and screens", "Management", "Admin"]),
+      expect(bar.getAllByRole("link").map((a) => a.textContent)).toEqual([
+        "Shifty",
+        "Staff",
+        "Floor and screens",
+        "Management",
+        "More",
+        "Admin",
+        "Back office",
+      ]),
     );
     expect(bar.getByRole("link", { name: "Management" }).getAttribute("href")).toBe("/admin/#team");
   });
@@ -107,8 +119,8 @@ describe("the shift planning app", () => {
         within(screen.getByRole("navigation"))
           .getAllByRole("link")
           .map((a) => a.textContent),
-      ).toEqual(["Home", "Staff", "You"]);
-      expect(document.querySelector(".fc-screen")?.className, hash).toBe("fc-screen");
+      ).toEqual(["Overview", "Staff", "You"]);
+      expect(document.querySelector(".fc-screen")?.className, hash).toBe("fc-screen fc-screen--desk");
       expect(
         server.calls.map((c) => c.path),
         hash,
@@ -120,6 +132,7 @@ describe("the shift planning app", () => {
         `/kitchen/my/home/planner?today=${today()}`,
       ]);
       cleanup();
+      sessionStorage.clear(); // each address is a new tab: the app's last start is not kept between them
     }
   });
 

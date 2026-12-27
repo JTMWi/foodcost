@@ -10,12 +10,16 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Customers (a person or a business) are kept by name; email, phone, address and note are stored sealed and shown only to people who take bookings. A customer can be archived. Removing the personal details of a customer who has bookings is in the server (password again) but has no button yet.
 - Home counts the bookings still to come and what is to be handed out or taken back today. Hand-over, deposits and invoices come in the next phases. Dutch and French words are not written yet.
 
+## Next: stock on its own, first step
+
+- A new kind of install, `START_APP=stock` (`docker-compose.stock.yml`), keeps stock, places, counts, orders and supplier prices and leaves out recipes, the menu and costing. Items made from a recipe, "made" and dish sales are refused there. The front door and the Stock app's own screens still show recipe parts; they come in the next step. Other installs are unchanged.
+
 ## Next: a first step for bars
 
 - Recipes, stock and prices can now be measured in centilitres (cl) and decilitres (dl), so a cocktail can say 4 cl gin. Nothing you saved changes.
 - Each menu group can have its own food cost target (back office, Till, Menu groups). A dish is held to its own target first, then its menu group's, then the target of the whole menu. A bar's drinks can now aim lower than the kitchen's dishes.
 - Back office, Stations, "Set up a bar": adds the Bar station if it is missing, menu groups for cocktails, spirits, wine, beer and soft drinks with a starting target each, and the reasons Spilled, Comped and Wrong drink made for throwing a drink away. It never changes what you already have; every target can be edited afterwards.
-- Counting open bottles and kegs, a bar screen and wine by the glass come in the next steps.
+- Stocktake: an open bottle or keg can be counted by how full it looks (eighths and quarters of one bottle), and such a count is marked as a guess until it is counted exactly. Stock items can say how big one glass is and how much is lost to foam and dregs, and then the stock list and item page say how many drinks are left. Weighing bottles, a bar screen and wine by the glass come in the next steps.
 
 ## Next: RentOut phase 1, items and the availability check
 

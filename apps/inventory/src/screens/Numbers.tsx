@@ -1,3 +1,4 @@
+import { recipesOn } from "../recipes.ts";
 import { useEffect, useState } from "react";
 import {
   Actions,
@@ -237,7 +238,7 @@ function Usage({ currency, group }: { currency: string; group: StockGroupChoice 
               <>
                 {u.gapCents < 0 ? t("numbers.moreLeftThanTheRecordsSay") : t("numbers.goneWithoutARecord")}
                 <span className="fc-block fc-muted">
-                  {t("numbers.usedRecipesAndSalesAccountFor", {
+                  {t(recipesOn() ? "numbers.usedRecipesAndSalesAccountFor" : "numbers.usedAndThrownAway", {
                     usedCents: money(u.usedCents, currency),
                     expectedCents: money(u.expectedCents, currency),
                     wastedCents: money(u.wastedCents, currency),
@@ -246,7 +247,7 @@ function Usage({ currency, group }: { currency: string; group: StockGroupChoice 
               </>
             }
           />
-          <p className="fc-muted">{t("numbers.usedIsTheFirstCountPlus")}</p>
+          <p className="fc-muted">{t(recipesOn() ? "numbers.usedIsTheFirstCountPlus" : "numbers.usedIsTheFirstCountPlusAlone")}</p>
           {u.items.map((l) => (
             <Line
               key={l.itemId}
@@ -254,14 +255,14 @@ function Usage({ currency, group }: { currency: string; group: StockGroupChoice 
               label={<strong>{l.name}</strong>}
               sub={
                 l.placesLeftOut
-                  ? t("numbers.placesCountedOnce", {
+                  ? t(recipesOn() ? "numbers.placesCountedOnce" : "numbers.placesCountedOnceAlone", {
                       used: qty(l.used),
                       unit: l.unit,
                       expected: qty(l.expected),
                       wasted: qty(l.wasted),
                       count: l.placesLeftOut,
                     })
-                  : t("numbers.usedRecipesAndSalesThrownAway", {
+                  : t(recipesOn() ? "numbers.usedRecipesAndSalesThrownAway" : "numbers.usedThrownAway", {
                       used: qty(l.used),
                       unit: l.unit,
                       expected: qty(l.expected),

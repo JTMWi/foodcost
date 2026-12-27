@@ -2,12 +2,18 @@ import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } 
 import {
   Actions,
   Body,
+  appLinksForRole,
   barItemsIn,
   BottomNav,
   ButtonLink,
   install,
   MenuTabs,
+  cachedStart,
+  forgetStart,
+  rememberStart,
+  WarmApps,
   menusForRole,
+  ownTabWords,
   Notice,
   openBarItem,
   productName,
@@ -18,7 +24,7 @@ import {
   textsOf,
   type MenuApps,
 } from "@foodcost/ui";
-import { api, ApiError, changesPeople, correctsClock, plansRoster, seesPeople, worksAtDesk, type Apps, type Me } from "./api.ts";
+import { api, ApiError, changesPeople, correctsClock, plansRoster, seesPeople, type Apps, type Me } from "./api.ts";
 import { isDay, mondayOf, today } from "./days.ts";
 import { VIEWS } from "./roster.ts";
 import { Home } from "./screens/Home.tsx";
@@ -81,8 +87,17 @@ export const appName = () => (install().startApp === "shifts" ? productName() : 
 /** The first tab and its screen: "Home" beside "My shifts" and "Roster"; an install that only plans shifts keeps the product's name. */
 export const homeName = () => (install().startApp === "shifts" ? productName() : t("app.home"));
 
+/** The last start of this tab (an app opened from another one): drawn at once, checked again by `load`. */
+function startedState(): State {
+  const known = cachedStart<{ me: Extract<State, { kind: "ready" }>["me"]; apps: Apps }>("shifts");
+  const company = known?.me?.activeCompany;
+  if (!known || !company || !known.apps.shifts) return { kind: "loading" };
+  rememberAccess(company.role, company.permissions, company.roles, company.plan);
+  return { kind: "ready", me: known.me, apps: known.apps };
+}
+
 export function App() {
-  const [state, setState] = useState<State>({ kind: "loading" });
+  const [state, setState] = useState<State>(startedState);
   const [path, setPath] = useState(readHash);
 
   const load = useCallback(async () => {
@@ -91,13 +106,17 @@ export function App() {
       if (!me.activeCompany) return setState({ kind: "nocompany" });
       rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles, me.activeCompany.plan);
       const apps = await api<Apps>("/kitchen/apps");
+      if (apps.shifts) rememberStart("shifts", { me, apps });
       setState(
         apps.shifts
           ? { kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"], apps }
           : { kind: "off", company: me.activeCompany },
       );
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) return setState({ kind: "signin" });
+      if (e instanceof ApiError && e.status === 401) {
+        forgetStart();
+        return setState({ kind: "signin" });
+      }
       setState({ kind: "error", message: e instanceof Error ? e.message : t("app.somethingWentWrong") });
     }
   }, []);
@@ -256,14 +275,16 @@ export function App() {
     const menus = menusForRole(role, state.apps as MenuApps);
     const here = standingIn(menus, "shifts", path);
     const bar = barItemsIn(menus, "shifts", {
-      own: changesPeople(role) ? t("app.admin") : t("app.you"),
+      own: ownTabWords(role),
       homeLabel: homeName(),
       ownHref: ACCOUNT,
+      links: appLinksForRole(role, state.apps as MenuApps, "shifts"),
     });
     return (
-      <Screen desk={worksAtDesk(role)}>
+      <Screen desk>
         <div className="app-main">
           {here ? <MenuTabs app="shifts" menu={here.menu} tab={here.tab} /> : null}
+          <WarmApps app="shifts" menus={menus} />
           <Suspense
             fallback={
               <Body>

@@ -21,6 +21,8 @@ export interface PendingCount {
   locationId: string;
   packs: number | null;
   qty: number;
+  /** An open pack counted by eye: the share of one pack that is left (0 to 1). Sent instead of loose units. */
+  open?: number | null;
   at: number;
   stocktakeId: string | null;
   /** For messages: "Oat milk in Cooler". */
@@ -117,12 +119,13 @@ export async function send(): Promise<void> {
       const { results } = await api<{ results: { eventId: string; ok: boolean; error?: string }[] }>("/kitchen/stock/counts", {
         method: "POST",
         body: {
-          counts: batch.map(({ eventId, itemId, locationId, packs, qty, at, stocktakeId }) => ({
+          counts: batch.map(({ eventId, itemId, locationId, packs, qty, open, at, stocktakeId }) => ({
             eventId,
             itemId,
             locationId,
             packs,
             qty,
+            ...(open != null ? { open } : {}),
             at,
             stocktakeId,
           })),

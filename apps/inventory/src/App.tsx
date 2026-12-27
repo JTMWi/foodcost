@@ -1,14 +1,16 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   Actions,
+  appLinksForRole,
   barItemsIn,
   Body,
   BottomNav,
   ButtonLink,
   heldBack,
   MenuTabs,
-  mayDo,
+  WarmApps,
   menusForRole,
+  ownTabWords,
   Notice,
   openBarItem,
   productName,
@@ -31,6 +33,9 @@ import { OrderDetail, Orders } from "./screens/Orders.tsx";
 import en from "./locales/en/app.json";
 
 // The reports are opened rarely and need the server anyway: fetched on first use, so the first script stays small.
+import { recipesOn, setRecipes } from "./recipes.ts";
+
+const Setup = lazy(async () => ({ default: (await import("./screens/Setup.tsx")).Setup }));
 const Plans = lazy(async () => ({ default: (await import("./screens/Plans.tsx")).Plans }));
 const Numbers = lazy(async () => ({ default: (await import("./screens/Numbers.tsx")).Numbers }));
 
@@ -66,6 +71,7 @@ export function App() {
       keep("all", LAST, me);
       const apps = await api<Record<string, boolean> & { inventory: boolean }>("/kitchen/apps");
       keep(me.activeCompany.id, "apps", apps);
+      setRecipes(apps);
       setState(
         apps.inventory
           ? { kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"], apps }
@@ -80,6 +86,7 @@ export function App() {
         setNumberFormat(me.activeCompany.numberFormat);
         rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles, me.activeCompany.plan);
         const apps = cached<Record<string, boolean> & { inventory: boolean }>(me.activeCompany.id, "apps");
+        setRecipes(apps ?? undefined);
         return setState(
           apps?.inventory === false
             ? { kind: "off", company: me.activeCompany }
@@ -121,12 +128,13 @@ export function App() {
     else window.location.hash = "items";
   }, []);
 
+  const bar = chrome("bar");
   return (
     <div className="fc-app">
-      <Screen>
+      <Screen desk={bar !== null}>
         {chrome("top")}
         {content()}
-        {chrome("bar")}
+        {bar}
       </Screen>
     </div>
   );
@@ -138,13 +146,21 @@ export function App() {
   function chrome(part: "top" | "bar") {
     if (state.kind !== "ready") return null;
     const [section = "home"] = path.split("/");
-    if (!["home", "orders", "plans", "numbers", "items"].includes(section)) return null;
+    if (!["home", "orders", "plans", "numbers", "items", "setup"].includes(section)) return null;
     const menus = menusForRole(state.me.activeCompany.role, { kitchen: true, shifts: false, ...state.apps } as MenuApps);
     const here = standingIn(menus, "inventory", path);
+    const role = state.me.activeCompany.role;
     const bar = barItemsIn(menus, "inventory", {
-      own: mayDo(state.me.activeCompany.role, "settings", "write", () => false) ? t("app.admin") : t("app.you"),
+      own: ownTabWords(role),
+      links: appLinksForRole(role, { kitchen: true, shifts: false, ...state.apps } as MenuApps, "inventory"),
     });
-    if (part === "top") return here ? <MenuTabs app="inventory" menu={here.menu} tab={here.tab} /> : null;
+    if (part === "top")
+      return (
+        <>
+          {here ? <MenuTabs app="inventory" menu={here.menu} tab={here.tab} /> : null}
+          <WarmApps app="inventory" menus={menus} />
+        </>
+      );
     return (
       <BottomNav
         items={bar.items}
@@ -207,7 +223,13 @@ export function App() {
     if (section === "take" && id) return <Stocktake key={id} id={id} company={company} go={go} />;
     if (section === "move" && (id === "received" || id === "moved" || id === "wasted"))
       return <Movement key={path} kind={id as MoveKind} itemId={action} company={company} go={go} />;
-    if (section === "plans")
+    if (section === "setup")
+      return (
+        <Suspense fallback={null}>
+          <Setup company={company} go={go} section={id === "suppliers" || id === "places" ? id : "items"} />
+        </Suspense>
+      );
+    if (section === "plans" && recipesOn())
       return (
         <Suspense fallback={null}>
           <Plans company={company} go={go} />

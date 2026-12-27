@@ -168,6 +168,7 @@ describe("a person", () => {
     });
     const go = vi.fn();
     render(<PersonForm id={null} go={go} />);
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Ann" } });
     fireEvent.click(await screen.findByRole("button", { name: "Add this person" }));
     await waitFor(() => expect(screen.getByLabelText("Name").getAttribute("aria-invalid")).toBe("true"));
     expect(screen.getByText("Give the person a name.")).toBeTruthy();

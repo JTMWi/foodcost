@@ -15,6 +15,21 @@ const ALL: MenuApps = {
   online: true,
 };
 
+describe("stock alone (ADR 0046)", () => {
+  const alone: MenuApps = { kitchen: false, stock: true, inventory: true, shifts: false, floor: false, screens: false, loyalty: false };
+  it("has a Stock menu without food costing, and no menu of recipes or planned batches", () => {
+    const menus = owner(alone, { allergens: false });
+    expect(ids(menus)).toContain("stock");
+    expect(ids(menus)).not.toContain("kitchen");
+    const tabs = menus.find((m) => m.id === "stock")!.tabs.map((t) => t.id);
+    expect(tabs).toContain("orders");
+    expect(tabs).not.toContain("production");
+  });
+  it("keeps the old rule where the answer does not name stock: no food costing, no Stock menu", () => {
+    expect(ids(owner({ kitchen: false, shifts: true, floor: false, screens: false, loyalty: false }))).not.toContain("stock");
+  });
+});
+
 describe("main menus follow what is switched on", () => {
   it("gives an owner of a business with everything on every menu, in the sidebar's order", () => {
     expect(ids(owner(ALL))).toEqual(["home", "kitchen", "stock", "sales", "staff", "floor", "books", "manage"]);
@@ -127,7 +142,9 @@ describe("every setting of the switches", () => {
       const all = menus.flatMap((m) => m.tabs);
       const names = ids(menus);
       if (!apps.kitchen) expect(names).not.toContain("kitchen");
-      if (!apps.kitchen || !apps.stock) expect(names).not.toContain("stock");
+      // Stock is a menu of its own while it is on, also without food costing (stock alone, ADR 0046); never without stock.
+      if (!apps.stock) expect(names).not.toContain("stock");
+      if (!apps.kitchen) expect(all.map((t) => t.id)).not.toContain("production");
       if (!apps.shifts) expect(names).not.toContain("staff");
       if (apps.accounting !== true) expect(names).not.toContain("books");
       if (!apps.shifts || !apps.tasks) expect(all.map((t) => t.id)).not.toContain("tasks");

@@ -90,5 +90,7 @@
   "prices.usualYieldError": "Geef een percentage van 1 tot 100, of laat het leeg.",
   "prices.lookAlikes": "Gelijkaardige namen",
   "prices.noneOfTheAllergens": "✓ Geen van de 14 allergenen",
-  "prices.noneConfirmed": "✓ Bevestigd: dit ingrediënt bevat geen van de 14 allergenen. Bewaar om het te onthouden."
+  "prices.noneConfirmed": "✓ Bevestigd: dit ingrediënt bevat geen van de 14 allergenen. Bewaar om het te onthouden.",
+  "prices.allIngredients": "Alle ingrediënten",
+  "prices.tabsLabel": "Schermen van de ingrediënten"
 }

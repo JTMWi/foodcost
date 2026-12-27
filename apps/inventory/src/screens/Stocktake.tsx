@@ -27,7 +27,7 @@ import en from "../locales/en/stocktake.json";
 
 const t = textsOf("inventory", en);
 
-type Counted = { qty: number; packs: number | null };
+type Counted = { qty: number; packs: number | null; open?: number | null };
 const key = (itemId: string, locationId: string) => `${itemId}|${locationId}`;
 /** Leading zeros differ between EAN-13, UPC-A and hand scanners; compare without them. */
 const core = (code: string) => code.trim().replace(/^0+/, "");
@@ -115,14 +115,15 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
       const was = m.get(k);
       if (!was || c.at >= was.at) m.set(k, c);
     };
-    for (const c of take?.counts ?? []) put(key(c.itemId, c.locationId), { qty: c.qty, packs: c.packs, at: c.at });
+    for (const c of take?.counts ?? []) put(key(c.itemId, c.locationId), { qty: c.qty, packs: c.packs, open: c.open ?? null, at: c.at });
     const refused = new Set(problems.map((p) => p.count.eventId));
     for (const c of [...sent, ...queue])
       if (c.stocktakeId === id && !refused.has(c.eventId)) {
         const item = stock?.items.find((i) => i.id === c.itemId);
         put(key(c.itemId, c.locationId), {
-          qty: Math.round(((c.packs ?? 0) * (item?.packSize ?? 0) + c.qty) * 10_000) / 10_000,
+          qty: Math.round(((c.packs ?? 0) * (item?.packSize ?? 0) + (c.open ?? 0) * (item?.packSize ?? 0) + c.qty) * 10_000) / 10_000,
           packs: c.packs,
+          open: c.open ?? null,
           at: c.at,
         });
       }
@@ -327,7 +328,11 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
                   </span>
                   <span className="fc-line__leader" aria-hidden="true" />
                   <span className="fc-line__value">
-                    {c ? packsAndLoose(c.qty, item.unit, item.packName, item.packSize) : t("stocktake.count")}
+                    {c
+                      ? c.open != null
+                        ? t("stocktake.aboutAmount", { amount: packsAndLoose(c.qty, item.unit, item.packName, item.packSize) })
+                        : packsAndLoose(c.qty, item.unit, item.packName, item.packSize)
+                      : t("stocktake.count")}
                   </span>
                 </button>
                 {isOpen && here ? (
@@ -335,12 +340,13 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
                     key={`${item.id}:${here}`}
                     item={item}
                     start={c}
-                    onSave={(packs, loose) => {
+                    onSave={(packs, loose, openShare) => {
                       const made = addCount({
                         itemId: item.id,
                         locationId: here,
                         packs,
                         qty: loose,
+                        open: openShare,
                         stocktakeId: id,
                         label: t("stocktake.in2", { name: item.name, value: location?.name ?? "" }),
                       });
@@ -378,6 +384,24 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
   );
 }
 
+/** The shares of an open pack to choose from, by eye: eighths and quarters are as close as anyone can tell. */
+const OPEN_SHARES: [
+  number,
+  (
+    | "stocktake.shareEighth"
+    | "stocktake.shareQuarter"
+    | "stocktake.shareHalf"
+    | "stocktake.shareThreeQuarters"
+    | "stocktake.shareSevenEighths"
+  ),
+][] = [
+  [0.125, "stocktake.shareEighth"],
+  [0.25, "stocktake.shareQuarter"],
+  [0.5, "stocktake.shareHalf"],
+  [0.75, "stocktake.shareThreeQuarters"],
+  [0.875, "stocktake.shareSevenEighths"],
+];
+
 /** Packs and loose units for one item in one place. Starts empty: count what you see. */
 function CountPanel({
   item,
@@ -386,13 +410,18 @@ function CountPanel({
 }: {
   item: StockItem;
   start?: Counted | undefined;
-  onSave: (packs: number | null, loose: number) => void;
+  onSave: (packs: number | null, loose: number, open: number | null) => void;
 }) {
   const hasPacks = !!(item.packName && item.packSize);
   const startPacks = hasPacks ? (start?.packs ?? 0) : 0;
   const [packs, setPacks] = useState(startPacks);
-  const [loose, setLoose] = useState(start ? Math.round((start.qty - startPacks * (item.packSize ?? 0)) * 1000) / 1000 : 0);
-  const total = Math.round((packs * (item.packSize ?? 0) + loose) * 1000) / 1000;
+  // An open pack counted by eye: what share of one pack is left. While one is chosen the loose amount is not asked.
+  const [openShare, setOpenShare] = useState<number | null>(hasPacks ? (start?.open ?? null) : null);
+  const [loose, setLoose] = useState(
+    start && start.open == null ? Math.round((start.qty - startPacks * (item.packSize ?? 0)) * 1000) / 1000 : 0,
+  );
+  const total =
+    Math.round((packs * (item.packSize ?? 0) + (openShare ?? 0) * (item.packSize ?? 0) + (openShare == null ? loose : 0)) * 1000) / 1000;
   return (
     <div className="inv-panel">
       {hasPacks ? (
@@ -410,18 +439,37 @@ function CountPanel({
           />
         </div>
       ) : null}
-      <div className="inv-panel__row">
-        <span>{hasPacks ? t("stocktake.loose", { unit: unitShort(item.unit) }) : unitShort(item.unit)}</span>
-        <Stepper
-          label={`${item.name}, ${hasPacks ? t("stocktake.loose", { unit: unitShort(item.unit) }) : unitShort(item.unit)}`}
-          value={loose}
-          step={item.step}
-          onChange={setLoose}
-          format={qty}
-        />
-      </div>
-      {hasPacks ? <p className="fc-muted">{t("stocktake.inAll", { total: qty(total), unit: unitShort(item.unit) })}</p> : null}
-      <Button onClick={() => onSave(hasPacks ? packs : null, loose)}>{t("stocktake.saveCount")}</Button>
+      {openShare == null ? (
+        <div className="inv-panel__row">
+          <span>{hasPacks ? t("stocktake.loose", { unit: unitShort(item.unit) }) : unitShort(item.unit)}</span>
+          <Stepper
+            label={`${item.name}, ${hasPacks ? t("stocktake.loose", { unit: unitShort(item.unit) }) : unitShort(item.unit)}`}
+            value={loose}
+            step={item.step}
+            onChange={setLoose}
+            format={qty}
+          />
+        </div>
+      ) : null}
+      {hasPacks ? (
+        <div className="fc-chips" role="group" aria-label={t("stocktake.openHowFull", { pack: item.packName! })}>
+          <span className="fc-muted">{t("stocktake.openHowFull", { pack: item.packName! })}</span>
+          <button type="button" className="fc-chip" aria-pressed={openShare == null} onClick={() => setOpenShare(null)}>
+            {t("stocktake.noneOpen")}
+          </button>
+          {OPEN_SHARES.map(([share, key]) => (
+            <button type="button" key={share} className="fc-chip" aria-pressed={openShare === share} onClick={() => setOpenShare(share)}>
+              {t(key)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {hasPacks ? (
+        <p className="fc-muted">
+          {t(openShare == null ? "stocktake.inAll" : "stocktake.inAllAbout", { total: qty(total), unit: unitShort(item.unit) })}
+        </p>
+      ) : null}
+      <Button onClick={() => onSave(hasPacks ? packs : null, openShare == null ? loose : 0, openShare)}>{t("stocktake.saveCount")}</Button>
     </div>
   );
 }

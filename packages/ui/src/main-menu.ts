@@ -10,7 +10,7 @@
  *
  * It holds no words, only keys of the shared catalogue (`mainMenu.*`, `menuTab.*`): `menuWords` turns a key into text.
  */
-export type MenuApp = "web" | "shifts" | "inventory" | "admin";
+export type MenuApp = "web" | "shifts" | "inventory" | "admin" | "rentout";
 export type MenuId = "home" | "kitchen" | "stock" | "sales" | "staff" | "floor" | "books" | "manage";
 
 export interface MenuTab {
@@ -50,6 +50,7 @@ export interface MenuApps {
   requests?: boolean;
   loyalty?: boolean;
   online?: boolean;
+  rental?: boolean;
 }
 export interface MenuWho {
   /** True when the person's roles allow `action` on `area` (`mayDo` with the role filled in). */
@@ -61,7 +62,13 @@ export interface MenuWho {
   allergens?: boolean;
 }
 
-export const MENU_BASE: Record<MenuApp, string> = { web: "/#", shifts: "/shifts/#", inventory: "/inventory/#", admin: "/admin/#" };
+export const MENU_BASE: Record<MenuApp, string> = {
+  web: "/#",
+  shifts: "/shifts/#",
+  inventory: "/inventory/#",
+  admin: "/admin/#",
+  rentout: "/rent/#",
+};
 const tab = (app: MenuApp, id: string, label: string, hash: string): MenuTab => ({ id, label, href: MENU_BASE[app] + hash, app });
 const web = (id: string, label: string, hash: string) => tab("web", id, label, hash);
 const admin = (id: string, label: string, hash: string) => tab("admin", id, label, hash);
@@ -81,7 +88,8 @@ const settingsTab = (menu: string, links: (MenuTab | null)[]): MenuTab | null =>
 
 /** The main menus this person sees, in the order the sidebar draws them. */
 export function mainMenusFor({ may, apps, keeper, allergens }: MenuWho): MainMenu[] {
-  const stockOn = apps.kitchen && apps.stock !== false;
+  // Stock stands on food costing, except in an install made for stock alone (ADR 0046), whose answer names stock as on while food costing is off.
+  const stockOn = apps.kitchen ? apps.stock !== false : apps.stock === true;
   const inventoryOn = stockOn && apps.inventory !== false;
   const screensOn = apps.screens !== false;
   const manages = may("settings", "write");
@@ -119,7 +127,11 @@ export function mainMenusFor({ may, apps, keeper, allergens }: MenuWho): MainMen
         suppliers,
         priceRequests,
         when(inventoryOn && may("stock", "setup"), stockApp("orders", "menuTab.orders", "orders")),
-        when(inventoryOn && (may("stock", "setup") || may("task", "write")), stockApp("production", "menuTab.production", "plans")),
+        // Planned batches are made from recipes: without food costing there are none.
+        when(
+          apps.kitchen && inventoryOn && (may("stock", "setup") || may("task", "write")),
+          stockApp("production", "menuTab.production", "plans"),
+        ),
         when(may("stock", "setup"), web("places", "menuTab.places", "stock/setup")),
         when(inventoryOn && may("report", "read"), stockApp("numbers", "menuTab.numbers", "numbers")),
         settingsTab("stock", [when(manages, web("barcodeServices", "menuTab.barcodeServices", "stock/barcode-services"))]),
@@ -185,6 +197,28 @@ export function mainMenusFor({ may, apps, keeper, allergens }: MenuWho): MainMen
     : null;
 
   return [home, kitchen, stock, sales, staff, floor, books, manage].filter((m): m is MainMenu => m !== null);
+}
+
+/**
+ * The block "Other apps" at the foot of the sidebar (and on the phone's More page): a way into each other app the person may use,
+ * never the app they stand in. This one list is the only place that says which links there are and in what order, so a change
+ * of mind about them is a change here. `productName` is the words of the first app, the food costing one.
+ */
+export interface AppLink {
+  id: string;
+  /** Key of its name in the shared catalogue, or the product's own name for the first app. */
+  label: string;
+  href: string;
+  app: MenuApp;
+}
+export function appLinksFor(standing: MenuApp, { may, apps }: Pick<MenuWho, "may" | "apps">): AppLink[] {
+  const list: (AppLink | null)[] = [
+    apps.kitchen ? { id: "app-web", label: "", href: "/#home", app: "web" } : null,
+    apps.shifts ? { id: "app-shifts", label: "mainMenu.appShifts", href: "/shifts/#home", app: "shifts" } : null,
+    may("backoffice", "enter") ? { id: "app-admin", label: "mainMenu.appBackOffice", href: "/admin/#home", app: "admin" } : null,
+    apps.rental && !apps.kitchen ? { id: "app-rentout", label: "mainMenu.appRental", href: "/rent/#home", app: "rentout" } : null,
+  ];
+  return list.filter((l): l is AppLink => l !== null && l.app !== standing);
 }
 
 /** The menu a screen belongs to: the one with the tab whose address is the longest start of the screen's address ("/shifts/#roster/asks"). */

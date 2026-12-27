@@ -49,7 +49,7 @@ const tabs = async () => {
 describe("the tabs of the phone app", () => {
   it("shows Stock while stock is on, also when the answer does not name it", async () => {
     show({});
-    expect(await tabs()).toEqual(["Home:#home", "Kitchen:#prices", "Stock:#stock", "Sales:#stock/orders", "More:#more"]);
+    expect(await tabs()).toEqual(["Overview:#home", "Kitchen:#prices", "Stock:#stock", "Sales:#stock/orders", "More:#more"]);
   });
 
   it("shows the screens of the menu a person stands in as a row of links under the header", async () => {
@@ -90,7 +90,7 @@ describe("the tabs of the phone app", () => {
     window.location.hash = "#stock/setup";
     show({ stock: false, inventory: false });
     expect(await tabs()).toEqual([
-      "Home:#home",
+      "Overview:#home",
       "Kitchen:#prices",
       "Sales:#stock/orders",
       "Floor and screens:/admin/#floorPlan",

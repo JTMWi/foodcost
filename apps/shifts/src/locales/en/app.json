@@ -1,9 +1,7 @@
 {
   "app.shifts": "Shifts",
-  "app.home": "Home",
-  "app.admin": "Admin",
+  "app.home": "Overview",
   "app.openAdmin": "Open Admin",
-  "app.you": "You",
   "app.loading": "Loading…",
   "app.somethingWentWrong": "Something went wrong.",
   "app.signInFirstShiftPlanningUses": "Sign in to {{product}} first. Shift planning uses the same account.",

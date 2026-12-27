@@ -42,5 +42,13 @@
   "items.chipLow": "To order {{count}}",
   "items.keysHint": "Keys: / finds, J and K move, Enter opens.",
   "items.keep": "keep {{amount}}",
-  "items.par": "order up to {{amount}}"
+  "items.par": "order up to {{amount}}",
+  "items.drinksLeft_one": "{{count}} drink left",
+  "items.drinksLeft_other": "{{count}} drinks left",
+  "items.drinksLeftAbout_one": "about {{count}} drink left",
+  "items.drinksLeftAbout_other": "about {{count}} drinks left",
+  "items.drinksLeftLabel": "Drinks left",
+  "items.drinksEstimate": "Partly counted by eye, so this is a guess. Count it exactly to be sure.",
+  "items.drinksHint": "Whole drinks, after {{loss}}% lost to foam and dregs.",
+  "items.aboutAmount": "About {{amount}}"
 }

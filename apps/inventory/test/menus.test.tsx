@@ -50,6 +50,8 @@ describe("the menus of the stock app", () => {
     const bar = within(screen.getByRole("navigation", { name: "Main" }));
     expect(bar.getByRole("link", { name: "Stock" }).getAttribute("aria-current")).toBe("page");
     expect(bar.getByRole("link", { name: "Kitchen" }).getAttribute("href")).toBe("/#prices");
+    // The same wide layout with the sidebar as every other app on a monitor, whoever the person is.
+    expect(document.querySelector(".fc-screen")?.className).toBe("fc-screen fc-screen--desk");
   });
 
   it("leaves them out in the middle of a count", async () => {
@@ -61,5 +63,7 @@ describe("the menus of the stock app", () => {
     await new Promise((done) => setTimeout(done, 50));
     expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
     expect(screen.queryByRole("navigation", { name: "Screens of this menu" })).toBeNull();
+    // With no sidebar there is nothing to leave room for: a count stays the phone-wide column.
+    expect(document.querySelector(".fc-screen")?.className).toBe("fc-screen");
   });
 });

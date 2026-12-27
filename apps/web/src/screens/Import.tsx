@@ -472,6 +472,7 @@ function DraftEditor({
               value={edit.name}
               onChange={(v) => onChange({ ...edit, name: v })}
               error={showMissing && !edit.name.trim() ? t("import.everyRecipeNeedsAName") : null}
+              required
             />
             <TextField
               label={t("import.servings")}

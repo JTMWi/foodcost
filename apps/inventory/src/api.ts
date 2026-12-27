@@ -69,6 +69,12 @@ export interface StockItem {
   packName: string | null;
   packSize: number | null;
   supply: boolean;
+  /** One glass or measure in `unit`, what is lost to foam and dregs, and the whole drinks the total makes; null where not set. */
+  servingSize?: number | null;
+  lossPercent?: number | null;
+  drinks?: number | null;
+  /** The places whose last count was a guess (an open bottle by eye). */
+  estimatedIn?: string[];
   /** Made here from a recipe: the whole servings the total still is, rounded down. */
   servings?: number | null;
   levels: Record<string, number>;
@@ -101,7 +107,16 @@ export interface StocktakeView extends StocktakeHead {
   site: { id: string; name: string };
   places: number;
   counted: number;
-  counts: { itemId: string; locationId: string; qty: number; packs: number | null; at: number; by: string | null }[];
+  counts: {
+    itemId: string;
+    locationId: string;
+    qty: number;
+    packs: number | null;
+    open?: number | null;
+    estimated?: boolean;
+    at: number;
+    by: string | null;
+  }[];
   items: {
     itemId: string;
     name: string;

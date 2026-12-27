@@ -1,5 +1,5 @@
 import type { Context, Hono } from "hono";
-import { memberNames } from "@foodcost/auth";
+import { getCompanyApps, memberNames, type StartApp } from "@foodcost/auth";
 import { InputError } from "@foodcost/kitchen";
 import {
   archiveLocation,
@@ -39,8 +39,13 @@ import {
 import { csvOr, type Env, type Kit } from "./route-kit.ts";
 
 /** Stock: locations, items, counts, stocktakes, use, moves and stock reports. */
-export function stockRoutes(app: Hono<Env>, k: Kit) {
+export function stockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp = "kitchen") {
   const { db, allowed, refuse, changeContext, run, body } = k;
+  // Stock alone (ADR 0046) keeps no recipes: what is made from one, or sold as a dish, is refused there.
+  const refuseRecipes = async (c: Context<Env>) => {
+    const apps = await run(c, (s) => getCompanyApps(s, startApp));
+    return apps.kitchen ? null : c.json({ error: "Recipes are not part of this install.", appOff: "kitchen" }, 403);
+  };
   // Stock: counting is for cooks too (stock count); setting up locations and items needs stock setup.
   app.get("/stock", async (c) => {
     if (!allowed(c, "stock", "read")) return refuse(c);
@@ -84,6 +89,10 @@ export function stockRoutes(app: Hono<Env>, k: Kit) {
   app.post("/stock/items", async (c) => {
     if (!allowed(c, "stock", "setup")) return refuse(c);
     const input = await body<TrackInput>(c);
+    if (input.recipeId != null) {
+      const no = await refuseRecipes(c);
+      if (no) return no;
+    }
     const ctx = changeContext(c);
     const id = await run(c, (s) => trackItem(s, ctx, input));
     return c.json({ id, batchId: ctx.batchId }, 201);
@@ -96,6 +105,8 @@ export function stockRoutes(app: Hono<Env>, k: Kit) {
       step?: number;
       packName?: string | null;
       packSize?: number | null;
+      servingSize?: number | null;
+      lossPercent?: number | null;
       locationIds?: string[];
     }>(c);
     const ctx = changeContext(c);
@@ -109,7 +120,7 @@ export function stockRoutes(app: Hono<Env>, k: Kit) {
     return c.json({ batchId: ctx.batchId });
   });
   /** A count as sent by a phone; `at` only for counts made without signal and sent later (at most a week back). */
-  type CountBody = Pick<CountInput, "itemId" | "locationId" | "qty" | "packs" | "at" | "stocktakeId" | "eventId">;
+  type CountBody = Pick<CountInput, "itemId" | "locationId" | "qty" | "packs" | "open" | "estimated" | "at" | "stocktakeId" | "eventId">;
   const countInput = (c: Context<Env>, b: CountBody): CountInput => {
     const now = Date.now();
     if (b.at != null && (!Number.isFinite(b.at) || b.at < now - 7 * 86_400_000))
@@ -119,6 +130,8 @@ export function stockRoutes(app: Hono<Env>, k: Kit) {
       locationId: String(b.locationId ?? ""),
       qty: b.qty,
       packs: b.packs ?? null,
+      open: b.open ?? null,
+      estimated: b.estimated === true,
       at: b.at ?? undefined,
       stocktakeId: b.stocktakeId ?? null,
       eventId: b.eventId ?? null,
@@ -188,6 +201,10 @@ export function stockRoutes(app: Hono<Env>, k: Kit) {
   app.post("/stock/used", async (c) => {
     const input = await body<Omit<UsageInput, "userId" | "deviceId" | "training" | "at">>(c);
     if (!allowed(c, "stock", input.kind === "sold" ? "setup" : "count")) return refuse(c);
+    if (input.kind === "made" || input.recipeId != null || input.menuItemId != null) {
+      const no = await refuseRecipes(c);
+      if (no) return no;
+    }
     const { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, locationId, channel, note, eventId, reason } = input;
     const done = await run(c, async (s) => {
       const r = await recordUsage(s, {

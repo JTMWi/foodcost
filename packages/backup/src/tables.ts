@@ -446,6 +446,8 @@ export const COLUMNS = {
     pack_name: true,
     pack_size: true,
     par_qty: true,
+    serving_size: true,
+    loss_percent: true,
     archived_at: true,
     created_at: true,
   }),
@@ -457,6 +459,7 @@ export const COLUMNS = {
     counted_at: true,
     counted_by: true,
     shelf_pos: true,
+    estimated: true,
   }),
   purchase_orders: c<"purchase_orders">({
     id: true,

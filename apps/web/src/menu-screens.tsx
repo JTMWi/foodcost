@@ -1,14 +1,24 @@
-import { Body, ButtonLink, linkIn, menuWords, ScreenHeader, textsOf, type MainMenu } from "@foodcost/ui";
-import { runsBusiness, type Me } from "./api.ts";
+import {
+  Body,
+  ButtonLink,
+  linkIn,
+  menuWords,
+  ownTabWords,
+  productName,
+  ScreenHeader,
+  textsOf,
+  type AppLink,
+  type MainMenu,
+} from "@foodcost/ui";
+import type { Me } from "./api.ts";
 import { barItems } from "./menus.tsx";
 import en from "./locales/en/menus.json";
 
 const t = textsOf("web", en);
 
 /** "More": the menus that did not fit in the bar, and the person's own account. */
-export function MoreScreen({ menus, me }: { menus: MainMenu[]; me: Me }) {
-  const { more: rest } = barItems(menus, { label: "" });
-  const own = runsBusiness(me.activeCompany?.role ?? "");
+export function MoreScreen({ menus, me, links }: { menus: MainMenu[]; me: Me; links: AppLink[] }) {
+  const { more: rest } = barItems(menus, me.activeCompany?.role ?? "", links);
   return (
     <>
       <ScreenHeader title={t("menus.moreTitle")} />
@@ -19,7 +29,12 @@ export function MoreScreen({ menus, me }: { menus: MainMenu[]; me: Me }) {
             {menuWords(m.label)}
           </ButtonLink>
         ))}
-        <ButtonLink href="#account">{own ? t("menus.admin") : t("menus.you")}</ButtonLink>
+        <ButtonLink href="#account">{ownTabWords(me.activeCompany?.role ?? "")}</ButtonLink>
+        {links.map((l) => (
+          <ButtonLink key={l.id} href={l.href} variant="secondary">
+            {l.label ? menuWords(l.label) : productName()}
+          </ButtonLink>
+        ))}
       </Body>
     </>
   );

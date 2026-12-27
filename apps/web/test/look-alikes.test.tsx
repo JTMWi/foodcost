@@ -46,7 +46,7 @@ describe("names that look alike", () => {
         body: [i("1", "Crushed tomatoes"), i("2", "Tomato, crushed", { vendorName: "Metro" }), i("3", "Basil")],
       },
     });
-    render(<LookAlikes go={() => {}} role="owner" />);
+    render(<LookAlikes role="owner" />);
     expect(await screen.findByRole("link", { name: /Crushed tomatoes/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Tomato, crushed/ }).getAttribute("href")).toBe("#prices/2");
     expect(screen.queryByRole("link", { name: /Basil/ })).toBeNull();
@@ -72,7 +72,7 @@ describe("names that look alike", () => {
       "GET /kitchen/ingredients": { body: [i("1", "Crushed tomatoes"), i("2", "Tomato, crushed")] },
       "POST /kitchen/ingredients/merge": (call) => ({ body: (call.body as { preview?: boolean }).preview ? preview : { batchId: "b1" } }),
     });
-    render(<LookAlikes go={() => {}} role="owner" />);
+    render(<LookAlikes role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Merge into Crushed tomatoes" }));
     expect(await screen.findByText("2 recipe lines")).toBeTruthy();
     expect(screen.getByText("1 barcode")).toBeTruthy();
@@ -86,7 +86,7 @@ describe("names that look alike", () => {
 
   it("offers no merge to someone who may not change prices", async () => {
     fakeServer({ "GET /kitchen/ingredients": { body: [i("1", "Crushed tomatoes"), i("2", "Tomato, crushed")] } });
-    render(<LookAlikes go={() => {}} role="viewer" />);
+    render(<LookAlikes role="viewer" />);
     await screen.findByRole("link", { name: /Crushed tomatoes/ });
     expect(screen.queryByRole("button", { name: /Merge into/ })).toBeNull();
   });

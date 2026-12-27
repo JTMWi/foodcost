@@ -1,3 +1,4 @@
+import { recipesOn } from "../recipes.ts";
 import { useEffect, useState } from "react";
 import {
   Actions,
@@ -147,7 +148,7 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
           options={[
             { value: "all", label: t("orders.kindAll") },
             { value: "low_stock", label: t("orders.kindLow") },
-            { value: "production", label: t("orders.kindProduction") },
+            ...(recipesOn() ? [{ value: "production" as const, label: t("orders.kindProduction") }] : []),
           ]}
         />
         {!suggestions ? (

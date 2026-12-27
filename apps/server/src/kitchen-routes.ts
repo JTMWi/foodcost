@@ -285,7 +285,7 @@ export function kitchenRoutes(
   menuVersionRoutes(app, kit);
   tillRoutes(app, kit);
 
-  stockRoutes(app, kit);
+  stockRoutes(app, kit, opts.startApp ?? "kitchen");
   // Before the history routes: "/orders/menu" and "/orders/open" are fixed paths, not an order's id.
   kitchenOrderRoutes(app, kit);
   orderHistoryRoutes(app, kit);
