@@ -42,22 +42,19 @@ describe("the main menus drawn by an app", () => {
     expect(few.items.map((i) => `${i.label}:${i.href}`)).toEqual(["Shifty:/#home", "Kitchen:/#prices", "Admin:/#account"]);
   });
 
-  it("puts the links to other apps in their own block of the sidebar and behind More on a phone", () => {
+  it("puts the back office link after the menus of the sidebar and behind More on a phone", () => {
     const apps = { kitchen: true, shifts: true };
     const links = appLinksFor("web", { may: () => true, apps });
     // Never the app the person stands in.
-    expect(links.map((l) => l.app)).toEqual(["shifts", "admin"]);
-    expect(appLinksFor("admin", { may: (a) => a !== "backoffice", apps }).map((l) => l.app)).toEqual(["web", "shifts"]);
+    expect(links.map((l) => l.app)).toEqual(["admin"]);
+    expect(appLinksFor("admin", { may: (a) => a !== "backoffice", apps })).toEqual([]);
     expect(
       appLinksFor("web", { may: (a) => a !== "backoffice", apps: { kitchen: false, shifts: false, rental: true } }).map((l) => l.app),
     ).toEqual(["rentout"]);
     const bar = barItemsIn(all().slice(0, 3), "web", { own: "You", links });
     // A phone: three menus, the person's own tab and More; the links are sidebar-only items in the "apps" group.
     expect(bar.items.filter((i) => i.desk !== "only").map((i) => i.label)).toEqual(["Overview", "Kitchen", "Stock", "You", "More"]);
-    expect(bar.items.filter((i) => i.group === "apps").map((i) => `${i.label}:${i.href}`)).toEqual([
-      "Shift planning:/shifts/#home",
-      "Back office:/admin/#home",
-    ]);
+    expect(bar.items.filter((i) => i.group === "apps").map((i) => `${i.label}:${i.href}`)).toEqual(["Back office:/admin/#home"]);
     expect(bar.items.every((i) => i.group !== "apps" || i.desk === "only")).toBe(true);
   });
 
