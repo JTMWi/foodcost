@@ -24,6 +24,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - The guest's own pages (join, card, special offers, closing the card) now start in the language the phone asks for: English, Dutch or French, in the informal form. Small links at the bottom switch language; the choice travels in the page address (`?lang=`), so nothing is stored about the guest and no cookie is set. With no match the page stays English.
 - Not translated yet: the mail that confirms special offers, and the few refusals that come from the loyalty package itself (for example "agree to collect points"); these stay English.
 
+## Next: find a screen is a search bar
+
+- On Home, "Find a screen, setting or recipe" is now a search bar: type and the matches show right under it, with no popup. Ctrl K / ⌘ K still opens the box.
+- Screens no longer have the word "Screen" beside their name in find and go; recipes and ingredients still say "(recipe)" or "(ingredient)".
+
 ## Next: every menu in the sidebar, screens as tabs
 
 - On a wide screen (from 1100 px) the sidebar of the phone app, Shifty and the back office now holds every menu you can open: Home, Kitchen, Stock, Sales, Staff, Floor and screens, Accounting, Management and your own tab. Before, some were behind More. Phones keep four menus and More.

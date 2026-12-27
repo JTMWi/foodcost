@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Body,
-  Button,
   greeting,
   Notice,
   ScreenHeader,
@@ -18,6 +17,7 @@ const t = textsOf("web", en);
 // The numbers are drawn by code fetched only once there is something to draw (the first script has a size budget).
 // The reminder about personal details is its own small piece, fetched after Home is drawn (the first script has a size budget).
 const DetailsNudge = lazy(() => import("./DetailsNudge.tsx").then((m) => ({ default: m.DetailsNudge })));
+const FindBar = lazy(() => import("./QuickFind.tsx").then((m) => ({ default: m.FindBar })));
 const HomeBlocks = lazy(() => import("@foodcost/ui/home").then((m) => ({ default: m.HomeBlocks })));
 
 /** The day on this phone, as the server wants it (YYYY-MM-DD). */
@@ -30,12 +30,12 @@ const localDay = () => new Date().toLocaleDateString("en-CA");
 export function Home({
   me,
   apps,
-  onFind,
+  findTabs,
 }: {
   me: Me & { activeCompany: NonNullable<Me["activeCompany"]> };
   apps: Apps;
-  /** Opens find and go (Ctrl K); the phone has no keyboard for it, so Home has a button. */
-  onFind?: () => void;
+  /** The screens and settings the person can open; given, Home has a search bar (the phone has no Ctrl K). */
+  findTabs?: { label: string; href: string }[];
 }) {
   const [data, setData] = useState<HomeData | null>(null);
   const [planner, setPlanner] = useState<PlannerData | null>(null);
@@ -76,10 +76,10 @@ export function Home({
     <>
       <ScreenHeader kicker={me.activeCompany.name} title={greeting(me.user.name, new Date().getHours())} />
       <Body>
-        {onFind ? (
-          <Button variant="secondary" onClick={onFind}>
-            {t("home.find")}
-          </Button>
+        {findTabs ? (
+          <Suspense fallback={null}>
+            <FindBar tabs={findTabs} />
+          </Suspense>
         ) : null}
         {error ? (
           <Notice tone="error" toast>
