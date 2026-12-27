@@ -470,8 +470,8 @@ export function PlanToMake({
               {error}
             </Notice>
           ) : null}
-          <TextField label={t("plan.servings")} value={amount} onChange={setAmount} inputMode="decimal" />
-          <TextField label={t("plan.day")} type="date" value={day} onChange={setDay} />
+          <TextField label={t("plan.servings")} value={amount} onChange={setAmount} inputMode="decimal" required />
+          <TextField label={t("plan.day")} type="date" value={day} onChange={setDay} required />
           {sites.length > 1 ? (
             <SelectField
               label={t("plan.site")}

@@ -243,7 +243,14 @@ function NewPictureMenu({
           {error.message}
         </Notice>
       ) : null}
-      <TextField label={t("pictureMenu.name")} value={name} onChange={setName} hint={t("pictureMenu.nameHint")} error={bad("name")} />
+      <TextField
+        label={t("pictureMenu.name")}
+        value={name}
+        onChange={setName}
+        hint={t("pictureMenu.nameHint")}
+        error={bad("name")}
+        required
+      />
       {/* At least one kind stays chosen: the last one can't be switched off. */}
       <ToggleChips label={t("pictureMenu.kinds")} value={kinds} onChange={(v) => setKinds(v.length ? v : kinds)} options={CHANNELS()} />
       <p className="fc-line__sub">{t("pictureMenu.kindsHint")}</p>
@@ -755,7 +762,14 @@ function Editor(props: {
         </Notice>
       ) : null}
       {note ? <Notice tone="info">{note}</Notice> : null}
-      <TextField label={t("pictureMenu.name")} value={name} onChange={setName} hint={t("pictureMenu.nameHint")} error={bad("name")} />
+      <TextField
+        label={t("pictureMenu.name")}
+        value={name}
+        onChange={setName}
+        hint={t("pictureMenu.nameHint")}
+        error={bad("name")}
+        required
+      />
       <FilterChips
         label={t("pictureMenu.channel")}
         value={channel}

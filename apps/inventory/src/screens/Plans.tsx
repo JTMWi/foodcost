@@ -198,10 +198,11 @@ export function Plans({ company, go }: { company: Company; go: (path: string) =>
                 value={form.recipeId}
                 onChange={(v) => setForm({ ...form, recipeId: v })}
                 options={[{ value: "", label: t("plans.chooseARecipe") }, ...recipes.map((r) => ({ value: r.id, label: r.name }))]}
+                required
               />
             )}
-            <TextField label={t("plans.servings")} value={form.servings} onChange={(v) => setForm({ ...form, servings: v })} />
-            <TextField label={t("plans.day")} type="date" value={form.day} onChange={(v) => setForm({ ...form, day: v })} />
+            <TextField label={t("plans.servings")} value={form.servings} onChange={(v) => setForm({ ...form, servings: v })} required />
+            <TextField label={t("plans.day")} type="date" value={form.day} onChange={(v) => setForm({ ...form, day: v })} required />
             <TextField label={t("plans.noteOptional")} value={form.note} onChange={(v) => setForm({ ...form, note: v })} />
             <Actions>
               <Button type="submit" disabled={busy}>

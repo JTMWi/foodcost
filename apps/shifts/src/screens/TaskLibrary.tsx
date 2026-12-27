@@ -264,7 +264,7 @@ export function TaskForm({ id, company, go }: { id: string | null; company: Comp
         ) : null}
         {said ? <Notice toast>{said}</Notice> : null}
         <form onSubmit={save} noValidate>
-          <TextField label={t("tasks.title")} value={title} onChange={setTitle} error={at("title")} />
+          <TextField label={t("tasks.title")} value={title} onChange={setTitle} error={at("title")} required />
           <TextAreaField label={t("tasks.instructionsField")} value={instructions} onChange={setInstructions} error={at("instructions")} />
           <SelectField
             label={t("tasks.levelField")}

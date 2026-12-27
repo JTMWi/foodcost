@@ -184,6 +184,7 @@ export function PositionList({ company, go }: { company: Company; go: (path: str
                   value={name}
                   onChange={setName}
                   error={problem?.field === "name" ? problem.message : null}
+                  required
                 />
                 <Actions>
                   <Button type="submit" disabled={busy}>
@@ -260,6 +261,7 @@ export function PositionForm({ id, go }: { id: string; go: (path: string) => voi
               value={name}
               onChange={setName}
               error={problem?.field === "name" ? problem.message : null}
+              required
             />
             <fieldset className="sh-swatches">
               <legend>{t("positions.colour")}</legend>
