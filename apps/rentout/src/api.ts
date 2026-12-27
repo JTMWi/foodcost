@@ -123,3 +123,45 @@ export interface Calendar {
   timeZone: string;
   days: { day: string; free: number }[];
 }
+
+export type Status = "request" | "confirmed" | "out" | "returned" | "closed" | "cancelled";
+export interface CustomerLine {
+  id: string;
+  kind: "person" | "business";
+  name: string;
+  vatNumber: string | null;
+  archivedAt: number | null;
+}
+export interface CustomerDetails extends CustomerLine {
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  note: string | null;
+}
+export interface BookingLine {
+  id: string;
+  number: string;
+  customerId: string;
+  customerName: string;
+  siteId: string;
+  from: number;
+  to: number;
+  status: Status;
+  delivery: "pickup" | "delivery";
+  items: number;
+  /** Only for someone who takes bookings or sets prices. */
+  totalCents?: number;
+}
+export interface BookingItem {
+  id: string;
+  assetId: string;
+  assetName: string;
+  qty: number;
+  priceCents?: number;
+  typed?: boolean;
+}
+export interface BookingFull extends BookingLine {
+  note: string | null;
+  deliveryFeeCents?: number;
+  lines: BookingItem[];
+}

@@ -7,6 +7,13 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - The Settings page of a menu (Kitchen, Stock, Staff) lists its screens as plain rows with an arrow, not as full-width buttons.
 
+## Next: RentOut phase 2, bookings and customers
+
+- RentOut can now take a booking: pick a customer, the place, the period and the items with how many. The price of each line is worked out from the item's rates for the length of the rental (the cheapest mix of hours, days, a weekend and weeks; a started hour or day is charged whole, and each rate's shortest rental is kept). Someone who may set prices can type the price of a line or a delivery fee instead.
+- A booking that is a request or confirmed holds its items: a new booking, or a change, is refused in plain words when too few are free, counting the minutes the item is kept back after a rental. Cancelling frees the items; reopening checks again. "Is it free?" and the item calendar count bookings too.
+- Customers (a person or a business) are kept by name; email, phone, address and note are stored sealed and shown only to people who take bookings. A customer can be archived. Removing the personal details of a customer who has bookings is in the server (password again) but has no button yet.
+- Home counts the bookings still to come and what is to be handed out or taken back today. Hand-over, deposits and invoices come in the next phases. Dutch and French words are not written yet.
+
 ## Next: stock on its own, first step
 
 - A new kind of install, `START_APP=stock` (`docker-compose.stock.yml`), keeps stock, places, counts, orders and supplier prices and leaves out recipes, the menu and costing. Items made from a recipe, "made" and dish sales are refused there. The front door and the Stock app's own screens still show recipe parts; they come in the next step. Other installs are unchanged.

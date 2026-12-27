@@ -10,3 +10,8 @@ export function dayOfMoment(at: number): string {
 }
 export const shortMoment = (at: number) =>
   new Date(at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+export function timeOfMoment(at: number): string {
+  const d = new Date(at);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+export const periodWords = (from: number, to: number) => `${shortMoment(from)} – ${shortMoment(to)}`;

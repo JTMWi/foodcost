@@ -693,6 +693,50 @@ export interface RentalRatesTable {
   price_cents: number;
   min_periods: Generated<number>;
 }
+/** Who rents (ADR 0044, phase 2). Name, kind and VAT number are plain; email, phone, address and note are sealed. */
+export interface RentalCustomersTable {
+  id: string;
+  company_id: string;
+  kind: "person" | "business";
+  name: string;
+  vat_number: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  note: string | null;
+  archived_at: number | null;
+  created_at: number;
+  updated_at: number;
+}
+/** One rental: `RB<year>-<number>`, the period `from_at` up to `to_at`, and the total in cents (lines plus delivery fee). */
+export interface RentalBookingsTable {
+  id: string;
+  company_id: string;
+  year: number;
+  number: number;
+  customer_id: string;
+  site_id: string;
+  from_at: number;
+  to_at: number;
+  status: "request" | "confirmed" | "out" | "returned" | "closed" | "cancelled";
+  delivery: "pickup" | "delivery";
+  delivery_fee_cents: Generated<number>;
+  total_cents: Generated<number>;
+  note: string | null;
+  created_by: string | null;
+  created_at: number;
+  updated_at: number;
+}
+/** An item on a booking: how many, and the price of the line in cents (`typed` = a person typed it, not the rate card). */
+export interface RentalBookingLinesTable {
+  id: string;
+  company_id: string;
+  booking_id: string;
+  asset_id: string;
+  qty: number;
+  price_cents: number;
+  typed: Generated<number>;
+}
 /** Some or all of an item taken out of use from `from_at` up to but not including `to_at` (service, a hold). */
 export interface RentalBlocksTable {
   id: string;
@@ -2175,6 +2219,9 @@ export interface Database {
   rental_assets: RentalAssetsTable;
   rental_rates: RentalRatesTable;
   rental_blocks: RentalBlocksTable;
+  rental_customers: RentalCustomersTable;
+  rental_bookings: RentalBookingsTable;
+  rental_booking_lines: RentalBookingLinesTable;
   price_request_answers: PriceRequestAnswersTable;
   loyalty_programs: LoyaltyProgramsTable;
   loyalty_program_items: LoyaltyProgramItemsTable;

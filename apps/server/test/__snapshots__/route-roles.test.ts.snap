@@ -43,6 +43,8 @@ DELETE /quotes/:id/link: owner admin manager
 DELETE /recipes/:id: owner admin manager
 DELETE /rental/assets/:id: owner admin manager
 DELETE /rental/blocks/:id: owner admin manager
+DELETE /rental/bookings/:id: owner admin manager
+DELETE /rental/customers/:id: owner admin manager
 DELETE /roles/:key: owner
 DELETE /roster/templates/:id: owner admin manager chef
 DELETE /screens/:id: owner admin manager
@@ -227,6 +229,10 @@ GET /rental/assets/:id: owner admin manager rental_staff
 GET /rental/assets/:id/blocks: owner admin manager rental_staff
 GET /rental/assets/:id/calendar: owner admin manager rental_staff
 GET /rental/availability: owner admin manager rental_staff
+GET /rental/bookings: owner admin manager rental_staff
+GET /rental/bookings/:id: owner admin manager rental_staff
+GET /rental/customers: owner admin manager rental_staff
+GET /rental/customers/:id: owner admin manager
 GET /rental/overview: owner admin manager rental_staff
 GET /reports/allergens: owner admin manager viewer
 GET /reports/costs: owner admin manager viewer
@@ -451,6 +457,11 @@ POST /rental/assets: owner admin manager
 POST /rental/assets/:id/archive: owner admin manager
 POST /rental/assets/:id/blocks: owner admin manager
 POST /rental/assets/:id/restore: owner admin manager
+POST /rental/bookings: owner admin manager
+POST /rental/bookings/:id/status: owner admin manager
+POST /rental/customers: owner admin manager
+POST /rental/customers/:id/archive: owner admin manager
+POST /rental/customers/:id/restore: owner admin manager
 POST /roles: owner
 POST /roster/copy-week: owner admin manager chef
 POST /roster/publish: owner admin manager
@@ -580,6 +591,8 @@ PUT /quotes/:id/terms: owner admin manager
 PUT /quotes/seller: owner admin manager
 PUT /recipes/:id: owner admin manager cook kitchen_help chef
 PUT /rental/assets/:id: owner admin manager
+PUT /rental/bookings/:id: owner admin manager
+PUT /rental/customers/:id: owner admin manager
 PUT /roles/:key: owner
 PUT /roster/checks: owner admin
 PUT /roster/labour/budget: owner admin
