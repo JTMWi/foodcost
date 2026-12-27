@@ -195,6 +195,10 @@ export function createApp({
     onError: (c) => c.json({ error: "That logo is too large (2 MB at most)." }, 413),
   });
   const documentLimit = bodyLimit({ maxSize: MAX_FILE_BYTES, onError: tooLarge });
+  const rentalPhotoLimit = bodyLimit({
+    maxSize: 5 * 1024 * 1024,
+    onError: (c) => c.json({ error: "That picture is too large (5 MB at most)." }, 413),
+  });
   const invoiceLimit = bodyLimit({
     maxSize: INVOICE_MAX_BYTES,
     onError: (c) => c.json({ error: "That file is too large (12 MB at most)." }, 413),
@@ -232,7 +236,9 @@ export function createApp({
                   ? logoLimit
                   : method === "PUT" && /^\/people\/[^/]+\/documents\/[^/]+\/file$/.test(path)
                     ? documentLimit
-                    : jsonLimit;
+                    : method === "POST" && /^\/rental\/bookings\/[^/]+\/files$/.test(path)
+                      ? rentalPhotoLimit
+                      : jsonLimit;
     // Uploads must say their size up front, so the limit (and "one backup at a time") is checked
     // before the body is read; browsers always send it for a file. Without it the whole body would be
     // read into memory first.

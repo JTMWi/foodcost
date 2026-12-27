@@ -722,6 +722,15 @@ export interface RentalBookingsTable {
   delivery: "pickup" | "delivery";
   delivery_fee_cents: Generated<number>;
   total_cents: Generated<number>;
+  /** The deposit (phase 3): the amount agreed, when it was taken, and when it was settled with what was kept. Recorded only. */
+  deposit_cents: Generated<number>;
+  deposit_taken_at: number | null;
+  deposit_settled_at: number | null;
+  deposit_kept_cents: Generated<number>;
+  deposit_note: string | null;
+  out_at: number | null;
+  returned_at: number | null;
+  closed_at: number | null;
   note: string | null;
   created_by: string | null;
   created_at: number;
@@ -736,6 +745,54 @@ export interface RentalBookingLinesTable {
   qty: number;
   price_cents: number;
   typed: Generated<number>;
+}
+/** The things to check when an item goes out and comes back, per category (null = the rest); `items` is a JSON list of `{ id, label }`. */
+export interface RentalChecklistsTable {
+  id: string;
+  company_id: string;
+  category: string | null;
+  items: string;
+  updated_at: number;
+}
+/** One filled-in list for a booking line at hand-over (`out`) or return (`back`); `answers` is JSON, `signed_name` what the customer typed. */
+export interface RentalInspectionsTable {
+  id: string;
+  company_id: string;
+  booking_id: string;
+  line_id: string;
+  phase: "out" | "back";
+  answers: string;
+  note: string | null;
+  signed_name: string | null;
+  done_by: string | null;
+  done_at: number;
+}
+/** A note on damaged items; `block_id` is the block that holds them back until `fixed_at`. */
+export interface RentalDamageTable {
+  id: string;
+  company_id: string;
+  asset_id: string;
+  booking_id: string | null;
+  qty: number;
+  description: string;
+  cost_cents: number | null;
+  block_id: string | null;
+  found_at: number;
+  fixed_at: number | null;
+  created_by: string | null;
+}
+/** A photo of a booking or of damage; the type is read from the bytes. */
+export interface RentalFilesTable {
+  id: string;
+  company_id: string;
+  booking_id: string;
+  damage_id: string | null;
+  phase: "out" | "back" | null;
+  mime: string;
+  size: number;
+  data: Uint8Array;
+  created_by: string | null;
+  created_at: number;
 }
 /** Some or all of an item taken out of use from `from_at` up to but not including `to_at` (service, a hold). */
 export interface RentalBlocksTable {
@@ -2222,6 +2279,10 @@ export interface Database {
   rental_customers: RentalCustomersTable;
   rental_bookings: RentalBookingsTable;
   rental_booking_lines: RentalBookingLinesTable;
+  rental_checklists: RentalChecklistsTable;
+  rental_inspections: RentalInspectionsTable;
+  rental_damage: RentalDamageTable;
+  rental_files: RentalFilesTable;
   price_request_answers: PriceRequestAnswersTable;
   loyalty_programs: LoyaltyProgramsTable;
   loyalty_program_items: LoyaltyProgramItemsTable;

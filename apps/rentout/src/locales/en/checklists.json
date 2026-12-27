@@ -1,0 +1,12 @@
+{
+  "checklists.title": "Checklists",
+  "checklists.back": "Back to bookings",
+  "checklists.intro": "What to check when items go out and come back. Write one thing per line. An item with no list of its own uses the one for all other items.",
+  "checklists.rest": "All other items",
+  "checklists.category": "{{name}}",
+  "checklists.items": "Things to check",
+  "checklists.save": "Save list",
+  "checklists.saved": "Saved.",
+  "checklists.remove": "Go back to the built-in list",
+  "checklists.builtIn": "Using the built-in list."
+}

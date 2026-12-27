@@ -2,6 +2,29 @@ import type { Hono } from "hono";
 import { InputError, type Sealer } from "@foodcost/db";
 import {
   addBlock,
+  addDamage,
+  addFile,
+  checklistFor,
+  closeBooking,
+  getDeposit,
+  getFile,
+  getHandover,
+  handOut,
+  listChecklists,
+  listDamage,
+  listFiles,
+  markFixed,
+  openDamageCount,
+  removeChecklist,
+  removeFile,
+  returnedCount,
+  saveChecklist,
+  setDeposit,
+  settleDeposit,
+  takeBack,
+  takeDeposit,
+  type DamageInput,
+  type InspectionInput,
   assetCalendar,
   assetCount,
   bookingFigures,
@@ -49,7 +72,12 @@ export function rentalRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
 
   app.get("/rental/overview", async (c) => {
     if (!allowed(c, "rental", "read")) return refuse(c);
-    const out = await run(c, async (s) => ({ assets: await assetCount(s), ...(await bookingFigures(s)) }));
+    const out = await run(c, async (s) => ({
+      assets: await assetCount(s),
+      ...(await bookingFigures(s)),
+      toClose: await returnedCount(s),
+      damageOpen: await openDamageCount(s),
+    }));
     return c.json(out);
   });
 
@@ -223,6 +251,133 @@ export function rentalRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
   app.delete("/rental/bookings/:id", async (c) => {
     if (!allowed(c, "rental", "write")) return refuse(c);
     await run(c, (s) => deleteBooking(s, c.req.param("id")));
+    return c.json({ ok: true });
+  });
+  // Phase 3: deposit, hand-over, take-back, damage, pictures and the checklists. Handing over and taking back need `rental handover`.
+  const handover = (c: Parameters<typeof allowed>[0]) => allowed(c, "rental", "handover") || allowed(c, "rental", "write");
+  app.get("/rental/bookings/:id/deposit", async (c) => {
+    if (!allowed(c, "rental", "read")) return refuse(c);
+    if (!money(c)) return refuse(c);
+    return c.json(await run(c, (s) => getDeposit(s, c.req.param("id"))));
+  });
+  app.put("/rental/bookings/:id/deposit", async (c) => {
+    if (!allowed(c, "rental", "write")) return refuse(c);
+    const input = await body<{ cents?: unknown }>(c);
+    await run(c, (s) => setDeposit(s, c.req.param("id"), input.cents));
+    return c.json({ ok: true });
+  });
+  app.post("/rental/bookings/:id/deposit/take", async (c) => {
+    if (!handover(c)) return refuse(c);
+    await run(c, (s) => takeDeposit(s, c.req.param("id")));
+    return c.json({ ok: true });
+  });
+  app.post("/rental/bookings/:id/deposit/settle", async (c) => {
+    if (!handover(c)) return refuse(c);
+    const input = await body<{ keptCents?: unknown; note?: unknown }>(c);
+    await run(c, (s) => settleDeposit(s, c.req.param("id"), input));
+    return c.json({ ok: true });
+  });
+  app.get("/rental/bookings/:id/handover", async (c) => {
+    if (!allowed(c, "rental", "read")) return refuse(c);
+    return c.json(await run(c, (s) => getHandover(s, c.req.param("id"))));
+  });
+  app.post("/rental/bookings/:id/hand-out", async (c) => {
+    if (!handover(c)) return refuse(c);
+    const input = await body<InspectionInput>(c);
+    const userId = c.get("member").userId;
+    await run(c, (s) => handOut(s, c.req.param("id"), input, { userId }));
+    return c.json({ ok: true });
+  });
+  app.post("/rental/bookings/:id/take-back", async (c) => {
+    if (!handover(c)) return refuse(c);
+    const input = await body<InspectionInput>(c);
+    const userId = c.get("member").userId;
+    await run(c, (s) => takeBack(s, c.req.param("id"), input, { userId }));
+    return c.json({ ok: true });
+  });
+  app.post("/rental/bookings/:id/close", async (c) => {
+    if (!handover(c)) return refuse(c);
+    await run(c, (s) => closeBooking(s, c.req.param("id")));
+    return c.json({ ok: true });
+  });
+
+  // Pictures: the raw file as the body, ?phase=out|back and ?damageId=. Type read from the bytes.
+  app.get("/rental/bookings/:id/files", async (c) => {
+    if (!allowed(c, "rental", "read")) return refuse(c);
+    return c.json(await run(c, (s) => listFiles(s, c.req.param("id"))));
+  });
+  app.post("/rental/bookings/:id/files", async (c) => {
+    if (!handover(c)) return refuse(c);
+    const bytes = new Uint8Array(await c.req.arrayBuffer());
+    const phase = c.req.query("phase");
+    const userId = c.get("member").userId;
+    const id = await run(c, (s) =>
+      addFile(
+        s,
+        {
+          bookingId: c.req.param("id"),
+          damageId: c.req.query("damageId") || null,
+          phase: phase === "out" || phase === "back" ? phase : null,
+          bytes,
+        },
+        { userId },
+      ),
+    );
+    return c.json({ id }, 201);
+  });
+  app.get("/rental/files/:id", async (c) => {
+    if (!allowed(c, "rental", "read")) return refuse(c);
+    const f = await run(c, (s) => getFile(s, c.req.param("id")));
+    c.header("Content-Type", f.mime);
+    c.header("X-Content-Type-Options", "nosniff");
+    c.header("Cache-Control", "private, no-store");
+    return c.body(f.bytes as Uint8Array<ArrayBuffer>);
+  });
+  app.delete("/rental/files/:id", async (c) => {
+    if (!handover(c)) return refuse(c);
+    await run(c, (s) => removeFile(s, c.req.param("id")));
+    return c.json({ ok: true });
+  });
+
+  // Damage. What it will cost is money, so it goes only to those who see booking money.
+  app.get("/rental/damage", async (c) => {
+    if (!allowed(c, "rental", "read")) return refuse(c);
+    const withCost = money(c);
+    return c.json(
+      await run(c, (s) => listDamage(s, { open: c.req.query("open") === "1", bookingId: c.req.query("bookingId") || undefined, withCost })),
+    );
+  });
+  app.post("/rental/damage", async (c) => {
+    if (!handover(c)) return refuse(c);
+    const input = await body<DamageInput>(c);
+    if (input.costCents !== undefined && input.costCents !== null && !money(c)) return refuse(c);
+    const userId = c.get("member").userId;
+    const id = await run(c, (s) => addDamage(s, input, { userId }));
+    return c.json({ id }, 201);
+  });
+  app.post("/rental/damage/:id/fixed", async (c) => {
+    if (!handover(c)) return refuse(c);
+    await run(c, (s) => markFixed(s, c.req.param("id")));
+    return c.json({ ok: true });
+  });
+
+  // Checklists per category; the entry with no category is for every other item.
+  app.get("/rental/checklists", async (c) => {
+    if (!allowed(c, "rental", "read")) return refuse(c);
+    const category = c.req.query("category");
+    if (category !== undefined) return c.json(await run(c, (s) => checklistFor(s, category || null)));
+    return c.json(await run(c, (s) => listChecklists(s)));
+  });
+  app.put("/rental/checklists", async (c) => {
+    if (!allowed(c, "rental", "write")) return refuse(c);
+    const input = await body<{ category?: unknown; items?: unknown }>(c);
+    await run(c, (s) => saveChecklist(s, input.category, input.items));
+    return c.json({ ok: true });
+  });
+  app.delete("/rental/checklists", async (c) => {
+    if (!allowed(c, "rental", "write")) return refuse(c);
+    const category = c.req.query("category");
+    await run(c, (s) => removeChecklist(s, category || null));
     return c.json({ ok: true });
   });
 }

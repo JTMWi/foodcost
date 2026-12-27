@@ -159,4 +159,50 @@ describe("customers", () => {
     fireEvent.change(screen.getByLabelText("Who rents"), { target: { value: "business" } });
     expect(screen.getByLabelText("VAT number")).toBeTruthy();
   });
+  it("hands over with the checks that were tapped and the customer's typed name", async () => {
+    window.location.hash = "bookings/b1";
+    const server = fakeServer({
+      ...base(),
+      "GET /rental/bookings/b1": {
+        body: {
+          ...booking,
+          status: "confirmed",
+          note: null,
+          deliveryFeeCents: 0,
+          lines: [{ id: "l1", assetId: "a1", assetName: "Chair", qty: 4, priceCents: 600, typed: false }],
+        },
+      },
+      "GET /rental/bookings/b1/deposit": { body: { cents: 5000, state: "held", keptCents: 0, note: null } },
+      "GET /rental/bookings/b1/handover": {
+        body: {
+          out: [
+            {
+              lineId: "l1",
+              assetName: "Chair",
+              qty: 4,
+              checks: [
+                { id: "k1", label: "Clean" },
+                { id: "k2", label: "Whole" },
+              ],
+              done: null,
+            },
+          ],
+          back: [],
+        },
+      },
+      "GET /rental/bookings/b1/files": { body: [] },
+      "GET /rental/damage": { body: [] },
+      "POST /rental/bookings/b1/hand-out": { body: { ok: true } },
+    });
+    render(<App />);
+    expect(await screen.findByText("Deposit of €50.00 taken and held.")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Whole" }));
+    fireEvent.change(screen.getByLabelText("Customer's name, typed as their signature"), { target: { value: "Ann" } });
+    fireEvent.click(screen.getByRole("button", { name: "Hand over the items" }));
+    await waitFor(() => expect(server.sent("/rental/bookings/b1/hand-out")).toHaveLength(1));
+    expect(server.sent("/rental/bookings/b1/hand-out")[0]!.body).toEqual({
+      signedName: "Ann",
+      lines: [{ lineId: "l1", ok: ["k1"], note: "" }],
+    });
+  });
 });

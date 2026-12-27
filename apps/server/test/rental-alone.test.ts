@@ -93,7 +93,14 @@ describe("an install for rental", () => {
     const apps = (await (await call("/apps", viewer)).json()) as Record<string, boolean>;
     expect(apps.rental).toBe(true);
     for (const [name, on] of Object.entries(apps)) if (name !== "rental") expect(on, name).toBe(false);
-    expect(await (await call("/rental/overview", owner)).json()).toEqual({ assets: 0, bookings: 0, handoversToday: 0, returnsToday: 0 });
+    expect(await (await call("/rental/overview", owner)).json()).toEqual({
+      assets: 0,
+      bookings: 0,
+      handoversToday: 0,
+      returnsToday: 0,
+      toClose: 0,
+      damageOpen: 0,
+    });
   });
 
   it("closes the food and shift routes and says nothing about food", async () => {
