@@ -1,5 +1,7 @@
 import type { Hono } from "hono";
 import {
+  BAR_WASTE_REASONS,
+  setUpBar,
   addDefaultStations,
   addStation,
   dishStations,
@@ -14,7 +16,7 @@ import {
   setDishService,
   setDishStation,
 } from "@foodcost/kitchen";
-import { getNoticeMinutes, setNoticeMinutes } from "@foodcost/stock";
+import { getNoticeMinutes, setNoticeMinutes, setWasteReasons, wasteReasons } from "@foodcost/stock";
 import { UNIT_NAMES } from "@foodcost/db";
 import { type Env, type Kit } from "./route-kit.ts";
 
@@ -52,6 +54,27 @@ export function stationRoutes(app: Hono<Env>, k: Kit) {
     const input = await body<{ siteId?: unknown; names?: unknown }>(c);
     const added = await run(c, (s) => addDefaultStations(s, changeContext(c), { siteId: input.siteId, names: input.names }));
     return c.json({ added }, 201);
+  });
+  // Sets up a bar at a site: the Bar station, drink menu groups with starting targets and, for someone who sets up stock, the reasons
+  // for throwing a drink away. Adds what is missing and never changes what is there (ADR 0045).
+  app.post("/stations/bar", async (c) => {
+    if (!allowed(c, "device", "write") || !allowed(c, "menu", "write")) return refuse(c);
+    const input = await body<{ siteId?: unknown }>(c);
+    const withReasons = allowed(c, "stock", "setup");
+    const done = await run(c, async (s) => {
+      const made = await setUpBar(s, changeContext(c), { siteId: input.siteId });
+      let reasons = 0;
+      if (withReasons) {
+        const have = await wasteReasons(s);
+        const add = BAR_WASTE_REASONS.filter((r) => !have.some((h) => h.toLowerCase() === r.toLowerCase()));
+        if (add.length) {
+          await setWasteReasons(s, [...have, ...add].slice(0, 20));
+          reasons = add.length;
+        }
+      }
+      return { ...made, wasteReasons: reasons };
+    });
+    return c.json(done, 201);
   });
   // The two fixed paths come before "/stations/:id", so neither is read as a station's id.
   // What is sent is changed and what is left out stays: the station (per site), the course and the minutes to plate (per dish).

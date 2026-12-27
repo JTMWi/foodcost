@@ -171,5 +171,7 @@
   "till.day.7": "Sun",
   "till.channel.dine_in": "Dine in",
   "till.channel.takeaway": "Takeaway",
-  "till.channel.delivery": "Delivery"
+  "till.channel.delivery": "Delivery",
+  "till.menuGroupTarget": "Food cost target of menu group {{n}} (%)",
+  "till.menuGroupTargetHint": "Leave empty to use the target of the whole menu. A dish with its own target keeps it."
 }

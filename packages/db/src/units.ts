@@ -2,9 +2,9 @@
  * The units the database accepts in a unit column (migration 0052). The costing rules own what a unit means
  * (`UNITS` in `@foodcost/costing`); this list is what the database rules were made from, and a test in
  * `packages/costing` fails when the two differ. A new unit therefore needs a new migration that makes the rules
- * again from the longer list (`unitRules` in `migrations/0052-unit-rules.ts` does it for any list).
+ * again from the longer list (`unitRules` in `migrations/0052-unit-rules.ts` made them first; `0107-bar-units.ts` is the latest example).
  */
-export const UNIT_NAMES = ["g", "kg", "oz", "lb", "ml", "l", "tsp", "tbsp", "fl oz", "cup", "pt", "qt", "gal", "each"] as const;
+export const UNIT_NAMES = ["g", "kg", "oz", "lb", "ml", "cl", "dl", "l", "tsp", "tbsp", "fl oz", "cup", "pt", "qt", "gal", "each"] as const;
 
 /** Every unit column: whether it may be empty, and whether it may say "serving" (a share of a recipe). */
 export const UNIT_COLUMNS = [
