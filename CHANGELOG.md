@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: RentOut phase 5, reports
+
+- A Reports page in RentOut: for any period of up to a year, each item's rentals, days out, how much of the time it was used and days idle; with booking money rights also revenue and damage cost per item, deposits held now and open damage notes. Only rentals that went out count, and a rental that runs past the period counts for the part inside it. The page can be downloaded as a spreadsheet file.
+
 ## Next: a plainer sidebar foot
 
 - The sidebar no longer has a line, the heading "Other apps" and the links "Foodcost" and "Shift planning" at its foot. "Overview" and the menus lead into those apps. "Back office" (and RentOut where it stands alone) stay as plain items after the menus.

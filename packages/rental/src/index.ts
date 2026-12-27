@@ -10,3 +10,4 @@ export * from "./damage.ts";
 export * from "./files.ts";
 export * from "./handover.ts";
 export * from "./invoice.ts";
+export * from "./reports.ts";

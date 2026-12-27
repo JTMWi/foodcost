@@ -15,6 +15,8 @@ import {
   listFiles,
   markFixed,
   openDamageCount,
+  rentalReport,
+  reportCsv,
   removeChecklist,
   removeFile,
   returnedCount,
@@ -69,6 +71,24 @@ export function rentalRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
   const money = (c: Parameters<typeof allowed>[0]) => allowed(c, "rental", "write") || allowed(c, "rental", "price");
   const prices = (c: Parameters<typeof allowed>[0]) => allowed(c, "rental", "price");
   const asNumber = (v: string | undefined) => (v === undefined || v === "" ? Number.NaN : Number(v));
+
+  // Per item over a period: counts for readers, money only for whoever sees booking money. `format=csv` downloads it.
+  app.get("/rental/reports", async (c) => {
+    if (!allowed(c, "rental", "read")) return refuse(c);
+    const withMoney = money(c);
+    const report = await run(c, (s) =>
+      rentalReport(
+        s,
+        { from: asNumber(c.req.query("from")), to: asNumber(c.req.query("to")), siteId: c.req.query("siteId") || undefined },
+        { withMoney },
+      ),
+    );
+    if (c.req.query("format") !== "csv") return c.json(report);
+    return c.body(reportCsv(report), 200, {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": 'attachment; filename="rental-report.csv"',
+    });
+  });
 
   app.get("/rental/overview", async (c) => {
     if (!allowed(c, "rental", "read")) return refuse(c);

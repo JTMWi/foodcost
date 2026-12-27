@@ -55,3 +55,8 @@ John wants to rent out equipment (and later perhaps vehicles) with the same base
 - The deposit is money held, not turnover, and is never on the invoice. A part of it kept for damage is not invoiced either: how that is treated for VAT is left to the business and its accountant, and nothing in the app decides it.
 - Not built: several VAT rates on one invoice, a separate invoice for kept deposit or damage, credit notes from a booking (the books make those), and the till link (phase 6).
 
+
+
+## Phase 5 (reports first; backup, reminders and shift tasks follow as their own changes)
+
+- `reports.ts` (`rentalReport`, `reportCsv`): per item over a period of at most 366 days, from bookings that went out (`out`, `returned`, `closed`). Held time is the overlap with the period times how many; a booking's price is shared out by the same overlap. Utilisation is held unit-days over period days times the number of units. Idle days are the rest. Money (revenue, damage cost, deposits held) only for a reader who sees booking money. Route `GET /rental/reports?from=&to=&siteId=&format=csv` (`rental read`), screen `Reports.tsx` (`#reports`). No table, no migration.

@@ -1,0 +1,20 @@
+{
+  "reports.title": "Reports",
+  "reports.back": "Back to bookings",
+  "reports.intro": "How much each item was out in a period. Only rentals that went out count; a rental that runs past the period counts for the part inside it.",
+  "reports.from": "First day",
+  "reports.to": "Last day",
+  "reports.show": "Show the report",
+  "reports.download": "Download as a spreadsheet file",
+  "reports.empty": "There are no items to report on yet.",
+  "reports.item": "{{name}}: {{rentals, number}} rentals, {{held}} days out, used {{percent}}%, {{idle}} days idle",
+  "reports.money": "Revenue {{revenue}}, damage {{damage}}",
+  "reports.totals": "In total: {{rentals, number}} rentals, {{held}} days out.",
+  "reports.totalsMoney": "Revenue {{revenue}}, damage cost {{damage}}.",
+  "reports.deposits_one": "{{count}} deposit is held now.",
+  "reports.deposits_other": "{{count}} deposits are held now.",
+  "reports.damageOpen_one": "{{count}} damage note is still open.",
+  "reports.damageOpen_other": "{{count}} damage notes are still open.",
+  "reports.depositsMoney_one": "{{count}} deposit is held now, {{amount}}.",
+  "reports.depositsMoney_other": "{{count}} deposits are held now, {{amount}} together."
+}

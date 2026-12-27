@@ -245,6 +245,7 @@ GET /rental/customers/:id: owner admin manager
 GET /rental/damage: owner admin manager rental_staff
 GET /rental/files/:id: owner admin manager rental_staff
 GET /rental/overview: owner admin manager rental_staff
+GET /rental/reports: owner admin manager rental_staff
 GET /reports/allergens: owner admin manager viewer
 GET /reports/costs: owner admin manager viewer
 GET /reports/suppliers/compare: owner admin manager viewer

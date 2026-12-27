@@ -81,6 +81,9 @@ export function Bookings({ mayWrite, currency }: { mayWrite: boolean; currency: 
           <Button variant="secondary" onClick={() => (window.location.hash = "damage")}>
             {t("bookings.damage")}
           </Button>
+          <Button variant="secondary" onClick={() => (window.location.hash = "reports")}>
+            {t("bookings.reports")}
+          </Button>
           <Button variant="secondary" onClick={() => (window.location.hash = "checklists")}>
             {t("bookings.checklists")}
           </Button>
