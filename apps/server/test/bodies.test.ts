@@ -168,6 +168,23 @@ const good = (): Record<string, unknown> => ({
     rates: [{ per: "day", priceCents: 2500 }],
   },
   "POST /rental/assets/:id/blocks": { from: 1_900_000_000_000, to: 1_900_003_600_000, qty: 1, reason: "Service" },
+  "POST /rental/customers": { kind: "person", name: "Ann", email: "ann@example.com", phone: "0470 00 00 00" },
+  "PUT /rental/customers/:id": { kind: "person", name: "Ann", email: "ann@example.com" },
+  "POST /rental/bookings": {
+    customerId: ids.customer,
+    siteId: ids.site,
+    from: 1_900_100_000_000,
+    to: 1_900_186_400_000,
+    lines: [{ assetId: ids.asset, qty: 1, priceCents: 1000 }],
+  },
+  "PUT /rental/bookings/:id": {
+    customerId: ids.customer,
+    siteId: ids.site,
+    from: 1_900_100_000_000,
+    to: 1_900_186_400_000,
+    lines: [{ assetId: ids.asset, qty: 1, priceCents: 1000 }],
+  },
+  "POST /rental/bookings/:id/status": { status: "confirmed" },
   "POST /books/entries/:id/reverse": { date: "2031-02-02", description: "Back" },
 });
 /** The row a route with an id in its path works on. */
@@ -182,6 +199,8 @@ const fill = (route: string) =>
     .replace("/stock/orders/:id", `/stock/orders/${ids.order}`)
     .replace("/stock/production/:id", `/stock/production/${ids.plan}`)
     .replace("/rental/assets/:id", `/rental/assets/${ids.asset}`)
+    .replace("/rental/customers/:id", `/rental/customers/${ids.customer}`)
+    .replace("/rental/bookings/:id", `/rental/bookings/${ids.booking}`)
     .replace("/sites/:id", `/sites/${ids.site}`)
     .replace("/tasks/library/:id", `/tasks/library/${ids.task}`)
     .replace("/people/:id", `/people/${ids.person}`)
@@ -239,6 +258,14 @@ beforeAll(async () => {
   ).toBe(200);
   ids.site = await made("/sites", { name: "Second" });
   ids.asset = await made("/rental/assets", { siteId: ids.site, name: "Ladder", kind: "single" });
+  ids.customer = await made("/rental/customers", { name: "Bo Rent" });
+  ids.booking = await made("/rental/bookings", {
+    customerId: ids.customer,
+    siteId: ids.site,
+    from: 1_900_300_000_000,
+    to: 1_900_386_400_000,
+    lines: [{ assetId: ids.asset, qty: 1, priceCents: 500 }],
+  });
   ids.position = await made("/positions", { name: "Cook" });
   ids.person = await made("/people", { name: "Bo" });
   ids.task = ((await (await call("POST", "/tasks/library", { title: "Sweep" })).json()) as { task: { id: string } }).task.id;

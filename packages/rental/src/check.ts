@@ -1,9 +1,10 @@
 import { InputError, type CompanyScope } from "@foodcost/db";
+import { HOLDING } from "./status.ts";
 import { dayStart, freePerDay, freeUnits, MINUTE_MS, nextDay, type Claim } from "./availability.ts";
 
 /*
  * Is it free, and the calendar of one item (ADR 0044, phase 1). `claimsOf` is the one place that says what takes an item out of
- * circulation: today only blocks; bookings join it in phase 2 and nothing else changes.
+ * circulation: blocks, and the bookings that hold their items (phase 2).
  */
 export const BLOCKS_MAX = 2000;
 export const CALENDAR_DAYS_MAX = 62;
@@ -99,6 +100,7 @@ export async function claimsOf(
   from: number,
   to: number,
   marginMs: number,
+  except?: string,
 ): Promise<Map<string, Claim[]>> {
   const out = new Map<string, Claim[]>(ids.map((id) => [id, []]));
   if (!ids.length) return out;
@@ -110,6 +112,28 @@ export async function claimsOf(
     .where("to_at", ">", from - marginMs)
     .execute();
   for (const r of rows) out.get(r.asset_id)?.push({ from: Number(r.from_at), to: Number(r.to_at), qty: Number(r.qty) });
+  // A booking that holds its items claims them for its whole period; `except` is the booking being changed.
+  let held = scope
+    .selectFrom("rental_bookings")
+    .select(["id", "from_at", "to_at"])
+    .where("status", "in", [...HOLDING])
+    .where("from_at", "<", to + marginMs)
+    .where("to_at", ">", from - marginMs);
+  if (except) held = held.where("id", "!=", except);
+  const bookings = await held.execute();
+  if (bookings.length) {
+    const period = new Map(bookings.map((b) => [b.id, b]));
+    const lines = await scope
+      .selectFrom("rental_booking_lines")
+      .select(["booking_id", "asset_id", "qty"])
+      .where("booking_id", "in", [...period.keys()])
+      .where("asset_id", "in", ids)
+      .execute();
+    for (const l of lines) {
+      const b = period.get(l.booking_id)!;
+      out.get(l.asset_id)?.push({ from: Number(b.from_at), to: Number(b.to_at), qty: Number(l.qty) });
+    }
+  }
   return out;
 }
 

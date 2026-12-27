@@ -7,6 +7,10 @@ const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(
 const FreeCheck = later(() => import("./screens/Free.tsx").then((m) => m.FreeCheck));
 const Item = later(() => import("./screens/Items.tsx").then((m) => m.Item));
 const Items = later(() => import("./screens/Items.tsx").then((m) => m.Items));
+const Bookings = later(() => import("./screens/Bookings.tsx").then((m) => m.Bookings));
+const Booking = later(() => import("./screens/Bookings.tsx").then((m) => m.Booking));
+const Customers = later(() => import("./screens/Customers.tsx").then((m) => m.Customers));
+const Customer = later(() => import("./screens/Customers.tsx").then((m) => m.Customer));
 import en from "./locales/en/app.json";
 
 const t = textsOf("rentout", en);
@@ -23,7 +27,7 @@ type State =
 /** Sign-in, the team, backups and the look are in the app at the front door, under Admin or You. */
 const ACCOUNT = "/#account";
 
-/** The screen asked for in the address: `#items`, `#items/new`, `#items/<id>`, `#free`; anything else is Home. */
+/** The screen asked for in the address: `#items`, `#items/new`, `#items/<id>`, `#bookings`, `#bookings/<id>`, `#customers`, `#free`; anything else is Home. */
 function useRoute(): string {
   const [hash, setHash] = useState(window.location.hash.replace(/^#/, ""));
   useEffect(() => {
@@ -66,6 +70,12 @@ export function App() {
     if (route === "items/new") return <Item id={null} mayWrite={write} mayPrice={price} />;
     if (route.startsWith("items/")) return <Item id={route.slice(6)} mayWrite={write} mayPrice={price} />;
     if (route === "free") return <FreeCheck />;
+    if (route === "bookings") return <Bookings mayWrite={write} currency={company.currency} />;
+    if (route === "bookings/new") return <Booking id={null} mayWrite={write} mayPrice={price} currency={company.currency} />;
+    if (route.startsWith("bookings/")) return <Booking id={route.slice(9)} mayWrite={write} mayPrice={price} currency={company.currency} />;
+    if (route === "customers") return <Customers mayWrite={write} />;
+    if (route === "customers/new") return <Customer id={null} />;
+    if (route.startsWith("customers/")) return <Customer id={route.slice(10)} />;
     return <Home company={company} />;
   }
 
@@ -117,6 +127,7 @@ export function App() {
     const { company } = state;
     const nav = [
       { id: "home", label: t("app.home"), href: "#home" },
+      { id: "bookings", label: t("app.bookings"), href: "#bookings" },
       { id: "items", label: t("app.items"), href: "#items" },
       { id: "free", label: t("app.isItFree"), href: "#free" },
       { id: "account", label: runsBusiness(company.role) ? t("app.admin") : t("app.you"), href: ACCOUNT },
@@ -126,13 +137,25 @@ export function App() {
         <div className="app-main">
           <Suspense fallback={<p role="status">{t("app.loading")}</p>}>{screenFor(company)}</Suspense>
         </div>
-        <BottomNav items={nav} current={route.startsWith("items") ? "items" : route === "free" ? "free" : "home"} onNavigate={go} />
+        <BottomNav
+          items={nav}
+          current={
+            route.startsWith("bookings") || route.startsWith("customers")
+              ? "bookings"
+              : route.startsWith("items")
+                ? "items"
+                : route === "free"
+                  ? "free"
+                  : "home"
+          }
+          onNavigate={go}
+        />
       </Screen>
     );
   }
 }
 
-/** The first screen. Phase 0 is only the way in: the counts are zero until items and bookings exist. */
+/** The first screen: how many items, bookings still to come, and what is handed out or due back today. */
 function Home({ company }: { company: Company }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);

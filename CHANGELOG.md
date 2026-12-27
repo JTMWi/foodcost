@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: RentOut phase 2, bookings and customers
+
+- RentOut can now take a booking: pick a customer, the place, the period and the items with how many. The price of each line is worked out from the item's rates for the length of the rental (the cheapest mix of hours, days, a weekend and weeks; a started hour or day is charged whole, and each rate's shortest rental is kept). Someone who may set prices can type the price of a line or a delivery fee instead.
+- A booking that is a request or confirmed holds its items: a new booking, or a change, is refused in plain words when too few are free, counting the minutes the item is kept back after a rental. Cancelling frees the items; reopening checks again. "Is it free?" and the item calendar count bookings too.
+- Customers (a person or a business) are kept by name; email, phone, address and note are stored sealed and shown only to people who take bookings. A customer can be archived. Removing the personal details of a customer who has bookings is in the server (password again) but has no button yet.
+- Home counts the bookings still to come and what is to be handed out or taken back today. Hand-over, deposits and invoices come in the next phases. Dutch and French words are not written yet.
+
 ## Next: RentOut phase 1, items and the availability check
 
 - RentOut (the rental install) can now keep a list of items to rent out: one item with its own serial number, or several of the same, each kept at a place, with a category, a note, minutes to leave between two rentals, and, for people who may see prices, what it was bought for, what it costs to replace and a price per hour, day, weekend and week.

@@ -171,6 +171,7 @@ describe("pendingMigrations", () => {
         "0104-menu-groups",
         "0105-loyalty-mailings",
         "0106-rental-items",
+        "0107-rental-bookings",
       ],
       isNew: false,
       unknown: [],
