@@ -533,6 +533,14 @@ label.fc-button {
   color: var(--fc-ink);
   box-shadow: inset 0 -4px 0 var(--fc-ink);
 }
+/* The row sits under the screen's black band, so the band starts at the same height on every menu, Home too (a menu with one
+   screen has no row). Only where the band is a direct child; any other layout keeps the row on top. */
+:is(.app-main, .fc-screen):has(> .fc-header) > .fc-tabs {
+  order: 1;
+}
+:is(.app-main, .fc-screen):has(> .fc-header) > :not(.fc-header, .fc-header__tools, .fc-tabs) {
+  order: 2;
+}
 
 /* A second row of tabs for the screens of one tab (Ingredients): the open one is a black box. */
 .fc-subtabs {
