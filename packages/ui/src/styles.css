@@ -1236,7 +1236,15 @@ label.fc-button {
   width: auto;
 }
 /* A long address or path wraps instead of widening the page */
-.fc-body p,
+.fc-body p {
+  overflow-wrap: anywhere;
+}
+/* A value too long for its row (a folder path) drops under the label and wraps; a short one stays beside it on one line. */
+.fc-line {
+  flex-wrap: wrap;
+}
 .fc-line__value {
+  max-width: 100%;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
