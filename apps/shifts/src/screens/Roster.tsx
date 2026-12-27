@@ -713,6 +713,11 @@ export function Roster({
                   </Button>
                 ) : null}
                 {plans ? (
+                  <Button variant="secondary" onClick={() => go(`roster/free/${from}`)}>
+                    {t("roster.free")}
+                  </Button>
+                ) : null}
+                {plans ? (
                   <Button variant="secondary" onClick={() => go("roster/announcements")}>
                     {t("roster.announcements")}
                   </Button>
