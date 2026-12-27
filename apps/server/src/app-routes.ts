@@ -114,7 +114,11 @@ export function appRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
     const needs = isStockList(c.req.path) ? [] : appsOfPath(c.req.path);
     if (isStockList(c.req.path)) {
       const apps = await run(c, (s) => getCompanyApps(s, startApp));
-      if (!apps.kitchen && !apps.stock) return c.json({ error: OFF.stock, appOff: "stock" }, 403);
+      if (!apps.kitchen && !apps.stock) {
+        // Where stock stands alone it is the switch to look at; everywhere else food costing is, as it was before.
+        const cause = startApp === "stock" ? "stock" : "kitchen";
+        return c.json({ error: OFF[cause], appOff: cause }, 403);
+      }
     }
     if (needs.length) {
       const apps = await run(c, (s) => getCompanyApps(s, startApp));
