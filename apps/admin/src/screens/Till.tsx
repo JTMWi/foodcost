@@ -38,7 +38,11 @@ interface MenuGroup {
   id?: string;
   code: string;
   name: string;
+  /** The food cost target of the group's dishes in percent; null = the company's. */
+  targetPercent?: number | null;
 }
+/** A row of the menu group form: the target is typed as text, so "2" on the way to "22" is not read as a number yet. */
+type GroupRow = MenuGroup & { target?: string };
 interface Dish {
   id: string;
   name: string;
@@ -571,13 +575,22 @@ function MenuGroupsFold({ start, onSaved }: { start: MenuGroup[]; onSaved: () =>
 }
 
 function MenuGroupForm({ start, onSaved }: { start: MenuGroup[]; onSaved: () => void }) {
-  const [rows, setRows] = useState<MenuGroup[]>(start.length ? start : [{ code: "1", name: "" }]);
+  const [rows, setRows] = useState<GroupRow[]>(
+    start.length ? start.map((g) => ({ ...g, target: g.targetPercent == null ? "" : String(g.targetPercent) })) : [{ code: "1", name: "" }],
+  );
   const [error, setError] = useState<string | null>(null);
-  const set = (i: number, patch: Partial<MenuGroup>) => setRows((list) => list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  async function put(list: MenuGroup[]) {
+  const set = (i: number, patch: Partial<GroupRow>) => setRows((list) => list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  async function put(list: GroupRow[]) {
     setError(null);
     try {
-      await api("/kitchen/tills/menu-groups", { method: "PUT", body: { menuGroups: list.filter((r) => r.name.trim() || r.code.trim()) } });
+      const menuGroups = list
+        .filter((r) => r.name.trim() || r.code.trim())
+        .map(({ target, targetPercent: _kept, ...r }) => ({
+          ...r,
+          // A row that never had its target typed leaves the saved one alone; empty text clears it.
+          ...(target === undefined ? {} : { targetPercent: target.trim() === "" ? null : Number(target.replace(",", ".")) }),
+        }));
+      await api("/kitchen/tills/menu-groups", { method: "PUT", body: { menuGroups } });
       onSaved();
     } catch (err) {
       setError(said(err));
@@ -607,6 +620,13 @@ function MenuGroupForm({ start, onSaved }: { start: MenuGroup[]; onSaved: () => 
         <div key={r.id ?? `new-${i}`} className="bo-group-row">
           <TextField label={t("till.menuGroupCode", { n: i + 1 })} value={r.code} onChange={(v) => set(i, { code: v })} />
           <TextField label={t("till.menuGroupName", { n: i + 1 })} value={r.name} onChange={(v) => set(i, { name: v })} />
+          <TextField
+            label={t("till.menuGroupTarget", { n: i + 1 })}
+            hint={t("till.menuGroupTargetHint")}
+            inputMode="decimal"
+            value={r.target ?? ""}
+            onChange={(v) => set(i, { target: v })}
+          />
           <Button
             variant="secondary"
             onClick={() => setRows((list) => list.filter((_, j) => j !== i))}

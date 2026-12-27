@@ -24,6 +24,8 @@ const UNIT_WORDS: Record<string, string> = {
   lb: "lb",
   lbs: "lb",
   ml: "ml",
+  cl: "cl",
+  dl: "dl",
   l: "l",
   lt: "l",
   liter: "l",

@@ -199,11 +199,24 @@ describe("the Till screen", () => {
     await waitFor(() => expect(server.sent("/kitchen/tills/menu-groups").length).toBe(1));
     expect(server.sent("/kitchen/tills/menu-groups")[0]!.body).toEqual({
       menuGroups: [
-        { id: "d1", code: "1", name: "Food" },
-        { id: "d2", code: "2", name: "Bar" },
+        { id: "d1", code: "1", name: "Food", targetPercent: null },
+        { id: "d2", code: "2", name: "Bar", targetPercent: null },
         { code: "3", name: "Shop" },
       ],
     });
+  });
+
+  it("sends a menu group's food cost target as a number, and an emptied one as none", async () => {
+    all();
+    const server = fakeServer({ ...base, "PUT /kitchen/tills/menu-groups": { body: { menuGroups: [] } } });
+    render(<TillScreen role="owner" />);
+    fireEvent.change(await screen.findByLabelText("Food cost target of menu group 2 (%)"), { target: { value: "18,5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the menu groups" }));
+    await waitFor(() => expect(server.sent("/kitchen/tills/menu-groups").length).toBe(1));
+    expect((server.sent("/kitchen/tills/menu-groups")[0]!.body as { menuGroups: unknown[] }).menuGroups).toEqual([
+      { id: "d1", code: "1", name: "Food", targetPercent: null },
+      { id: "d2", code: "2", name: "Drinks", targetPercent: 18.5 },
+    ]);
   });
 
   it("puts the dishes without a menu group in one, shows the product codes as given later, and sends only what changed", async () => {

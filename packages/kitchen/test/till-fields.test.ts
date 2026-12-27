@@ -81,16 +81,16 @@ for (const target of TARGETS) {
       ids.drinks = first[1]!.id;
       // Renamed and moved by id; Food is left out.
       const second = await a((s) => saveMenuGroups(s, ctx(), [{ id: ids.drinks, code: "2", name: "Bar" }]));
-      expect(second).toEqual([{ id: ids.drinks, code: "2", name: "Bar" }]);
+      expect(second).toEqual([{ id: ids.drinks, code: "2", name: "Bar", targetPercent: null }]);
       const third = await a((s) =>
         saveMenuGroups(s, ctx(), [
           { code: "1", name: "Kitchen" },
-          { id: ids.drinks, code: "2", name: "Bar" },
+          { id: ids.drinks, code: "2", name: "Bar", targetPercent: null },
         ]),
       );
       expect(third).toEqual([
-        { id: ids.food, code: "1", name: "Kitchen" },
-        { id: ids.drinks, code: "2", name: "Bar" },
+        { id: ids.food, code: "1", name: "Kitchen", targetPercent: null },
+        { id: ids.drinks, code: "2", name: "Bar", targetPercent: null },
       ]);
       expect(await withCompany(db, "b", listMenuGroups)).toEqual([]);
     });

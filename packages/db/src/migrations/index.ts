@@ -107,6 +107,8 @@ import { loyaltyOptin } from "./0103-loyalty-optin.ts";
 import { menuGroups } from "./0104-menu-groups.ts";
 import { loyaltyMailings } from "./0105-loyalty-mailings.ts";
 import { rentalItems } from "./0106-rental-items.ts";
+import { barUnits } from "./0107-bar-units.ts";
+import { menuGroupTarget } from "./0108-menu-group-target.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -235,6 +237,8 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0104-menu-groups": menuGroups(kind),
     "0105-loyalty-mailings": loyaltyMailings(kind),
     "0106-rental-items": rentalItems(kind),
+    "0107-bar-units": barUnits(kind),
+    "0108-menu-group-target": menuGroupTarget(kind),
   });
 }
 
