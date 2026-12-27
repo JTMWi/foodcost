@@ -10,6 +10,7 @@ import {
   ownTabWords,
   productName,
   rememberAccess,
+  rememberLook,
   Screen,
   ScreenHeader,
   textsOf,
@@ -61,6 +62,7 @@ export function App() {
       const me = await api<Me>("/me");
       if (!me.activeCompany) return setState({ kind: "nocompany" });
       rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles);
+      rememberLook(me.activeCompany.look);
       const apps = await api<Apps>("/kitchen/apps");
       setState(apps.rental ? { kind: "ready", company: me.activeCompany, apps } : { kind: "off", company: me.activeCompany });
     } catch (e) {

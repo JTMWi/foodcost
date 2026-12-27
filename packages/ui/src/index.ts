@@ -2,6 +2,7 @@ export * from "./tokens";
 export * from "./built-in-names";
 export * from "./contrast";
 export * from "./theme";
+export * from "./look";
 export * from "./components";
 export * from "./ids";
 export * from "./i18n";

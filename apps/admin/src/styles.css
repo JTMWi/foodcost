@@ -915,3 +915,65 @@ body {
     max-width: 1280px;
   }
 }
+
+/* Management, Look (ADR 0047): the form beside a preview box that carries the look being made. */
+.bo-look {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 900px) {
+  .bo-look {
+    grid-template-columns: minmax(0, 720px) minmax(300px, 400px);
+    align-items: start;
+  }
+  .bo-look__side {
+    position: sticky;
+    top: 12px;
+  }
+}
+.bo-look__pair {
+  margin: 0 0 12px;
+  min-width: 0;
+}
+.bo-look__colours {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.bo-look__colours .fc-field__hint,
+.bo-look__colours .fc-field__error {
+  grid-column: 1 / -1;
+}
+.bo-look__colours input[type="color"] {
+  min-height: 48px;
+  padding: 4px;
+  width: 100%;
+  background: var(--fc-field);
+  border: var(--fc-border) solid var(--fc-ink);
+  border-radius: var(--fc-radius-control);
+}
+.bo-look__preview {
+  background: var(--fc-paper);
+  color: var(--fc-ink);
+  font-family: var(--fc-font-body);
+  border: 1px solid var(--fc-rule);
+  border-radius: 12px;
+  overflow: hidden;
+  max-width: 400px;
+}
+.bo-look__preview .fc-header__title {
+  font-size: 32px;
+}
+.bo-look__previewBody {
+  padding: 14px 18px 18px;
+}
+.bo-look__previewBody .fc-actions {
+  padding-top: 14px;
+}
+.bo-look__previewBody .fc-button {
+  display: block;
+  box-sizing: border-box;
+  text-align: center;
+  margin-top: 8px;
+}

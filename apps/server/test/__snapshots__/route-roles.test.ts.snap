@@ -21,6 +21,7 @@ DELETE /home-layout: owner admin manager front_of_house rental_staff cook kitche
 DELETE /import/learned: owner admin manager
 DELETE /ingredients/:id: owner admin manager
 DELETE /ingredients/:id/allergen-proposal: owner admin manager
+DELETE /look: owner admin
 DELETE /menu-logo: owner admin manager
 DELETE /menu-schedules/:id: owner admin manager
 DELETE /menu/:id: owner admin manager
@@ -139,6 +140,7 @@ GET /invoices/:id/file: owner admin manager
 GET /invoices/settings: owner admin manager
 GET /invoices/suppliers: owner admin manager
 GET /language: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /look: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /loyalty/asks/:id: owner admin manager
 GET /loyalty/card: owner admin manager
 GET /loyalty/guest: owner admin manager
@@ -547,6 +549,7 @@ PUT /home-layout: owner admin manager front_of_house rental_staff cook kitchen_h
 PUT /import/settings: owner admin
 PUT /invoices/settings: owner admin
 PUT /language: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+PUT /look: owner admin
 PUT /loyalty/program: owner admin manager
 PUT /loyalty/rewards/:id: owner admin manager
 PUT /loyalty/wallet: owner admin

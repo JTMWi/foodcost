@@ -36,4 +36,6 @@ export interface Config {
   now: number;
   /** A prep display only: whether there are orders it could help with (food costing is on). */
   canOrders?: boolean;
+  /** The business's look (ADR 0047), as /api/me answers it to the apps. */
+  look?: unknown;
 }

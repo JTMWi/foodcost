@@ -56,6 +56,7 @@ const WHAT = (): Record<string, string> => ({
   "access.refused": t("securityLog.refusedTheRoleDoesnTAllow"),
   "backoffice.refused": t("securityLog.backOfficeRefusedNoTwoStep"),
   "backoffice.two_step": t("securityLog.backOfficeTwoStepChanged"),
+  "look.changed": t("securityLog.lookChanged"),
 });
 
 const when = (ms: number) =>
