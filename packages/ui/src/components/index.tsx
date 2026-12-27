@@ -1,7 +1,7 @@
 import { t } from "../texts";
 import { showToast, Toaster } from "../toast";
 import { productName } from "../install";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 /* Small, theme-agnostic building blocks. They only use fc-* classes; the look comes from tokens. */
 
@@ -701,28 +701,34 @@ export interface NavItem {
   href: string;
   /** "only": drawn only in the sidebar of a desk screen; "never": left out of it (the phone's "More"). */
   desk?: "only" | "never";
+  /** "apps": a link into another app; the sidebar sets these apart under one heading. */
+  group?: "apps";
 }
 
 export function BottomNav({ items, current, onNavigate }: { items: NavItem[]; current: string; onNavigate?: (id: string) => void }) {
   // A menu that only the desk sidebar shows is, on a phone, inside "More": that item stands for it.
   const inMore = items.find((i) => i.id === current)?.desk === "only";
+  const firstApp = items.find((i) => i.group === "apps")?.id;
   return (
     <nav className="fc-nav" aria-label={t("components.main")}>
       {items.map((i) => (
-        <a
-          key={i.id}
-          href={i.href}
-          data-desk={i.desk}
-          aria-current={i.id === current || (inMore && i.id === "more") ? "page" : undefined}
-          onClick={(e) => {
-            if (onNavigate) {
-              e.preventDefault();
-              onNavigate(i.id);
-            }
-          }}
-        >
-          {i.label}
-        </a>
+        <Fragment key={i.id}>
+          {i.id === firstApp ? <span className="fc-nav__heading">{t("mainMenu.otherApps")}</span> : null}
+          <a
+            href={i.href}
+            data-desk={i.desk}
+            data-group={i.group}
+            aria-current={i.id === current || (inMore && i.id === "more") ? "page" : undefined}
+            onClick={(e) => {
+              if (onNavigate) {
+                e.preventDefault();
+                onNavigate(i.id);
+              }
+            }}
+          >
+            {i.label}
+          </a>
+        </Fragment>
       ))}
     </nav>
   );

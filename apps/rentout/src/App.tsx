@@ -1,5 +1,20 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
-import { Actions, Body, BottomNav, ButtonLink, Notice, productName, rememberAccess, Screen, ScreenHeader, textsOf } from "@foodcost/ui";
+import {
+  Actions,
+  appLinksForRole,
+  Body,
+  BottomNav,
+  ButtonLink,
+  menuWords,
+  Notice,
+  ownTabWords,
+  productName,
+  rememberAccess,
+  Screen,
+  ScreenHeader,
+  textsOf,
+  type MenuApps,
+} from "@foodcost/ui";
 import { api, ApiError, mayPriceRental, mayWriteRental, runsBusiness, seesRental, type Apps, type Me, type Overview } from "./api.ts";
 
 // The screens people open less often are fetched on first use, to keep the first script small.
@@ -17,7 +32,7 @@ type State =
   | { kind: "signin" }
   | { kind: "nocompany" }
   | { kind: "off"; company: Company }
-  | { kind: "ready"; company: Company }
+  | { kind: "ready"; company: Company; apps: Apps }
   | { kind: "error"; message: string };
 
 /** Sign-in, the team, backups and the look are in the app at the front door, under Admin or You. */
@@ -43,7 +58,7 @@ export function App() {
       if (!me.activeCompany) return setState({ kind: "nocompany" });
       rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles);
       const apps = await api<Apps>("/kitchen/apps");
-      setState(apps.rental ? { kind: "ready", company: me.activeCompany } : { kind: "off", company: me.activeCompany });
+      setState(apps.rental ? { kind: "ready", company: me.activeCompany, apps } : { kind: "off", company: me.activeCompany });
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return setState({ kind: "signin" });
       setState({ kind: "error", message: e instanceof Error ? e.message : t("app.somethingWentWrong") });
@@ -115,14 +130,23 @@ export function App() {
         </Screen>
       );
     const { company } = state;
+    // The same sidebar as the other apps: this app's own screens, the person's own tab, then the block "Other apps".
+    const links = appLinksForRole(company.role, state.apps as MenuApps, "rentout");
     const nav = [
       { id: "home", label: t("app.home"), href: "#home" },
       { id: "items", label: t("app.items"), href: "#items" },
       { id: "free", label: t("app.isItFree"), href: "#free" },
-      { id: "account", label: runsBusiness(company.role) ? t("app.admin") : t("app.you"), href: ACCOUNT },
+      { id: "account", label: ownTabWords(company.role), href: ACCOUNT },
+      ...links.map((l) => ({
+        id: l.id,
+        label: l.label ? menuWords(l.label) : productName(),
+        href: l.href,
+        desk: "only" as const,
+        group: "apps" as const,
+      })),
     ];
     return (
-      <Screen>
+      <Screen desk>
         <div className="app-main">
           <Suspense fallback={<p role="status">{t("app.loading")}</p>}>{screenFor(company)}</Suspense>
         </div>

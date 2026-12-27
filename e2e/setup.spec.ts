@@ -56,10 +56,7 @@ test("the wizard is gone for good, and the owner finds the server settings in th
   await page.getByLabel("Password", { exact: true }).fill("wizard walk password 51");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/shifts\/$/);
-  await page.goto("/#account");
-  await page.getByRole("link", { name: "Open the back office" }).click();
-  const sidebar = page.getByRole("navigation", { name: "Back office menu" });
-  await sidebar.getByRole("link", { name: "Management" }).click();
+  await page.goto("/admin/#team");
   await page.getByRole("navigation", { name: "Screens of this menu" }).getByRole("link", { name: "Server", exact: true }).click();
   await expect(page.getByLabel("Address people open")).toHaveValue(BASE);
   await expect(page.getByLabel("App the front page opens")).toHaveValue("shifts");

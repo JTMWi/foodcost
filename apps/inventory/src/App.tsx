@@ -1,14 +1,15 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   Actions,
+  appLinksForRole,
   barItemsIn,
   Body,
   BottomNav,
   ButtonLink,
   heldBack,
   MenuTabs,
-  mayDo,
   menusForRole,
+  ownTabWords,
   Notice,
   openBarItem,
   productName,
@@ -121,12 +122,13 @@ export function App() {
     else window.location.hash = "items";
   }, []);
 
+  const bar = chrome("bar");
   return (
     <div className="fc-app">
-      <Screen>
+      <Screen desk={bar !== null}>
         {chrome("top")}
         {content()}
-        {chrome("bar")}
+        {bar}
       </Screen>
     </div>
   );
@@ -141,8 +143,10 @@ export function App() {
     if (!["home", "orders", "plans", "numbers", "items"].includes(section)) return null;
     const menus = menusForRole(state.me.activeCompany.role, { kitchen: true, shifts: false, ...state.apps } as MenuApps);
     const here = standingIn(menus, "inventory", path);
+    const role = state.me.activeCompany.role;
     const bar = barItemsIn(menus, "inventory", {
-      own: mayDo(state.me.activeCompany.role, "settings", "write", () => false) ? t("app.admin") : t("app.you"),
+      own: ownTabWords(role),
+      links: appLinksForRole(role, { kitchen: true, shifts: false, ...state.apps } as MenuApps, "inventory"),
     });
     if (part === "top") return here ? <MenuTabs app="inventory" menu={here.menu} tab={here.tab} /> : null;
     return (

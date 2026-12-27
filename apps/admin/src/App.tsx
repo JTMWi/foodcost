@@ -4,11 +4,13 @@ import {
   Body,
   ButtonLink,
   holdsOwner,
-  linkIn,
+  appLinksForRole,
+  barItemsIn,
+  BottomNav,
   menusForRole,
   MenuTabs,
-  menuWords,
   Notice,
+  ownTabWords,
   productName,
   LanguageChoice,
   rememberAccess,
@@ -168,7 +170,7 @@ export function App() {
 
   return (
     <div className="fc-app">
-      <Screen>{content()}</Screen>
+      <Screen desk={state.kind === "ready"}>{content()}</Screen>
     </div>
   );
 
@@ -218,7 +220,6 @@ export function App() {
     const groups = groupsFor({ role: company.role, apps, keeper });
     const [section = "home", id] = path.split("/");
     const menus = menusForRole(company.role, apps as MenuApps, { keeper });
-    const standing = standingIn(menus, "admin", path);
     const allowed = (entry: string) => section === "home" || groups.some((g) => g.entries.some((e) => !e.away && e.id === entry));
     let screen;
     if (section === "home" || !allowed(section)) {
@@ -258,34 +259,18 @@ export function App() {
       screen = id ? <BackupLocationForm key={id} id={id === "new" ? null : id} go={go} /> : <BackupScreen go={go} />;
     } else screen = <Home company={company.name} groups={groups} apps={apps} />;
 
+    // The same sidebar as every app. The overview is this app's own front page, so the Home menu points here.
+    const own = menus.map((m) => (m.id === "home" ? { ...m, href: "/admin/#home", app: "admin" as const } : m));
+    const where = standingIn(own, "admin", path);
+    const bar = barItemsIn(own, "admin", {
+      own: ownTabWords(company.role),
+      ownHref: "/#account",
+      links: appLinksForRole(company.role, apps as MenuApps, "admin"),
+    });
     return (
-      <div className="bo">
-        <nav className="bo-nav" aria-label={t("app.menu")}>
-          <ul>
-            <li>
-              <a href="#home" aria-current={section === "home" ? "page" : undefined}>
-                {t("app.home")}
-              </a>
-            </li>
-            {menus
-              .filter((m) => m.id !== "home")
-              .map((m) => {
-                const inside = standing?.menu.id === m.id;
-                return (
-                  <li key={m.id}>
-                    <a href={linkIn("admin", m.href)} aria-current={inside ? "true" : undefined}>
-                      {menuWords(m.label)}
-                    </a>
-                  </li>
-                );
-              })}
-            <li>
-              <a href="/">{t("app.backToApp", { product: productName() })}</a>
-            </li>
-          </ul>
-        </nav>
+      <>
         <div className="bo-main">
-          {standing ? <MenuTabs app="admin" menu={standing.menu} tab={standing.tab} /> : null}
+          {where ? <MenuTabs app="admin" menu={where.menu} tab={where.tab} /> : null}
           <Suspense
             fallback={
               <Body>
@@ -296,8 +281,9 @@ export function App() {
             {screen}
           </Suspense>
         </div>
+        <BottomNav items={bar.items} current={where && bar.items.some((n) => n.id === where.menu.id) ? where.menu.id : "home"} />
         <PasswordPrompt />
-      </div>
+      </>
     );
   }
 }

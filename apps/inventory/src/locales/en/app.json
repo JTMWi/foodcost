@@ -9,7 +9,5 @@
   "app.kindOfItems": "Kind of items",
   "app.everything": "Everything",
   "app.stockFood": "Food",
-  "app.inventoryNonFood": "Non-food",
-  "app.you": "You",
-  "app.admin": "Admin"
+  "app.inventoryNonFood": "Non-food"
 }

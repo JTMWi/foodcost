@@ -1,10 +1,8 @@
 {
   "app.recipes": "Recettes",
-  "app.admin": "Admin",
   "app.prices": "Ingrédients",
   "app.menu": "Menu",
   "app.stock": "Stock",
-  "app.you": "Toi",
   "app.loading": "Chargement…",
   "app.somethingWentWrong": "Quelque chose s'est mal passé.",
   "app.shifts": "Services",

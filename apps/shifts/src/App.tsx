@@ -2,12 +2,14 @@ import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } 
 import {
   Actions,
   Body,
+  appLinksForRole,
   barItemsIn,
   BottomNav,
   ButtonLink,
   install,
   MenuTabs,
   menusForRole,
+  ownTabWords,
   Notice,
   openBarItem,
   productName,
@@ -18,7 +20,7 @@ import {
   textsOf,
   type MenuApps,
 } from "@foodcost/ui";
-import { api, ApiError, changesPeople, correctsClock, plansRoster, seesPeople, worksAtDesk, type Apps, type Me } from "./api.ts";
+import { api, ApiError, changesPeople, correctsClock, plansRoster, seesPeople, type Apps, type Me } from "./api.ts";
 import { isDay, mondayOf, today } from "./days.ts";
 import { VIEWS } from "./roster.ts";
 import { Home } from "./screens/Home.tsx";
@@ -256,12 +258,13 @@ export function App() {
     const menus = menusForRole(role, state.apps as MenuApps);
     const here = standingIn(menus, "shifts", path);
     const bar = barItemsIn(menus, "shifts", {
-      own: changesPeople(role) ? t("app.admin") : t("app.you"),
+      own: ownTabWords(role),
       homeLabel: homeName(),
       ownHref: ACCOUNT,
+      links: appLinksForRole(role, state.apps as MenuApps, "shifts"),
     });
     return (
-      <Screen desk={worksAtDesk(role)}>
+      <Screen desk>
         <div className="app-main">
           {here ? <MenuTabs app="shifts" menu={here.menu} tab={here.tab} /> : null}
           <Suspense
