@@ -15,7 +15,18 @@ import {
   textsOf,
   type MenuApps,
 } from "@foodcost/ui";
-import { api, ApiError, mayPriceRental, mayWriteRental, runsBusiness, seesRental, type Apps, type Me, type Overview } from "./api.ts";
+import {
+  api,
+  ApiError,
+  mayHandoverRental,
+  mayPriceRental,
+  mayWriteRental,
+  runsBusiness,
+  seesRental,
+  type Apps,
+  type Me,
+  type Overview,
+} from "./api.ts";
 
 // The screens people open less often are fetched on first use, to keep the first script small.
 const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
@@ -24,6 +35,8 @@ const Item = later(() => import("./screens/Items.tsx").then((m) => m.Item));
 const Items = later(() => import("./screens/Items.tsx").then((m) => m.Items));
 const Bookings = later(() => import("./screens/Bookings.tsx").then((m) => m.Bookings));
 const Booking = later(() => import("./screens/Bookings.tsx").then((m) => m.Booking));
+const DamageList = later(() => import("./screens/Handover.tsx").then((m) => m.DamageList));
+const Checklists = later(() => import("./screens/Handover.tsx").then((m) => m.Checklists));
 const Customers = later(() => import("./screens/Customers.tsx").then((m) => m.Customers));
 const Customer = later(() => import("./screens/Customers.tsx").then((m) => m.Customer));
 import en from "./locales/en/app.json";
@@ -85,9 +98,23 @@ export function App() {
     if (route === "items/new") return <Item id={null} mayWrite={write} mayPrice={price} />;
     if (route.startsWith("items/")) return <Item id={route.slice(6)} mayWrite={write} mayPrice={price} />;
     if (route === "free") return <FreeCheck />;
+    if (route === "damage") return <DamageList mayHandover={mayHandoverRental(company.role)} currency={company.currency} />;
+    if (route === "checklists") return <Checklists mayWrite={write} />;
     if (route === "bookings") return <Bookings mayWrite={write} currency={company.currency} />;
-    if (route === "bookings/new") return <Booking id={null} mayWrite={write} mayPrice={price} currency={company.currency} />;
-    if (route.startsWith("bookings/")) return <Booking id={route.slice(9)} mayWrite={write} mayPrice={price} currency={company.currency} />;
+    if (route === "bookings/new")
+      return (
+        <Booking id={null} mayWrite={write} mayPrice={price} mayHandover={mayHandoverRental(company.role)} currency={company.currency} />
+      );
+    if (route.startsWith("bookings/"))
+      return (
+        <Booking
+          id={route.slice(9)}
+          mayWrite={write}
+          mayPrice={price}
+          mayHandover={mayHandoverRental(company.role)}
+          currency={company.currency}
+        />
+      );
     if (route === "customers") return <Customers mayWrite={write} />;
     if (route === "customers/new") return <Customer id={null} />;
     if (route.startsWith("customers/")) return <Customer id={route.slice(10)} />;
@@ -164,7 +191,7 @@ export function App() {
         <BottomNav
           items={nav}
           current={
-            route.startsWith("bookings") || route.startsWith("customers")
+            route.startsWith("bookings") || route.startsWith("customers") || route === "damage" || route === "checklists"
               ? "bookings"
               : route.startsWith("items")
                 ? "items"
@@ -201,6 +228,8 @@ function Home({ company }: { company: Company }) {
             <li>{`${t("app.bookings")}: ${overview.bookings}`}</li>
             <li>{`${t("app.handoversToday")}: ${overview.handoversToday}`}</li>
             <li>{`${t("app.returnsToday")}: ${overview.returnsToday}`}</li>
+            {overview.toClose > 0 ? <li>{t("app.toClose", { count: overview.toClose })}</li> : null}
+            {overview.damageOpen > 0 ? <li>{t("app.damageOpen", { count: overview.damageOpen })}</li> : null}
           </ul>
         ) : null}
       </Body>

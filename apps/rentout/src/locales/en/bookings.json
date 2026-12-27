@@ -50,5 +50,7 @@
   "bookings.reopen": "Reopen",
   "bookings.delete": "Delete",
   "bookings.deleteSure": "Tap again to delete",
-  "bookings.priceBad": "Type an amount such as 12,50."
+  "bookings.priceBad": "Type an amount such as 12,50.",
+  "bookings.damage": "Damage",
+  "bookings.checklists": "Checklists"
 }
