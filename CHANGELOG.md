@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a first step for bars
+
+- Recipes, stock and prices can now be measured in centilitres (cl) and decilitres (dl), so a cocktail can say 4 cl gin. Nothing you saved changes.
+- Each menu group can have its own food cost target (back office, Till, Menu groups). A dish is held to its own target first, then its menu group's, then the target of the whole menu. A bar's drinks can now aim lower than the kitchen's dishes.
+- Back office, Stations, "Set up a bar": adds the Bar station if it is missing, menu groups for cocktails, spirits, wine, beer and soft drinks with a starting target each, and the reasons Spilled, Comped and Wrong drink made for throwing a drink away. It never changes what you already have; every target can be edited afterwards.
+- Counting open bottles and kegs, a bar screen and wine by the glass come in the next steps.
+
 ## Next: RentOut phase 1, items and the availability check
 
 - RentOut (the rental install) can now keep a list of items to rent out: one item with its own serial number, or several of the same, each kept at a place, with a category, a note, minutes to leave between two rentals, and, for people who may see prices, what it was bought for, what it costs to replace and a price per hour, day, weekend and week.

@@ -869,7 +869,7 @@ body {
 /* Till page: menu groups and dishes in compact rows, so a long menu is not a long scroll. */
 .bo-group-row {
   display: grid;
-  grid-template-columns: minmax(4.5rem, 6rem) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(4.5rem, 6rem) minmax(0, 1fr) minmax(7rem, 11rem) auto;
   gap: 8px 12px;
   align-items: end;
   margin-block: 6px;
@@ -903,6 +903,7 @@ body {
   .bo-group-row {
     grid-template-columns: 4.5rem minmax(0, 1fr);
   }
+  .bo-group-row > :nth-child(3),
   .bo-group-row > :last-child {
     grid-column: 1 / -1;
   }

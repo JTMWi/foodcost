@@ -5,6 +5,8 @@ export const UNITS = {
   oz: { kind: "weight", factor: 28.3495 },
   lb: { kind: "weight", factor: 453.592 },
   ml: { kind: "volume", factor: 1 },
+  cl: { kind: "volume", factor: 10 },
+  dl: { kind: "volume", factor: 100 },
   l: { kind: "volume", factor: 1000 },
   tsp: { kind: "volume", factor: 4.92892 },
   tbsp: { kind: "volume", factor: 14.7868 },

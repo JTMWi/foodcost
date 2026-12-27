@@ -155,6 +155,7 @@ export {
   TRAINING_DISPLAYS,
   type TillDisplay,
 } from "./till-display.ts";
+export { BAR_GROUPS, BAR_STATION, BAR_WASTE_REASONS, setUpBar, type BarSetup } from "./bar.ts";
 export { listTimedPrices, setTimedPrices, type TimedPriceInput, type TimedPriceRow } from "./timed-prices.ts";
 export {
   codesTaken,
