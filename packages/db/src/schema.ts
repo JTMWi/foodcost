@@ -1877,6 +1877,8 @@ export interface MenuGroupsTable {
   position: Generated<number>;
   archived_at: number | null;
   created_at: number;
+  /** Food cost target in percent for the dishes of this group; null = the company's target. A dish's own target comes first. */
+  target_food_cost_percent: number | null;
 }
 
 /**

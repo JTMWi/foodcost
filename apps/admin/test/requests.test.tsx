@@ -58,7 +58,7 @@ describe("the price requests screen", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add an ingredient" }));
     fireEvent.change(await screen.findByLabelText("Ingredient"), { target: { value: "i1" } });
     fireEvent.change(screen.getByLabelText("How much"), { target: { value: "50" } });
-    fireEvent.change(screen.getByLabelText("What is it for"), { target: { value: "Winter" } });
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Winter" } });
     expect((screen.getByLabelText("Bakery Supply") as HTMLInputElement).checked).toBe(true);
     expect((screen.getByLabelText("Oil Co") as HTMLInputElement).checked).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Save price request" }));

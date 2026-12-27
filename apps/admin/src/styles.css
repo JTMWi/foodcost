@@ -25,6 +25,17 @@ body {
   flex-direction: column;
   min-width: 0;
 }
+/* The tab row of a menu stands under the page's header, so the black band starts at the same height on every page
+   (a menu with one tab has no row). The screen draws its header and body as children of .bo-main, so order is enough. */
+.bo-main > * {
+  order: 2;
+}
+.bo-main > .fc-header {
+  order: 0;
+}
+.bo-main > .fc-tabs {
+  order: 1;
+}
 .bo-cards {
   list-style: none;
   margin: 0;
@@ -806,7 +817,7 @@ body {
 /* Till page: menu groups and dishes in compact rows, so a long menu is not a long scroll. */
 .bo-group-row {
   display: grid;
-  grid-template-columns: minmax(4.5rem, 6rem) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(4.5rem, 6rem) minmax(0, 1fr) minmax(7rem, 11rem) auto;
   gap: 8px 12px;
   align-items: end;
   margin-block: 6px;
@@ -840,6 +851,7 @@ body {
   .bo-group-row {
     grid-template-columns: 4.5rem minmax(0, 1fr);
   }
+  .bo-group-row > :nth-child(3),
   .bo-group-row > :last-child {
     grid-column: 1 / -1;
   }
