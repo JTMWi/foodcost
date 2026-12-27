@@ -32,6 +32,8 @@ import { OrderDetail, Orders } from "./screens/Orders.tsx";
 import en from "./locales/en/app.json";
 
 // The reports are opened rarely and need the server anyway: fetched on first use, so the first script stays small.
+import { recipesOn, setRecipes } from "./recipes.ts";
+
 const Plans = lazy(async () => ({ default: (await import("./screens/Plans.tsx")).Plans }));
 const Numbers = lazy(async () => ({ default: (await import("./screens/Numbers.tsx")).Numbers }));
 
@@ -67,6 +69,7 @@ export function App() {
       keep("all", LAST, me);
       const apps = await api<Record<string, boolean> & { inventory: boolean }>("/kitchen/apps");
       keep(me.activeCompany.id, "apps", apps);
+      setRecipes(apps);
       setState(
         apps.inventory
           ? { kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"], apps }
@@ -81,6 +84,7 @@ export function App() {
         setNumberFormat(me.activeCompany.numberFormat);
         rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles, me.activeCompany.plan);
         const apps = cached<Record<string, boolean> & { inventory: boolean }>(me.activeCompany.id, "apps");
+        setRecipes(apps ?? undefined);
         return setState(
           apps?.inventory === false
             ? { kind: "off", company: me.activeCompany }
@@ -214,7 +218,7 @@ export function App() {
     if (section === "take" && id) return <Stocktake key={id} id={id} company={company} go={go} />;
     if (section === "move" && (id === "received" || id === "moved" || id === "wasted"))
       return <Movement key={path} kind={id as MoveKind} itemId={action} company={company} go={go} />;
-    if (section === "plans")
+    if (section === "plans" && recipesOn())
       return (
         <Suspense fallback={null}>
           <Plans company={company} go={go} />

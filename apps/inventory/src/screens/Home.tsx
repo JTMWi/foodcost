@@ -24,6 +24,7 @@ import { cached, keep } from "../offline.ts";
 import { cachedStock, keepStock, useSite } from "../site.ts";
 import { SitePicker } from "../SitePicker.tsx";
 import { SyncBar } from "./SyncBar.tsx";
+import { recipesOn } from "../recipes.ts";
 import en from "../locales/en/home.json";
 
 const t = textsOf("inventory", en);
@@ -149,7 +150,7 @@ export function Home({ company, go, person }: { company: Company; go: (path: str
               sub={t("home.whatToOrderPerSupplierAnd")}
               value=""
             />
-            {countsStock(company.role) || setsUpStock(company.role) ? (
+            {recipesOn() && (countsStock(company.role) || setsUpStock(company.role)) ? (
               <LinkLine
                 href="#plans"
                 onOpen={() => go("plans")}

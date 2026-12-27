@@ -176,6 +176,9 @@ export function App() {
       // An install for shift planning opens its own app; a link to a screen here (#account, #join/...) stays here.
       if (install().startApp === "shifts" && apps.shifts && !window.location.hash) return window.location.replace(SHIFTS);
       if (install().startApp === "rental" && apps.rental && !window.location.hash) return window.location.replace(RENT);
+      // Stock alone (ADR 0046): the Stock app is the front page; the phone app keeps the account.
+      if (install().startApp === "stock" && apps.stock && !apps.kitchen && !window.location.hash)
+        return window.location.replace("/inventory/");
       // A phone opened with no address in it goes to the tab this person chose to open on (their choice, on every phone).
       if (apps.kitchen && !window.location.hash) {
         const chosen = await api<{ openOn: string | null }>("/kitchen/open-on").then(

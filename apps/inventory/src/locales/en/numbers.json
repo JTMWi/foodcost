@@ -48,5 +48,10 @@
   "numbers.checkWhereSite": "{{name}} in {{location}}, {{site}}",
   "numbers.checkFigures": "The app shows {{stored}} {{unit}}; the records add up to {{fromRecord}} {{unit}}",
   "numbers.checkNoFigure": "The app keeps no figure here; the records add up to {{fromRecord}} {{unit}}",
-  "numbers.checkWhatToDo": "Count these items in these places to put them right: a count is where a figure starts again. Nothing was changed by this check. Figures can differ after a backup was put back."
+  "numbers.checkWhatToDo": "Count these items in these places to put them right: a count is where a figure starts again. Nothing was changed by this check. Figures can differ after a backup was put back.",
+  "numbers.usedAndThrownAway": "used {{usedCents}}, thrown away {{wastedCents}}",
+  "numbers.usedThrownAway": "Used {{used}} {{unit}}, thrown away {{wasted}}",
+  "numbers.placesCountedOnceAlone_one": "Used {{used}} {{unit}}, thrown away {{wasted}}. {{count}} place counted only once, left out",
+  "numbers.placesCountedOnceAlone_other": "Used {{used}} {{unit}}, thrown away {{wasted}}. {{count}} places counted only once, left out",
+  "numbers.usedIsTheFirstCountPlusAlone": "Used is the first count plus deliveries minus the second count."
 }
