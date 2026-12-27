@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Settings pages as a list
+
+- The Settings page of a menu (Kitchen, Stock, Staff) lists its screens as plain rows with an arrow, not as full-width buttons.
+
 ## Next: RentOut phase 2, bookings and customers
 
 - RentOut can now take a booking: pick a customer, the place, the period and the items with how many. The price of each line is worked out from the item's rates for the length of the rental (the cheapest mix of hours, days, a weekend and weeks; a started hour or day is charged whole, and each rate's shortest rental is kept). Someone who may set prices can type the price of a line or a delivery fee instead.
