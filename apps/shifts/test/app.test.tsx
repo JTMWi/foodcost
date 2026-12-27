@@ -37,7 +37,7 @@ describe("the shift planning app", () => {
     await waitFor(() => expect(main.getByRole("link", { name: /^People/ }).textContent).toMatch(/3$/));
     expect(main.getByRole("link", { name: /^Positions/ }).textContent).toMatch(/2$/);
     expect(main.getByRole("link", { name: /^Sites/ }).textContent).toMatch(/1$/);
-    expect(screen.getByRole("link", { name: /^Food costing/ }).getAttribute("href")).toBe("/");
+    expect(main.queryByRole("link", { name: /^Food costing/ })).toBeNull();
     const nav = within(screen.getByRole("navigation", { name: "Main" }));
     const phone = nav.getAllByRole("link").filter((a) => a.getAttribute("data-desk") !== "only");
     expect(phone.map((a) => a.textContent)).toEqual(["Overview", "Kitchen", "Stock", "Sales", "More"]);
