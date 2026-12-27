@@ -7,6 +7,8 @@ import {
   answerAsk,
   balanceOf,
   confirmOptIn,
+  stopLinkValid,
+  stopOffers,
   consentsOf,
   eraseGuest,
   exportGuest,
@@ -24,6 +26,7 @@ import {
 import { queueMail } from "@foodcost/roster";
 import { clientIp } from "./client-ip.ts";
 import { googleSaveLink, walletSigner } from "./loyalty-wallet.ts";
+import { optinMail } from "./loyalty-mail-texts.ts";
 import { GUEST_LANGS, GUEST_LANG_NAMES, guestHtml, guestLang, guestText, type GuestKey, type GuestLang } from "./loyalty-page-texts.ts";
 
 /**
@@ -170,19 +173,17 @@ export function loyaltyPageRoutes(
     if (!mailOn || !sealer) throw new InputError(guestText(lang, "offersUnavailable"));
     await withCompany(db, b.id, async (s) => {
       const m = await startOptIn(s, sealer, guestId);
+      const mail = optinMail(lang, {
+        business: b.name,
+        firstName: m.firstName,
+        link: `${baseURL}${optinAddress(b.id, m.token)}${lang === "en" ? "" : `?lang=${lang}`}`,
+        days: OPTIN_DAYS,
+      });
       await queueMail(s, {
         staffId: null,
         to: m.email,
-        subject: `Confirm special offers from ${b.name}`,
-        body: `Hello${m.firstName ? ` ${m.firstName}` : ""},
-
-Someone asked on a ${b.name} loyalty card for special offers to be sent to this address. To say yes, open this link and press the button:
-
-${baseURL}/api/guest/optin/${encodeURIComponent(b.id)}/${m.token}
-
-The link works for ${OPTIN_DAYS} days. If this was not you, do nothing: no offers will be sent to you.
-
-${b.name}`,
+        subject: mail.subject,
+        body: mail.body,
         kind: "loyalty",
         key: `loyalty-optin:${m.token.slice(0, 16)}`,
       });
@@ -423,6 +424,46 @@ ${
       return html(page(lg, title, `<h1>${esc(b.name)}</h1>${gone(lg)}`), 404);
     }
     return html(page(lg, title, `<h1>${esc(b.name)}</h1><p role="status">${guestHtml(lg.lang, "optinDone", { name: b.name })}</p>`));
+  });
+
+  const stopAddress = (companyId: string, token: string) => `/api/guest/stop/${encodeURIComponent(companyId)}/${encodeURIComponent(token)}`;
+
+  /** The stop link in a mailing. Like the confirmation link, opening it only shows a button, so a mail scanner stops nothing. */
+  app.get("/api/guest/stop/:companyId/:token", async (c) => {
+    if (tooMany(c)) return slow(c);
+    const { companyId, token } = c.req.param();
+    const b = await business(companyId);
+    if (!b) return miss(c);
+    const lg = langOf(c);
+    const title = guestText(lg.lang, "stopTitle", { name: b.name });
+    const valid = await withCompany(db, b.id, (s) => stopLinkValid(s, token));
+    if (!valid)
+      return html(page(lg, title, `<h1>${esc(b.name)}</h1><p>${guestHtml(lg.lang, "stopGone")}</p>`, stopAddress(b.id, token)), 404);
+    return html(
+      page(
+        lg,
+        title,
+        `<h1>${esc(b.name)}</h1><p>${guestHtml(lg.lang, "stopAsk", { name: b.name })}</p>
+<form method="post" action="${esc(stopAddress(b.id, token))}${keep(lg)}"><div class="buttons"><button type="submit">${guestHtml(lg.lang, "stopBtn")}</button></div></form>`,
+        stopAddress(b.id, token),
+      ),
+    );
+  });
+
+  app.post("/api/guest/stop/:companyId/:token", async (c) => {
+    if (tooMany(c)) return slow(c);
+    const { companyId, token } = c.req.param();
+    const b = await business(companyId);
+    if (!b) return miss(c);
+    const lg = langOf(c);
+    const title = guestText(lg.lang, "stopTitle", { name: b.name });
+    try {
+      await withCompany(db, b.id, (s) => stopOffers(s, token));
+    } catch (e) {
+      if (!(e instanceof InputError)) throw e;
+      return html(page(lg, title, `<h1>${esc(b.name)}</h1><p>${guestHtml(lg.lang, "stopGone")}</p>`), 404);
+    }
+    return html(page(lg, title, `<h1>${esc(b.name)}</h1><p role="status">${guestHtml(lg.lang, "stopDone", { name: b.name })}</p>`));
   });
 
   app.get("/api/guest/card/:companyId/:code/:key/export", async (c) => {

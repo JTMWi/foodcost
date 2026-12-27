@@ -926,6 +926,10 @@ export type BackupTable = keyof typeof COLUMNS;
 export const BACKUP_TABLES = Object.keys(COLUMNS) as BackupTable[];
 
 export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> = {
+  loyalty_mailings:
+    "what staff wrote to guests who agreed to offers: guest data decides who gets a mailing, so a restored record would send to nobody and say it did",
+  loyalty_mail_sends:
+    "the hash of a stop link per guest and mailing: a restore must never bring back a link of a guest who has stopped or been erased",
   rental_assets:
     "the rental part of the backup is built with the bookings (ADR 0044, phase 5); until then it is in the server copy and the nightly database copy only",
   rental_rates: "see rental_assets",

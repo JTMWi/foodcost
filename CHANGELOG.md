@@ -9,6 +9,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - "Is it free?" shows, for any period, how many of each item can go out. An item can be taken out of use for a period (service, repair, held back); the item's page shows the next 14 days with how many are free. Archive an item to hide it, delete it only while nothing is held against it.
 - Bookings, hand-over and invoices come in the next phases. Dutch and French words for these screens are not written yet.
 
+## Next: special offers by mail
+
+- Loyalty, back office: a new section "Special offers by mail" lets whoever may change the loyalty program write a subject and a message and send it to the guests who confirmed special offers by email. It asks for your password, says how many guests will get it, and lists what you sent before.
+- Every mail has its own link to stop special offers, and a guest who presses it gets no more. A guest who never confirmed, or whose card is closed, never gets one.
+- The mail asking a guest to confirm special offers now comes in the language of the page they used (English, Dutch or French).
+
 ## Next: send mail through a Google account (Gmail)
 
 - Under Server settings, Mail, the new dropdown "How should mail be sent?" now also offers "A Google account (Gmail)". As with Microsoft you give the client ID and secret of a free app of your own (Google Cloud, OAuth client of type Web application) and your address, sign in at Google, and the server keeps the sign-in. Mail goes out through the Gmail API with the send-only permission, so the server can't read your mail. Used from the next restart; the test buttons try it first. Disconnect takes it away.

@@ -108,4 +108,34 @@ describe("the guest loyalty screen", () => {
     expect(screen.queryByRole("button", { name: "Save how guests earn" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Add the reward" })).toBeNull();
   });
+
+  it("sends special offers only after a second tap, and says how many guests get them", async () => {
+    rememberAccess("owner", ["loyalty.read", "loyalty.write"]);
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/loyalty/mailings": {
+        body: {
+          mailOn: true,
+          audience: 2,
+          mailings: [{ id: "m1", subject: "Old news", language: "en", recipients: 3, createdAt: Date.UTC(2026, 11, 1) }],
+        },
+      },
+      "POST /kitchen/loyalty/mailings": { status: 201, body: { id: "m2", sent: 2 } },
+    });
+    render(<LoyaltyScreen role="owner" go={() => undefined} />);
+    expect(await screen.findByText("2 guests can get this mail.")).toBeTruthy();
+    expect(screen.getByText("Old news")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Free dessert" } });
+    fireEvent.change(screen.getByLabelText("Your message"), { target: { value: "Come by on Friday." } });
+    fireEvent.click(screen.getByRole("button", { name: "Send to 2 guests" }));
+    expect(server.sent("/kitchen/loyalty/mailings").filter((c) => c.method === "POST")).toHaveLength(0);
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, send it" }));
+    expect(await screen.findByText("Sent to 2 guests.")).toBeTruthy();
+    await waitFor(() => expect(server.sent("/kitchen/loyalty/mailings").filter((c) => c.method === "POST")).toHaveLength(1));
+    expect(server.sent("/kitchen/loyalty/mailings").filter((c) => c.method === "POST")[0]?.body).toMatchObject({
+      subject: "Free dessert",
+      body: "Come by on Friday.",
+      language: "en",
+    });
+  });
 });
