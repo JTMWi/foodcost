@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: shared page parts
+
+- One checkbox for every app (same size, the page's ink instead of the browser's blue), a shared back link and empty-state block for screens to move onto, and a long address or path now wraps instead of making Online orders and Server settings scroll sideways on a phone.
+
 ## Next: RentOut phase 3, deposit, hand-over and damage
 
 - A booking can carry a deposit: the amount agreed, when it was taken, and what was kept (with a reason) when it is settled. RentOut only records it; no money moves in the app.

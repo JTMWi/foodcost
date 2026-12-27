@@ -10,6 +10,7 @@ its code is in git history. Tests that compared against it now compare against r
   screens' words (`src/i18n.ts`: `textsOf`, `startLanguage`, `chooseLanguage`).
   After editing tokens run `pnpm --filter @foodcost/ui tokens`; a test fails if `tokens.css` is stale.
   `TextField` with `type="password"` gets its Show/Hide button by itself (e2e: `getByLabel("Password", { exact: true })`);
+  React Aria Components (`react-aria-components`, a dependency of this package only; added 2026-12-27, no screen uses it yet): behaviour without a look for widgets that are hard to build well (date picker, search-as-you-type box), drawn by our own CSS and tokens. A widget built on it is a file of this package with an entry of its own in `package.json` `exports`, fetched on first use, never part of an app's first script (the shared core alone is about 48 kB gzipped); apps never import the library themselves. Each app's `vite.config.ts` keeps only its English, Dutch and French words (`@react-aria/optimize-locales-plugin`).
   `ScreenHeader` sets the page title, and its `tools` (the page's main buttons) are a bar of their own under the header that stays at the top while the page scrolls (`.fc-header__tools`, sticky, no script); `useLeaveWarning` (spread on a `<form>`) asks before a reload or close once the form was changed; `useUnsavedEntry` with `heldBack` (asked by an app's router) also asks before another screen of the app, used by the stock app's delivery form; `focusFirstInvalid` (called in each app's `main.tsx`) focuses the first `aria-invalid` field after a submit; `Screen` has the skip link.
 - `packages/db`: Kysely on Node's built-in SQLite or PostgreSQL. `schema.ts` types every table; migrations in
   `src/migrations/` (never edit one that has shipped on `next`; add a new one). On SQLite each migration runs in a
@@ -405,7 +406,7 @@ its code is in git history. Tests that compared against it now compare against r
   header the client writes. Every account after the first signs up with `X-Invitation-Id`.
 - Anything unpacked from an upload (zip, PDF streams, backups) has a total size limit, not only a per-entry one.
 - Outbound requests go through `safeGet`, backup `remote.ts` or push `httpsPost`; each checks every resolved address with `isPrivateIp` (`packages/db/src/net.ts`).
-- No inline scripts or styles: the CSP is `'self'` only (`apps/server/src/app.ts`).
+- No inline scripts or styles: the CSP is `'self'` only (`apps/server/src/app.ts`), plus the hashes of the two fixed style texts React Aria writes into a page (`ARIA_STYLE_HASHES` in `apps/server/src/aria-styles.ts`; `test/aria-styles.test.ts` works them out again from the library's files and fails when an update changes them). Nothing else is allowed by hash.
 - The apps must work on plain http at a network address (not a secure context): ids in the browser come from
   `newId()` (`packages/ui/src/ids.ts`), never `crypto.randomUUID` (ESLint refuses it). Copying is `copyText` (`packages/ui/src/copy.ts`), never
   `navigator.clipboard` directly: it falls back to the old copy command and says when nothing worked. What browsers only give on

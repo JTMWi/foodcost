@@ -317,7 +317,7 @@ export function ClockPerson({ day, staffId, go }: { day: string; staffId: string
           onChange={(v) => setAdd({ ...add, time: v })}
           error={field === "time" ? error : null}
         />
-        <label className="sh-check">
+        <label className="fc-check">
           <input type="checkbox" checked={add.next} onChange={(e) => setAdd({ ...add, next: e.target.checked })} />
           <span>{t("clock.nextDay")}</span>
         </label>
