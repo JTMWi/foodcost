@@ -72,6 +72,34 @@ describe("the price requests screen", () => {
     });
   });
 
+  it("marks an empty title red, says so, and sends nothing until it is filled in", async () => {
+    rememberAccess("owner", ["request.read", "request.write"]);
+    const server = fakeServer({
+      ...base,
+      "GET /kitchen/price-requests": { body: [] },
+      "POST /kitchen/price-requests": { body: { id: "r9" } },
+      "GET /kitchen/price-requests/r9": { body: null },
+    });
+    render(<RequestsScreen role="owner" />);
+    fireEvent.click(await screen.findByRole("button", { name: "New price request" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add an ingredient" }));
+    fireEvent.change(await screen.findByLabelText("Ingredient"), { target: { value: "i1" } });
+    fireEvent.change(screen.getByLabelText("How much"), { target: { value: "50" } });
+    const title = screen.getByLabelText("What is it for") as HTMLInputElement;
+    expect(title.getAttribute("aria-required")).toBe("true");
+    expect(title.getAttribute("placeholder")).toBe("(required)");
+    expect(title.getAttribute("aria-invalid")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save price request" }));
+    expect(await screen.findByText("What is it for is required")).toBeTruthy();
+    expect(title.getAttribute("aria-invalid")).toBe("true");
+    expect(title.getAttribute("aria-describedby")).toBeTruthy();
+    expect(server.sent("/kitchen/price-requests").some((c) => c.method === "POST")).toBe(false);
+    fireEvent.change(title, { target: { value: "Winter" } });
+    expect(screen.queryByText("What is it for is required")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save price request" }));
+    await waitFor(() => expect(server.sent("/kitchen/price-requests").some((c) => c.method === "POST")).toBe(true));
+  });
+
   it("types in an answer by pack and price in cents, and shows the cheapest side by side", async () => {
     rememberAccess("owner", ["request.read", "request.write", "stock.setup"]);
     const full = {

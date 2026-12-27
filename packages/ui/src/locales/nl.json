@@ -253,5 +253,7 @@
   "menuTab.texts": "Teksten",
   "menuTab.backups": "Back-ups",
   "menuTab.server": "Server",
-  "mainMenu.tabs": "Schermen van dit menu"
+  "mainMenu.tabs": "Schermen van dit menu",
+  "components.isRequired": "{{label}} is verplicht",
+  "components.requiredMark": "verplicht"
 }

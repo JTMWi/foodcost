@@ -333,7 +333,7 @@ function Form({
           disabled={!draft}
           options={sites.map((s) => ({ value: s.id, label: s.name }))}
         />
-        <TextField label={t("requests.requestTitle")} value={title} onChange={setTitle} />
+        <TextField label={t("requests.requestTitle")} value={title} onChange={setTitle} required />
         <TextField label={t("requests.neededBy")} type="date" value={neededBy} onChange={setNeededBy} />
         <TextField label={t("requests.replyBy")} type="date" value={replyBy} onChange={setReplyBy} />
         <TextField label={t("requests.note")} value={note} onChange={setNote} />
