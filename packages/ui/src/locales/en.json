@@ -269,5 +269,7 @@
   "menuTab.texts": "Texts",
   "menuTab.backups": "Backups",
   "menuTab.server": "Server",
-  "mainMenu.tabs": "Screens of this menu"
+  "mainMenu.tabs": "Screens of this menu",
+  "components.isRequired": "{{label}} is required",
+  "components.requiredMark": "required"
 }

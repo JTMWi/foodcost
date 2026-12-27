@@ -667,7 +667,14 @@ function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: Rec
             </Notice>
           ) : null}
           <TextField label={t("recipes.name")} value={name} onChange={setName} error={errors.name} required />
-          <TextField label={t("recipes.servings3")} value={servings} onChange={setServings} inputMode="decimal" error={errors.servings} />
+          <TextField
+            label={t("recipes.servings3")}
+            value={servings}
+            onChange={setServings}
+            inputMode="decimal"
+            error={errors.servings}
+            required
+          />
           <div className="fc-row">
             <TextField
               label={t("recipes.makesInAllOptional")}
@@ -724,6 +731,7 @@ function RecipeEditorForm({ id, initial, go }: { id: string | null; initial: Rec
                   value={l.qty}
                   onChange={(v) => set(l.key, { qty: v })}
                   inputMode="decimal"
+                  required
                 />
                 {unitsFor(l).length > 1 ? (
                   <SelectField label={t("recipes.unit")} value={l.unit} onChange={(v) => set(l.key, { unit: v })} options={unitsFor(l)} />

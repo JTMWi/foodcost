@@ -371,7 +371,7 @@ export function ShiftForm({
                 {kept}
               </Notice>
             ) : null}
-            <TextField label={t("shift.day")} type="date" value={on} onChange={setOn} error={at("day")} />
+            <TextField label={t("shift.day")} type="date" value={on} onChange={setOn} error={at("day")} required />
             {id === null ? (
               <SelectField
                 label={t("shift.pick")}
@@ -381,7 +381,7 @@ export function ShiftForm({
                 hint={picks.length === 0 ? t("shift.pickHint") : undefined}
               />
             ) : null}
-            <TextField label={t("shift.start")} type="time" value={start} onChange={setStart} error={at("start")} />
+            <TextField label={t("shift.start")} type="time" value={start} onChange={setStart} error={at("start")} required />
             <TextField label={t("shift.end")} type="time" value={end} onChange={setEnd} error={at("end")} hint={t("shift.endHint")} />
             <Check label={t("shift.openEnded")} hint={t("shift.openEndedHint")} checked={hideEnd} onChange={setHideEnd} />
             <TextField
@@ -448,6 +448,7 @@ export function ShiftForm({
               onChange={setSiteId}
               options={base.sites.filter((s) => plansSite(role, s.id) || s.id === siteId).map((s) => ({ value: s.id, label: s.name }))}
               error={at("siteId")}
+              required
             />
             <SelectField
               label={t("shift.position")}

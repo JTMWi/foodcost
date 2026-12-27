@@ -291,6 +291,7 @@ export function PersonForm({
                 onChange={setName}
                 hint={t("people.asItShowsOnTheRoster")}
                 error={at("name")}
+                required
               />
               <TextField
                 label={t("people.fullNameOptional")}
@@ -519,7 +520,14 @@ export function ContractForm({ personId, id, go }: { personId: string; id: strin
               error={at("kind")}
             />
             <div className="fc-row">
-              <TextField label={t("people.startDate")} type="date" value={startsOn} onChange={setStartsOn} error={at("startsOn")} />
+              <TextField
+                label={t("people.startDate")}
+                type="date"
+                value={startsOn}
+                onChange={setStartsOn}
+                error={at("startsOn")}
+                required
+              />
               <TextField label={t("people.endDateOptional")} type="date" value={endsOn} onChange={setEndsOn} error={at("endsOn")} />
             </div>
             {running ? (
