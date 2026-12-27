@@ -26,6 +26,7 @@ const BUDGETS = [
   // 147 kB on 2026-12-21: it stood at 145.9 and the "Add several" button, its route and its words on the Prices list (about 0.2 kB) tipped it over; the screen itself is fetched on first use.
   // 149 kB on 2026-12-22: the main menus (navigation plan, phase 2) in the bottom bar and the row of screens; its More and Settings pages are fetched on first use.
   // 150 kB on 2026-12-27: the shared sidebar's block "Other apps" (its list, heading and words) is in every app; it stood at 149.4.
+  // 150 kB held on 2026-12-27 (no new raise): an app starts from the tab's last start (about 0.8 kB, `start-cache.ts` and each app's own start); the loading of other apps ahead is fetched after the page is idle.
   // 150 kB on 2026-12-27: it stood at 149.0 and the words for centilitre and decilitre in packages/ui/src/locales/en.json (about 0.1 kB, in every app) tipped it over.
   { app: "apps/web", kB: 150 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
@@ -42,6 +43,7 @@ const BUDGETS = [
   // 105 kB on 2026-12-17: it stood at 103.8 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
   // 108 kB on 2026-12-22: the main menus (navigation plan, phase 3) in the bottom bar and the row of screens; the description and its words are shared by every app.
   // 109 kB on 2026-12-27: the shared sidebar's block "Other apps" (its list, heading and words); it stood at 108.3.
+  // 109 kB held on 2026-12-27 (no new raise): Shifty starts from the tab's last start (about 0.8 kB, shared `start-cache.ts` and its own start).
   // 109 kB on 2026-12-27: it stood at 108.0 and the words for centilitre and decilitre in packages/ui/src/locales/en.json (about 0.1 kB, in every app) tipped it over.
   { app: "apps/shifts", kB: 109 },
   // The rental app (RentOut, ADR 0044), 2026-12-22: a home screen and the shared look; its screens will be fetched on first use.
