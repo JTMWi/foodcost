@@ -1,5 +1,5 @@
 import type { Context, Hono } from "hono";
-import { memberNames } from "@foodcost/auth";
+import { getCompanyApps, memberNames, type StartApp } from "@foodcost/auth";
 import { InputError } from "@foodcost/kitchen";
 import {
   archiveLocation,
@@ -39,8 +39,13 @@ import {
 import { csvOr, type Env, type Kit } from "./route-kit.ts";
 
 /** Stock: locations, items, counts, stocktakes, use, moves and stock reports. */
-export function stockRoutes(app: Hono<Env>, k: Kit) {
+export function stockRoutes(app: Hono<Env>, k: Kit, startApp: StartApp = "kitchen") {
   const { db, allowed, refuse, changeContext, run, body } = k;
+  // Stock alone (ADR 0045) keeps no recipes: what is made from one, or sold as a dish, is refused there.
+  const refuseRecipes = async (c: Context<Env>) => {
+    const apps = await run(c, (s) => getCompanyApps(s, startApp));
+    return apps.kitchen ? null : c.json({ error: "Recipes are not part of this install.", appOff: "kitchen" }, 403);
+  };
   // Stock: counting is for cooks too (stock count); setting up locations and items needs stock setup.
   app.get("/stock", async (c) => {
     if (!allowed(c, "stock", "read")) return refuse(c);
@@ -84,6 +89,10 @@ export function stockRoutes(app: Hono<Env>, k: Kit) {
   app.post("/stock/items", async (c) => {
     if (!allowed(c, "stock", "setup")) return refuse(c);
     const input = await body<TrackInput>(c);
+    if (input.recipeId != null) {
+      const no = await refuseRecipes(c);
+      if (no) return no;
+    }
     const ctx = changeContext(c);
     const id = await run(c, (s) => trackItem(s, ctx, input));
     return c.json({ id, batchId: ctx.batchId }, 201);
@@ -188,6 +197,10 @@ export function stockRoutes(app: Hono<Env>, k: Kit) {
   app.post("/stock/used", async (c) => {
     const input = await body<Omit<UsageInput, "userId" | "deviceId" | "training" | "at">>(c);
     if (!allowed(c, "stock", input.kind === "sold" ? "setup" : "count")) return refuse(c);
+    if (input.kind === "made" || input.recipeId != null || input.menuItemId != null) {
+      const no = await refuseRecipes(c);
+      if (no) return no;
+    }
     const { kind, recipeId, menuItemId, ingredientId, qty, unit, siteId, locationId, channel, note, eventId, reason } = input;
     const done = await run(c, async (s) => {
       const r = await recordUsage(s, {

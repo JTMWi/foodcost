@@ -57,6 +57,7 @@ const BUDGETS = [
   // 101 kB on 2026-12-20: it stood at 100.0 and the Loyalty entry of the hub with its group word and hint (about 0.3 kB) tipped it over; the screen itself is fetched on first use.
   // 103 kB on 2026-12-22: the sidebar draws the shared main menus (navigation plan, phase 4), so the back office now carries the menu description and its words.
   // 104 kB on 2026-12-27: the back office now draws the shared bar with the block "Other apps"; it stood at 103.2.
+  // 104 kB on 2026-12-27: it stood at 103.0 and the shared required-field code and its words (about 0.3 kB, in every app) tipped it over.
   { app: "apps/admin", kB: 104 },
   // The screens app (ADR 0029): a TV loads this and nothing else; React and the shared words are most of it.
   // 93 kB on 2026-12-14: it was at 92.0 and three shared words (Dine in, Takeaway, Delivery) for the price columns tipped it over; the menu views themselves are fetched on first use.

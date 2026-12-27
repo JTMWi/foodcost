@@ -144,7 +144,7 @@ export function SiteForm({ id, go }: { id: string | null; go: (path: string) => 
               void send({ name, timeZone, establishmentNumber: number, hours, staffSeeColleagues: seeColleagues });
             }}
           >
-            <TextField label={t("sites.name")} value={name} onChange={setName} error={at("name")} />
+            <TextField label={t("sites.name")} value={name} onChange={setName} error={at("name")} required />
             <SelectField
               label={t("sites.timeZone")}
               value={timeZone}

@@ -111,6 +111,7 @@ export {
   appDefaults,
   defaultProductName,
   withNeeds,
+  needsOf,
   getCompanyApps,
   setCompanyApps,
   type CompanyApps,

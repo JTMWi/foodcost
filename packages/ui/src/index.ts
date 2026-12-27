@@ -8,6 +8,7 @@ export * from "./i18n";
 export * from "./install";
 export * from "./copy";
 export * from "./invalid";
+export * from "./required";
 export * from "./numbers";
 export * from "./dates";
 export * from "./language-choice";
