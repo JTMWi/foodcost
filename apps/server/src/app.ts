@@ -22,6 +22,7 @@ import { linkInvitedLogin, linkLoginByEmail } from "@foodcost/staff";
 import { INVOICE_MAX_BYTES, PHOTOS_REQUEST_MAX } from "@foodcost/importer";
 import { getNumberFormat, IMAGE_MAX_BYTES } from "@foodcost/kitchen";
 import { LOGO_MAX_BYTES, PDF_MAX_BYTES } from "@foodcost/media";
+import { ARIA_STYLE_HASHES } from "./aria-styles.ts";
 import { kitchenRoutes } from "./kitchen-routes.ts";
 import type { ServerSettings } from "./server-routes.ts";
 import { apiV1 } from "./api-v1.ts";
@@ -154,7 +155,7 @@ export function createApp({
       contentSecurityPolicy: {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
-        styleSrc: ["'self'"],
+        styleSrc: ["'self'", ...ARIA_STYLE_HASHES],
         imgSrc: ["'self'", "data:", "blob:"],
         fontSrc: ["'self'"],
         connectSrc: ["'self'"],
