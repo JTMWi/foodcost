@@ -280,3 +280,20 @@ describe("rental invoice", () => {
     expect((await r.call(`/rental/bookings/${booking}/invoice`, r.cook)).status).toBe(403);
   });
 });
+
+describe("rental reports", () => {
+  it("answers counts to a reader and money to whoever sees money, and downloads a CSV", async () => {
+    const from = Date.UTC(2032, 2, 1);
+    const to = from + 7 * DAY;
+    const res = await r.call(`/rental/reports?from=${from}&to=${to}`, r.owner);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { assets: { name: string; revenueCents?: number }[]; deposits: { count: number } };
+    expect(body.assets.length).toBeGreaterThan(0);
+    expect(body.assets[0]).toHaveProperty("revenueCents");
+    const csv = await r.call(`/rental/reports?from=${from}&to=${to}&format=csv`, r.owner);
+    expect(csv.headers.get("content-type")).toContain("text/csv");
+    expect((await csv.text()).startsWith("Item;Category;")).toBe(true);
+    expect((await r.call(`/rental/reports?from=${to}&to=${from}`, r.owner)).status).toBe(400);
+    expect((await r.call(`/rental/reports?from=${from}&to=${to}`, r.cook)).status).toBe(403);
+  });
+});

@@ -34,6 +34,7 @@ const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(
 const FreeCheck = later(() => import("./screens/Free.tsx").then((m) => m.FreeCheck));
 const Item = later(() => import("./screens/Items.tsx").then((m) => m.Item));
 const Items = later(() => import("./screens/Items.tsx").then((m) => m.Items));
+const Reports = later(() => import("./screens/Reports.tsx").then((m) => m.Reports));
 const Bookings = later(() => import("./screens/Bookings.tsx").then((m) => m.Bookings));
 const Booking = later(() => import("./screens/Bookings.tsx").then((m) => m.Booking));
 const DamageList = later(() => import("./screens/Handover.tsx").then((m) => m.DamageList));
@@ -101,6 +102,7 @@ export function App() {
     if (route.startsWith("items/")) return <Item id={route.slice(6)} mayWrite={write} mayPrice={price} />;
     if (route === "free") return <FreeCheck />;
     if (route === "damage") return <DamageList mayHandover={mayHandoverRental(company.role)} currency={company.currency} />;
+    if (route === "reports") return <Reports currency={company.currency} />;
     if (route === "checklists") return <Checklists mayWrite={write} />;
     if (route === "bookings") return <Bookings mayWrite={write} currency={company.currency} />;
     if (route === "bookings/new")
@@ -193,7 +195,11 @@ export function App() {
         <BottomNav
           items={nav}
           current={
-            route.startsWith("bookings") || route.startsWith("customers") || route === "damage" || route === "checklists"
+            route.startsWith("bookings") ||
+            route.startsWith("customers") ||
+            route === "damage" ||
+            route === "checklists" ||
+            route === "reports"
               ? "bookings"
               : route.startsWith("items")
                 ? "items"

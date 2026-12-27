@@ -248,4 +248,34 @@ describe("customers", () => {
     await waitFor(() => expect(made()).toHaveLength(1));
     expect(made()[0]!.body).toEqual({ vatPercent: 21 });
   });
+  it("shows the report for a period with money for a money reader", async () => {
+    window.location.hash = "reports";
+    fakeServer({
+      ...base(),
+      "GET /rental/reports": {
+        body: {
+          assets: [
+            {
+              assetId: "a1",
+              name: "Chair",
+              bookings: 2,
+              heldDays: 8,
+              utilisationPercent: 27,
+              idleDays: 22,
+              revenueCents: 4000,
+              damageCostCents: 0,
+            },
+          ],
+          totals: { bookings: 2, heldDays: 8, revenueCents: 4000, damageCostCents: 0 },
+          deposits: { count: 1, heldCents: 2500 },
+          damageOpen: 0,
+        },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Show the report" }));
+    expect(await screen.findByText(/Chair: 2 rentals, 8 days out, used 27%, 22 days idle/)).toBeTruthy();
+    expect(screen.getByText("1 deposit is held now, €25.00.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Download as a spreadsheet file" })).toBeTruthy();
+  });
 });

@@ -7,6 +7,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - The black band, the page's buttons, the tabs of the menu and the second row of tabs now stay at the top while a page scrolls, one under the other. After a little scrolling they shrink: the title becomes one small line, the small line above it goes (on a phone), and buttons and tabs get shorter. They grow back at the top of the page. On a monitor the shrinking is slight.
 
+## Next: RentOut phase 5, reports
+
+- A Reports page in RentOut: for any period of up to a year, each item's rentals, days out, how much of the time it was used and days idle; with booking money rights also revenue and damage cost per item, deposits held now and open damage notes. Only rentals that went out count, and a rental that runs past the period counts for the part inside it. The page can be downloaded as a spreadsheet file.
+
 ## Next: a plainer sidebar foot
 
 - The sidebar no longer has a line, the heading "Other apps" and the links "Foodcost" and "Shift planning" at its foot. "Overview" and the menus lead into those apps. "Back office" (and RentOut where it stands alone) stay as plain items after the menus.
