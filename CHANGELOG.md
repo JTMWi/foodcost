@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: RentOut phase 5, rental in backups
+
+- Rental is a part of a backup, "Rental": items and rates, blocks, customers, bookings with their lines, hand-over checks, damage notes and photos. It is in every full backup and can be chosen alone. A restore only works in the business the file came from and only brings back what is gone: a row that is here is left as it is, a booking whose number is taken here stays out, a customer's sealed email, phone, address or note this server cannot open comes back empty, and a photo is checked again from its bytes.
+
 ## Next: menus that stay in view
 
 - The black band, the page's buttons, the tabs of the menu and the second row of tabs now stay at the top while a page scrolls, one under the other. After a little scrolling they shrink: the title becomes one small line, the small line above it goes (on a phone), and buttons and tabs get shorter. They grow back at the top of the page. On a monitor the shrinking is slight.

@@ -14,12 +14,14 @@ import { IMAGE_MAX_BYTES, InputError, sniffImage } from "@foodcost/kitchen";
 import { cleanFilename, PAPER_KINDS, PAPER_MAX_BYTES, PAPERS_PER_SUPPLIER, sniffInvoice } from "@foodcost/importer";
 import type { Bundle, Row } from "./bundle.ts";
 import { restoreLoyalty } from "./loyalty-restore.ts";
+import { restoreRental } from "./rental-restore.ts";
 import { settingInParts, type Part } from "./parts.ts";
 import {
   BACKED_UP_SETTINGS,
   BACKUP_TABLES,
   COLUMNS,
   LOYALTY_TABLES,
+  RENTAL_TABLES,
   SCREEN_STATE,
   SEALED_STAFF_COLUMNS,
   type BackupTable,
@@ -405,6 +407,7 @@ const SAME_BUSINESS_ONLY: BackupTable[] = [
   "ledger_cash_counts",
   "ledger_vat_returns",
   ...LOYALTY_TABLES,
+  ...RENTAL_TABLES,
 ];
 
 interface Unit {
@@ -955,6 +958,8 @@ export interface RestoreResult {
   papers?: number;
   /** Posted and draft entries of the books that came back (the books were empty here). */
   books?: number;
+  /** Rental bookings that were gone and are back, with their lines, checks, damage and photos. */
+  rentals?: number;
   /** Guests of the loyalty cards that had no row here and came back with their log and balance. */
   guests?: number;
   skipped: string[];
@@ -1532,6 +1537,14 @@ export async function applyBackup(
     result.skipped.push(
       "Some guests came back without their name, email or birth date: this server's key cannot open what was kept. Their points are back.",
     );
+  // Rental: its own rules, in rental-restore.ts. Only rows that are gone, only into this business, only where their parent is here.
+  const rental = await restoreRental(q, b, p.bak, p.cur, p.same, sealer, has as (t: "sites" | "ledger_sales", id: unknown) => unknown);
+  if (rental.bookings) result.rentals = rental.bookings;
+  const rentalRows = rental.rows;
+  if (rental.unreadable)
+    result.skipped.push(
+      "Some customers came back without their email, phone, address or note: this server's key cannot open what was kept.",
+    );
   for (const r of p.bak.events) {
     if (present.get("events")!.has(String(r.id))) continue;
     await q
@@ -1552,6 +1565,7 @@ export async function applyBackup(
     !result.requests &&
     !result.books &&
     !result.guests &&
+    !rentalRows &&
     !result.priceChanges &&
     !result.kept
   )

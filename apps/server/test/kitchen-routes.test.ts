@@ -569,6 +569,7 @@ describe("kitchen API", () => {
       "tasks",
       "books",
       "loyalty",
+      "rental",
     ]);
     expect(info.parts.find((p) => p.id === "menu")!.needs).toEqual(["recipes", "inventory"]);
     expect((await call("/backups", cook, "POST", { parts: ["recipes"] })).status).toBe(403);
@@ -581,8 +582,8 @@ describe("kitchen API", () => {
     // Compared like any backup: the answer says which parts the file holds.
     const cmp = (await (await call(`/backups/files/${file.name}/compare`, owner, "POST", {})).json()) as { info: { parts: string[] } };
     expect(cmp.info.parts).toEqual(["inventory", "recipes"]);
-    // All nine parts is a backup of everything.
-    const all = await call("/backups", owner, "POST", { parts: ["stock", "menu", "production", "tasks", "books", "loyalty"] });
+    // All ten parts is a backup of everything.
+    const all = await call("/backups", owner, "POST", { parts: ["stock", "menu", "production", "tasks", "books", "loyalty", "rental"] });
     const whole = (await all.json()) as { name: string; kind: string };
     expect(whole.kind).toBe("manual");
     expect((await call("/confirm-password", owner, "POST", { password: PASSWORD })).status).toBe(200);
@@ -927,6 +928,7 @@ describe("audit scenarios", () => {
       "tasks",
       "books",
       "loyalty",
+      "rental",
     ]);
     expect(cmp.onlyHere).toEqual({ ingredient: 1, recipe: 1 });
 
@@ -954,7 +956,10 @@ describe("audit scenarios", () => {
     // All the parts there are is the whole file again.
     const again = await json<Cmp>(call(`/backups/files/${whole.name}/compare`, owner, "POST", {}));
     const all = await json<Cmp>(
-      call("/backups/restore/parts", owner, "POST", { id: again.id, parts: ["stock", "menu", "production", "tasks", "books", "loyalty"] }),
+      call("/backups/restore/parts", owner, "POST", {
+        id: again.id,
+        parts: ["stock", "menu", "production", "tasks", "books", "loyalty", "rental"],
+      }),
     );
     expect(all.chosen).toBeNull();
     expect(all.onlyHere).toEqual({ recipe: 1 });
