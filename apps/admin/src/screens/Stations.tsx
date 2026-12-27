@@ -120,6 +120,15 @@ function SiteStations({ siteId, canWrite }: { siteId: string; canWrite: boolean 
     }
   }
 
+  async function setUpBar() {
+    await change(async () => {
+      const done = await api<{ stations: number; menuGroups: number; wasteReasons: number }>("/kitchen/stations/bar", {
+        method: "POST",
+        body: { siteId },
+      });
+      return done.stations || done.menuGroups || done.wasteReasons ? t("stations.barDone", { ...done }) : t("stations.barNothing");
+    });
+  }
   const usual = () => [t("stations.usual1"), t("stations.usual2"), t("stations.usual3"), t("stations.usual4"), t("stations.usual5")];
   async function addUsual() {
     await change(async () => {
@@ -232,6 +241,12 @@ function SiteStations({ siteId, canWrite }: { siteId: string; canWrite: boolean 
                 <Actions>
                   <Button variant="secondary" onClick={() => void addUsual()}>
                     {t("stations.usualAdd")}
+                  </Button>
+                </Actions>
+                <p className="fc-line__sub">{t("stations.barHint")}</p>
+                <Actions>
+                  <Button variant="secondary" onClick={() => void setUpBar()}>
+                    {t("stations.barSetUp")}
                   </Button>
                 </Actions>
               </section>

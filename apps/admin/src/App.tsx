@@ -290,7 +290,7 @@ export function App() {
                 const inside = standing?.menu.id === m.id;
                 return (
                   <li key={m.id}>
-                    <a href={linkIn("admin", m.href)} aria-current={inside ? "true" : undefined}>
+                    <a href={linkIn("admin", m.href)} aria-current={inside ? "page" : undefined}>
                       {menuWords(m.label)}
                     </a>
                   </li>
