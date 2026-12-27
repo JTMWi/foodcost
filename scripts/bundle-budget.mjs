@@ -25,7 +25,8 @@ const BUDGETS = [
   // 146 kB on 2026-12-20: it stood at 145.0 after the scale labels and the Loyalty route and its Account link (about 0.2 kB) tipped it over; the screen itself is fetched on first use.
   // 147 kB on 2026-12-21: it stood at 145.9 and the "Add several" button, its route and its words on the Prices list (about 0.2 kB) tipped it over; the screen itself is fetched on first use.
   // 149 kB on 2026-12-22: the main menus (navigation plan, phase 2) in the bottom bar and the row of screens; its More and Settings pages are fetched on first use.
-  { app: "apps/web", kB: 149 },
+  // 150 kB on 2026-12-27: the shared sidebar's block "Other apps" (its list, heading and words) is in every app; it stood at 149.4.
+  { app: "apps/web", kB: 150 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   // 112 kB on 2026-12-17: it stood at 111.0 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
   // 113 kB on 2026-12-18: the walk order of a stocktake (about 0.4 kB) tipped it over 112.
@@ -39,7 +40,8 @@ const BUDGETS = [
   // 104 kB on 2026-12-16: it stood at 103.0 and the language code every app shares (the saved choice, dates in the app's language) tipped it over.
   // 105 kB on 2026-12-17: it stood at 103.8 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
   // 108 kB on 2026-12-22: the main menus (navigation plan, phase 3) in the bottom bar and the row of screens; the description and its words are shared by every app.
-  { app: "apps/shifts", kB: 108 },
+  // 109 kB on 2026-12-27: the shared sidebar's block "Other apps" (its list, heading and words); it stood at 108.3.
+  { app: "apps/shifts", kB: 109 },
   // The rental app (RentOut, ADR 0044), 2026-12-22: a home screen and the shared look; its screens will be fetched on first use.
   // 95 kB on 2026-12-27 (phase 1): the routes, the menu bar and the shared form fields; the screens themselves are fetched on first use.
   { app: "apps/rentout", kB: 95 },
@@ -50,7 +52,8 @@ const BUDGETS = [
   // 100 kB on 2026-12-18 (Texts entry on top of 99 for Floor plan). 99 kB: it stood at 98.0 and the Floor plan entry of the hub, its switch under Apps and the words of the new rights (about 0.4 kB) tipped it over; the screen itself is fetched on first use.
   // 101 kB on 2026-12-20: it stood at 100.0 and the Loyalty entry of the hub with its group word and hint (about 0.3 kB) tipped it over; the screen itself is fetched on first use.
   // 103 kB on 2026-12-22: the sidebar draws the shared main menus (navigation plan, phase 4), so the back office now carries the menu description and its words.
-  { app: "apps/admin", kB: 103 },
+  // 104 kB on 2026-12-27: the back office now draws the shared bar with the block "Other apps"; it stood at 103.2.
+  { app: "apps/admin", kB: 104 },
   // The screens app (ADR 0029): a TV loads this and nothing else; React and the shared words are most of it.
   // 93 kB on 2026-12-14: it was at 92.0 and three shared words (Dine in, Takeaway, Delivery) for the price columns tipped it over; the menu views themselves are fetched on first use.
   // 94 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file (the texts themselves are fetched on first use).
