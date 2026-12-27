@@ -47,6 +47,18 @@ describe("stock alone", () => {
     }
   });
 
+  it("refuses an item made from a recipe, and 'made' or a dish sold, without food costing", async () => {
+    for (const [path, body] of [
+      ["/stock/items", { recipeId: "r1", unit: "portion" }],
+      ["/stock/used", { kind: "made", recipeId: "r1", qty: 1 }],
+      ["/stock/used", { kind: "sold", menuItemId: "m1", qty: 1 }],
+    ] as const) {
+      const r = await stock.call(path, stock.owner, "POST", body);
+      expect(r.status, path).toBe(403);
+      expect(await r.json(), path).toMatchObject({ appOff: "kitchen" });
+    }
+  });
+
   it("is not changed for the other installs", async () => {
     const r = await get(food, "/apps");
     expect(await r.json()).toMatchObject({ kitchen: true, stock: true });
