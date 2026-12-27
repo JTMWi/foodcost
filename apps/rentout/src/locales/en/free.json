@@ -1,0 +1,14 @@
+{
+  "free.title": "Is it free?",
+  "free.intro": "Pick the period and see what can go out.",
+  "free.from": "From",
+  "free.fromTime": "At",
+  "free.to": "Until",
+  "free.toTime": "At",
+  "free.category": "Category",
+  "free.check": "Check",
+  "free.none": "Nothing to show for that period.",
+  "free.line": "{{name}}: {{free}} free of {{total}}",
+  "free.notFree": "{{name}}: not free",
+  "free.pickTimes": "Fill in both days and times."
+}

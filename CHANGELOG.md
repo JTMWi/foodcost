@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: RentOut phase 1, items and the availability check
+
+- RentOut (the rental install) can now keep a list of items to rent out: one item with its own serial number, or several of the same, each kept at a place, with a category, a note, minutes to leave between two rentals, and, for people who may see prices, what it was bought for, what it costs to replace and a price per hour, day, weekend and week.
+- "Is it free?" shows, for any period, how many of each item can go out. An item can be taken out of use for a period (service, repair, held back); the item's page shows the next 14 days with how many are free. Archive an item to hide it, delete it only while nothing is held against it.
+- Bookings, hand-over and invoices come in the next phases. Dutch and French words for these screens are not written yet.
+
 ## Next: special offers by mail
 
 - Loyalty, back office: a new section "Special offers by mail" lets whoever may change the loyalty program write a subject and a message and send it to the guests who confirmed special offers by email. It asks for your password, says how many guests will get it, and lists what you sent before.

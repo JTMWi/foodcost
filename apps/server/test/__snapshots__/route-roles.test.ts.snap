@@ -41,6 +41,8 @@ DELETE /push/devices/:id: owner admin manager front_of_house rental_staff cook k
 DELETE /quotes/:id: owner admin manager
 DELETE /quotes/:id/link: owner admin manager
 DELETE /recipes/:id: owner admin manager
+DELETE /rental/assets/:id: owner admin manager
+DELETE /rental/blocks/:id: owner admin manager
 DELETE /roles/:key: owner
 DELETE /roster/templates/:id: owner admin manager chef
 DELETE /screens/:id: owner admin manager
@@ -220,6 +222,11 @@ GET /quotes/seller: owner admin manager
 GET /recipes: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /recipes/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /recipes/:id/cost-trend: owner admin manager viewer
+GET /rental/assets: owner admin manager rental_staff
+GET /rental/assets/:id: owner admin manager rental_staff
+GET /rental/assets/:id/blocks: owner admin manager rental_staff
+GET /rental/assets/:id/calendar: owner admin manager rental_staff
+GET /rental/availability: owner admin manager rental_staff
 GET /rental/overview: owner admin manager rental_staff
 GET /reports/allergens: owner admin manager viewer
 GET /reports/costs: owner admin manager viewer
@@ -440,6 +447,10 @@ POST /quotes/:id/send: owner admin manager
 POST /quotes/:id/withdraw: owner admin manager
 POST /quotes/:id/work: owner admin manager
 POST /recipes: owner admin manager cook kitchen_help chef
+POST /rental/assets: owner admin manager
+POST /rental/assets/:id/archive: owner admin manager
+POST /rental/assets/:id/blocks: owner admin manager
+POST /rental/assets/:id/restore: owner admin manager
 POST /roles: owner
 POST /roster/copy-week: owner admin manager chef
 POST /roster/publish: owner admin manager
@@ -567,6 +578,7 @@ PUT /quotes/:id: owner admin manager
 PUT /quotes/:id/terms: owner admin manager
 PUT /quotes/seller: owner admin manager
 PUT /recipes/:id: owner admin manager cook kitchen_help chef
+PUT /rental/assets/:id: owner admin manager
 PUT /roles/:key: owner
 PUT /roster/checks: owner admin
 PUT /roster/labour/budget: owner admin
