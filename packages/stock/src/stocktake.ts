@@ -33,7 +33,17 @@ export interface StocktakeView extends StocktakeHead {
   places: number;
   counted: number;
   /** The latest count of each place in this stocktake. */
-  counts: { itemId: string; locationId: string; qty: number; packs: number | null; at: number; by: string | null }[];
+  counts: {
+    itemId: string;
+    locationId: string;
+    qty: number;
+    packs: number | null;
+    /** The share of an open pack counted by eye, when it was; the count is then an estimate. */
+    open: number | null;
+    estimated: boolean;
+    at: number;
+    by: string | null;
+  }[];
   /** Items counted in this stocktake: what the app expected, what was found and the difference. */
   items: {
     itemId: string;
@@ -42,6 +52,8 @@ export interface StocktakeView extends StocktakeHead {
     expected: number;
     found: number;
     difference: number;
+    /** At least one place was counted by eye (an open bottle or keg): the found amount is partly a guess. */
+    estimated?: boolean;
     /** Only with `withValue`; null without a usable price. At the price when it was counted. */
     foundCents?: number | null;
     differenceCents?: number | null;
@@ -217,6 +229,8 @@ export async function getStocktake(scope: CompanyScope, id: string, opts: { with
     counted?: number;
     after: number;
     packs?: number;
+    open?: number;
+    estimated?: boolean;
     unitCents?: number;
     stocktakeId?: string;
   };
@@ -239,6 +253,7 @@ export async function getStocktake(scope: CompanyScope, id: string, opts: { with
     let expected = 0;
     let found = 0;
     let any = false;
+    let guessed = false;
     let unitCents: number | null = null;
     for (const locationId of Object.keys(it.levels)) {
       places++;
@@ -251,6 +266,7 @@ export async function getStocktake(scope: CompanyScope, id: string, opts: { with
       any = true;
       expected += first.get(key)!.before ?? 0;
       found += last.c.counted ?? last.c.after;
+      if (last.c.estimated) guessed = true;
       if (last.c.unitCents != null) unitCents = last.c.unitCents;
     }
     if (!any) continue;
@@ -262,6 +278,7 @@ export async function getStocktake(scope: CompanyScope, id: string, opts: { with
       expected: r(expected),
       found: r(found),
       difference: r(found - expected),
+      ...(guessed ? { estimated: true } : {}),
     };
     if (prices) {
       // A stocktake's money stays what it was on the day: the price kept on the count, today's for older counts.
@@ -283,6 +300,8 @@ export async function getStocktake(scope: CompanyScope, id: string, opts: { with
       locationId: c.locationId,
       qty: c.counted ?? c.after,
       packs: c.packs ?? null,
+      open: c.open ?? null,
+      estimated: c.estimated === true,
       at,
       by,
     })),

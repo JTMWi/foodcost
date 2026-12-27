@@ -96,6 +96,8 @@ export function stockRoutes(app: Hono<Env>, k: Kit) {
       step?: number;
       packName?: string | null;
       packSize?: number | null;
+      servingSize?: number | null;
+      lossPercent?: number | null;
       locationIds?: string[];
     }>(c);
     const ctx = changeContext(c);
@@ -109,7 +111,7 @@ export function stockRoutes(app: Hono<Env>, k: Kit) {
     return c.json({ batchId: ctx.batchId });
   });
   /** A count as sent by a phone; `at` only for counts made without signal and sent later (at most a week back). */
-  type CountBody = Pick<CountInput, "itemId" | "locationId" | "qty" | "packs" | "at" | "stocktakeId" | "eventId">;
+  type CountBody = Pick<CountInput, "itemId" | "locationId" | "qty" | "packs" | "open" | "estimated" | "at" | "stocktakeId" | "eventId">;
   const countInput = (c: Context<Env>, b: CountBody): CountInput => {
     const now = Date.now();
     if (b.at != null && (!Number.isFinite(b.at) || b.at < now - 7 * 86_400_000))
@@ -119,6 +121,8 @@ export function stockRoutes(app: Hono<Env>, k: Kit) {
       locationId: String(b.locationId ?? ""),
       qty: b.qty,
       packs: b.packs ?? null,
+      open: b.open ?? null,
+      estimated: b.estimated === true,
       at: b.at ?? undefined,
       stocktakeId: b.stocktakeId ?? null,
       eventId: b.eventId ?? null,

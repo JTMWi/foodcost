@@ -363,7 +363,7 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
   const training = input.training ? 1 : 0;
   if (!training) {
     for (const u of updates) await scope.updateTable("stock_levels").set({ qty: u.qty }).where("id", "=", u.id).execute();
-    for (const r of inserts) await scope.insertInto("stock_levels", { ...r, counted_at: null, counted_by: null }).execute();
+    for (const r of inserts) await scope.insertInto("stock_levels", { ...r, counted_at: null, counted_by: null, estimated: 0 }).execute();
   }
 
   const ingredientOf = new Map(items.map((i) => [i.id, i.ingredient_id]));

@@ -166,6 +166,7 @@ export async function transferRecipe(scope: CompanyScope, input: TransferInput):
         qty: arrives,
         counted_at: null,
         counted_by: null,
+        estimated: 0,
       })
       .execute();
 

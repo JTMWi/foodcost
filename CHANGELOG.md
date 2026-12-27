@@ -8,7 +8,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Recipes, stock and prices can now be measured in centilitres (cl) and decilitres (dl), so a cocktail can say 4 cl gin. Nothing you saved changes.
 - Each menu group can have its own food cost target (back office, Till, Menu groups). A dish is held to its own target first, then its menu group's, then the target of the whole menu. A bar's drinks can now aim lower than the kitchen's dishes.
 - Back office, Stations, "Set up a bar": adds the Bar station if it is missing, menu groups for cocktails, spirits, wine, beer and soft drinks with a starting target each, and the reasons Spilled, Comped and Wrong drink made for throwing a drink away. It never changes what you already have; every target can be edited afterwards.
-- Counting open bottles and kegs, a bar screen and wine by the glass come in the next steps.
+- Stocktake: an open bottle or keg can be counted by how full it looks (eighths and quarters of one bottle), and such a count is marked as a guess until it is counted exactly. Stock items can say how big one glass is and how much is lost to foam and dregs, and then the stock list and item page say how many drinks are left. Weighing bottles, a bar screen and wine by the glass come in the next steps.
 
 ## Next: RentOut phase 1, items and the availability check
 

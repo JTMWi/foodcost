@@ -45,6 +45,9 @@ interface StockView {
     step: number;
     packName: string | null;
     packSize: number | null;
+    /** One glass or measure in `unit` and what is lost to foam and dregs (bar), when set. */
+    servingSize?: number | null;
+    lossPercent?: number | null;
     levels: Record<string, number>;
     total: number;
     low: boolean;
@@ -579,6 +582,8 @@ function TrackFormBody({ id, go, back, view }: { id: string | null; go: (path: s
   const [step, setStep] = useState(item ? String(item.step) : "1");
   const [packName, setPackName] = useState(item?.packName ?? "");
   const [packSize, setPackSize] = useState(item?.packSize != null ? String(item.packSize) : "");
+  const [servingSize, setServingSize] = useState(item?.servingSize != null ? String(item.servingSize) : "");
+  const [lossPercent, setLossPercent] = useState(item?.lossPercent != null ? String(item.lossPercent) : "");
   const [where, setWhere] = useState<string[]>(() => {
     if (!item) return view.locations[0] ? [view.locations[0].id] : [];
     const at = view.locations.filter((l) => l.id in item.levels).map((l) => l.id);
@@ -611,6 +616,10 @@ function TrackFormBody({ id, go, back, view }: { id: string | null; go: (path: s
     if (par.trim() && parQty == null) return setErrors({ parQty: t("stock.enterANumberOrLeaveIt") });
     const size = packSize.trim() ? parseNumber(packSize) : null;
     if (packSize.trim() && (size == null || size <= 0)) return setErrors({ packSize: t("stock.enterHowMuchOnePackHolds") });
+    const glass = servingSize.trim() ? parseNumber(servingSize) : null;
+    if (servingSize.trim() && (glass == null || glass <= 0)) return setErrors({ servingSize: t("stock.enterTheSizeOfAGlass") });
+    const loss = lossPercent.trim() ? parseNumber(lossPercent) : null;
+    if (lossPercent.trim() && (loss == null || loss < 0 || loss > 50)) return setErrors({ lossPercent: t("stock.enterWhatIsLost") });
     setBusy(true);
     try {
       const settings = {
@@ -619,6 +628,8 @@ function TrackFormBody({ id, go, back, view }: { id: string | null; go: (path: s
         step: parseNumber(step) ?? 1,
         packName: packName.trim() || null,
         packSize: size,
+        servingSize: glass,
+        lossPercent: loss,
         locationIds: where.length ? where : (view?.locations.map((l) => l.id) ?? []),
       };
       if (id) {
@@ -699,6 +710,24 @@ function TrackFormBody({ id, go, back, view }: { id: string | null; go: (path: s
               inputMode="decimal"
               error={errors.packSize}
               hint={t("stock.letsYouCount3Cases2")}
+            />
+          </div>
+          <div className="fc-row">
+            <TextField
+              label={t("stock.glassHolds", { unit: unitShort(unit) })}
+              value={servingSize}
+              onChange={setServingSize}
+              inputMode="decimal"
+              error={errors.servingSize}
+              hint={t("stock.glassHint")}
+            />
+            <TextField
+              label={t("stock.lostToFoam")}
+              value={lossPercent}
+              onChange={setLossPercent}
+              inputMode="decimal"
+              error={errors.lossPercent}
+              hint={t("stock.lostHint")}
             />
           </div>
           <TextField
