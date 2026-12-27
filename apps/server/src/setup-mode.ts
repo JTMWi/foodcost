@@ -1,5 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
+import type { StartApp } from "@foodcost/auth";
 import { cleanBaseURL, type Env } from "./settings-file.ts";
 import { staticFiles } from "./static.ts";
 
@@ -12,7 +13,7 @@ export interface SetupAnswers {
   baseURL: string;
   /** Empty for SQLite. */
   databaseUrl: string;
-  startApp: "kitchen" | "shifts" | "rental";
+  startApp: StartApp;
   productName: string;
 }
 export interface SetupDeps {
@@ -62,7 +63,7 @@ export function createSetupApp(deps: SetupDeps) {
   let wrong = 0;
   let finished = false;
   const known = deps.known.START_APP?.trim().toLowerCase();
-  const startApp: "kitchen" | "shifts" | "rental" = known === "shifts" || known === "rental" ? known : "kitchen";
+  const startApp: StartApp = known === "shifts" || known === "rental" || known === "stock" ? known : "kitchen";
 
   app.use(async (c, next) => {
     await next();
@@ -75,7 +76,9 @@ export function createSetupApp(deps: SetupDeps) {
   app.get("/api/setup", (c) =>
     c.json({
       needsFirstUser: false,
-      productName: deps.known.PRODUCT_NAME?.trim() || (startApp === "shifts" ? "Shifty" : startApp === "rental" ? "RentOut" : "Foodcost"),
+      productName:
+        deps.known.PRODUCT_NAME?.trim() ||
+        (startApp === "shifts" ? "Shifty" : startApp === "rental" ? "RentOut" : startApp === "stock" ? "Stock" : "Foodcost"),
       startApp,
       serverSetup: setupNeeds(deps.known),
     }),
@@ -118,7 +121,7 @@ export function createSetupApp(deps: SetupDeps) {
     } else if (needs.database && body.database != null && body.database !== "sqlite") {
       return bad("Choose SQLite or PostgreSQL.", "database");
     }
-    let start: "kitchen" | "shifts" | "rental" = startApp;
+    let start: StartApp = startApp;
     if (needs.product) {
       if (body.startApp !== "kitchen" && body.startApp !== "shifts") return bad("Choose food costing or shift planning.", "startApp");
       start = body.startApp;

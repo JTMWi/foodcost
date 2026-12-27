@@ -1,5 +1,5 @@
 import type { Context, Hono, Next } from "hono";
-import { APP_NEEDS, getCompanyApps, setCompanyApps, type CompanyApps, type StartApp } from "@foodcost/auth";
+import { getCompanyApps, needsOf, setCompanyApps, type CompanyApps, type StartApp } from "@foodcost/auth";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -15,6 +15,17 @@ const SHIFTS =
 const TASKS = /^\/(tasks|my\/tasks)(\/|$)/;
 /** Stock, an add-on of food costing: places, counts, moves, supplier orders, planned batches, stock reports. */
 const STOCK = /^\/(stock|stocktakes)(\/|$)/;
+/**
+ * What only makes sense with recipes: planned batches, asks between sites and the order notes that read plans. Stock alone
+ * (`START_APP=stock`, ADR 0045) never opens them; in every other install food costing is on whenever stock is.
+ */
+const STOCK_RECIPES = /^\/stock\/(production|production-asks|orders\/plan-notes)(\/|$)/;
+/**
+ * The ingredient and supplier list that stock counts, orders and values: open while food costing or stock is on. What reads
+ * recipes from it (`used-in`) stays with food costing.
+ */
+const LIST_FOR_STOCK = /^\/(ingredients|vendors|vendor-papers|groups|barcodes)(\/|$)/;
+const LIST_NEEDS_RECIPES = /^\/ingredients\/[^/]+\/used-in(\/|$)/;
 /** Our own till's side of the back office: enrolled hubs, the till fields of dishes, published menu versions. */
 const TILL = /^\/(tills|menu-versions)(\/|$)/;
 /** The floor plan and reservations (ADR 0037). Stands on nothing, so it is closed or open whatever else is on. */
@@ -63,9 +74,15 @@ export function appsOfPath(path: string): (keyof CompanyApps)[] {
   if (SCREEN_MENUS.test(p)) return ["kitchen", "screens"];
   if (TASKS.test(p)) return ["tasks"];
   if (SHIFTS.test(p)) return ["shifts"];
+  if (STOCK_RECIPES.test(p)) return ["kitchen", "stock"];
   return [STOCK.test(p) ? "stock" : TILL.test(p) ? "till" : "kitchen"];
 }
 /** The first app a path asks for (the one a refusal names while it is off); null for what every app shares. */
+/** True for the paths that food costing or stock alone may open (the shared ingredient and supplier list). */
+export const isStockList = (path: string): boolean => {
+  const p = path.replace(/^\/api\/(kitchen|v1)(?=\/|$)/, "");
+  return LIST_FOR_STOCK.test(p) && !LIST_NEEDS_RECIPES.test(p);
+};
 export const appOfPath = (path: string): keyof CompanyApps | null => appsOfPath(path)[0] ?? null;
 
 const OFF: Record<keyof CompanyApps, string> = {
@@ -93,13 +110,18 @@ export function appRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
   const { allowed, refuse, run, body, log } = k;
 
   app.use(async (c: Context<Env>, next: Next) => {
-    const needs = appsOfPath(c.req.path);
+    // The ingredient and supplier list belongs to food costing and to stock: either one opens it.
+    const needs = isStockList(c.req.path) ? [] : appsOfPath(c.req.path);
+    if (isStockList(c.req.path)) {
+      const apps = await run(c, (s) => getCompanyApps(s, startApp));
+      if (!apps.kitchen && !apps.stock) return c.json({ error: OFF.stock, appOff: "stock" }, 403);
+    }
     if (needs.length) {
       const apps = await run(c, (s) => getCompanyApps(s, startApp));
       const off = needs.find((n) => !apps[n]);
       // A part that is off because what it stands on is off says so: that is the switch to look at.
       if (off) {
-        const cause = APP_NEEDS[off].find((n) => !apps[n]) ?? off;
+        const cause = needsOf(off, startApp).find((n) => !apps[n]) ?? off;
         return c.json({ error: OFF[cause], appOff: cause }, 403);
       }
     }
