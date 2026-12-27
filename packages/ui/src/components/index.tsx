@@ -790,12 +790,10 @@ export interface NavItem {
 export function BottomNav({ items, current, onNavigate }: { items: NavItem[]; current: string; onNavigate?: (id: string) => void }) {
   // A menu that only the desk sidebar shows is, on a phone, inside "More": that item stands for it.
   const inMore = items.find((i) => i.id === current)?.desk === "only";
-  const firstApp = items.find((i) => i.group === "apps")?.id;
   return (
     <nav className="fc-nav" aria-label={t("components.main")}>
       {items.map((i) => (
         <Fragment key={i.id}>
-          {i.id === firstApp ? <span className="fc-nav__heading">{t("mainMenu.otherApps")}</span> : null}
           <a
             href={i.href}
             data-desk={i.desk}

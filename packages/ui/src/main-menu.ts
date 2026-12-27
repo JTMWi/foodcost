@@ -201,9 +201,9 @@ export function mainMenusFor({ may, apps, keeper, allergens }: MenuWho): MainMen
 }
 
 /**
- * The block "Other apps" at the foot of the sidebar (and on the phone's More page): a way into each other app the person may use,
- * never the app they stand in. This one list is the only place that says which links there are and in what order, so a change
- * of mind about them is a change here. `productName` is the words of the first app, the food costing one.
+ * The plain items after the menus in the sidebar (and on the phone's More page): a way into the back office and RentOut, never the
+ * app the person stands in. Foodcost's and Shifty's own Homes are not here: "Overview" and the menus lead into them. This one list
+ * is the only place that says which links there are and in what order.
  */
 export interface AppLink {
   id: string;
@@ -214,8 +214,6 @@ export interface AppLink {
 }
 export function appLinksFor(standing: MenuApp, { may, apps }: Pick<MenuWho, "may" | "apps">): AppLink[] {
   const list: (AppLink | null)[] = [
-    apps.kitchen ? { id: "app-web", label: "", href: "/#home", app: "web" } : null,
-    apps.shifts ? { id: "app-shifts", label: "mainMenu.appShifts", href: "/shifts/#home", app: "shifts" } : null,
     may("backoffice", "enter") ? { id: "app-admin", label: "mainMenu.appBackOffice", href: "/admin/#home", app: "admin" } : null,
     apps.rental && !apps.kitchen ? { id: "app-rentout", label: "mainMenu.appRental", href: "/rent/#home", app: "rentout" } : null,
   ];
