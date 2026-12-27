@@ -1,0 +1,15 @@
+{
+  "invoice.title": "Invoice",
+  "invoice.net": "Without VAT: {{amount}}",
+  "invoice.vat": "VAT {{percent}}%: {{amount}}",
+  "invoice.total": "Total: {{amount}}",
+  "invoice.rate": "VAT rate",
+  "invoice.rateOption": "{{percent}}%",
+  "invoice.prices": "Prices on this booking are taken as amounts without VAT; the invoice adds it.",
+  "invoice.deposit": "The deposit of {{amount}} is held, not invoiced.",
+  "invoice.make": "Make the invoice",
+  "invoice.made": "Invoice {{number}} made, {{amount}}.",
+  "invoice.madeNoNumber": "The invoice was made, {{amount}}.",
+  "invoice.notYet": "Confirm the booking first: a request or a cancelled booking is not invoiced.",
+  "invoice.accountingOff": "Switch Accounting on in the back office, Apps, to make invoices."
+}

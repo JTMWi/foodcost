@@ -728,6 +728,8 @@ export interface RentalBookingsTable {
   deposit_settled_at: number | null;
   deposit_kept_cents: Generated<number>;
   deposit_note: string | null;
+  /** The invoice of the books made from this booking (phase 4), once. */
+  sale_id: string | null;
   out_at: number | null;
   returned_at: number | null;
   closed_at: number | null;

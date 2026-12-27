@@ -35,6 +35,7 @@ import { menuRoutes } from "./menu-routes.ts";
 import { menuVersionRoutes } from "./menu-version-routes.ts";
 import { floorRoutes } from "./floor-routes.ts";
 import { rentalRoutes } from "./rental-routes.ts";
+import { rentalInvoiceRoutes } from "./rental-invoice-routes.ts";
 import { quoteRoutes } from "./quote-routes.ts";
 import { loyaltyRoutes } from "./loyalty-routes.ts";
 import { loyaltyMailingRoutes } from "./loyalty-mailing-routes.ts";
@@ -273,6 +274,7 @@ export function kitchenRoutes(
   stationRoutes(app, kit);
   floorRoutes(app, kit, opts.sealer ?? null);
   rentalRoutes(app, kit, opts.sealer ?? null);
+  rentalInvoiceRoutes(app, kit, opts.sealer ?? null);
   quoteRoutes(app, kit);
   loyaltyRoutes(app, kit, opts.sealer ?? null);
   loyaltyMailingRoutes(app, kit, opts.sealer ?? null);
