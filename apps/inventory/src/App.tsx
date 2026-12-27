@@ -7,6 +7,7 @@ import {
   ButtonLink,
   heldBack,
   MenuTabs,
+  WarmApps,
   mayDo,
   menusForRole,
   Notice,
@@ -144,7 +145,13 @@ export function App() {
     const bar = barItemsIn(menus, "inventory", {
       own: mayDo(state.me.activeCompany.role, "settings", "write", () => false) ? t("app.admin") : t("app.you"),
     });
-    if (part === "top") return here ? <MenuTabs app="inventory" menu={here.menu} tab={here.tab} /> : null;
+    if (part === "top")
+      return (
+        <>
+          {here ? <MenuTabs app="inventory" menu={here.menu} tab={here.tab} /> : null}
+          <WarmApps app="inventory" menus={menus} />
+        </>
+      );
     return (
       <BottomNav
         items={bar.items}

@@ -120,6 +120,7 @@ describe("the shift planning app", () => {
         `/kitchen/my/home/planner?today=${today()}`,
       ]);
       cleanup();
+      sessionStorage.clear(); // each address is a new tab: the app's last start is not kept between them
     }
   });
 

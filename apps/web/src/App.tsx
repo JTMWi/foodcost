@@ -5,6 +5,10 @@ import {
   install,
   linkIn,
   MenuTabs,
+  cachedStart,
+  forgetStart,
+  rememberStart,
+  WarmApps,
   menuWords,
   Notice,
   rememberAccess,
@@ -87,6 +91,21 @@ type State =
   | { kind: "company"; me: Me }
   | { kind: "ready"; me: Me & { activeCompany: NonNullable<Me["activeCompany"]> }; apps: Apps };
 
+/** The last start of this tab (an app opened from another one): drawn at once, checked again by `load`. */
+function startedState(): State {
+  const known = cachedStart<{ me: Extract<State, { kind: "ready" }>["me"]; apps: Apps }>("web");
+  if (!known?.me?.activeCompany) return { kind: "loading" };
+  rememberAccess(
+    known.me.activeCompany.role,
+    known.me.activeCompany.permissions,
+    known.me.activeCompany.roles,
+    known.me.activeCompany.plan,
+  );
+  setNumberFormat(known.me.activeCompany.numberFormat);
+  setParts(known.apps);
+  return { kind: "ready", me: known.me, apps: known.apps };
+}
+
 const SHIFTS = "/shifts/";
 /** Equipment rental, RentOut (ADR 0044): its own app, opened the way shift planning is. */
 const RENT = "/rent/";
@@ -130,7 +149,7 @@ const Loading = () => (
 );
 
 export function App() {
-  const [state, setState] = useState<State>({ kind: "loading" });
+  const [state, setState] = useState<State>(startedState);
   const [path, setPath] = useState(readHash);
 
   const load = useCallback(async () => {
@@ -169,8 +188,10 @@ export function App() {
         }
       }
       setParts(apps);
+      rememberStart("web", { me, apps });
       setState({ kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"], apps });
     } catch (e) {
+      if (e instanceof ApiError && e.status === 401) forgetStart();
       // A server that is not set up yet answers 503 to everything but its wizard.
       const setup =
         e instanceof ApiError && (e.status === 401 || e.status === 503)
@@ -320,7 +341,7 @@ export function App() {
     const ownsIngredientTabs = section === "prices" && !["vendors", "nutrition", "invoice-readers", "suppliers"].includes(id ?? "");
     let screen;
     if (section === "home") {
-      screen = <Home key={me.activeCompany.id} me={me} apps={apps} onFind={apps.kitchen ? () => setFinding(true) : undefined} />;
+      screen = <Home key={me.activeCompany.id} me={me} apps={apps} findTabs={apps.kitchen ? screensOf(menus) : undefined} />;
     } else if (section === "prices" && id === "vendors") {
       screen = action ? (
         <VendorForm key={action} id={action === "new" ? null : action} role={role} go={go} />
@@ -451,6 +472,7 @@ export function App() {
         <div className="app-main">
           {here ? <MenuTabs app="web" menu={here.menu} tab={here.tab} /> : null}
           {ownsIngredientTabs ? <IngredientTabs role={role} id={id} /> : null}
+          <WarmApps app="web" menus={menus} />
           <Suspense fallback={<Loading />}>{screen}</Suspense>
         </div>
         <PasswordPrompt />
