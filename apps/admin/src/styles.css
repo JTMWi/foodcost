@@ -54,6 +54,17 @@ body {
   flex-direction: column;
   min-width: 0;
 }
+/* The tab row of a menu stands under the page's header, so the black band starts at the same height on every page
+   (a menu with one tab has no row). The screen draws its header and body as children of .bo-main, so order is enough. */
+.bo-main > * {
+  order: 2;
+}
+.bo-main > .fc-header {
+  order: 0;
+}
+.bo-main > .fc-tabs {
+  order: 1;
+}
 .bo-cards {
   list-style: none;
   margin: 0;
