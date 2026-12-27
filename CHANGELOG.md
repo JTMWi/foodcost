@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: menus that stay in view
+
+- The black band, the page's buttons, the tabs of the menu and the second row of tabs now stay at the top while a page scrolls, one under the other. After a little scrolling they shrink: the title becomes one small line, the small line above it goes (on a phone), and buttons and tabs get shorter. They grow back at the top of the page. On a monitor the shrinking is slight.
+
 ## Next: RentOut phase 5, reports
 
 - A Reports page in RentOut: for any period of up to a year, each item's rentals, days out, how much of the time it was used and days idle; with booking money rights also revenue and damage cost per item, deposits held now and open damage notes. Only rentals that went out count, and a rental that runs past the period counts for the part inside it. The page can be downloaded as a spreadsheet file.

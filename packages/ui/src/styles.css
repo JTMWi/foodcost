@@ -1232,3 +1232,83 @@ label.fc-button {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* The menus stay in view (sticky-menus.ts): band, page buttons, tabs and second tabs stand one under the other, each stuck as far
+   down as the rows above it are tall (--fc-stick-*, measured by the script; 0 without it). */
+.fc-header,
+[data-fc-theme] .fc-header {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+}
+.fc-header__tools {
+  top: var(--fc-stick-tools, 0);
+  z-index: 7;
+}
+.fc-tabs {
+  position: sticky;
+  top: var(--fc-stick-tabs, 0);
+  z-index: 6;
+  background: var(--fc-paper);
+}
+.fc-subtabs {
+  position: sticky;
+  top: var(--fc-stick-subtabs, 0);
+  z-index: 5;
+  background: var(--fc-paper);
+}
+/* Once the page has scrolled the rows shrink: one small line for the title, no kicker, shorter buttons and tabs. */
+[data-fc-compact] .fc-header {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+[data-fc-compact] .fc-header--tools {
+  padding-bottom: 0;
+}
+[data-fc-compact] .fc-header__kicker {
+  display: none;
+}
+[data-fc-compact] .fc-header__title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
+}
+[data-fc-compact] .fc-header__tools {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+[data-fc-compact] .fc-header__tools .fc-button {
+  min-height: 40px;
+  padding: 4px 12px;
+  font-size: 14px;
+}
+[data-fc-compact] .fc-tabs a {
+  min-height: 40px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+[data-fc-compact] .fc-subtabs {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+[data-fc-compact] .fc-subtabs a {
+  min-height: 40px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+/* On a monitor there is room: the shrinking is slight and the small line above the title stays. */
+@media (min-width: 1100px) {
+  [data-fc-compact] .fc-header {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  [data-fc-compact] .fc-header__kicker {
+    display: block;
+  }
+  [data-fc-compact] .fc-header__title {
+    font-size: 28px;
+  }
+  [data-fc-compact] .fc-header--tools {
+    padding-bottom: 0;
+  }
+}
