@@ -8,6 +8,17 @@ import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "re
 
 /** `desk`: on a monitor the page takes the whole window and the tabs stand at the side (for people who run the business). */
 export function Screen({ children, desk }: { children: ReactNode; desk?: boolean }) {
+  useEffect(() => {
+    let release: (() => void) | undefined;
+    let live = true;
+    void import("../sticky-menus").then((m) => {
+      if (live) release = m.watchMenus();
+    });
+    return () => {
+      live = false;
+      release?.();
+    };
+  }, []);
   // First stop for the keyboard: jumps past the header to the content. A button, not a link: the apps use the
   // address's # part for their screens, so a link to "#content" would change the screen.
   const skip = (e: { currentTarget: HTMLElement }) => {

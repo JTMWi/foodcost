@@ -1,0 +1,88 @@
+/**
+ * The menus stay in view while a page scrolls: the black band, the page's buttons, the tabs of the menu and the second row of tabs
+ * stand one under the other at the top. Each is `position: sticky` in the style sheet; this file only does what a style sheet cannot:
+ * it measures the rows so each one knows how far down to stick (`--fc-stick-*`), and it says when the page has scrolled
+ * (`data-fc-compact` on the page's root), so the rows shrink. Properties are set through the CSSOM, which the CSP allows.
+ */
+const ROWS = [
+  { selector: ".fc-header", name: "--fc-stick-band" },
+  { selector: ".fc-header__tools", name: "--fc-stick-tools" },
+  { selector: ".fc-tabs", name: "--fc-stick-tabs" },
+  { selector: ".fc-subtabs", name: "--fc-stick-subtabs" },
+] as const;
+
+/** Compact after this many pixels of scrolling, and loose again only back near the top, so the shrinking itself cannot flicker. */
+export const COMPACT_ON = 80;
+export const COMPACT_OFF = 20;
+
+/** Whether the rows are compact, given where the page is and how it was. */
+export function compactAt(scrollY: number, was: boolean): boolean {
+  if (was) return scrollY > COMPACT_OFF;
+  return scrollY > COMPACT_ON;
+}
+
+let users = 0;
+let stop: (() => void) | null = null;
+
+function install(): () => void {
+  const root = document.documentElement;
+  let frame = 0;
+  let compact = false;
+  const seen = new Set<Element>();
+  const watcher = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => later());
+
+  const measure = () => {
+    frame = 0;
+    let top = 0;
+    const now = new Set<Element>();
+    for (const row of ROWS) {
+      root.style.setProperty(row.name, `${top}px`);
+      const el = document.querySelector<HTMLElement>(row.selector);
+      if (!el) continue;
+      now.add(el);
+      top += el.getBoundingClientRect().height;
+    }
+    for (const el of now) if (!seen.has(el)) watcher?.observe(el);
+    for (const el of seen) if (!now.has(el)) watcher?.unobserve(el);
+    seen.clear();
+    for (const el of now) seen.add(el);
+  };
+  function later() {
+    if (!frame) frame = requestAnimationFrame(measure);
+  }
+  const scrolled = () => {
+    const next = compactAt(window.scrollY, compact);
+    if (next === compact) return;
+    compact = next;
+    if (compact) root.setAttribute("data-fc-compact", "1");
+    else root.removeAttribute("data-fc-compact");
+    later();
+  };
+
+  const changes = new MutationObserver(later);
+  changes.observe(document.body, { childList: true, subtree: true });
+  window.addEventListener("scroll", scrolled, { passive: true });
+  window.addEventListener("resize", later);
+  measure();
+  scrolled();
+  return () => {
+    changes.disconnect();
+    watcher?.disconnect();
+    window.removeEventListener("scroll", scrolled);
+    window.removeEventListener("resize", later);
+    if (frame) cancelAnimationFrame(frame);
+    root.removeAttribute("data-fc-compact");
+    for (const row of ROWS) root.style.removeProperty(row.name);
+  };
+}
+
+/** Called by `Screen` (fetched on first use, so it stays out of the first script): one set of listeners however many screens are drawn. */
+export function watchMenus(): () => void {
+  if (users++ === 0) stop = install();
+  return () => {
+    if (--users === 0) {
+      stop?.();
+      stop = null;
+    }
+  };
+}
