@@ -251,6 +251,7 @@ export const BODY = {
   "POST /loyalty/birthday": obj({ code: any, siteId: any }),
   "POST /loyalty/card/replace": obj({ code: any }),
   "POST /loyalty/guest/erase": obj({ code: any }),
+  "POST /loyalty/mailings": obj({ subject: any, body: any, language: any }),
   "PUT /quotes/seller": obj({ name: any, address: any, vatNumber: any, email: any, phone: any, footer: any }),
   "POST /quotes": obj({
     contactId: any,
