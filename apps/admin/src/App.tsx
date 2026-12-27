@@ -17,6 +17,7 @@ import {
   productName,
   LanguageChoice,
   rememberAccess,
+  rememberLook,
   Screen,
   ScreenHeader,
   setNumberFormat,
@@ -53,6 +54,7 @@ const FloorPlanScreen = later(() => import("./screens/FloorPlan.tsx").then((m) =
 const KitchenPlanScreen = later(() => import("./screens/KitchenPlan.tsx").then((m) => m.KitchenPlanScreen));
 const StationsScreen = later(() => import("./screens/Stations.tsx").then((m) => m.StationsScreen));
 const TillScreen = later(() => import("./screens/Till.tsx").then((m) => m.TillScreen));
+const LookScreen = later(() => import("./screens/Look.tsx").then((m) => m.LookScreen));
 const NotificationsScreen = later(() => import("./screens/Notifications.tsx").then((m) => m.NotificationsScreen));
 const TextsScreen = later(() => import("./screens/Texts.tsx").then((m) => m.TextsScreen));
 const TwoStepScreen = later(() => import("./screens/TwoStep.tsx").then((m) => m.TwoStepScreen));
@@ -110,6 +112,7 @@ const words = () => ({
     till: [t("app.till"), t("app.tillHint")],
     business: [t("app.business"), t("app.businessHint")],
     apps: [t("app.apps"), t("app.appsHint")],
+    look: [t("app.look"), t("app.lookHint")],
     notifications: [t("app.notifications"), t("app.notificationsHint")],
     texts: [t("app.texts"), t("app.textsHint")],
     apiTokens: [t("app.apiTokens"), t("app.apiTokensHint")],
@@ -133,6 +136,7 @@ function startedState(): State {
   if (!known || !company || !entersBackOffice(company.role)) return { kind: "loading" };
   setNumberFormat(company.numberFormat);
   rememberAccess(company.role, company.permissions, company.roles, company.plan);
+  rememberLook(company.look);
   return known;
 }
 
@@ -147,6 +151,7 @@ export function App() {
       if (!company) return setState({ kind: "nocompany" });
       setNumberFormat(company.numberFormat);
       rememberAccess(company.role, company.permissions, company.roles, company.plan);
+      rememberLook(company.look);
       if (!entersBackOffice(company.role)) return setState({ kind: "denied" });
       // The server decides who enters; the screens only follow.
       await api("/kitchen/backoffice");
@@ -268,6 +273,7 @@ export function App() {
     else if (section === "till") screen = <TillScreen role={company.role} />;
     else if (section === "apps") screen = <AppsScreen onChanged={() => void load()} />;
     else if (section === "notifications") screen = <NotificationsScreen />;
+    else if (section === "look") screen = <LookScreen />;
     else if (section === "texts") screen = <TextsScreen role={company.role} />;
     else if (section === "twoStep") screen = <TwoStepScreen />;
     else if (section === "security") screen = <SecurityLog />;

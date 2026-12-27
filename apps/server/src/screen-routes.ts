@@ -3,6 +3,7 @@ import { getCookie, setCookie } from "hono/cookie";
 import {
   collectPairing,
   getCompanyApps,
+  getLook,
   placeKeyOfToken,
   startPairing,
   verifyDeviceToken,
@@ -121,10 +122,14 @@ export function screenRoutes(
   /** The screen's own settings, read every 30 to 60 seconds so a change in the back office reaches it by itself. */
   app.get("/config", async (c) => {
     const d = c.get("screen");
-    const site = await withCompany(db, d.companyId, async (s) => (await listSites(s)).find((x) => x.id === d.siteId) ?? null);
+    // The business's look (ADR 0047) comes with the settings, so a TV or kitchen display follows the business's colours and font.
+    const { site, look } = await withCompany(db, d.companyId, async (s) => ({
+      site: (await listSites(s)).find((x) => x.id === d.siteId) ?? null,
+      look: await getLook(s),
+    }));
     // A prep display may offer "Start receiving orders" only where there are orders to receive.
     const canOrders = d.mode === "prep" ? await appOn(d, "kitchen") : undefined;
-    return c.json({ name: d.name, mode: d.mode, siteName: site?.name ?? "", config: d.config, now: now(), canOrders });
+    return c.json({ name: d.name, mode: d.mode, siteName: site?.name ?? "", config: d.config, now: now(), canOrders, look });
   });
 
   /**

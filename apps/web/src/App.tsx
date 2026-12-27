@@ -13,6 +13,7 @@ import {
   Notice,
   ownTabWords,
   rememberAccess,
+  rememberLook,
   Screen,
   setNumberFormat,
   textsOf,
@@ -91,6 +92,7 @@ function startedState(): State {
     known.me.activeCompany.roles,
     known.me.activeCompany.plan,
   );
+  rememberLook(known.me.activeCompany.look);
   setNumberFormat(known.me.activeCompany.numberFormat);
   setParts(known.apps);
   return { kind: "ready", me: known.me, apps: known.apps };
@@ -154,6 +156,7 @@ export function App() {
       }
       if (me.activeCompany) {
         rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles, me.activeCompany.plan);
+        rememberLook(me.activeCompany.look);
         try {
           localStorage.setItem(LAST_COMPANY, me.activeCompany.id);
         } catch {

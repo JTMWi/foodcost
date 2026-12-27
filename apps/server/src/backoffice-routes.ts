@@ -9,7 +9,7 @@ import { type Env, type Kit } from "./route-kit.ts";
  */
 const BACK_OFFICE =
   /^\/(backoffice|team|roles|screens|stations|tills|books|menus|menu-schedules|menu-logo|security-log|server-settings|clock\/rules|clock\/my-address|push\/settings)(\/|$)/;
-const BACK_OFFICE_WRITES = /^\/(options|apps)(\/|$)/;
+const BACK_OFFICE_WRITES = /^\/(options|apps|look)(\/|$)/;
 
 export function behindTheDoor(method: string, path: string): boolean {
   const p = path.replace(/^\/api\/(kitchen|v1)(?=\/|$)/, "");

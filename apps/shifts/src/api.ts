@@ -59,6 +59,8 @@ export interface Me {
     plan?: { all: boolean; positions: string[]; sites: string[] };
     currency: string;
     numberFormat?: string;
+    /** The business's look (ADR 0047); the apps hand it to `rememberLook`. */
+    look?: unknown;
   } | null;
 }
 export interface Apps {

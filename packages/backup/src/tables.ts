@@ -1033,6 +1033,7 @@ export const SETTING_PART: Record<string, Part | "base"> = {
   "books.seller": "books",
   "quotes.seller": "base",
   "texts.overrides": "base",
+  "ui.look": "base",
 };
 /** The settings that go into a backup: an allow list. */
 export const BACKED_UP_SETTINGS = Object.keys(SETTING_PART);

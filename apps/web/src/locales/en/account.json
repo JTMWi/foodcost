@@ -20,6 +20,7 @@
   "account.apiTokens": "API tokens",
   "account.letAScriptSpreadsheetOrOther": "Let a script, spreadsheet or other app use this business's data, with your role.",
   "account.lookOnThisDevice": "Look on this device",
+  "account.businessChoseLook": "Your business chose the look of the app. Light, dark or high contrast is still yours to pick.",
   "account.theme": "Theme",
   "account.mode": "Mode",
   "account.highContrast": "High contrast",
