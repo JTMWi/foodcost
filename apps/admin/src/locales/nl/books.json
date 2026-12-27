@@ -1,6 +1,6 @@
 {
   "books.backOffice": "Back office",
-  "books.title": "Boeken",
+  "books.title": "Boekhouding",
   "books.intro": "Dubbele boekhouding. Een boeking wordt als concept geschreven en dan geboekt. Een geboekte boeking wordt nooit gewijzigd: een fout zet je recht door ze met een tegenboeking terug te nemen en een nieuwe boeking te schrijven. Het pakket van de boekhouder blijft de officiële boeken tot je anders beslist.",
   "books.failed": "Dat lukte niet. Probeer het opnieuw.",
   "books.setupTitle": "De boeken instellen",

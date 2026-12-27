@@ -1,6 +1,6 @@
 {
   "books.backOffice": "Back office",
-  "books.title": "Books",
+  "books.title": "Accounting",
   "books.intro": "Double-entry bookkeeping. An entry is written as a draft, then posted. A posted entry is never changed: a mistake is put right by taking it back with a reversal and writing a new entry. The accountant's own package stays the official books until you decide otherwise.",
   "books.failed": "That did not work. Try again.",
   "books.setupTitle": "Set up the books",

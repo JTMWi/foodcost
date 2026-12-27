@@ -136,7 +136,20 @@ describe("recipe form", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add a line" }));
     choose(line(2).getByLabelText("Ingredient or recipe"), "Recipe: Stock");
     // Stock says it makes litres: servings, or any unit of volume. Never grams.
-    expect(options(line(2).getByLabelText("Unit"))).toEqual(["servings", "ml", "l", "tsp", "tbsp", "cup", "fl oz", "pt", "qt", "gal"]);
+    expect(options(line(2).getByLabelText("Unit"))).toEqual([
+      "servings",
+      "ml",
+      "cl",
+      "dl",
+      "l",
+      "tsp",
+      "tbsp",
+      "cup",
+      "fl oz",
+      "pt",
+      "qt",
+      "gal",
+    ]);
     expect(line(2).queryByLabelText("Yield, % (optional)")).toBeNull();
     choose(line(2).getByLabelText("Unit"), "ml");
     fill(line(2).getByLabelText("Quantity"), "200");

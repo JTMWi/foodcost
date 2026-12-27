@@ -356,7 +356,7 @@ export interface MenuItemView {
   servingPhotos: string[];
   hidden: boolean;
   soldOut: boolean;
-  /** The item's own target; null means the company default (`targetPercent`). */
+  /** The item's own target; null means its menu group's target, else the company default (`targetPercent`). */
   ownTargetPercent: number | null;
   targetPercent: number;
   components: {
@@ -448,7 +448,11 @@ export async function getMenuItem(
     if (ids.length)
       for (const r of await scope.selectFrom(t).select(["id", "name"]).where("id", "in", ids).execute()) names.set(r.id, r.name);
   }
-  const target = m.target_food_cost_percent ?? opts.settings.targetPercent;
+  const groupTarget = m.menu_group_id
+    ? ((await scope.selectFrom("menu_groups").select("target_food_cost_percent").where("id", "=", m.menu_group_id).executeTakeFirst())
+        ?.target_food_cost_percent ?? null)
+    : null;
+  const target = m.target_food_cost_percent ?? groupTarget ?? opts.settings.targetPercent;
   const view: MenuItemView = {
     id: m.id,
     name: m.name,
@@ -515,15 +519,23 @@ export async function listMenuItems(
 ): Promise<MenuListItem[]> {
   const items = await scope
     .selectFrom("menu_items")
-    .select(["id", "name", "category", "target_food_cost_percent"])
+    .select(["id", "name", "category", "target_food_cost_percent", "menu_group_id"])
     .where("archived_at", "is", null)
     .orderBy("name_key")
     .execute();
+  // A dish's own target, else its menu group's, else the company's.
+  const groupTargets = new Map(
+    (await scope.selectFrom("menu_groups").select(["id", "target_food_cost_percent"]).execute()).map((g) => [
+      g.id,
+      g.target_food_cost_percent,
+    ]),
+  );
   const base = items.map((m) => ({
     id: m.id,
     name: m.name,
     category: m.category,
-    targetPercent: m.target_food_cost_percent ?? opts.settings.targetPercent,
+    targetPercent:
+      m.target_food_cost_percent ?? (m.menu_group_id ? groupTargets.get(m.menu_group_id) : null) ?? opts.settings.targetPercent,
   }));
   if (!opts.withCosts) return base;
   const ids = items.map((m) => m.id);

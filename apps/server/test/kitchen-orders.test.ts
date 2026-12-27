@@ -89,6 +89,30 @@ describe("the usual stations", () => {
   });
 });
 
+describe("setting up a bar", () => {
+  it("adds the drink menu groups with their targets and the bar's waste reasons once, and only for someone who may set them", async () => {
+    const first = await json(await both.call("/stations/bar", both.owner, "POST", { siteId: ids.site }));
+    // The Bar station was made by the test above.
+    expect(first).toEqual({ stations: 0, menuGroups: 5, wasteReasons: 3 });
+    expect(await json(await both.call("/stations/bar", both.owner, "POST", { siteId: ids.site }))).toEqual({
+      stations: 0,
+      menuGroups: 0,
+      wasteReasons: 0,
+    });
+    const reasons = await json(await both.call("/stock/waste-reasons", both.owner));
+    expect(reasons).toEqual(expect.arrayContaining(["Spilled", "Comped", "Wrong drink made", "Expired"]));
+    const products = await json(await both.call("/tills/products", both.owner));
+    expect(products.menuGroups.map((g: { name: string; targetPercent: number }) => [g.name, g.targetPercent])).toEqual(
+      expect.arrayContaining([
+        ["Spirits", 18],
+        ["Wine", 32],
+      ]),
+    );
+    expect((await both.call("/stations/bar", both.cook, "POST", { siteId: ids.site })).status).toBe(403);
+    expect((await both.call("/stations/bar", both.owner, "POST", { siteId: 5 })).status).toBe(400);
+  });
+});
+
 describe("courses and minutes to plate", () => {
   it("start with a ready-made list, and a dish gets a course and its minutes one at a time or per category", async () => {
     const start = await json(await both.call(`/stations?siteId=${ids.site}`, both.owner));
