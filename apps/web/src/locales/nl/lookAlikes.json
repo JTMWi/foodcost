@@ -3,7 +3,6 @@
   "lookAlikes.loading": "Laden…",
   "lookAlikes.groups_one": "{{count}} naam om na te kijken",
   "lookAlikes.groups_other": "{{count}} namen om na te kijken",
-  "lookAlikes.back": "Terug naar prijzen",
   "lookAlikes.explain": "Ingrediënten waarvan de namen dezelfde woorden gebruiken, zoals \"Gepelde tomaten\" en \"Tomaat, gepeld\". Zijn twee ingrediënten hetzelfde, kies dan welke je houdt en voeg het andere erin samen. Ingrediënten die je al groepeerde, staan hier niet.",
   "lookAlikes.none": "Geen namen lijken op elkaar.",
   "lookAlikes.keep": "Hou {{name}}",

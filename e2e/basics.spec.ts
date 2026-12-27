@@ -347,7 +347,7 @@ test.describe("supplier price changes", () => {
     await owner.getByLabel("Price of one pack").fill("10.00");
     await owner.getByRole("button", { name: "Save" }).click();
     await expect(owner.getByRole("heading", { name: "Ingredients", exact: true })).toBeVisible();
-    await owner.getByRole("button", { name: "Supplier price changes" }).click();
+    await owner.getByRole("link", { name: "Supplier price changes" }).click();
     const supplier = owner.getByRole("region", { name: "Olive & Co" });
     await expect(supplier.getByText("+25% on average")).toBeVisible();
     await expect(supplier.getByText(/1 product: 1 up, 0 down, 0 unchanged\. Worked out from 1 price change\./)).toBeVisible();

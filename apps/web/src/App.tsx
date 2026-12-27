@@ -28,7 +28,7 @@ import { Account } from "./screens/Account.tsx";
 import { barItems, menusFor, standing } from "./menus.tsx";
 import { Home } from "./screens/Home.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
-import { IngredientForm, PriceList } from "./screens/Prices.tsx";
+import { IngredientForm, IngredientTabs, PriceList } from "./screens/Prices.tsx";
 import { RecipeDetail, RecipeEditor, RecipeList } from "./screens/Recipes.tsx";
 import type { SetupNeeds } from "./screens/ServerSetup.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
@@ -316,6 +316,8 @@ export function App() {
       ? barItems(menus, { label: runsBusiness(role) ? t("app.admin") : t("app.you") })
       : { items: NAV(apps, role), more: [] };
     const isNew = id === "new";
+    // Ingredients keeps one row of its own screens on all of them; the other screens under "prices" belong to other tabs.
+    const ownsIngredientTabs = section === "prices" && !["vendors", "nutrition", "invoice-readers", "suppliers"].includes(id ?? "");
     let screen;
     if (section === "home") {
       screen = <Home key={me.activeCompany.id} me={me} apps={apps} onFind={apps.kitchen ? () => setFinding(true) : undefined} />;
@@ -338,7 +340,7 @@ export function App() {
     } else if (section === "prices" && id === "several") {
       screen = <AddSeveral currency={currency} go={go} />;
     } else if (section === "prices" && id === "similar") {
-      screen = <LookAlikes go={go} role={role} />;
+      screen = <LookAlikes role={role} />;
     } else if (section === "prices" && id === "changes") {
       screen = <PriceChanges currency={currency} go={go} />;
     } else if (section === "prices") {
@@ -448,6 +450,7 @@ export function App() {
         ) : null}
         <div className="app-main">
           {here ? <MenuTabs app="web" menu={here.menu} tab={here.tab} /> : null}
+          {ownsIngredientTabs ? <IngredientTabs role={role} id={id} /> : null}
           <Suspense fallback={<Loading />}>{screen}</Suspense>
         </div>
         <PasswordPrompt />
