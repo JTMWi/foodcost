@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Actions, Body, Button, Line, Notice, productName, ScreenHeader, textsOf } from "@foodcost/ui";
+import { Actions, forgetStart, Body, Button, Line, Notice, productName, ScreenHeader, textsOf } from "@foodcost/ui";
 import { api, type Me } from "../api.ts";
 import en from "../locales/en/noBusiness.json";
 
@@ -15,6 +15,7 @@ export function NoBusiness({ me, onDone }: { me: Me; onDone: () => void }) {
     setError(null);
     try {
       await api("/auth/sign-out", { method: "POST", body: {} });
+      forgetStart();
       onDone();
     } catch {
       setError(t("noBusiness.signOutFailed"));

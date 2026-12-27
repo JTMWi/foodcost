@@ -7,6 +7,9 @@ import {
   linkIn,
   menusForRole,
   MenuTabs,
+  cachedStart,
+  forgetStart,
+  rememberStart,
   menuWords,
   Notice,
   productName,
@@ -121,8 +124,18 @@ const words = () => ({
   } as Record<string, [string, string]>,
 });
 
+/** The last start of this tab (an app opened from another one): drawn at once, checked again by `load`. */
+function startedState(): State {
+  const known = cachedStart<Extract<State, { kind: "ready" }>>("admin");
+  const company = known?.company;
+  if (!known || !company || !entersBackOffice(company.role)) return { kind: "loading" };
+  setNumberFormat(company.numberFormat);
+  rememberAccess(company.role, company.permissions, company.roles, company.plan);
+  return known;
+}
+
 export function App() {
-  const [state, setState] = useState<State>({ kind: "loading" });
+  const [state, setState] = useState<State>(startedState);
   const [path, setPath] = useState(readHash);
 
   const load = useCallback(async () => {
@@ -142,9 +155,13 @@ export function App() {
             () => false,
           )
         : false;
+      rememberStart("admin", { kind: "ready", me, company, apps, keeper });
       setState({ kind: "ready", me, company, apps, keeper });
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) return setState({ kind: "signin" });
+      if (e instanceof ApiError && e.status === 401) {
+        forgetStart();
+        return setState({ kind: "signin" });
+      }
       if (e instanceof ApiError && e.twoStepNeeded) return setState({ kind: "twostep" });
       if (e instanceof ApiError && e.status === 403) return setState({ kind: "denied" });
       setState({ kind: "error", message: e instanceof Error ? e.message : t("app.somethingWentWrong") });
