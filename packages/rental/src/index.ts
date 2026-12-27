@@ -5,3 +5,7 @@ export * from "./status.ts";
 export * from "./pricing.ts";
 export * from "./customers.ts";
 export * from "./bookings.ts";
+export * from "./checklists.ts";
+export * from "./damage.ts";
+export * from "./files.ts";
+export * from "./handover.ts";

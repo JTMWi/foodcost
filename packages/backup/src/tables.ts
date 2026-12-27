@@ -948,6 +948,10 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   rental_customers: "see rental_assets",
   rental_bookings: "see rental_assets",
   rental_booking_lines: "see rental_assets",
+  rental_checklists: "see rental_assets",
+  rental_inspections: "see rental_assets",
+  rental_damage: "see rental_assets",
+  rental_files: "see rental_assets",
   loyalty_optins: "the hash of a mailed link that lives seven days and holds no personal data: nothing to bring back",
   loyalty_asks: "a staff member's ask to take a big reward lives ten minutes and holds no personal data: nothing to bring back",
   gift_cards:

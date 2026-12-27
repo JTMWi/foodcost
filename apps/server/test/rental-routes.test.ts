@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sealerFromKey } from "@foodcost/db";
-import { cleanUp, install, type Install } from "./shift-install.ts";
+import { BASE, cleanUp, install, type Install } from "./shift-install.ts";
 
 /* Rental phase 1 (ADR 0044): items, blocks, the availability check, over the routes of a RentOut install. */
 let r: Install;
@@ -133,5 +133,94 @@ describe("rental customers and bookings", () => {
     expect((await r.call("/rental/bookings", r.cook)).status).toBe(403);
     expect((await r.call("/rental/customers", r.cook)).status).toBe(403);
     expect((await r.call(`/rental/customers/${customer}`, r.cook)).status).toBe(403);
+  });
+});
+
+describe("rental deposit, hand-over and damage", () => {
+  let asset = "";
+  let booking = "";
+  const post = (path: string, who: string, body: unknown, method = "POST") => r.call(path, who, method, body);
+  const json = async <T>(res: Response) => (await res.json()) as T;
+  const from = Date.UTC(2031, 8, 1, 8);
+
+  it("takes a deposit, hands out with a signature and takes back", async () => {
+    asset = (
+      await json<{ id: string }>(
+        await post("/rental/assets", r.owner, {
+          siteId: site,
+          name: "Saw",
+          kind: "single",
+          quantity: 1,
+          rates: [{ per: "day", priceCents: 2500 }],
+        }),
+      )
+    ).id;
+    const customer = (await json<{ id: string }>(await post("/rental/customers", r.owner, { name: "Bo" }))).id;
+    booking = (
+      await json<{ id: string }>(
+        await post("/rental/bookings", r.owner, {
+          customerId: customer,
+          siteId: site,
+          from,
+          to: from + DAY,
+          lines: [{ assetId: asset, qty: 1 }],
+        }),
+      )
+    ).id;
+    expect((await post(`/rental/bookings/${booking}/deposit`, r.owner, { cents: 5000 }, "PUT")).status).toBe(200);
+    expect((await post(`/rental/bookings/${booking}/deposit/take`, r.owner, {})).status).toBe(200);
+    expect(await json(await r.call(`/rental/bookings/${booking}/deposit`, r.owner))).toMatchObject({ cents: 5000, state: "held" });
+    const early = await post(`/rental/bookings/${booking}/hand-out`, r.owner, { signedName: "Bo", lines: [] });
+    expect(early.status).toBe(400);
+    await post(`/rental/bookings/${booking}/status`, r.owner, { status: "confirmed" });
+    const h = await json<{ out: { lineId: string; checks: { id: string }[] }[] }>(
+      await r.call(`/rental/bookings/${booking}/handover`, r.owner),
+    );
+    const line = h.out[0]!;
+    const lines = [{ lineId: line.lineId, ok: line.checks.map((c) => c.id) }];
+    expect((await post(`/rental/bookings/${booking}/hand-out`, r.owner, { signedName: "Bo", lines })).status).toBe(200);
+    expect(await json(await r.call(`/rental/bookings/${booking}`, r.owner))).toMatchObject({ status: "out" });
+    expect((await post(`/rental/bookings/${booking}/take-back`, r.owner, { signedName: "Bo", lines })).status).toBe(200);
+    expect((await post(`/rental/bookings/${booking}/close`, r.owner, {})).status).toBe(400);
+    expect((await post(`/rental/bookings/${booking}/deposit/settle`, r.owner, { keptCents: 0 })).status).toBe(200);
+    expect((await post(`/rental/bookings/${booking}/close`, r.owner, {})).status).toBe(200);
+  });
+
+  it("keeps a picture by its bytes and serves it back", async () => {
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 1, 2]);
+    const up = await r.app.request(`${BASE}/api/kitchen/rental/bookings/${booking}/files?phase=back`, {
+      method: "POST",
+      headers: { cookie: r.owner, origin: BASE, "content-length": String(png.length) },
+      body: png,
+    });
+    expect(up.status).toBe(201);
+    const id = (await json<{ id: string }>(up)).id;
+    const got = await r.call(`/rental/files/${id}`, r.owner);
+    expect(got.headers.get("content-type")).toBe("image/png");
+    const bad = await post(`/rental/damage`, r.owner, { assetId: asset, description: "" });
+    expect(bad.status).toBe(400);
+  });
+
+  it("notes damage, holds the item back and frees it when fixed", async () => {
+    const made = await post("/rental/damage", r.owner, {
+      assetId: asset,
+      bookingId: booking,
+      description: "Bent blade",
+      costCents: 900,
+      hold: true,
+    });
+    expect(made.status).toBe(201);
+    const id = (await json<{ id: string }>(made)).id;
+    expect(await json(await r.call("/rental/overview", r.owner))).toMatchObject({ damageOpen: 1 });
+    const list = await json<{ held: boolean; costCents?: number }[]>(await r.call("/rental/damage?open=1", r.owner));
+    expect(list[0]).toMatchObject({ held: true, costCents: 900 });
+    expect((await post(`/rental/damage/${id}/fixed`, r.owner, {})).status).toBe(200);
+    expect(await json(await r.call("/rental/overview", r.owner))).toMatchObject({ damageOpen: 0 });
+  });
+
+  it("keeps a checklist per category", async () => {
+    expect((await post("/rental/checklists", r.owner, { category: "Tools", items: ["Blade is straight"] }, "PUT")).status).toBe(200);
+    expect(await json(await r.call("/rental/checklists?category=Tools", r.owner))).toMatchObject({ isDefault: false });
+    expect((await r.call("/rental/damage", r.cook)).status).toBe(403);
   });
 });

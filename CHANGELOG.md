@@ -3,6 +3,16 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: shared page parts
+
+- One checkbox for every app (same size, the page's ink instead of the browser's blue), a shared back link and empty-state block for screens to move onto, and a long address or path now wraps instead of making Online orders and Server settings scroll sideways on a phone.
+
+## Next: RentOut phase 3, deposit, hand-over and damage
+
+- A booking can carry a deposit: the amount agreed, when it was taken, and what was kept (with a reason) when it is settled. RentOut only records it; no money moves in the app.
+- Items are handed over and taken back with a checklist per kind of item, a note per line, pictures, and the customer's typed name as their signature. A booking is closed once its deposit is settled.
+- Damage can be noted on a booking, with what it will cost, and the item can be held back from bookings until it is marked fixed. Home shows what waits to be closed or fixed.
+
 ## Next: Settings pages as a list
 
 - The Settings page of a menu (Kitchen, Stock, Staff) lists its screens as plain rows with an arrow, not as full-width buttons.

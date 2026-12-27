@@ -23,6 +23,7 @@ import { linkInvitedLogin, linkLoginByEmail } from "@foodcost/staff";
 import { INVOICE_MAX_BYTES, PHOTOS_REQUEST_MAX } from "@foodcost/importer";
 import { getNumberFormat, IMAGE_MAX_BYTES } from "@foodcost/kitchen";
 import { LOGO_MAX_BYTES, PDF_MAX_BYTES } from "@foodcost/media";
+import { ARIA_STYLE_HASHES } from "./aria-styles.ts";
 import { kitchenRoutes } from "./kitchen-routes.ts";
 import type { ServerSettings } from "./server-routes.ts";
 import { apiV1 } from "./api-v1.ts";
@@ -155,7 +156,7 @@ export function createApp({
       contentSecurityPolicy: {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
-        styleSrc: ["'self'"],
+        styleSrc: ["'self'", ...ARIA_STYLE_HASHES],
         imgSrc: ["'self'", "data:", "blob:"],
         fontSrc: ["'self'"],
         connectSrc: ["'self'"],
@@ -195,6 +196,10 @@ export function createApp({
     onError: (c) => c.json({ error: "That logo is too large (2 MB at most)." }, 413),
   });
   const documentLimit = bodyLimit({ maxSize: MAX_FILE_BYTES, onError: tooLarge });
+  const rentalPhotoLimit = bodyLimit({
+    maxSize: 5 * 1024 * 1024,
+    onError: (c) => c.json({ error: "That picture is too large (5 MB at most)." }, 413),
+  });
   const invoiceLimit = bodyLimit({
     maxSize: INVOICE_MAX_BYTES,
     onError: (c) => c.json({ error: "That file is too large (12 MB at most)." }, 413),
@@ -232,7 +237,9 @@ export function createApp({
                   ? logoLimit
                   : method === "PUT" && /^\/people\/[^/]+\/documents\/[^/]+\/file$/.test(path)
                     ? documentLimit
-                    : jsonLimit;
+                    : method === "POST" && /^\/rental\/bookings\/[^/]+\/files$/.test(path)
+                      ? rentalPhotoLimit
+                      : jsonLimit;
     // Uploads must say their size up front, so the limit (and "one backup at a time") is checked
     // before the body is read; browsers always send it for a file. Without it the whole body would be
     // read into memory first.

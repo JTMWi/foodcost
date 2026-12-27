@@ -38,3 +38,12 @@ John wants to rent out equipment (and later perhaps vehicles) with the same base
 - Routes: `/rental/customers`, `/rental/bookings` (list, make, change, `/status`, delete a cancelled one). Screens: Bookings, a booking's page, Customers, a customer's page.
 - `rental` is still not a name in the combination test: it stands on nothing and is linked to no other part yet, so its combinations add nothing. It joins when the Accounting link is built (phase 4).
 - Not built: deposits, hand-over and return, damage notes (phase 3); VAT and invoices (phase 4); delivery fee as a rule of the rate card; a price preview before saving; retention periods for customers.
+
+## Phase 3 (deposit, hand-over, take-back, damage)
+
+- Migration 0111: deposit and time columns on `rental_bookings` (`deposit_cents`, `deposit_taken_at`, `deposit_settled_at`, `deposit_kept_cents`, `deposit_note`, `out_at`, `returned_at`, `closed_at`) and the tables `rental_checklists` (per item category; no category = every other item; the built-in list holds until a business makes its own), `rental_inspections` (one per booking line and phase `out`/`back`, answers keep the words they were given under), `rental_damage` and `rental_files` (pictures, bytes in the database, type read from the bytes, 5 MB and 80 per booking). All `NOT_BACKED_UP` until phase 5.
+- The deposit is only recorded: amount agreed, when taken, what was kept and why (`handover.ts`). RentOut takes and pays back no money. A booking is closed only once a taken deposit is settled.
+- Hand-over (`confirmed` to `out`) and take-back (`out` to `returned`) check every line against its list, and the customer's typed name is the signature (a drawn one is not built). `out` still holds the items; `returned` and `closed` free them (`HOLDING`).
+- Damage notes (`damage.ts`) may hold the item back from booking: that is an ordinary block (far end date) that `markFixed` takes away, so the availability check needed nothing new. A damage cost is money and goes only to readers who see booking money.
+- Routes under `/rental` (deposit, handover, hand-out, take-back, close, files, damage, checklists); `rental handover` (or `write`) for the actions; `POST .../files` is a raw upload with Content-Length and a 5 MB limit. Screens: the panel on a booking's page, Damage, Checklists.
+- Not built: drawn signature, pictures taken inside the app camera (a file field is used), invoices and the deposit's VAT (phase 4), tasks and push (phase 5).

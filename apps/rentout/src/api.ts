@@ -65,6 +65,8 @@ export interface Overview {
   bookings: number;
   handoversToday: number;
   returnsToday: number;
+  toClose: number;
+  damageOpen: number;
 }
 
 /** Owners and admins run the business: their last tab is called "Admin", everyone else's "You". Only hides; the server decides. */
@@ -72,6 +74,8 @@ export const runsBusiness = (role: string) => mayDo(role, "settings", "write", (
 export const seesRental = (role: string) => mayDo(role, "rental", "read", () => role === "owner" || role === "admin" || role === "manager");
 export const mayWriteRental = (role: string) =>
   mayDo(role, "rental", "write", () => role === "owner" || role === "admin" || role === "manager");
+export const mayHandoverRental = (role: string) =>
+  mayDo(role, "rental", "handover", () => role === "owner" || role === "admin" || role === "manager");
 export const mayPriceRental = (role: string) =>
   mayDo(role, "rental", "price", () => role === "owner" || role === "admin" || role === "manager");
 

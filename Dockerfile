@@ -36,6 +36,7 @@ COPY packages/push/package.json packages/push/
 COPY packages/media/package.json packages/media/
 COPY packages/till/package.json packages/till/
 COPY packages/till-contract/package.json packages/till-contract/
+COPY packages/api-contract/package.json packages/api-contract/
 COPY packages/ui/package.json packages/ui/
 RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json turbo.json ./
@@ -74,6 +75,7 @@ COPY --from=build /src/packages/push/package.json packages/push/
 COPY --from=build /src/packages/media/package.json packages/media/
 COPY --from=build /src/packages/till/package.json packages/till/
 COPY --from=build /src/packages/till-contract/package.json packages/till-contract/
+COPY --from=build /src/packages/api-contract/package.json packages/api-contract/
 COPY --from=build /src/packages/ui/package.json packages/ui/
 # Better Auth lists test and front-end tools as optional peers (vitest with its bundler and CSS
 # tools, React), so pnpm installs them with the production packages. The server never loads them.
@@ -107,6 +109,7 @@ COPY --from=build /src/packages/push/src packages/push/src
 COPY --from=build /src/packages/media/src packages/media/src
 COPY --from=build /src/packages/till/src packages/till/src
 COPY --from=build /src/packages/till-contract/src packages/till-contract/src
+COPY --from=build /src/packages/api-contract/src packages/api-contract/src
 COPY --from=build /src/packages/ui/src packages/ui/src
 COPY --from=build /src/apps/web/dist apps/web/dist
 COPY --from=build /src/apps/inventory/dist apps/inventory/dist

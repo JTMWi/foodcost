@@ -16,6 +16,7 @@ import {
 } from "@foodcost/ui";
 import { api, type Asset, type BookingFull, type BookingLine, type CustomerLine, type Site, type Status } from "../api.ts";
 import en from "../locales/en/bookings.json";
+import { HandoverPanel } from "./Handover.tsx";
 import { dayOfMoment, momentOf, periodWords, timeOfMoment } from "./times.ts";
 
 const t = textsOf("rentout", en);
@@ -76,6 +77,12 @@ export function Bookings({ mayWrite, currency }: { mayWrite: boolean; currency: 
           <Button variant="secondary" onClick={() => (window.location.hash = "customers")}>
             {t("bookings.customers")}
           </Button>
+          <Button variant="secondary" onClick={() => (window.location.hash = "damage")}>
+            {t("bookings.damage")}
+          </Button>
+          <Button variant="secondary" onClick={() => (window.location.hash = "checklists")}>
+            {t("bookings.checklists")}
+          </Button>
         </Actions>
       </Body>
     </>
@@ -94,11 +101,13 @@ export function Booking({
   id,
   mayWrite,
   mayPrice,
+  mayHandover,
   currency,
 }: {
   id: string | null;
   mayWrite: boolean;
   mayPrice: boolean;
+  mayHandover: boolean;
   currency: string;
 }) {
   const [version, setVersion] = useState(0);
@@ -128,6 +137,7 @@ export function Booking({
                 v={v}
                 mayWrite={mayWrite}
                 mayPrice={mayPrice}
+                mayHandover={mayHandover}
                 currency={currency}
                 changed={() => setVersion((n) => n + 1)}
               />
@@ -150,12 +160,14 @@ function BookingForm({
   v,
   mayWrite,
   mayPrice,
+  mayHandover,
   currency,
   changed,
 }: {
   v: Choices;
   mayWrite: boolean;
   mayPrice: boolean;
+  mayHandover: boolean;
   currency: string;
   changed: () => void;
 }) {
@@ -348,6 +360,16 @@ function BookingForm({
             <Button type="submit">{t("bookings.save")}</Button>
           </Actions>
         </form>
+      ) : null}
+      {b ? (
+        <HandoverPanel
+          booking={b}
+          mayHandover={mayHandover}
+          mayWrite={mayWrite}
+          mayMoney={b.totalCents !== undefined}
+          currency={currency}
+          changed={changed}
+        />
       ) : null}
       {b && mayWrite ? (
         <Actions>

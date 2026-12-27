@@ -28,25 +28,6 @@ body {
   opacity: 0.7;
   font-size: 14px;
 }
-/* A yes-or-no on a form: the whole row is the target. */
-.sh-check {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  margin: 4px 0;
-}
-.sh-check input {
-  width: 40px;
-  height: 40px;
-  flex: none;
-}
-.sh-check__hint {
-  display: block;
-  opacity: 0.7;
-  font-size: 14px;
-}
-
 /* The roster: one column of days on a phone, seven next to each other where there is room. */
 .sh-steps {
   display: grid;
