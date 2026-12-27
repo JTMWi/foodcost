@@ -665,6 +665,46 @@ export interface PriceRequestLinesTable {
   pack_note: string | null;
   note: string | null;
 }
+/** Rental items (ADR 0044, phase 1). A single item has `quantity` 1; a quantity item is a group of identical ones. */
+export interface RentalAssetsTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  name: string;
+  category: string | null;
+  kind: "single" | "quantity";
+  quantity: number;
+  serial_number: string | null;
+  purchase_value_cents: number | null;
+  replacement_value_cents: number | null;
+  /** Minutes an item is kept back after a rental ends (cleaning, a return check) before it counts as free. */
+  buffer_minutes: Generated<number>;
+  note: string | null;
+  archived_at: number | null;
+  created_at: number;
+  updated_at: number;
+}
+/** One price of an item's rate card: `price_cents` for one `per` (hour, day, weekend, week); `min_periods` is the shortest rental. */
+export interface RentalRatesTable {
+  id: string;
+  company_id: string;
+  asset_id: string;
+  per: "hour" | "day" | "weekend" | "week";
+  price_cents: number;
+  min_periods: Generated<number>;
+}
+/** Some or all of an item taken out of use from `from_at` up to but not including `to_at` (service, a hold). */
+export interface RentalBlocksTable {
+  id: string;
+  company_id: string;
+  asset_id: string;
+  from_at: number;
+  to_at: number;
+  qty: number;
+  reason: string | null;
+  created_by: string | null;
+  created_at: number;
+}
 export interface PriceRequestSuppliersTable {
   id: string;
   company_id: string;
@@ -2102,6 +2142,9 @@ export interface Database {
   price_requests: PriceRequestsTable;
   price_request_lines: PriceRequestLinesTable;
   price_request_suppliers: PriceRequestSuppliersTable;
+  rental_assets: RentalAssetsTable;
+  rental_rates: RentalRatesTable;
+  rental_blocks: RentalBlocksTable;
   price_request_answers: PriceRequestAnswersTable;
   loyalty_programs: LoyaltyProgramsTable;
   loyalty_program_items: LoyaltyProgramItemsTable;

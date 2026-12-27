@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Actions, Body, BottomNav, ButtonLink, Notice, productName, rememberAccess, Screen, ScreenHeader, textsOf } from "@foodcost/ui";
-import { api, ApiError, runsBusiness, seesRental, type Apps, type Me, type Overview } from "./api.ts";
+import { api, ApiError, mayPriceRental, mayWriteRental, runsBusiness, seesRental, type Apps, type Me, type Overview } from "./api.ts";
+import { FreeCheck } from "./screens/Free.tsx";
+import { Item, Items } from "./screens/Items.tsx";
 import en from "./locales/en/app.json";
 
 const t = textsOf("rentout", en);
@@ -17,7 +19,19 @@ type State =
 /** Sign-in, the team, backups and the look are in the app at the front door, under Admin or You. */
 const ACCOUNT = "/#account";
 
+/** The screen asked for in the address: `#items`, `#items/new`, `#items/<id>`, `#free`; anything else is Home. */
+function useRoute(): string {
+  const [hash, setHash] = useState(window.location.hash.replace(/^#/, ""));
+  useEffect(() => {
+    const on = () => setHash(window.location.hash.replace(/^#/, ""));
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  return hash;
+}
+
 export function App() {
+  const route = useRoute();
   const [state, setState] = useState<State>({ kind: "loading" });
   const load = useCallback(async () => {
     try {
@@ -40,6 +54,16 @@ export function App() {
   }, []);
 
   return <div className="fc-app">{content()}</div>;
+
+  function screenFor(company: Company) {
+    const write = mayWriteRental(company.role);
+    const price = mayPriceRental(company.role);
+    if (route === "items") return <Items mayWrite={write} />;
+    if (route === "items/new") return <Item id={null} mayWrite={write} mayPrice={price} />;
+    if (route.startsWith("items/")) return <Item id={route.slice(6)} mayWrite={write} mayPrice={price} />;
+    if (route === "free") return <FreeCheck />;
+    return <Home company={company} />;
+  }
 
   function content() {
     if (state.kind === "loading")
@@ -89,14 +113,14 @@ export function App() {
     const { company } = state;
     const nav = [
       { id: "home", label: t("app.home"), href: "#home" },
+      { id: "items", label: t("app.items"), href: "#items" },
+      { id: "free", label: t("app.isItFree"), href: "#free" },
       { id: "account", label: runsBusiness(company.role) ? t("app.admin") : t("app.you"), href: ACCOUNT },
     ];
     return (
       <Screen>
-        <div className="app-main">
-          <Home company={company} />
-        </div>
-        <BottomNav items={nav} current="home" onNavigate={go} />
+        <div className="app-main">{screenFor(company)}</div>
+        <BottomNav items={nav} current={route.startsWith("items") ? "items" : route === "free" ? "free" : "home"} onNavigate={go} />
       </Screen>
     );
   }
@@ -118,7 +142,6 @@ function Home({ company }: { company: Company }) {
       <ScreenHeader kicker={company.name} title={productName()} />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
-        <p>{t("app.nothingToShowYet")}</p>
         {overview ? (
           <ul className="fc-lines">
             <li>{`${t("app.items")}: ${overview.assets}`}</li>

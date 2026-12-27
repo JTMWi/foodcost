@@ -20,3 +20,11 @@ John wants to rent out equipment (and later perhaps vehicles) with the same base
 - Assets, rate cards, bookings, the availability check, deposits, hand-over checklists, invoices, the till link, the public request page (phases 1 to 7 of the plan).
 - A RentOut-specific list of ready-made roles: the built-in role names of the other installs (cook, chef, kitchen help, front of house) still exist and appear on the Roles and Team screens of the back office. A rental install should offer only rental roles and say nothing food-related there; that is the first thing to do before RentOut is used by anyone.
 - Dutch and French words for the rental screens and the two new server sentences (shown in English until then).
+
+## Phase 1 (items and the availability check)
+
+- New package `@foodcost/rental` (`packages/rental`, on `@foodcost/db` only) and migration 0105: `rental_assets` (one row per item; `kind` `single` forces a quantity of 1), `rental_rates` (rate card per item and period `hour|day|weekend|week`; the column is `per` so the unit rules of migration 0052 do not apply) and `rental_blocks` (units taken out of use for a period). All three are `NOT_BACKED_UP` until the bookings exist and the rental part of the backup is built (phase 5).
+- Prices (purchase and replacement value, the rate card) are written and answered only with `rental price`; a reader without it gets the list without them.
+- `availability.ts` is pure: a claim holds `[from, to + the item's buffer)`, so two rentals back to back are fine when the buffer is zero. `claimsOf` in `check.ts` is the one place that says what claims an item; today only blocks do, and bookings join it in phase 2. `checkAvailability` answers free units for a period, `assetCalendar` the fewest free on each day of the item's site (its time zone).
+- Routes (`apps/server/src/rental-routes.ts`): `/rental/assets` (list, make, change, archive, restore, delete), `/rental/availability`, `/rental/assets/:id/calendar`, `/rental/assets/:id/blocks`, `/rental/blocks/:id`. Screens in `apps/rentout`: Items, Is it free?, an item's page.
+- No photos, no price calculation (the rate card is only stored) and no part in the combination test yet; adding `rental` to `part-combinations` would double its runs and waits for the bookings.
