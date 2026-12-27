@@ -191,8 +191,8 @@ export function BatchAsks({
             onChange={setFrom}
             options={sites.map((x) => ({ value: x.id, label: x.name }))}
           />
-          <TextField label={t("asks.servings")} value={amount} onChange={setAmount} inputMode="decimal" />
-          <TextField label={t("asks.day")} type="date" value={day} onChange={setDay} />
+          <TextField label={t("asks.servings")} value={amount} onChange={setAmount} inputMode="decimal" required />
+          <TextField label={t("asks.day")} type="date" value={day} onChange={setDay} required />
           <TextField label={t("asks.note")} value={note} onChange={setNote} />
           <Actions>
             <Button type="submit" disabled={busy}>

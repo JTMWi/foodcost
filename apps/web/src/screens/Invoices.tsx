@@ -1052,9 +1052,24 @@ function SameProductForm({ onSaved }: { onSaved: () => void }) {
         onChange={setName}
         error={errors.name}
         hint={t("invoices.productNameHint")}
+        required
       />
-      <SelectField label={t("invoices.firstIngredient")} value={first} onChange={setFirst} options={options} error={errors.first} />
-      <SelectField label={t("invoices.secondIngredient")} value={second} onChange={setSecond} options={options} error={errors.second} />
+      <SelectField
+        label={t("invoices.firstIngredient")}
+        value={first}
+        onChange={setFirst}
+        options={options}
+        error={errors.first}
+        required
+      />
+      <SelectField
+        label={t("invoices.secondIngredient")}
+        value={second}
+        onChange={setSecond}
+        options={options}
+        error={errors.second}
+        required
+      />
       <Actions>
         <Button type="submit" variant="secondary" disabled={busy}>
           {t("invoices.compareThese")}

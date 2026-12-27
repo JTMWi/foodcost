@@ -446,7 +446,7 @@ function MenuForm({
           {error.message}
         </Notice>
       ) : null}
-      <TextField label={t("menus.name")} value={name} onChange={setName} hint={t("menus.nameHint")} error={bad("name")} />
+      <TextField label={t("menus.name")} value={name} onChange={setName} hint={t("menus.nameHint")} error={bad("name")} required />
       <div className="bo-choice">
         <span className="bo-choice__name" aria-hidden="true">
           {t("menus.channel")}

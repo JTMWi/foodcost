@@ -73,11 +73,11 @@ export interface CompanyApps {
   rental: boolean;
 }
 /** What the install opens with, and so what a business that has not chosen uses. */
-export type StartApp = "kitchen" | "shifts" | "rental";
+export type StartApp = "kitchen" | "shifts" | "rental" | "stock";
 
 /** What an install is called when nobody typed a name (`PRODUCT_NAME`): the product the install is for. */
 export const defaultProductName = (start: StartApp | undefined): string =>
-  start === "shifts" ? "Shifty" : start === "rental" ? "RentOut" : "Foodcost";
+  start === "shifts" ? "Shifty" : start === "rental" ? "RentOut" : start === "stock" ? "Stock" : "Foodcost";
 
 export const APP_NAMES = [
   "kitchen",
@@ -123,11 +123,11 @@ export const APP_NEEDS: Record<keyof CompanyApps, readonly (keyof CompanyApps)[]
  * Accounting is new and starts off until an owner chooses it.
  */
 export const appDefaults = (start: StartApp): CompanyApps =>
-  start === "rental"
+  start === "stock"
     ? {
         kitchen: false,
-        stock: false,
-        inventory: false,
+        stock: true,
+        inventory: true,
         shifts: false,
         tasks: false,
         dimona: false,
@@ -139,17 +139,17 @@ export const appDefaults = (start: StartApp): CompanyApps =>
         requests: false,
         loyalty: false,
         online: false,
-        rental: true,
+        rental: false,
       }
-    : start === "shifts"
+    : start === "rental"
       ? {
           kitchen: false,
           stock: false,
           inventory: false,
-          shifts: true,
+          shifts: false,
           tasks: false,
-          dimona: true,
-          screens: true,
+          dimona: false,
+          screens: false,
           till: false,
           accounting: false,
           floor: false,
@@ -157,30 +157,52 @@ export const appDefaults = (start: StartApp): CompanyApps =>
           requests: false,
           loyalty: false,
           online: false,
-          rental: false,
+          rental: true,
         }
-      : {
-          kitchen: true,
-          stock: true,
-          inventory: true,
-          shifts: false,
-          tasks: false,
-          dimona: true,
-          screens: true,
-          till: true,
-          accounting: false,
-          floor: true,
-          quotes: false,
-          requests: false,
-          loyalty: true,
-          online: false,
-          rental: false,
-        };
+      : start === "shifts"
+        ? {
+            kitchen: false,
+            stock: false,
+            inventory: false,
+            shifts: true,
+            tasks: false,
+            dimona: true,
+            screens: true,
+            till: false,
+            accounting: false,
+            floor: false,
+            quotes: false,
+            requests: false,
+            loyalty: false,
+            online: false,
+            rental: false,
+          }
+        : {
+            kitchen: true,
+            stock: true,
+            inventory: true,
+            shifts: false,
+            tasks: false,
+            dimona: true,
+            screens: true,
+            till: true,
+            accounting: false,
+            floor: true,
+            quotes: false,
+            requests: false,
+            loyalty: true,
+            online: false,
+            rental: false,
+          };
 
 /** What was chosen, with every part whose need is off switched off (needs of needs too). */
-export function withNeeds(chosen: CompanyApps): CompanyApps {
+export const needsOf = (name: keyof CompanyApps, start?: StartApp): readonly (keyof CompanyApps)[] =>
+  // An install made for stock alone keeps its own ingredient and supplier list, so stock stands on nothing there (ADR 0045).
+  start === "stock" && name === "stock" ? [] : APP_NEEDS[name];
+
+export function withNeeds(chosen: CompanyApps, start?: StartApp): CompanyApps {
   const out = { ...chosen };
-  const on = (name: keyof CompanyApps): boolean => chosen[name] && APP_NEEDS[name].every(on);
+  const on = (name: keyof CompanyApps): boolean => chosen[name] && needsOf(name, start).every(on);
   for (const name of APP_NAMES) out[name] = on(name);
   return out;
 }
@@ -201,7 +223,7 @@ async function chosen(scope: CompanyScope, start: StartApp): Promise<CompanyApps
 }
 
 export async function getCompanyApps(scope: CompanyScope, start: StartApp = "kitchen"): Promise<CompanyApps> {
-  return withNeeds(await chosen(scope, start));
+  return withNeeds(await chosen(scope, start), start);
 }
 
 export async function setCompanyApps(
@@ -220,7 +242,9 @@ export async function setCompanyApps(
   }
   if (start === "rental" && !next.rental && !next.kitchen && !next.shifts)
     throw new InputError("Keep rental on: with it off there is nothing left to open.", changed[0]);
-  if (!next.kitchen && !next.shifts && !next.rental)
+  if (start === "stock" && !next.stock && !next.kitchen && !next.shifts)
+    throw new InputError("Keep stock on: with it off there is nothing left to open.", changed[0]);
+  if (!next.kitchen && !next.shifts && !next.rental && !(start === "stock" && next.stock))
     throw new InputError("Keep food costing or shift planning on: with both off there is nothing left to open.", changed[0]);
   for (const name of changed) {
     const value = next[name] ? "1" : "0";

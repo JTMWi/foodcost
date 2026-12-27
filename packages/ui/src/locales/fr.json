@@ -201,5 +201,7 @@
   "names.waste.sentBack": "Renvoyé par un client",
   "names.waste.other": "Autre",
   "names.department.foh": "Salle",
-  "names.department.boh": "Cuisine"
+  "names.department.boh": "Cuisine",
+  "components.isRequired": "{{label}} est obligatoire",
+  "components.requiredMark": "obligatoire"
 }
