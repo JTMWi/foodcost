@@ -1,9 +1,7 @@
 {
   "app.shifts": "Shifts",
-  "app.home": "Home",
-  "app.admin": "Admin",
+  "app.home": "Overzicht",
   "app.openAdmin": "Admin openen",
-  "app.you": "Jij",
   "app.loading": "Laden…",
   "app.somethingWentWrong": "Er ging iets mis.",
   "app.signInFirstShiftPlanningUses": "Meld je eerst aan bij {{product}}. Shiftplanning gebruikt hetzelfde account.",

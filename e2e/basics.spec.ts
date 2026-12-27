@@ -66,7 +66,7 @@ test.describe("home", () => {
       owner.getByRole("heading", { name: new RegExp(`^Good (morning|afternoon|evening), ${OWNER.name.split(" ")[0]}\\.$`) }),
     ).toBeVisible();
     const tabs = owner.getByRole("navigation", { name: "Main" });
-    await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+    await expect(tabs.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
     await tabs.getByRole("link", { name: "Kitchen" }).click();
     await owner.getByRole("navigation", { name: "Screens of this menu" }).getByRole("link", { name: "Recipes" }).click();
     await expect(owner.getByRole("heading", { name: "Recipes" })).toBeVisible();
@@ -109,10 +109,11 @@ test.describe("team", () => {
   let link = "";
 
   test("the owner invites a cook and gets a link to send", async () => {
-    await owner.goto("/#account");
-    await owner.getByRole("link", { name: "Open the back office" }).click();
+    // On a phone the way to the back office is behind More, in the block of other apps.
+    await owner.goto("/#more");
+    await owner.getByRole("link", { name: "Back office", exact: true }).click();
     await expect(owner.getByRole("heading", { name: "Back office" })).toBeVisible();
-    await owner.getByRole("navigation", { name: "Back office menu" }).getByRole("link", { name: "Management" }).click();
+    await owner.goto("/admin/#team");
     await expect(owner.getByRole("heading", { name: "Team" })).toBeVisible();
     await expect(owner.getByText("People (1)")).toBeVisible();
     await owner.getByLabel("Their email").fill(COOK.email);
@@ -141,7 +142,7 @@ test.describe("team", () => {
     await cook.getByRole("link", { name: "You", exact: true }).click();
     await expect(cook.getByText("Cook (no prices)")).toBeVisible();
     await expect(cook.getByRole("link", { name: "Team" })).toHaveCount(0);
-    await expect(cook.getByRole("link", { name: "Open the back office" })).toHaveCount(0);
+    await expect(cook.getByRole("link", { name: "Back office", exact: true })).toHaveCount(0);
     await cook.goto("/admin/");
     await expect(cook.getByText("Your role can't open the back office. Ask an owner or admin if you need it.")).toBeVisible();
     await cook.context().close();

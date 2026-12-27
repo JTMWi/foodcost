@@ -89,7 +89,7 @@ export function Account({ me, apps, onSignedOut, onSwitched }: { me: Me; apps: A
             value={ROLE(apps)[me.activeCompany.role] ?? me.activeCompany.role}
           />
         ) : null}
-        {apps.shifts || apps.rental || backOffice ? (
+        {!apps.kitchen && (apps.shifts || apps.rental || backOffice) ? (
           <Actions>
             {apps.rental && !apps.kitchen ? (
               <ButtonLink href="/rent/" variant="primary">

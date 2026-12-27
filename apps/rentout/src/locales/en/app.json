@@ -1,9 +1,7 @@
 {
   "app.loading": "Loading…",
   "app.somethingWentWrong": "Something went wrong. Try again.",
-  "app.home": "Home",
-  "app.admin": "Admin",
-  "app.you": "You",
+  "app.home": "Overview",
   "app.signIn": "Sign in",
   "app.signInFirst": "Sign in first. {{product}} uses the same sign-in on every screen.",
   "app.chooseOrSetUp": "Choose or set up your business first.",

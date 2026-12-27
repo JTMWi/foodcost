@@ -11,25 +11,15 @@ import {
   WarmApps,
   menuWords,
   Notice,
+  ownTabWords,
   rememberAccess,
   Screen,
   setNumberFormat,
   textsOf,
 } from "@foodcost/ui";
-import {
-  runsBusiness,
-  booksOrders,
-  entersBackOffice,
-  seesOrders,
-  takesLoyalty,
-  setParts,
-  api,
-  ApiError,
-  type Apps,
-  type Me,
-} from "./api.ts";
+import { booksOrders, seesOrders, takesLoyalty, setParts, api, ApiError, type Apps, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
-import { barItems, menusFor, standing } from "./menus.tsx";
+import { appLinks, barItems, menusFor, standing } from "./menus.tsx";
 import { Home } from "./screens/Home.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
 import { IngredientForm, PriceList } from "./screens/Prices.tsx";
@@ -135,7 +125,7 @@ const NAV = (apps: Apps, role: string) => [
         : []),
   // The last tab is where a business is run (team, apps, backups) and where everyone has their own account:
   // "Admin" for owners and admins, "You" for everyone else. The screen is the same.
-  { id: "account", label: runsBusiness(role) ? t("app.admin") : t("app.you"), href: "#account" },
+  { id: "account", label: ownTabWords(role), href: "#account" },
 ];
 
 const LAST_COMPANY = "foodcost.company";
@@ -333,9 +323,7 @@ export function App() {
     const menus = menusFor(me, apps);
     const here = standing(menus, path);
     // Without food costing this app is only the way to the other app and the account: its own two tabs, as before.
-    const bar = apps.kitchen
-      ? barItems(menus, { label: runsBusiness(role) ? t("app.admin") : t("app.you") })
-      : { items: NAV(apps, role), more: [] };
+    const bar = apps.kitchen ? barItems(menus, role, appLinks(me, apps)) : { items: NAV(apps, role), more: [] };
     const isNew = id === "new";
     let screen;
     if (section === "home") {
@@ -419,7 +407,7 @@ export function App() {
     } else if (section === "welcome") {
       screen = <Welcome go={go} />;
     } else if (section === "more") {
-      screen = <MoreScreen menus={menus} me={me} />;
+      screen = <MoreScreen menus={menus} me={me} links={appLinks(me, apps)} />;
     } else if (section === "settings") {
       screen = <SettingsScreen menus={menus} id={id ?? ""} />;
     } else if (section === "account" && id === "notifications") {
@@ -460,7 +448,7 @@ export function App() {
     }
 
     return (
-      <Screen desk={entersBackOffice(role)}>
+      <Screen desk>
         {/* What the kitchen says about an order reaches whoever books orders, on every screen. */}
         {apps.kitchen && booksOrders(role) ? (
           <Suspense fallback={null}>
