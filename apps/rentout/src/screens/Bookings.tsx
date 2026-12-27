@@ -17,6 +17,7 @@ import {
 import { api, type Asset, type BookingFull, type BookingLine, type CustomerLine, type Site, type Status } from "../api.ts";
 import en from "../locales/en/bookings.json";
 import { HandoverPanel } from "./Handover.tsx";
+import { InvoicePanel } from "./Invoice.tsx";
 import { dayOfMoment, momentOf, periodWords, timeOfMoment } from "./times.ts";
 
 const t = textsOf("rentout", en);
@@ -371,6 +372,7 @@ function BookingForm({
           changed={changed}
         />
       ) : null}
+      {b && mayWrite && b.totalCents !== undefined ? <InvoicePanel booking={b} currency={currency} /> : null}
       {b && mayWrite ? (
         <Actions>
           {b.status === "request" ? (

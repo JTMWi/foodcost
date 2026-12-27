@@ -236,6 +236,7 @@ GET /rental/bookings/:id: owner admin manager rental_staff
 GET /rental/bookings/:id/deposit: owner admin manager
 GET /rental/bookings/:id/files: owner admin manager rental_staff
 GET /rental/bookings/:id/handover: owner admin manager rental_staff
+GET /rental/bookings/:id/invoice: owner admin
 GET /rental/checklists: owner admin manager rental_staff
 GET /rental/customers: owner admin manager rental_staff
 GET /rental/customers/:id: owner admin manager
@@ -471,6 +472,7 @@ POST /rental/bookings/:id/deposit/settle: owner admin manager rental_staff
 POST /rental/bookings/:id/deposit/take: owner admin manager rental_staff
 POST /rental/bookings/:id/files: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 POST /rental/bookings/:id/hand-out: owner admin manager rental_staff
+POST /rental/bookings/:id/invoice: owner admin
 POST /rental/bookings/:id/status: owner admin manager
 POST /rental/bookings/:id/take-back: owner admin manager rental_staff
 POST /rental/customers: owner admin manager

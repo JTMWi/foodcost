@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: RentOut phase 4, invoice from a booking
+
+- A confirmed (or later) booking can be invoiced from its page with one button, once. The invoice is an ordinary one of Accounting (numbered, posted, on the receivables list) with a line for each item and one for the delivery, at the VAT rate you pick (0, 6, 12 or 21 percent). Prices on a booking are taken as amounts without VAT. A business customer needs its Belgian VAT number, so the invoice can go out as a Peppol file from Accounting. The deposit is held, not invoiced. Needs Accounting switched on.
+
 ## Next: shared page parts
 
 - One checkbox for every app (same size, the page's ink instead of the browser's blue), a shared back link and empty-state block for screens to move onto, and a long address or path now wraps instead of making Online orders and Server settings scroll sideways on a phone.

@@ -205,4 +205,47 @@ describe("customers", () => {
       lines: [{ lineId: "l1", ok: ["k1"], note: "" }],
     });
   });
+  it("shows what goes on the invoice and makes it with the chosen VAT rate", async () => {
+    window.location.hash = "bookings/b1";
+    const server = fakeServer({
+      ...base(),
+      "GET /rental/bookings/b1": {
+        body: {
+          ...booking,
+          status: "confirmed",
+          note: null,
+          deliveryFeeCents: 0,
+          lines: [{ id: "l1", assetId: "a1", assetName: "Chair", qty: 4, priceCents: 600, typed: false }],
+        },
+      },
+      "GET /rental/bookings/b1/deposit": { body: { cents: 5000, state: "none", keptCents: 0, note: null } },
+      "GET /rental/bookings/b1/handover": { body: { out: [], back: [] } },
+      "GET /rental/bookings/b1/files": { body: [] },
+      "GET /rental/damage": { body: [] },
+      "GET /rental/bookings/b1/invoice": {
+        body: {
+          may: true,
+          accountingOn: true,
+          billable: true,
+          vatPercent: 21,
+          rates: [0, 6, 12, 21],
+          netCents: 600,
+          vatCents: 126,
+          totalCents: 726,
+          lines: [{ description: "RB2031-0001 Chair × 4", netCents: 600 }],
+          depositCents: 5000,
+          made: null,
+        },
+      },
+      "POST /rental/bookings/b1/invoice": { body: { saleId: "s1", number: "2031/0001", totalCents: 726 } },
+    });
+    render(<App />);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Invoice" })).toBeTruthy());
+    expect(await screen.findByText("Total: €7.26")).toBeTruthy();
+    expect(screen.getByText("The deposit of €50.00 is held, not invoiced.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Make the invoice" }));
+    const made = () => server.sent("/rental/bookings/b1/invoice").filter((x) => x.method === "POST");
+    await waitFor(() => expect(made()).toHaveLength(1));
+    expect(made()[0]!.body).toEqual({ vatPercent: 21 });
+  });
 });

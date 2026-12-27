@@ -176,6 +176,7 @@ describe("pendingMigrations", () => {
         "0109-open-containers",
         "0110-rental-bookings",
         "0111-rental-handover",
+        "0112-rental-invoice",
       ],
       isNew: false,
       unknown: [],

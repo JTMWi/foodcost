@@ -224,3 +224,59 @@ describe("rental deposit, hand-over and damage", () => {
     expect((await r.call("/rental/damage", r.cook)).status).toBe(403);
   });
 });
+
+describe("rental invoice", () => {
+  const post = (path: string, who: string, body: unknown, method = "POST") => r.call(path, who, method, body);
+  const json = async <T = Record<string, any>>(res: Response) => (await res.json()) as T; // eslint-disable-line @typescript-eslint/no-explicit-any
+  let booking = "";
+
+  it("makes one invoice from a confirmed booking, once, without the deposit", async () => {
+    const a = await json<{ id: string }>(
+      await post("/rental/assets", r.owner, {
+        siteId: site,
+        name: "Drill",
+        kind: "quantity",
+        quantity: 2,
+        rates: [{ per: "day", priceCents: 1000 }],
+      }),
+    );
+    const c = await json<{ id: string }>(await post("/rental/customers", r.owner, { kind: "person", name: "Bo", email: "bo@example.com" }));
+    const from = Date.UTC(2032, 2, 1, 8);
+    const made = await post("/rental/bookings", r.owner, {
+      customerId: c.id,
+      siteId: site,
+      from,
+      to: from + DAY,
+      deliveryFeeCents: 500,
+      lines: [{ assetId: a.id, qty: 2 }],
+    });
+    expect(made.status).toBe(201);
+    booking = (await json<{ id: string }>(made)).id;
+    await post(`/rental/bookings/${booking}/deposit`, r.owner, { cents: 5000 }, "PUT");
+
+    // Accounting is off: the preview says so and the button explains.
+    expect(await json(await r.call(`/rental/bookings/${booking}/invoice`, r.owner))).toMatchObject({ accountingOn: false, may: false });
+    expect((await post(`/rental/bookings/${booking}/invoice`, r.owner, {})).status).toBe(400);
+    expect((await r.call("/apps", r.owner, "PUT", { accounting: true })).status).toBe(200);
+    expect((await r.call("/books/setup", r.owner, "POST", { start: "2032-01-01" })).status).toBe(201);
+
+    const preview = await json(await r.call(`/rental/bookings/${booking}/invoice`, r.owner));
+    expect(preview).toMatchObject({ billable: false, netCents: 2500, vatCents: 525, totalCents: 3025, depositCents: 5000, made: null });
+    // A request is not invoiced.
+    const early = await post(`/rental/bookings/${booking}/invoice`, r.owner, { date: "2032-03-02" });
+    expect(early.status).toBe(400);
+
+    await post(`/rental/bookings/${booking}/status`, r.owner, { status: "confirmed" });
+    const done = await post(`/rental/bookings/${booking}/invoice`, r.owner, { date: "2032-03-02", vatPercent: 21 });
+    expect(done.status).toBe(200);
+    expect(await json(done)).toMatchObject({ totalCents: 3025 });
+    const after = await json(await r.call(`/rental/bookings/${booking}/invoice`, r.owner));
+    expect(after.made).toMatchObject({ totalCents: 3025 });
+    expect((await post(`/rental/bookings/${booking}/invoice`, r.owner, { date: "2032-03-02" })).status).toBe(400);
+  });
+
+  it("refuses a wrong rate and a role without rental write", async () => {
+    expect((await post(`/rental/bookings/${booking}/invoice`, r.owner, { vatPercent: 7 })).status).toBe(400);
+    expect((await r.call(`/rental/bookings/${booking}/invoice`, r.cook)).status).toBe(403);
+  });
+});

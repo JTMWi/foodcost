@@ -47,3 +47,11 @@ John wants to rent out equipment (and later perhaps vehicles) with the same base
 - Damage notes (`damage.ts`) may hold the item back from booking: that is an ordinary block (far end date) that `markFixed` takes away, so the availability check needed nothing new. A damage cost is money and goes only to readers who see booking money.
 - Routes under `/rental` (deposit, handover, hand-out, take-back, close, files, damage, checklists); `rental handover` (or `write`) for the actions; `POST .../files` is a raw upload with Content-Length and a 5 MB limit. Screens: the panel on a booking's page, Damage, Checklists.
 - Not built: drawn signature, pictures taken inside the app camera (a file field is used), invoices and the deposit's VAT (phase 4), tasks and push (phase 5).
+
+## Phase 4 (invoice from a booking)
+
+- Migration 0112: `rental_bookings.sale_id` (plain data: the invoice of the books made from the booking, once).
+- `invoice.ts` in `packages/rental` says what is billed (each item's price and the delivery fee, as net amounts, because the rate cards are typed without VAT) and remembers the invoice; `apps/server/src/rental-invoice-routes.ts` is the only place joining rental and the books (`GET`/`POST /rental/bookings/:id/invoice`, `rental write` + `books write`, Accounting on). All lines are at one VAT rate chosen on the button (0, 6, 12 or 21). A request or cancelled booking is refused. A business customer must have a Belgian VAT number, so its invoice can be downloaded as a Peppol file (ADR 0035).
+- The deposit is money held, not turnover, and is never on the invoice. A part of it kept for damage is not invoiced either: how that is treated for VAT is left to the business and its accountant, and nothing in the app decides it.
+- Not built: several VAT rates on one invoice, a separate invoice for kept deposit or damage, credit notes from a booking (the books make those), and the till link (phase 6).
+

@@ -318,6 +318,7 @@ export const BODY = {
   "POST /rental/bookings/:id/status": obj({ status: any }),
   "PUT /rental/bookings/:id/deposit": obj({ cents: any }),
   "POST /rental/bookings/:id/deposit/settle": obj({ keptCents: any, note: any }),
+  "POST /rental/bookings/:id/invoice": obj({ vatPercent: any, date: any, dueDate: any }),
   "POST /rental/bookings/:id/hand-out": obj({ signedName: any, lines: any }),
   "POST /rental/bookings/:id/take-back": obj({ signedName: any, lines: any }),
   "POST /rental/damage": obj({ assetId: any, bookingId: any, qty: any, description: any, costCents: any, hold: any }),
