@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, TextField, productName, textsOf } from "@foodcost/ui";
+import { Actions, forgetStart, Body, Button, Line, Notice, ScreenHeader, TextField, productName, textsOf } from "@foodcost/ui";
 import { api, ApiError, type Me } from "../api.ts";
 import { ROLE_NAMES } from "../roleNames.ts";
 import en from "../locales/en/join.json";
@@ -149,6 +149,7 @@ export function Join({ id, me, onDone }: { id: string; me: Me | null; onDone: ()
               <Button
                 onClick={async () => {
                   await api("/auth/sign-out", { method: "POST", body: {} }).catch(() => {});
+                  forgetStart();
                   onDone();
                 }}
               >
