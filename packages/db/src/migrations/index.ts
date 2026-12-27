@@ -105,6 +105,7 @@ import { loyaltyConfirm } from "./0101-loyalty-confirm.ts";
 import { quoteTerms } from "./0102-quote-terms.ts";
 import { loyaltyOptin } from "./0103-loyalty-optin.ts";
 import { menuGroups } from "./0104-menu-groups.ts";
+import { loyaltyMailings } from "./0105-loyalty-mailings.ts";
 import { rentalItems } from "./0106-rental-items.ts";
 
 /**
@@ -232,6 +233,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0102-quote-terms": quoteTerms,
     "0103-loyalty-optin": loyaltyOptin(kind),
     "0104-menu-groups": menuGroups(kind),
+    "0105-loyalty-mailings": loyaltyMailings(kind),
     "0106-rental-items": rentalItems(kind),
   });
 }

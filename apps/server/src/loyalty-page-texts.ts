@@ -67,6 +67,11 @@ const en = {
   optinAsk: "Press the button to say yes to special offers from {name}. You can stop them at any time on your card.",
   optinBtn: "Yes, send me special offers",
   optinDone: "Thank you. You will get special offers from {name}. You can stop them at any time on your card.",
+  stopTitle: "{name}: stop special offers",
+  stopAsk: "Press the button to stop special offers from {name}. You can ask for them again on your card.",
+  stopBtn: "Stop special offers",
+  stopDone: "Done. You will get no more special offers from {name}.",
+  stopGone: "This link is no longer valid. You can stop special offers on your card.",
 };
 
 type Texts = typeof en;
@@ -130,6 +135,11 @@ const nl: Texts = {
   optinAsk: "Druk op de knop om ja te zeggen tegen speciale aanbiedingen van {name}. Je kunt ze op elk moment stopzetten op je kaart.",
   optinBtn: "Ja, stuur me speciale aanbiedingen",
   optinDone: "Bedankt. Je krijgt speciale aanbiedingen van {name}. Je kunt ze op elk moment stopzetten op je kaart.",
+  stopTitle: "{name}: stop met speciale aanbiedingen",
+  stopAsk: "Druk op de knop om te stoppen met speciale aanbiedingen van {name}. Je kunt ze op je kaart opnieuw aanvragen.",
+  stopBtn: "Stop met speciale aanbiedingen",
+  stopDone: "Klaar. Je krijgt geen speciale aanbiedingen meer van {name}.",
+  stopGone: "Deze link is niet meer geldig. Je kunt speciale aanbiedingen stopzetten op je kaart.",
 };
 
 const fr: Texts = {
@@ -192,6 +202,11 @@ const fr: Texts = {
   optinAsk: "Appuie sur le bouton pour dire oui aux offres spéciales de {name}. Tu peux les arrêter à tout moment sur ta carte.",
   optinBtn: "Oui, m'envoyer des offres spéciales",
   optinDone: "Merci. Tu recevras les offres spéciales de {name}. Tu peux les arrêter à tout moment sur ta carte.",
+  stopTitle: "{name} : arrêter les offres spéciales",
+  stopAsk: "Appuie sur le bouton pour arrêter les offres spéciales de {name}. Tu peux les redemander sur ta carte.",
+  stopBtn: "Arrêter les offres spéciales",
+  stopDone: "C'est fait. Tu ne recevras plus d'offres spéciales de {name}.",
+  stopGone: "Ce lien n'est plus valide. Tu peux arrêter les offres spéciales sur ta carte.",
 };
 
 const ALL: Record<GuestLang, Texts> = { en, nl, fr };

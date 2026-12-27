@@ -237,6 +237,7 @@ export async function closeGuest(
   const state = await consentsOf(scope, guestId);
   for (const purpose of PURPOSES) if (state[purpose]) await logConsent(scope, guestId, purpose, false, how, now);
   await scope.deleteFrom("loyalty_optins").where("guest_id", "=", guestId).execute();
+  await scope.deleteFrom("loyalty_mail_sends").where("guest_id", "=", guestId).execute();
   await scope
     .updateTable("loyalty_guests")
     .set({

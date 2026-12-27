@@ -147,6 +147,7 @@ describe("updating the database at start", () => {
       "0102-quote-terms",
       "0103-loyalty-optin",
       "0104-menu-groups",
+      "0105-loyalty-mailings",
       "0106-rental-items",
     ]);
     expect(done.copy).toBe(join(home, "server", "foodcost-before-upgrade-20261211-220509.db"));
@@ -245,6 +246,7 @@ describe("updating the database at start", () => {
           "0102-quote-terms",
           "0103-loyalty-optin",
           "0104-menu-groups",
+          "0105-loyalty-mailings",
           "0106-rental-items",
         ],
       },
@@ -300,7 +302,7 @@ describe("updating the database at start", () => {
     const refused = await upgradeDatabase(db, opts).catch((e: unknown) => e);
     expect(refused).toBeInstanceOf(UpgradeError);
     const message = (refused as Error).message;
-    expect(message).toContain("88 steps");
+    expect(message).toContain("89 steps");
     expect(message).toContain(join(home, "server"));
     expect(message).toMatch(/ENOTDIR|EEXIST|not a directory/);
     expect(message).toContain("Nothing was changed");
@@ -394,6 +396,7 @@ describe("updating the database at start", () => {
       "0102-quote-terms",
       "0103-loyalty-optin",
       "0104-menu-groups",
+      "0105-loyalty-mailings",
       "0106-rental-items",
     ]);
 
@@ -488,6 +491,7 @@ describe("updating the database at start", () => {
         "0102-quote-terms",
         "0103-loyalty-optin",
         "0104-menu-groups",
+        "0105-loyalty-mailings",
         "0106-rental-items",
       ],
       copy: null,
