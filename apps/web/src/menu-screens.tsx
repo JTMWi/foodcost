@@ -1,6 +1,7 @@
 import {
   Body,
   ButtonLink,
+  LinkLine,
   linkIn,
   menuWords,
   ownTabWords,
@@ -49,11 +50,12 @@ export function SettingsScreen({ menus, id }: { menus: MainMenu[]; id: string })
       <ScreenHeader title={t("menus.settingsTitle")} />
       <Body>
         {links.length ? <p>{t("menus.settingsIntro")}</p> : <p>{t("menus.settingsEmpty")}</p>}
-        {links.map((l) => (
-          <ButtonLink key={l.id} href={linkIn("web", l.href)}>
-            {menuWords(l.label)}
-          </ButtonLink>
-        ))}
+        {/* Rows with a line between them, like every other list that opens something: not a stack of full-width buttons. */}
+        <div>
+          {links.map((l) => (
+            <LinkLine key={l.id} href={linkIn("web", l.href)} label={menuWords(l.label)} value={<span aria-hidden="true">›</span>} />
+          ))}
+        </div>
       </Body>
     </>
   );
