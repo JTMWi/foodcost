@@ -3,7 +3,20 @@ import { ItemArt } from "./item-art.tsx";
 import { Actions, Body, Button, Notice, RecordGate, ScreenHeader, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
 import { api, may } from "../api.ts";
 import en from "../locales/en/kitchenPlan.json";
-import { asPoints, clamp, itemName, said, type Change, type Item, type Point, type Wall } from "./floor-shared.ts";
+import {
+  asPoints,
+  clamp,
+  floor,
+  itemName,
+  said,
+  type Change,
+  type Item,
+  type Mark,
+  type Plan,
+  type Point,
+  type Unplaced,
+  type Wall,
+} from "./floor-shared.ts";
 import { Furniture, Walls } from "./floor-parts.tsx";
 import { PhotoDraft } from "./PhotoDraft.tsx";
 import { settleOnWall } from "./snap.ts";
@@ -12,21 +25,6 @@ import { useAnchors } from "./wall-anchors.tsx";
 const t = textsOf("admin", en);
 
 interface Site {
-  id: string;
-  name: string;
-}
-interface Mark {
-  id: string;
-  kind: "station" | "storage";
-  name: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  rotation: number;
-}
-interface Unplaced {
-  kind: "station" | "storage";
   id: string;
   name: string;
 }
@@ -40,12 +38,7 @@ interface ScreenSpot {
 }
 /** A screen on the plan is a small square of this size (thousandths of the room). */
 const SCREEN_SIZE = 50;
-interface KitchenPlanData {
-  walls: Wall[];
-  items: Item[];
-  marks: Mark[];
-  unplaced: Unplaced[];
-}
+type KitchenPlanData = Plan;
 /** Anything on the plan that has a box and can be moved. */
 interface Box {
   id: string;
@@ -95,7 +88,7 @@ export function KitchenPlanScreen({ role }: { role: string }) {
 function SiteKitchen({ site, canWrite }: { site: Site; canWrite: boolean }) {
   const [reload, setReload] = useState(0);
   const record = useRecord<KitchenPlanData>(
-    () => api<KitchenPlanData>(`/kitchen/floor?siteId=${encodeURIComponent(site.id)}&room=kitchen`),
+    () => floor("GET /floor", { query: { siteId: site.id, room: "kitchen" } }),
     `kitchen-plan-${site.id}-${reload}`,
   );
   const screens = useRecord<ScreenSpot[]>(
@@ -131,13 +124,13 @@ function SiteKitchen({ site, canWrite }: { site: Site; canWrite: boolean }) {
   };
   const reshape = (id: string, points: Point[], said: string) =>
     change(async () => {
-      await api(`/kitchen/floor/walls/${id}`, { method: "PATCH", body: { points } });
+      await floor("PATCH /floor/walls/:id", { params: { id: id }, body: { points } });
       return said;
     });
   const anchors = useAnchors({ room, canWrite, reshape });
   const moveMark = (m: Box, x: number, y: number) =>
     change(async () => {
-      await api(`/kitchen/floor/marks/${m.id}`, { method: "PATCH", body: { x, y } });
+      await floor("PATCH /floor/marks/:id", { params: { id: m.id }, body: { x, y } });
       return t("kitchenPlan.moved", { name: (m as Mark).name });
     });
   const moveItem = (i: Box, x: number, y: number) =>
@@ -145,7 +138,7 @@ function SiteKitchen({ site, canWrite }: { site: Site; canWrite: boolean }) {
       const item = i as Item;
       // A door or window put down near a wall settles on it and lies along it.
       const body = item.kind === "door" || item.kind === "window" ? settleOnWall(item, x, y, walls.current) : { x, y };
-      await api(`/kitchen/floor/items/${i.id}`, { method: "PATCH", body });
+      await floor("PATCH /floor/items/:id", { params: { id: i.id }, body });
       return t("kitchenPlan.itemMoved", { name: itemName(item.kind) });
     });
   const moveScreen = (b: Box, x: number, y: number) =>
@@ -382,10 +375,7 @@ function SiteKitchen({ site, canWrite }: { site: Site; canWrite: boolean }) {
 function Unplaced({ siteId, list, canWrite, change }: { siteId: string; list: Unplaced[]; canWrite: boolean; change: Change }) {
   const place = (u: Unplaced) =>
     change(async () => {
-      await api("/kitchen/floor/marks", {
-        method: "POST",
-        body: { siteId, ...(u.kind === "station" ? { stationId: u.id } : { locationId: u.id }) },
-      });
+      await floor("POST /floor/marks", { body: { siteId, ...(u.kind === "station" ? { stationId: u.id } : { locationId: u.id }) } });
       return t("kitchenPlan.placed", { name: u.name });
     });
   return (
@@ -442,8 +432,8 @@ function MarkForm({ mark, change, close }: { mark: Mark; change: Change; close: 
     try {
       const w = clamp(Math.round((Number(width) || 0) * 10), 20, 1000);
       const h = clamp(Math.round((Number(height) || 0) * 10), 20, 1000);
-      await api(`/kitchen/floor/marks/${mark.id}`, {
-        method: "PATCH",
+      await floor("PATCH /floor/marks/:id", {
+        params: { id: mark.id },
         body: {
           w,
           h,
@@ -494,7 +484,7 @@ function MarkForm({ mark, change, close }: { mark: Mark; change: Change; close: 
           <Button
             onClick={() =>
               void change(async () => {
-                await api(`/kitchen/floor/marks/${mark.id}`, { method: "DELETE" });
+                await floor("DELETE /floor/marks/:id", { params: { id: mark.id } });
                 close();
                 return t("kitchenPlan.taken", { name: mark.name });
               })

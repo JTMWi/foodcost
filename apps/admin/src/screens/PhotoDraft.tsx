@@ -1,8 +1,8 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Actions, Button, Notice, SelectField, TextField, textsOf } from "@foodcost/ui";
-import { api } from "../api.ts";
+import type { FloorAnchor, FloorDraft, FloorReading } from "@foodcost/api-contract";
 import en from "../locales/en/photoDraft.json";
-import { asPoints, said, type Point } from "./floor-shared.ts";
+import { asPoints, floor, said } from "./floor-shared.ts";
 import { shrinkPhoto } from "./photo-shrink.ts";
 
 const t = textsOf("admin", en);
@@ -22,27 +22,9 @@ function sureness(confidence: "low" | "medium" | "high"): string {
   }
 }
 
-interface Reading {
-  outline: { x: number; y: number }[];
-  openings: { kind: "door" | "window"; wall: number; along: number; width: number }[];
-  pieces?: unknown[];
-  tables?: unknown[];
-  confidence: "low" | "medium" | "high";
-  notes: string;
-}
-interface Draft {
-  walls: { points: Point[]; thickness: number }[];
-  items: { kind: "door" | "window"; x: number; y: number; w: number; h: number; rotation: number }[];
-  pieces: { kind: string; x: number; y: number; w: number; h: number; rotation: number }[];
-  tables: { shape: "round" | "square" | "rect"; seats: number; x: number; y: number; w: number; h: number }[];
-  lengths: number[];
-  metresAcross: number;
-  scaled: boolean;
-}
-interface Anchor {
-  wall: number;
-  metres: number;
-}
+type Reading = FloorReading;
+type Draft = FloorDraft;
+type Anchor = FloorAnchor;
 
 /**
  * Draw the walls, doors and windows of a room from photos (plan doc "Kitchen floor plan from photos"). The photos are made small here,
@@ -100,7 +82,7 @@ export function PhotoDraft({
       } catch {
         throw new Error(t("photoDraft.cannotShrink"));
       }
-      setResult(await api<{ reading: Reading; draft: Draft }>("/kitchen/floor/draft", { method: "POST", body: { siteId, room, photos } }));
+      setResult(await floor("POST /floor/draft", { body: { siteId, room, photos } }));
       setAnchor(null);
     } catch (err) {
       setProblem(said(err));
@@ -115,10 +97,7 @@ export function PhotoDraft({
     setProblem(null);
     const next: Anchor = { wall: Number(wall), metres: Number(String(metres).replace(",", ".")) };
     try {
-      const out = await api<{ draft: Draft }>("/kitchen/floor/draft/fit", {
-        method: "POST",
-        body: { reading: result.reading, anchor: next },
-      });
+      const out = await floor("POST /floor/draft/fit", { body: { reading: result.reading, anchor: next } });
       setResult({ ...result, draft: out.draft });
       setAnchor(next);
     } catch (err) {
@@ -133,20 +112,16 @@ export function PhotoDraft({
     if (hasDrawing && !replace) return setProblem(t("photoDraft.replaceNeeded"));
     setBusy(true);
     try {
-      const done = await api<{ walls: number; doors: number; windows: number; pieces: number; tables: number }>(
-        "/kitchen/floor/draft/keep",
-        {
-          method: "POST",
-          body: {
-            siteId,
-            room,
-            reading: result.reading,
-            anchor,
-            ...(things && thingsCount > 0 ? { things: true } : {}),
-            ...(hasDrawing ? { replace: true } : {}),
-          },
+      const done = await floor("POST /floor/draft/keep", {
+        body: {
+          siteId,
+          room,
+          reading: result.reading,
+          anchor,
+          ...(things && thingsCount > 0 ? { things: true } : {}),
+          ...(hasDrawing ? { replace: true } : {}),
         },
-      );
+      });
       close();
       onKept(done.pieces + done.tables > 0 ? t("photoDraft.keptMore", done) : t("photoDraft.kept", done));
     } catch (err) {
