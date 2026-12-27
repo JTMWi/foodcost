@@ -1447,6 +1447,28 @@ describe("inventory app API", () => {
     expect(Object.values(await levels(beansItem)).reduce((a, b) => a + b, 0)).toBe(2);
   });
 
+  it("counts an open bottle by its share and shows the drinks left, marked as a guess", async () => {
+    const gin = (await (await call("/ingredients", owner, "POST", { name: "Open-bottle gin" })).json()).id as string;
+    const place = (await (await call("/stock/locations", owner, "POST", { name: "Spirits shelf" })).json()).id as string;
+    const made = await call("/stock/items", owner, "POST", {
+      ingredientId: gin,
+      unit: "cl",
+      locationIds: [place],
+      packName: "bottle",
+      packSize: 70,
+      servingSize: 4,
+      lossPercent: 0,
+    });
+    expect(made.status).toBe(201);
+    const item = (await made.json()).id as string;
+    const counted = await call("/stock/count", cook, "PUT", { itemId: item, locationId: place, packs: 1, open: 0.5 });
+    expect([counted.status, (await counted.json()).estimated]).toEqual([200, true]);
+    const row = (await (await call("/stock", cook)).json()).items.find((i: { id: string }) => i.id === item);
+    expect([row.total, row.drinks, row.estimatedIn]).toEqual([105, 26, [place]]);
+    const refused = await call("/stock/count", cook, "PUT", { itemId: item, locationId: place, open: 2 });
+    expect([refused.status, (await refused.json()).field]).toEqual([400, "open"]);
+  });
+
   it("refuses a count with no amount, and a use in a unit that can't be converted", async () => {
     const make = async (name: string) => (await (await call("/ingredients", owner, "POST", { name })).json()).id as string;
     const place = (await (await call("/stock/locations", owner, "POST", { name: "Count shelf" })).json()).id as string;

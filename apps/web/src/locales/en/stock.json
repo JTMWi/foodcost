@@ -81,5 +81,11 @@
   "stock.orderHistory": "Order history",
   "stock.servingsLeft_one": "{{count}} whole serving left ({{total}} {{unit}})",
   "stock.servingsLeft_other": "{{count}} whole servings left ({{total}} {{unit}})",
-  "stock.bookOrder": "Order for the kitchen"
+  "stock.bookOrder": "Order for the kitchen",
+  "stock.enterTheSizeOfAGlass": "Enter how much one glass or measure holds, like 25, or leave it empty.",
+  "stock.enterWhatIsLost": "Enter a percentage from 0 to 50, or leave it empty.",
+  "stock.glassHolds": "One glass or measure, in {{unit}} (optional)",
+  "stock.glassHint": "For drinks from a keg or bottle: a 25 cl glass from a keg counted in cl is 25. The count then also says how many drinks are left.",
+  "stock.lostToFoam": "Lost to foam and dregs, % (optional)",
+  "stock.lostHint": "For a keg or open bottle, say 5. It is taken off before the drinks are counted."
 }

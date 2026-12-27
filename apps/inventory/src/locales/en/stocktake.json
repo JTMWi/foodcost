@@ -35,5 +35,14 @@
   "stocktake.saveShelfOrder": "Save the shelf order",
   "stocktake.cancelShelfOrder": "Leave the order as it was",
   "stocktake.shelfOrderSaved": "The shelf order of {{place}} is saved.",
-  "stocktake.shelfOrderNeedsSignal": "The shelf order needs signal. Nothing was changed."
+  "stocktake.shelfOrderNeedsSignal": "The shelf order needs signal. Nothing was changed.",
+  "stocktake.openHowFull": "Open {{pack}}: about how full?",
+  "stocktake.noneOpen": "None open",
+  "stocktake.inAllAbout": "About {{total}} {{unit}} in all",
+  "stocktake.shareEighth": "⅛",
+  "stocktake.shareQuarter": "¼",
+  "stocktake.shareHalf": "½",
+  "stocktake.shareThreeQuarters": "¾",
+  "stocktake.shareSevenEighths": "⅞",
+  "stocktake.aboutAmount": "About {{amount}}"
 }

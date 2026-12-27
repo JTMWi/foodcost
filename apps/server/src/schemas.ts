@@ -85,7 +85,17 @@ const menuItem = obj({
   prices: list(obj({ channel: str, priceCents: num, vatPercent: num })),
   components: list(obj({ recipeId: str, ingredientId: str, qty: num, unit: str })),
 });
-const count = obj({ itemId: str, locationId: str, qty: num, packs: num, at: num, stocktakeId: str, eventId: str });
+const count = obj({
+  itemId: str,
+  locationId: str,
+  qty: num,
+  packs: num,
+  open: num,
+  estimated: flag,
+  at: num,
+  stocktakeId: str,
+  eventId: str,
+});
 /** The tasks a production plan makes (phase 7): start time, steps to split after, and per part a person, a day and a time. */
 const planTasks = obj({
   start: str,
@@ -547,8 +557,19 @@ export const BODY = {
     parQty: num,
     packName: str,
     packSize: num,
+    servingSize: num,
+    lossPercent: num,
   }),
-  "PATCH /stock/items/:id": obj({ minQty: num, parQty: num, step: num, packName: str, packSize: num, locationIds: strings }),
+  "PATCH /stock/items/:id": obj({
+    minQty: num,
+    parQty: num,
+    step: num,
+    packName: str,
+    packSize: num,
+    servingSize: num,
+    lossPercent: num,
+    locationIds: strings,
+  }),
   "PUT /stock/count": count,
   "POST /stock/counts": obj({ counts: list(count, 200) }),
   "POST /stocktakes": obj({ siteId: str, note: str }),

@@ -2053,6 +2053,10 @@ export interface StockItemsTable {
   pack_size: number | null;
   /** "Order up to" for the whole site; the minimum is the point to order at. */
   par_qty: number | null;
+  /** How much of `unit` one glass or measure is (a 25 cl glass of beer from a keg: 25); null = not said. */
+  serving_size: number | null;
+  /** Percent of a keg or open bottle lost to foam, spills and dregs; null = none counted on. */
+  loss_percent: number | null;
   archived_at: number | null;
   created_at: number;
 }
@@ -2111,6 +2115,8 @@ export interface StockLevelsTable {
   counted_by: string | null;
   /** Where the item stands in the order this place is walked (0 first); null = not placed. */
   shelf_pos: number | null;
+  /** 1 while the last count of this place was an estimate (an open bottle by eye); an exact count sets it back to 0. */
+  estimated: number;
 }
 
 export interface Database {
