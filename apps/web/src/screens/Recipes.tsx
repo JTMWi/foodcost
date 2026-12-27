@@ -108,19 +108,25 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
     );
   }, []);
   const shown = (items ?? []).filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const hasCostReport = seesCosts(role) && !!items?.length;
   return (
     <>
       <ScreenHeader
         kicker={items ? t("recipes.recipes", { count: items.length }) : t("recipes.loading")}
         title={t("recipes.recipes2")}
         tools={
-          editsRecipes(role) ? (
+          editsRecipes(role) || hasCostReport ? (
             <>
-              <Button onClick={() => go("recipes/new")}>{t("recipes.addARecipe")}</Button>
-              {editsPrices(role) ? (
+              {editsRecipes(role) ? <Button onClick={() => go("recipes/new")}>{t("recipes.addARecipe")}</Button> : null}
+              {editsRecipes(role) && editsPrices(role) ? (
                 <Button variant="secondary" onClick={() => go("recipes/import")}>
                   {t("recipes.importRecipes")}
                 </Button>
+              ) : null}
+              {hasCostReport ? (
+                <ButtonLink href={costReportHref("recipes")} download>
+                  {t("recipes.downloadRecipeCostsCsv")}
+                </ButtonLink>
               ) : null}
             </>
           ) : undefined
@@ -176,13 +182,6 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
             <Button variant="secondary" onClick={() => go("recipes/allergens")}>
               {t("recipes.allergensOfIngredients")}
             </Button>
-          </Actions>
-        ) : null}
-        {seesCosts(role) && items?.length ? (
-          <Actions>
-            <ButtonLink href={costReportHref("recipes")} download>
-              {t("recipes.downloadRecipeCostsCsv")}
-            </ButtonLink>
           </Actions>
         ) : null}
       </Body>
