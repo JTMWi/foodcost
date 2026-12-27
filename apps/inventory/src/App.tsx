@@ -34,6 +34,7 @@ import en from "./locales/en/app.json";
 // The reports are opened rarely and need the server anyway: fetched on first use, so the first script stays small.
 import { recipesOn, setRecipes } from "./recipes.ts";
 
+const Setup = lazy(async () => ({ default: (await import("./screens/Setup.tsx")).Setup }));
 const Plans = lazy(async () => ({ default: (await import("./screens/Plans.tsx")).Plans }));
 const Numbers = lazy(async () => ({ default: (await import("./screens/Numbers.tsx")).Numbers }));
 
@@ -143,7 +144,7 @@ export function App() {
   function chrome(part: "top" | "bar") {
     if (state.kind !== "ready") return null;
     const [section = "home"] = path.split("/");
-    if (!["home", "orders", "plans", "numbers", "items"].includes(section)) return null;
+    if (!["home", "orders", "plans", "numbers", "items", "setup"].includes(section)) return null;
     const menus = menusForRole(state.me.activeCompany.role, { kitchen: true, shifts: false, ...state.apps } as MenuApps);
     const here = standingIn(menus, "inventory", path);
     const bar = barItemsIn(menus, "inventory", {
@@ -218,6 +219,12 @@ export function App() {
     if (section === "take" && id) return <Stocktake key={id} id={id} company={company} go={go} />;
     if (section === "move" && (id === "received" || id === "moved" || id === "wasted"))
       return <Movement key={path} kind={id as MoveKind} itemId={action} company={company} go={go} />;
+    if (section === "setup")
+      return (
+        <Suspense fallback={null}>
+          <Setup company={company} go={go} section={id === "suppliers" || id === "places" ? id : "items"} />
+        </Suspense>
+      );
     if (section === "plans" && recipesOn())
       return (
         <Suspense fallback={null}>

@@ -150,6 +150,15 @@ export function Home({ company, go, person }: { company: Company; go: (path: str
               sub={t("home.whatToOrderPerSupplierAnd")}
               value=""
             />
+            {setsUpStock(company.role) ? (
+              <LinkLine
+                href="#setup"
+                onOpen={() => go("setup")}
+                label={<strong>{t("home.setUp")}</strong>}
+                sub={t("home.setUpSub")}
+                value=""
+              />
+            ) : null}
             {recipesOn() && (countsStock(company.role) || setsUpStock(company.role)) ? (
               <LinkLine
                 href="#plans"
