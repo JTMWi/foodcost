@@ -398,6 +398,59 @@ export function Notice({ children, tone = "info", toast = false }: { children: R
   );
 }
 
+/** A yes-or-no on a form, with room for a line that says what it means. The one checkbox of every app. */
+export function Check({
+  label,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <label className="fc-check">
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        {label}
+        {hint ? <span className="fc-check__hint">{hint}</span> : null}
+      </span>
+    </label>
+  );
+}
+
+/** The way back from a screen opened out of a list, at the top of its page. `label` names where it goes ("Ingredients"). */
+export function BackLink({ href, label, onOpen }: { href: string; label: string; onOpen?: () => void }) {
+  return (
+    <a
+      className="fc-backlink"
+      href={href}
+      onClick={(e) => {
+        if (onOpen) {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+    >
+      {label}
+    </a>
+  );
+}
+
+/** What a list says when it has nothing in it: one sentence, and the button that fills it. */
+export function EmptyState({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="fc-empty">
+      <p>{children}</p>
+      {action}
+    </div>
+  );
+}
+
 /** A list row that opens something: the whole row is the link. */
 export function LinkLine({
   href,

@@ -1,30 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Button, dateLocale } from "@foodcost/ui";
 
-/** A yes-or-no on a form, with room for a line that says what it means. */
-export function Check({
-  label,
-  hint,
-  checked,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  hint?: string;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (v: boolean) => void;
-}) {
-  return (
-    <label className="sh-check">
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
-      <span>
-        {label}
-        {hint ? <span className="sh-check__hint">{hint}</span> : null}
-      </span>
-    </label>
-  );
-}
+export { Check } from "@foodcost/ui";
 
 /** Asks once more before doing something people rarely mean by accident: the second tap does it. */
 export function TwoTap({

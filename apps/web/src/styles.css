@@ -532,17 +532,6 @@ body {
   background: transparent;
   border: var(--fc-border) solid var(--fc-ink);
 }
-.fc-check {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  min-height: 44px;
-}
-.fc-check input {
-  width: 22px;
-  height: 22px;
-  flex: none;
-}
 .fc-links a {
   white-space: nowrap;
 }
