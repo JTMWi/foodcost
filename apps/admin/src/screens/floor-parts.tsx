@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Actions, Button, Notice, SelectField, TextField, textsOf } from "@foodcost/ui";
-import { api } from "../api.ts";
 import { ColourField, SizeSlider } from "./floor-settings.tsx";
 import en from "../locales/en/floor.json";
 import {
@@ -19,6 +18,7 @@ import {
   type Point,
   type Wall,
   type Zone,
+  floor,
 } from "./floor-shared.ts";
 
 const t = textsOf("admin", en);
@@ -54,7 +54,7 @@ export function Furniture({
   async function add() {
     setProblem(null);
     try {
-      await api("/kitchen/floor/items", { method: "POST", body: { siteId, room, kind } });
+      await floor("POST /floor/items", { body: { siteId, room, kind } });
       await change(async () => t("floor.itemAdded", { name: itemName(kind) }));
     } catch (err) {
       setProblem(said(err));
@@ -154,8 +154,8 @@ function ItemForm({
     const w = clamp(Math.round((base.w * pct) / 100), 20, 1000);
     const h = clamp(Math.round((base.h * pct) / 100), 20, 1000);
     try {
-      await api(`/kitchen/floor/items/${item.id}`, {
-        method: "PATCH",
+      await floor("PATCH /floor/items/:id", {
+        params: { id: item.id },
         body: {
           w,
           h,
@@ -198,8 +198,8 @@ function ItemForm({
             // The proportions of the piece stay; it is kept inside the room.
             const w = clamp(Math.round((base.w * pct) / 100), 20, 1000);
             const h = clamp(Math.round((base.h * pct) / 100), 20, 1000);
-            await api(`/kitchen/floor/items/${item.id}`, {
-              method: "PATCH",
+            await floor("PATCH /floor/items/:id", {
+              params: { id: item.id },
               body: { w, h, x: clamp(item.x, 0, 1000 - w), y: clamp(item.y, 0, 1000 - h) },
             });
             return t("floor.itemSaved", { name: itemName(item.kind) });
@@ -211,7 +211,7 @@ function ItemForm({
         value={item.color ?? null}
         onCommit={(color) =>
           void change(async () => {
-            await api(`/kitchen/floor/items/${item.id}`, { method: "PATCH", body: { color } });
+            await floor("PATCH /floor/items/:id", { params: { id: item.id }, body: { color } });
             return t("floor.itemSaved", { name: itemName(item.kind) });
           })
         }
@@ -240,7 +240,7 @@ function ItemForm({
           <Button
             onClick={() =>
               void change(async () => {
-                await api(`/kitchen/floor/items/${item.id}`, { method: "DELETE" });
+                await floor("DELETE /floor/items/:id", { params: { id: item.id } });
                 pick(null);
                 return t("floor.itemRemoved", { name: itemName(item.kind) });
               })
@@ -349,7 +349,7 @@ export function ZoneEditor({
         <Button
           onClick={() =>
             void change(async () => {
-              await api(`/kitchen/floor/zones/${zone.id}/tables`, { method: "PUT", body: { tableIds: ticked } });
+              await floor("PUT /floor/zones/:id/tables", { params: { id: zone.id }, body: { tableIds: ticked } });
               return t("floor.zoneTablesSaved", { name: zone.name });
             })
           }
@@ -405,8 +405,7 @@ export function Walls({
     // Each new wall starts across the room, a little lower than the one before.
     const y = clamp(300 + walls.length * 60, 0, 1000);
     try {
-      await api("/kitchen/floor/walls", {
-        method: "POST",
+      await floor("POST /floor/walls", {
         body: {
           siteId,
           room,
@@ -425,8 +424,7 @@ export function Walls({
   async function addBox() {
     setProblem(null);
     try {
-      await api("/kitchen/floor/walls", {
-        method: "POST",
+      await floor("POST /floor/walls", {
         body: {
           siteId,
           room,
@@ -448,7 +446,7 @@ export function Walls({
     e.preventDefault();
     setProblem(null);
     try {
-      await api(`/kitchen/floor/walls/${selected!.id}`, { method: "PATCH", body: { thickness: Number(thickness) } });
+      await floor("PATCH /floor/walls/:id", { params: { id: selected!.id }, body: { thickness: Number(thickness) } });
       await change(async () => t("floor.wallSaved"));
     } catch (err) {
       setProblem(said(err));
@@ -510,7 +508,7 @@ export function Walls({
             <Button
               onClick={() =>
                 void change(async () => {
-                  await api(`/kitchen/floor/walls/${selected.id}`, { method: "DELETE" });
+                  await floor("DELETE /floor/walls/:id", { params: { id: selected.id } });
                   pick(null);
                   return t("floor.wallRemoved");
                 })

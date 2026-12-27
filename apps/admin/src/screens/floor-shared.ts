@@ -1,56 +1,31 @@
+import {
+  asker,
+  type FloorApi,
+  type FloorItemKind as ItemKind,
+  type FloorPoint as Point,
+  type FloorShape as Shape,
+  type FloorTable,
+} from "@foodcost/api-contract";
 import { textsOf } from "@foodcost/ui";
+import { api } from "../api.ts";
 import en from "../locales/en/floor.json";
 
 const t = textsOf("admin", en);
 
-export type Shape = "round" | "square" | "rect";
-export type Point = [number, number];
-export interface Zone {
-  id: string;
-  name: string;
-  tables: number;
-  area: Point[] | null;
-}
-export interface FloorTable {
-  id: string;
-  zoneId: string | null;
-  name: string;
-  seats: number;
-  minParty: number | null;
-  shape: Shape;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  combinable: boolean;
-  points: Point[] | null;
-  color?: string | null;
-  /** Where each chair stands, as fractions of the table's box; null = spread round the table. */
-  chairs?: [number, number][] | null;
-}
-export interface Wall {
-  id: string;
-  points: Point[];
-  thickness: number;
-}
-export type ItemKind =
-  | "bench"
-  | "bar"
-  | "counter"
-  | "sofa"
-  | "plant"
-  | "door"
-  | "window"
-  | "stairs"
-  | "cupboard"
-  | "fridge"
-  | "freezer"
-  | "shelving"
-  | "sink"
-  | "oven"
-  | "hob"
-  | "worktop"
-  | "dishwasher";
+export type {
+  FloorShape as Shape,
+  FloorPoint as Point,
+  FloorZone as Zone,
+  FloorTable,
+  FloorWall as Wall,
+  FloorItemKind as ItemKind,
+  FloorItem as Item,
+  FloorMark as Mark,
+  FloorUnplaced as Unplaced,
+  FloorPlan as Plan,
+} from "@foodcost/api-contract";
+/** Asks a floor plan route: the key names it, and the answer has the type the server's route is held to. */
+export const floor = asker<FloorApi>((method, path, body) => api(path, { method, body }), "/kitchen");
 /** What each kind of furniture measures at 100 %, in thousandths of the room (the server holds the same list). */
 export const ITEM_SIZES: Record<ItemKind, { w: number; h: number }> = {
   bench: { w: 160, h: 50 },
@@ -77,25 +52,6 @@ export const ROOM_KINDS: Record<"dining" | "kitchen", ItemKind[]> = {
   kitchen: ["fridge", "freezer", "shelving", "sink", "oven", "hob", "worktop", "dishwasher", "door", "window", "stairs", "cupboard"],
 };
 export const ITEM_KINDS = ROOM_KINDS.dining;
-export interface Item {
-  id: string;
-  kind: ItemKind;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  rotation: number;
-  color?: string | null;
-}
-export interface Plan {
-  zones: Zone[];
-  tables: FloorTable[];
-  walls: Wall[];
-  items: Item[];
-  seats: number;
-  /** How many metres the plan is across (only when one site was asked for). */
-  widthM?: number | null;
-}
 
 /** Metres for a length in thousandths of the plan, as a short number: one decimal under 10 m, whole above. */
 export function metres(thousandths: number, widthM: number): string {
