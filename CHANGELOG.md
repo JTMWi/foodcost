@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: menus that stay in view
+
+- The black band, the page's buttons, the tabs of the menu and the second row of tabs now stay at the top while a page scrolls, one under the other. After a little scrolling they shrink: the title becomes one small line, the small line above it goes (on a phone), and buttons and tabs get shorter. They grow back at the top of the page. On a monitor the shrinking is slight.
+
 ## Next: a plainer sidebar foot
 
 - The sidebar no longer has a line, the heading "Other apps" and the links "Foodcost" and "Shift planning" at its foot. "Overview" and the menus lead into those apps. "Back office" (and RentOut where it stands alone) stay as plain items after the menus.
