@@ -209,6 +209,7 @@ export const BODY = {
   "POST /tills/gift-cards": obj({ amountCents: num, siteId: any, expiresAt: any, note: any }),
   "POST /stations": obj({ siteId: any, name: any }),
   "POST /stations/defaults": obj({ siteId: any, names: any }),
+  "POST /stations/bar": obj({ siteId: any }),
   "PUT /stations/courses": obj({ courses: any }),
   "PATCH /stations/:id": obj({ name: any }),
   "PUT /stations/dish": obj({ siteId: any, menuItemId: any, stationId: any, course: any, plateMinutes: any, addons: any }),

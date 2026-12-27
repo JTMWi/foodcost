@@ -65,7 +65,7 @@ describe("find and go", () => {
     await waitFor(() => expect(find.getByText("Nothing with that name.")).toBeTruthy());
   }, 20_000);
 
-  it("opens from a button on Home and finds the screens and settings of the menus", async () => {
+  it("is a search bar on Home and finds the screens and settings of the menus", async () => {
     window.location.hash = "#home";
     fakeServer({
       "GET /me": { body: me },
@@ -79,10 +79,12 @@ describe("find and go", () => {
         <App />
       </AppearanceProvider>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Find a screen, setting or recipe" }, { timeout: 10_000 }));
-    const box = await screen.findByLabelText("Type a recipe, an ingredient or a screen", {}, { timeout: 10_000 });
-    fireEvent.change(box, { target: { value: "supplier" } });
-    const find = within(screen.getByRole("dialog", { name: "Find and go" }));
-    expect((await find.findByRole("link", { name: /Suppliers/ })).getAttribute("href")).toBe("#prices/vendors");
+    const bar = await screen.findByLabelText("Find a screen, setting or recipe", {}, { timeout: 10_000 });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.change(bar, { target: { value: "supplier" } });
+    const link = await screen.findByRole("link", { name: /Suppliers/ });
+    expect(link.getAttribute("href")).toBe("#prices/vendors");
+    // A screen carries no label beside its name.
+    expect(link.textContent).toBe("Suppliers");
   }, 20_000);
 });

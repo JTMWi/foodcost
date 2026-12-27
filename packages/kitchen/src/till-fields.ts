@@ -11,6 +11,8 @@ export interface MenuGroup {
   id: string;
   code: string;
   name: string;
+  /** Food cost target in percent for the dishes of this group; null = the company's target. */
+  targetPercent: number | null;
 }
 export interface TillDish {
   id: string;
@@ -29,11 +31,12 @@ const CODE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$/;
 export async function listMenuGroups(scope: CompanyScope): Promise<MenuGroup[]> {
   return scope
     .selectFrom("menu_groups")
-    .select(["id", "code", "name"])
+    .select(["id", "code", "name", "target_food_cost_percent"])
     .where("archived_at", "is", null)
     .orderBy("position")
     .orderBy("code")
-    .execute();
+    .execute()
+    .then((rows) => rows.map((r) => ({ id: r.id, code: r.code, name: r.name, targetPercent: r.target_food_cost_percent })));
 }
 
 /**
@@ -57,7 +60,21 @@ export async function saveMenuGroups(scope: CompanyScope, ctx: ChangeContext, ra
         key: 'Give "{{name}}" a code of 1 to 20 letters or digits (a dot, dash or underscore may be inside).',
         values: { name },
       });
-    return { id: typeof o.id === "string" ? o.id : null, code, name };
+    // Left out = unchanged; empty or null = back to the company's target; else a percentage.
+    let target: number | null | undefined;
+    if (o.targetPercent !== undefined) {
+      if (o.targetPercent === null || o.targetPercent === "") target = null;
+      else {
+        const n = Number(o.targetPercent);
+        if (!Number.isFinite(n) || n < 1 || n > 99)
+          throw new InputError(`The target for "${name}" is a percentage from 1 to 99.`, "menuGroups", {
+            key: 'The target for "{{name}}" is a percentage from 1 to 99.',
+            values: { name },
+          });
+        target = n;
+      }
+    }
+    return { id: typeof o.id === "string" ? o.id : null, code, name, target };
   });
   for (const [i, d] of asked.entries()) {
     if (asked.some((x, j) => j !== i && x.code.toLowerCase() === d.code.toLowerCase()))
@@ -83,7 +100,7 @@ export async function saveMenuGroups(scope: CompanyScope, ctx: ChangeContext, ra
         scope,
         ctx,
         "menu_groups",
-        { id, code: d.code, name: d.name, position, archived_at: null, created_at: now },
+        { id, code: d.code, name: d.name, position, archived_at: null, created_at: now, target_food_cost_percent: d.target ?? null },
         `Menu group ${d.name}`,
       );
       kept.add(id);
@@ -96,11 +113,12 @@ export async function saveMenuGroups(scope: CompanyScope, ctx: ChangeContext, ra
         key: 'The code {{code}} belongs to the menu group "{{name}}".',
         values: { code: d.code, name: clash.name },
       });
-    const patch: { code?: string; name?: string; position?: number; archived_at?: null } = {};
+    const patch: { code?: string; name?: string; position?: number; archived_at?: null; target_food_cost_percent?: number | null } = {};
     if (row.code !== d.code) patch.code = d.code;
     if (row.name !== d.name) patch.name = d.name;
     if (row.position !== position) patch.position = position;
     if (row.archived_at != null) patch.archived_at = null;
+    if (d.target !== undefined && row.target_food_cost_percent !== d.target) patch.target_food_cost_percent = d.target;
     if (Object.keys(patch).length) await updateRow(scope, ctx, "menu_groups", row.id, patch, `Menu group ${d.name}`);
   }
   for (const r of stored) {

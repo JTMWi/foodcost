@@ -10,6 +10,13 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Customers (a person or a business) are kept by name; email, phone, address and note are stored sealed and shown only to people who take bookings. A customer can be archived. Removing the personal details of a customer who has bookings is in the server (password again) but has no button yet.
 - Home counts the bookings still to come and what is to be handed out or taken back today. Hand-over, deposits and invoices come in the next phases. Dutch and French words are not written yet.
 
+## Next: a first step for bars
+
+- Recipes, stock and prices can now be measured in centilitres (cl) and decilitres (dl), so a cocktail can say 4 cl gin. Nothing you saved changes.
+- Each menu group can have its own food cost target (back office, Till, Menu groups). A dish is held to its own target first, then its menu group's, then the target of the whole menu. A bar's drinks can now aim lower than the kitchen's dishes.
+- Back office, Stations, "Set up a bar": adds the Bar station if it is missing, menu groups for cocktails, spirits, wine, beer and soft drinks with a starting target each, and the reasons Spilled, Comped and Wrong drink made for throwing a drink away. It never changes what you already have; every target can be edited afterwards.
+- Counting open bottles and kegs, a bar screen and wine by the glass come in the next steps.
+
 ## Next: RentOut phase 1, items and the availability check
 
 - RentOut (the rental install) can now keep a list of items to rent out: one item with its own serial number, or several of the same, each kept at a place, with a category, a note, minutes to leave between two rentals, and, for people who may see prices, what it was bought for, what it costs to replace and a price per hour, day, weekend and week.
@@ -30,6 +37,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - The guest's own pages (join, card, special offers, closing the card) now start in the language the phone asks for: English, Dutch or French, in the informal form. Small links at the bottom switch language; the choice travels in the page address (`?lang=`), so nothing is stored about the guest and no cookie is set. With no match the page stays English.
 - Not translated yet: the mail that confirms special offers, and the few refusals that come from the loyalty package itself (for example "agree to collect points"); these stay English.
+
+## Next: find a screen is a search bar
+
+- On Home, "Find a screen, setting or recipe" is now a search bar: type and the matches show right under it, with no popup. Ctrl K / ⌘ K still opens the box.
+- Screens no longer have the word "Screen" beside their name in find and go; recipes and ingredients still say "(recipe)" or "(ingredient)".
 
 ## Next: every menu in the sidebar, screens as tabs
 

@@ -100,5 +100,9 @@
   "stations.usualAdd": "Add the usual stations",
   "stations.usualAdded_one": "{{count}} station is added. Give it its dishes below.",
   "stations.usualAdded_other": "{{count}} stations are added. Give them their dishes below.",
-  "stations.usualNothing": "This site already has all the usual stations."
+  "stations.usualNothing": "This site already has all the usual stations.",
+  "stations.barHint": "Running a bar? This adds the Bar station if it is missing, menu groups for cocktails, spirits, wine, beer and soft drinks with a starting food cost target each, and reasons for throwing a drink away such as Spilled and Comped. It never changes what you already have, and you can change every target afterwards.",
+  "stations.barSetUp": "Set up a bar",
+  "stations.barDone": "The bar is set up: the Bar station is here, with {{menuGroups}} menu groups and {{wasteReasons}} reasons for throwing a drink away added. Give each drink its menu group and the Bar station.",
+  "stations.barNothing": "The bar is already set up here."
 }
