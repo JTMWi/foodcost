@@ -63,3 +63,5 @@ See also [0045](0045-bar.md): bar support, step 1 (centilitre and decilitre, a c
 See also [0044](0044-rentout.md): RentOut, equipment rental as a product of its own (install mode `rental`, part `rental`, app at `/rent/`).
 
 See also [0046](0046-stock-alone.md): stock alone, an install without recipes and food costing (install mode `stock`).
+
+See also [0047](0047-look-per-business.md): a look per business (setting `ui.look`, fixed lists and a contrast check, `rememberLook`, Management, Look).

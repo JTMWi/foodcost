@@ -50,6 +50,7 @@ import { stationRoutes } from "./station-routes.ts";
 import { tillRoutes } from "./till-routes.ts";
 import { sayOf } from "./say.ts";
 import { homeLayoutRoutes } from "./home-layout-routes.ts";
+import { lookRoutes } from "./look-routes.ts";
 import { languageRoutes } from "./language-routes.ts";
 import { textRoutes } from "./text-routes.ts";
 import { homeRoutes } from "./home-routes.ts";
@@ -293,6 +294,7 @@ export function kitchenRoutes(
   orderHistoryRoutes(app, kit);
   homeRoutes(app, kit, opts.startApp ?? "kitchen");
   homeLayoutRoutes(app, kit);
+  lookRoutes(app, kit);
   languageRoutes(app, kit);
   textRoutes(app, kit);
 

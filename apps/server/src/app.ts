@@ -9,6 +9,7 @@ import {
   acceptedInvitationIds,
   defaultProductName,
   getCompanyApps,
+  getLook,
   invitationInfo,
   loadAccess,
   mayCreateCompany,
@@ -380,8 +381,8 @@ export function createApp({
               taskLevel: access!.taskLevel,
               plan: access!.plan,
               currency: (active as { currency?: string }).currency ?? "EUR",
-              // How prices are written, as the business chose ("" = follow the app's language).
-              numberFormat: await withCompany(db, active.id, (s) => getNumberFormat(s)),
+              // How prices are written, as the business chose ("" = follow the app's language), and the business's look (ADR 0047).
+              ...(await withCompany(db, active.id, async (s) => ({ numberFormat: await getNumberFormat(s), look: await getLook(s) }))),
             }
           : null,
     });

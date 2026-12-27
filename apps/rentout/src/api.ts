@@ -53,6 +53,8 @@ export interface Me {
     roles?: string[];
     permissions?: string[];
     currency: string;
+    /** The business's look (ADR 0047); handed to `rememberLook`. */
+    look?: unknown;
   } | null;
 }
 export interface Apps {

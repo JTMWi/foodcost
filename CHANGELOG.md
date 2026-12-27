@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: a plainer sidebar foot
+
+- The sidebar no longer has a line, the heading "Other apps" and the links "Foodcost" and "Shift planning" at its foot. "Overview" and the menus lead into those apps. "Back office" (and RentOut where it stands alone) stay as plain items after the menus.
+
 ## Next: RentOut phase 4, invoice from a booking
 
 - A confirmed (or later) booking can be invoiced from its page with one button, once. The invoice is an ordinary one of Accounting (numbered, posted, on the receivables list) with a line for each item and one for the delivery, at the VAT rate you pick (0, 6, 12 or 21 percent). Prices on a booking are taken as amounts without VAT. A business customer needs its Belgian VAT number, so the invoice can go out as a Peppol file from Accounting. The deposit is held, not invoiced. Needs Accounting switched on.

@@ -119,7 +119,7 @@ export function groupsFor({ role, apps, keeper }: Who): Group[] {
     },
     { id: "loyalty", entries: may("loyalty", "read") && apps.loyalty !== false ? [here("loyalty")] : [] },
     { id: "books", entries: may("books", "read") && apps.accounting === true ? [here("books")] : [] },
-    { id: "business", entries: manages ? [here("business"), here("apps"), here("notifications"), here("texts")] : [] },
+    { id: "business", entries: manages ? [here("business"), here("look"), here("apps"), here("notifications"), here("texts")] : [] },
     {
       id: "integrations",
       entries: [
