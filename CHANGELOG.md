@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Settings pages as a list
+
+- The Settings page of a menu (Kitchen, Stock, Staff) lists its screens as plain rows with an arrow, not as full-width buttons.
+
 ## Next: stock on its own, first step
 
 - A new kind of install, `START_APP=stock` (`docker-compose.stock.yml`), keeps stock, places, counts, orders and supplier prices and leaves out recipes, the menu and costing. Items made from a recipe, "made" and dish sales are refused there. The front door and the Stock app's own screens still show recipe parts; they come in the next step. Other installs are unchanged.
