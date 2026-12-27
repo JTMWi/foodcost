@@ -34,6 +34,8 @@ describe("security headers", () => {
     const csp = res.headers.get("content-security-policy")!;
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("script-src 'self'");
+    // Styles: the app's own files and the two fixed texts of React Aria by their hash (aria-styles.test.ts), nothing wider.
+    expect(csp).toMatch(/style-src 'self'( 'sha256-[A-Za-z0-9+/]{43}=')*(;|$)/);
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).not.toContain("unsafe-inline");
     expect(csp).not.toContain("unsafe-eval");

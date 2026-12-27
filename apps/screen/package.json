@@ -54,6 +54,7 @@
     "@fontsource/varela-round": "5.3.1",
     "@fontsource/work-sans": "5.3.1",
     "@fontsource/zilla-slab": "5.3.1",
+    "@react-aria/optimize-locales-plugin": "2.1.1",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@types/react": "19.3.3",
