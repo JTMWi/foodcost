@@ -37,7 +37,7 @@ test("the first owner signs up under the product's name and lands in shift plann
     "Staff",
     "Floor and screens",
     "Management",
-    "Admin",
+    "More",
   ]);
   await page.goto("/");
   await expect(page).toHaveURL(/\/shifts\/$/);
