@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
 import { Actions, Body, BottomNav, ButtonLink, Notice, productName, rememberAccess, Screen, ScreenHeader, textsOf } from "@foodcost/ui";
 import { api, ApiError, mayPriceRental, mayWriteRental, runsBusiness, seesRental, type Apps, type Me, type Overview } from "./api.ts";
-import { FreeCheck } from "./screens/Free.tsx";
-import { Item, Items } from "./screens/Items.tsx";
+
+// The screens people open less often are fetched on first use, to keep the first script small.
+const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
+const FreeCheck = later(() => import("./screens/Free.tsx").then((m) => m.FreeCheck));
+const Item = later(() => import("./screens/Items.tsx").then((m) => m.Item));
+const Items = later(() => import("./screens/Items.tsx").then((m) => m.Items));
 import en from "./locales/en/app.json";
 
 const t = textsOf("rentout", en);
@@ -119,7 +123,9 @@ export function App() {
     ];
     return (
       <Screen>
-        <div className="app-main">{screenFor(company)}</div>
+        <div className="app-main">
+          <Suspense fallback={<p role="status">{t("app.loading")}</p>}>{screenFor(company)}</Suspense>
+        </div>
         <BottomNav items={nav} current={route.startsWith("items") ? "items" : route === "free" ? "free" : "home"} onNavigate={go} />
       </Screen>
     );
