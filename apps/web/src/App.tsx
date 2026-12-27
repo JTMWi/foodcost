@@ -318,7 +318,7 @@ export function App() {
     const isNew = id === "new";
     let screen;
     if (section === "home") {
-      screen = <Home key={me.activeCompany.id} me={me} apps={apps} onFind={apps.kitchen ? () => setFinding(true) : undefined} />;
+      screen = <Home key={me.activeCompany.id} me={me} apps={apps} findTabs={apps.kitchen ? screensOf(menus) : undefined} />;
     } else if (section === "prices" && id === "vendors") {
       screen = action ? (
         <VendorForm key={action} id={action === "new" ? null : action} role={role} go={go} />
