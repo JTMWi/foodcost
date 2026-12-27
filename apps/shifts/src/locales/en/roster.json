@@ -9,6 +9,7 @@
   "roster.asking_other": "{{count}} people ask for it",
   "roster.requests": "Requests and days off",
   "roster.announcements": "Announcements",
+  "roster.free": "Who is free",
   "roster.requestsWaiting": "Requests and days off ({{count}} waiting)",
   "roster.roster": "Roster",
   "roster.loading": "Loading…",
