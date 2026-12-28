@@ -112,10 +112,10 @@ export function openBarItem(
 }
 
 /** The screens of the menu the person stands in, as a row of links under the header; none for a menu with a single screen. */
-export function MenuTabs({ app, menu, tab }: { app: MenuApp; menu: MainMenu; tab: MenuTab | null }) {
+export function TabMenu({ app, menu, tab }: { app: MenuApp; menu: MainMenu; tab: MenuTab | null }) {
   if (menu.tabs.length < 2) return null;
   return (
-    <nav className="fc-tabs" aria-label={menuWords("mainMenu.tabs")}>
+    <nav className="fc-tab-menu" aria-label={menuWords("mainMenu.tabs")}>
       {menu.tabs.map((x) => (
         <a key={x.id} href={linkIn(app, x.href)} aria-current={tab?.id === x.id ? "page" : undefined}>
           {menuWords(x.label)}

@@ -6,9 +6,9 @@
  */
 const ROWS = [
   { selector: ".fc-header", name: "--fc-stick-band" },
-  { selector: ".fc-tabs", name: "--fc-stick-tabs" },
-  { selector: ".fc-header__tools", name: "--fc-stick-tools" },
-  { selector: ".fc-subtabs", name: "--fc-stick-subtabs" },
+  { selector: ".fc-tab-menu", name: "--fc-stick-tab-menu" },
+  { selector: ".fc-header__action-menu", name: "--fc-stick-action-menu" },
+  { selector: ".fc-view-menu", name: "--fc-stick-view-menu" },
 ] as const;
 
 /** Compact after this many pixels of scrolling, and loose again only back near the top, so the shrinking itself cannot flicker. */

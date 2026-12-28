@@ -88,7 +88,7 @@ const NUTRITION_FIELDS = (): { key: keyof Nutrition & string; label: string; hin
 
 /** The views of the ingredient list, as a row of tabs under the main tabs. It stays on all the ingredient screens; the open one is a filled pill.
  * Adding and importing are buttons in the band of the list, like Recipes. */
-export function IngredientTabs({ role, id }: { role: string; id: string | undefined }) {
+export function IngredientViews({ role, id }: { role: string; id: string | undefined }) {
   const tabs = [
     { key: "", label: t("prices.allIngredients"), ok: true },
     { key: "similar", label: t("prices.lookAlikes"), ok: editsPrices(role) },
@@ -99,7 +99,7 @@ export function IngredientTabs({ role, id }: { role: string; id: string | undefi
   // An ingredient's own page is part of the list.
   const open = tabs.some((x) => x.key === (id ?? "")) ? (id ?? "") : "";
   return (
-    <nav className="fc-subtabs" aria-label={t("prices.tabsLabel")}>
+    <nav className="fc-view-menu" aria-label={t("prices.tabsLabel")}>
       {tabs.map((x) => (
         <a key={x.key} href={x.key ? `#prices/${x.key}` : "#prices"} aria-current={x.key === open ? "page" : undefined}>
           {x.label}
@@ -150,7 +150,7 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
             : t("prices.loading")
         }
         title={t("prices.prices")}
-        tools={
+        actionMenu={
           editsPrices(role) ? (
             <>
               <Button onClick={() => go("prices/new")}>{t("prices.addAnIngredient")}</Button>

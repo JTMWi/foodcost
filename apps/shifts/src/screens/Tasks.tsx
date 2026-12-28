@@ -71,7 +71,7 @@ export function TasksDay({ company, day, go }: { company: Company; day: string; 
     <ScreenHeader
       kicker={company.name}
       title={t("tasks.tasks")}
-      tools={
+      actionMenu={
         plans ? (
           <>
             <Button onClick={() => go(`tasks/give/${day}`)}>{t("tasks.giveATask")}</Button>

@@ -52,7 +52,7 @@ export function SiteList({ company, go }: { company: Company; go: (path: string)
       <ScreenHeader
         kicker={company.name}
         title={t("sites.sites")}
-        tools={edits ? <Button onClick={() => go("sites/new")}>{t("sites.addASite")}</Button> : undefined}
+        actionMenu={edits ? <Button onClick={() => go("sites/new")}>{t("sites.addASite")}</Button> : undefined}
       />
       <Body>
         {error ? (

@@ -109,7 +109,7 @@ export function TaskLibrary({ company, go, kitchenOn = false }: { company: Compa
       <ScreenHeader
         kicker={company.name}
         title={t("tasks.library")}
-        tools={
+        actionMenu={
           <>
             <Button onClick={() => go("tasks/library/new")}>{t("tasks.newTask")}</Button>
             <Button variant="secondary" onClick={() => go("tasks")}>

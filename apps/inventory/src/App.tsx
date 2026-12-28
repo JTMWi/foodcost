@@ -4,10 +4,10 @@ import {
   appLinksForRole,
   barItemsIn,
   Body,
-  BottomNav,
+  Sidebar,
   ButtonLink,
   heldBack,
-  MenuTabs,
+  TabMenu,
   WarmApps,
   menusForRole,
   ownTabWords,
@@ -160,12 +160,12 @@ export function App() {
     if (part === "top")
       return (
         <>
-          {here ? <MenuTabs app="inventory" menu={here.menu} tab={here.tab} /> : null}
+          {here ? <TabMenu app="inventory" menu={here.menu} tab={here.tab} /> : null}
           <WarmApps app="inventory" menus={menus} />
         </>
       );
     return (
-      <BottomNav
+      <Sidebar
         items={bar.items}
         current={here && bar.items.some((n) => n.id === here.menu.id) ? here.menu.id : "stock"}
         onNavigate={(id) => openBarItem(bar.items, id, go)}

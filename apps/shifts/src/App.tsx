@@ -4,10 +4,10 @@ import {
   Body,
   appLinksForRole,
   barItemsIn,
-  BottomNav,
+  Sidebar,
   ButtonLink,
   install,
-  MenuTabs,
+  TabMenu,
   cachedStart,
   forgetStart,
   rememberStart,
@@ -286,7 +286,7 @@ export function App() {
     return (
       <Screen desk>
         <div className="app-main">
-          {here ? <MenuTabs app="shifts" menu={here.menu} tab={here.tab} /> : null}
+          {here ? <TabMenu app="shifts" menu={here.menu} tab={here.tab} /> : null}
           <WarmApps app="shifts" menus={menus} />
           <Suspense
             fallback={
@@ -298,7 +298,7 @@ export function App() {
             {screen}
           </Suspense>
         </div>
-        <BottomNav
+        <Sidebar
           items={bar.items}
           current={here && bar.items.some((n) => n.id === here.menu.id) ? here.menu.id : "home"}
           onNavigate={(id) => openBarItem(bar.items, id, go)}

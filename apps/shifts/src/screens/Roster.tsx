@@ -388,7 +388,7 @@ export function Roster({
         {...(base.sites.length > 0
           ? {
               // What a planner reaches for all the time stays at the top while the roster scrolls.
-              tools: (
+              actionMenu: (
                 <>
                   <Button variant="secondary" onClick={() => go(`roster/${view}/${stepOf(view, day, -1)}`)}>
                     {t("roster.earlier")}
