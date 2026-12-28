@@ -103,5 +103,9 @@
   "recipes.yieldFromIngredient": "Yield {{yieldPercent}}% (from the ingredient)",
   "recipes.yieldUsesIngredient": "Left empty, this line uses the ingredient's yield of {{yieldPercent}}%. Type a number to use another one here.",
   "recipes.priceComplete": "Price complete",
-  "recipes.priceIncomplete": "Price incomplete"
+  "recipes.priceIncomplete": "Price incomplete",
+  "recipes.keepScreenOn": "Keep screen on",
+  "recipes.screenStaysOn": "Screen stays on",
+  "recipes.keepScreenOnNeedsSecure": "Keeping the screen on needs a secure connection (https).",
+  "recipes.clearTicks": "Clear ticks"
 }

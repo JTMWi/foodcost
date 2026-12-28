@@ -26,6 +26,7 @@ import { isUnit, scaleAmount, scaleFactor, UNITS as UNIT_SIZES } from "@foodcost
 import { money, parseNumber, qty, unitOptions, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import { GapIcons, IngredientFold, LineMark, Labels, type LabelView, type LineAllergens, type LineGaps } from "./Labels.tsx";
+import { useCookingMode, useTicks, wakeLockState } from "../cooking.ts";
 import { CostTrend } from "./PriceHistory.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
 import { PutAwayField, readPlaces, type Places } from "../put-away.tsx";
@@ -191,6 +192,8 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
 
 export function RecipeDetail({ id, currency, role, go }: { id: string; currency: string; role: string; go: (path: string) => void }) {
   const [r, setR] = useState<RecipeView | null>(null);
+  const ticks = useTicks(id);
+  const cooking = useCookingMode();
   const [error, setError] = useState<string | null>(null);
   // null = not touched yet: the box then shows what the recipe is for. Cleared by hand it is "" and the saved amounts show.
   const [typed, setWant] = useState<string | null>(null);
@@ -290,13 +293,32 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
             </ul>
           </Notice>
         ) : null}
+        <div className="fc-chips">
+          {wakeLockState() === "yes" ? (
+            <button type="button" className="fc-chip" aria-pressed={cooking.on} onClick={() => cooking.set(!cooking.on)}>
+              {cooking.on ? t("recipes.screenStaysOn") : t("recipes.keepScreenOn")}
+            </button>
+          ) : wakeLockState() === "plain" ? (
+            <span className="fc-line__sub">{t("recipes.keepScreenOnNeedsSecure")}</span>
+          ) : null}
+          {ticks.count ? (
+            <button type="button" className="fc-chip" onClick={ticks.clear}>
+              {t("recipes.clearTicks")}
+            </button>
+          ) : null}
+        </div>
         <IngredientFold title={t("recipes.ingredients", { count: r.lines.length })} gaps={r.lines.map((l) => l.gaps)}>
           {(showNutrition) =>
             r.lines.map((l) => (
               <Line
                 key={l.id}
                 {...(totals ? { status: l.costCents == null ? ("attention" as const) : ("good" as const) } : {})}
-                label={`${qty(shownAmount(l.qty, l.unit))} ${l.unit === SERVING ? t("recipes.servings2", { count: shownAmount(l.qty, l.unit) }) : unitShort(l.unit)} ${l.name}`}
+                label={
+                  <label className={ticks.has(l.id) ? "fc-tick fc-tick--done" : "fc-tick"}>
+                    <input type="checkbox" checked={ticks.has(l.id)} onChange={() => ticks.flip(l.id)} />
+                    <span>{`${qty(shownAmount(l.qty, l.unit))} ${l.unit === SERVING ? t("recipes.servings2", { count: shownAmount(l.qty, l.unit) }) : unitShort(l.unit)} ${l.name}`}</span>
+                  </label>
+                }
                 {...(l.yieldPercent || l.usualYieldPercent || l.allergens || l.gaps?.allergens || (showNutrition && l.gaps?.nutrition)
                   ? {
                       sub: (
@@ -332,7 +354,10 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
             <ol className="fc-method">
               {r.steps.map((s, i) => (
                 <li key={i}>
-                  <p>{s.text}</p>
+                  <label className={ticks.has(`step${i}`) ? "fc-tick fc-tick--done" : "fc-tick"}>
+                    <input type="checkbox" checked={ticks.has(`step${i}`)} onChange={() => ticks.flip(`step${i}`)} />
+                    <span>{s.text}</span>
+                  </label>
                   {s.imageId ? <StepPhoto id={s.imageId} step={i + 1} /> : null}
                 </li>
               ))}
