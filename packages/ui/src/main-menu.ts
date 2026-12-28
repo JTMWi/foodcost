@@ -21,7 +21,7 @@ export interface MenuTab {
   href: string;
   /** The app that hosts the screen; a tab of another app is a plain link. */
   app: MenuApp;
-  /** On the Settings tab: the screens it lists. */
+  /** On the Settings tab: the screens it lists. On another tab: screens that belong under it, so it is the one marked while they are open (the tab itself comes first). */
   links?: MenuTab[];
 }
 export interface MainMenu {
@@ -157,11 +157,19 @@ export function mainMenusFor({ may, apps, keeper, allergens }: MenuWho): MainMen
         when(apps.tasks === true, shifts("tasks", "menuTab.tasks", "tasks")),
         when(may("staff", "read"), shifts("people", "menuTab.people", "people")),
         when(may("roster", "write"), shifts("asks", "menuTab.asks", "roster/asks")),
-        when(may("clock", "correct"), shifts("clock", "menuTab.clock", "clock")),
+        when(may("clock", "correct"), {
+          ...shifts("clock", "menuTab.clock", "clock"),
+          links: [
+            shifts("clock", "menuTab.clock", "clock"),
+            shifts("timesheets", "menuTab.timesheets", "timesheets"),
+            shifts("attendance", "menuTab.attendance", "attendance"),
+          ],
+        }),
         when(may("roster", "write") && apps.dimona !== false, shifts("dimona", "menuTab.dimona", "dimona")),
         settingsTab("staff", [
           when(may("staff", "write"), shifts("positions", "menuTab.positions", "positions")),
           when(may("staff", "write"), shifts("sites", "menuTab.sites", "sites")),
+          when(may("staff", "write"), shifts("email", "menuTab.email", "email")),
           when(may("clock", "correct"), admin("clockRules", "menuTab.clockRules", "clockRules")),
         ]),
       ])

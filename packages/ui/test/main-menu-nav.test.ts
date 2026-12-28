@@ -22,6 +22,12 @@ describe("the main menus drawn by an app", () => {
     expect(standingIn(all(), "shifts", "nowhere")).toBeNull();
   });
 
+  it("keeps the staff menu marked on the pages that hang under one of its tabs", () => {
+    expect(standingIn(all(), "shifts", "timesheets")?.tab?.id).toBe("clock");
+    expect(standingIn(all(), "shifts", "attendance")?.tab?.id).toBe("clock");
+    expect(standingIn(all(), "shifts", "email")?.menu.id).toBe("staff");
+  });
+
   it("holds four menus and More in the bar, and all of them with the person's own tab while there are four or fewer", () => {
     const many = barItemsIn(all(), "web", { own: "You" });
     // What a phone shows: four menus and More; the desk sidebar shows the rest (and the own tab) in their place.
