@@ -40,9 +40,19 @@ export function Screen({ children, desk }: { children: ReactNode; desk?: boolean
 
 /**
  * `action` is a small control beside the title, such as a pen that edits what the page is about.
- * `tools` are the page's few main buttons, in a wrapping row under the title (Buttons, or links drawn as buttons).
+ * `actionMenu` is the page's few main buttons (its action menu), in a wrapping row under the title and the tab menu (Buttons, or links drawn as buttons).
  */
-export function ScreenHeader({ kicker, title, action, tools }: { kicker?: string; title: string; action?: ReactNode; tools?: ReactNode }) {
+export function ScreenHeader({
+  kicker,
+  title,
+  action,
+  actionMenu,
+}: {
+  kicker?: string;
+  title: string;
+  action?: ReactNode;
+  actionMenu?: ReactNode;
+}) {
   // The tab, the history and a screen reader name the page after what it shows: "Recipes · Foodcost".
   useEffect(() => {
     const was = document.title;
@@ -55,7 +65,7 @@ export function ScreenHeader({ kicker, title, action, tools }: { kicker?: string
   // so the title scrolls away and the buttons are always in reach.
   return (
     <>
-      <header className={tools ? "fc-header fc-header--tools" : "fc-header"}>
+      <header className={actionMenu ? "fc-header fc-header--action-menu" : "fc-header"}>
         {kicker ? <div className="fc-header__kicker">{kicker}</div> : null}
         {action ? (
           <div className="fc-header__row">
@@ -66,7 +76,7 @@ export function ScreenHeader({ kicker, title, action, tools }: { kicker?: string
           <h1 className="fc-header__title">{title}</h1>
         )}
       </header>
-      {tools ? <div className="fc-header__tools">{tools}</div> : null}
+      {actionMenu ? <div className="fc-header__action-menu">{actionMenu}</div> : null}
     </>
   );
 }
@@ -798,11 +808,11 @@ export interface NavItem {
   group?: "apps";
 }
 
-export function BottomNav({ items, current, onNavigate }: { items: NavItem[]; current: string; onNavigate?: (id: string) => void }) {
+export function Sidebar({ items, current, onNavigate }: { items: NavItem[]; current: string; onNavigate?: (id: string) => void }) {
   // A menu that only the desk sidebar shows is, on a phone, inside "More": that item stands for it.
   const inMore = items.find((i) => i.id === current)?.desk === "only";
   return (
-    <nav className="fc-nav" aria-label={t("components.main")}>
+    <nav className="fc-sidebar" aria-label={t("components.main")}>
       {items.map((i) => (
         <Fragment key={i.id}>
           <a

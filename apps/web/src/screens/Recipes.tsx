@@ -114,7 +114,7 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
       <ScreenHeader
         kicker={items ? t("recipes.recipes", { count: items.length }) : t("recipes.loading")}
         title={t("recipes.recipes2")}
-        tools={
+        actionMenu={
           editsRecipes(role) || hasCostReport ? (
             <>
               {editsRecipes(role) ? <Button onClick={() => go("recipes/new")}>{t("recipes.addARecipe")}</Button> : null}

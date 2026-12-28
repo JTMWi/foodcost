@@ -49,7 +49,7 @@ async function measure(page: Page): Promise<Omit<Look, "app" | "path" | "size">>
   return page.evaluate(() => {
     const band = document.querySelector<HTMLElement>(".fc-header");
     const r = band?.getBoundingClientRect();
-    const bar = document.querySelector(".fc-header__tools");
+    const bar = document.querySelector(".fc-header__action-menu");
     const filled = bar ? [...bar.querySelectorAll(".fc-button")].filter((b) => !b.classList.contains("fc-button--secondary")).length : 0;
     const body = document.querySelector<HTMLElement>(".fc-screen__body, main");
     const back = [...document.querySelectorAll("a:not(.fc-backlink), button:not(.fc-backlink)")]

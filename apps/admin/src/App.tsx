@@ -6,9 +6,9 @@ import {
   holdsOwner,
   appLinksForRole,
   barItemsIn,
-  BottomNav,
+  Sidebar,
   menusForRole,
-  MenuTabs,
+  TabMenu,
   cachedStart,
   forgetStart,
   rememberStart,
@@ -293,7 +293,7 @@ export function App() {
     return (
       <>
         <div className="bo-main">
-          {where ? <MenuTabs app="admin" menu={where.menu} tab={where.tab} /> : null}
+          {where ? <TabMenu app="admin" menu={where.menu} tab={where.tab} /> : null}
           <Suspense
             fallback={
               <Body>
@@ -304,7 +304,7 @@ export function App() {
             {screen}
           </Suspense>
         </div>
-        <BottomNav items={bar.items} current={where && bar.items.some((n) => n.id === where.menu.id) ? where.menu.id : "home"} />
+        <Sidebar items={bar.items} current={where && bar.items.some((n) => n.id === where.menu.id) ? where.menu.id : "home"} />
         <PasswordPrompt />
       </>
     );

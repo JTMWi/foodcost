@@ -33,7 +33,7 @@ body {
 .bo-main > .fc-header {
   order: 0;
 }
-.bo-main > .fc-tabs {
+.bo-main > .fc-tab-menu {
   order: 1;
 }
 .bo-cards {
@@ -70,7 +70,7 @@ body {
 }
 @media (min-width: 860px) {
   .fc-header,
-  .fc-header__tools {
+  .fc-header__action-menu {
     padding-left: 32px;
     padding-right: 32px;
   }

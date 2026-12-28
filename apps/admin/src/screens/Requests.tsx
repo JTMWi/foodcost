@@ -105,7 +105,7 @@ export function RequestsScreen({ role = "owner" }: { role?: string }) {
       <ScreenHeader
         kicker={t("requests.backOffice")}
         title={t("requests.title")}
-        tools={
+        actionMenu={
           open === null ? (
             canWrite ? (
               <Button onClick={() => setOpen("new")}>{t("requests.new")}</Button>

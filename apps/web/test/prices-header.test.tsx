@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { IngredientTabs, PriceList } from "../src/screens/Prices.tsx";
+import { IngredientViews, PriceList } from "../src/screens/Prices.tsx";
 import { fakeServer } from "./server.ts";
 
 /* Ingredients: its screens are a row of tabs that stays on all of them; the open one is marked. */
@@ -34,7 +34,7 @@ describe("Ingredients tabs", () => {
   });
 
   it("has a tab for each screen, marks the open one, and leaves out what a role may not use", () => {
-    const { rerender } = render(<IngredientTabs role="owner" id="several" />);
+    const { rerender } = render(<IngredientViews role="owner" id="several" />);
     const nav = screen.getByRole("navigation", { name: "Ingredient screens" });
     const names = within(nav)
       .getAllByRole("link")
@@ -46,10 +46,10 @@ describe("Ingredients tabs", () => {
       ["Supplier price changes", "#prices/supplier-prices", null],
     ]);
     // An ingredient's own page is part of the list.
-    rerender(<IngredientTabs role="owner" id="abc" />);
+    rerender(<IngredientViews role="owner" id="abc" />);
     expect(screen.getByRole("link", { name: "All ingredients" }).getAttribute("aria-current")).toBe("page");
     // A cook has the list only, so there is no row.
-    rerender(<IngredientTabs role="cook" id={undefined} />);
+    rerender(<IngredientViews role="cook" id={undefined} />);
     expect(screen.queryByRole("navigation", { name: "Ingredient screens" })).toBeNull();
   });
 

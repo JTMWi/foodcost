@@ -161,7 +161,7 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
             : t("menu.loading")
         }
         title={t("menu.menu")}
-        tools={
+        actionMenu={
           editsMenu(role) ? (
             <>
               <Button onClick={() => go("menu/new")}>{t("menu.addADish")}</Button>

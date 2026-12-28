@@ -106,7 +106,7 @@ export function QuotesScreen({ role, go }: { role: string; go: (path: string) =>
       <ScreenHeader
         kicker={t("quotes.backOffice")}
         title={t("quotes.title")}
-        tools={
+        actionMenu={
           canWrite && open === null ? (
             <Button onClick={() => setOpen("new")}>{t("quotes.new")}</Button>
           ) : (
