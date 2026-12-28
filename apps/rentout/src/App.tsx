@@ -236,6 +236,8 @@ function Home({ company }: { company: Company }) {
             <li>{`${t("app.bookings")}: ${overview.bookings}`}</li>
             <li>{`${t("app.handoversToday")}: ${overview.handoversToday}`}</li>
             <li>{`${t("app.returnsToday")}: ${overview.returnsToday}`}</li>
+            {overview.overdue > 0 ? <li>{t("app.overdue", { count: overview.overdue })}</li> : null}
+            {overview.requests > 0 ? <li>{t("app.requestsOpen", { count: overview.requests })}</li> : null}
             {overview.toClose > 0 ? <li>{t("app.toClose", { count: overview.toClose })}</li> : null}
             {overview.damageOpen > 0 ? <li>{t("app.damageOpen", { count: overview.damageOpen })}</li> : null}
           </ul>

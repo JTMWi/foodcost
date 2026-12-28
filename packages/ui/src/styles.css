@@ -856,9 +856,6 @@ label.fc-button {
 
 /* The page's main buttons under its title: side by side and wrapping, not full width */
 /* A bar of its own, so it can stay at the top while the title above it scrolls away */
-.fc-header--tools {
-  padding-bottom: 0;
-}
 .fc-header__tools {
   display: flex;
   flex-wrap: wrap;
@@ -1262,9 +1259,6 @@ label.fc-button {
   padding-top: 6px;
   padding-bottom: 6px;
 }
-[data-fc-compact] .fc-header--tools {
-  padding-bottom: 0;
-}
 [data-fc-compact] .fc-header__kicker {
   display: none;
 }
@@ -1307,8 +1301,5 @@ label.fc-button {
   }
   [data-fc-compact] .fc-header__title {
     font-size: 28px;
-  }
-  [data-fc-compact] .fc-header--tools {
-    padding-bottom: 0;
   }
 }
