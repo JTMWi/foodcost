@@ -7,6 +7,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - The black band on Recipes and Menu is as tall as on every other page (it was 20 px shorter where the page has buttons under it). Shifty's Timesheets, Attendance and Email pages now show the menu they belong to (Staff, under Clock and Settings) instead of Overview. The stock app's way back to Foodcost is the shared back link.
 
+## Next: RentOut phase 5, Home
+
+- RentOut's Home also says how many bookings are out past their end and how many requests wait for an answer, when there are any.
+
 ## Next: RentOut phase 5, rental in backups
 
 - Rental is a part of a backup, "Rental": items and rates, blocks, customers, bookings with their lines, hand-over checks, damage notes and photos. It is in every full backup and can be chosen alone. A restore only works in the business the file came from and only brings back what is gone: a row that is here is left as it is, a booking whose number is taken here stays out, a customer's sealed email, phone, address or note this server cannot open comes back empty, and a photo is checked again from its bytes.

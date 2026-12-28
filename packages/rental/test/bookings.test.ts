@@ -260,8 +260,12 @@ for (const target of TARGETS) {
       const f = await a((s) => bookingFigures(s, MON + 2 * H));
       expect(f.bookings).toBeGreaterThan(0);
       expect(f.handoversToday).toBe(0);
+      expect(f.overdue).toBe(0);
       await a((s) => setBookingStatus(s, first, "confirmed", NOW));
-      expect((await a((s) => bookingFigures(s, MON + 2 * H))).handoversToday).toBe(1);
+      const g = await a((s) => bookingFigures(s, MON + 2 * H));
+      expect(g.handoversToday).toBe(1);
+      // A request that was answered no longer waits for an answer.
+      expect(g.requests).toBe(f.requests - 1);
     });
 
     it("removes only a cancelled booking, and blanks a customer who has bookings", async () => {
