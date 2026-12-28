@@ -9,10 +9,12 @@ test.describe.configure({ mode: "serial", retries: 0 });
 const OWNER = { name: "Fay Forms", email: "fay@example.com", password: "forms walk owner password 1" };
 
 // The forms to send empty. A new form is a line here: where it opens, and the button that sends it.
-const FORMS = [
+const FORMS: { name: string; path: string; open: RegExp; send?: RegExp }[] = [
   { name: "new ingredient", path: "/#prices", open: /^Add an ingredient$/, send: /^Save$/ },
   { name: "new recipe", path: "/#recipes", open: /^Add a recipe$/, send: /^Save recipe$/ },
   { name: "new price request", path: "/admin/#requests", open: /^New price request$/, send: /^Save price request$/ },
+  { name: "new station", path: "/admin/#stations", open: /^New station$/, send: /^Add the station$/ },
+  { name: "new floor zone", path: "/admin/#floorPlan", open: /^New zone$/, send: /^Add the zone$/ },
 ];
 
 const words = (s: string) =>
@@ -58,7 +60,7 @@ test("every field message speaks of the field's label", async ({ page }) => {
       .or(page.getByRole("link", { name: form.open }))
       .first()
       .click({ timeout: 5000 })
-      .catch(() => seen.push(`${form.name}: opener not found`));
+      .catch(() => undefined); // some forms are already open
     await page
       .getByRole("button", { name: form.send })
       .last()
@@ -66,6 +68,7 @@ test("every field message speaks of the field's label", async ({ page }) => {
       .catch(() => seen.push(`${form.name}: send not found`));
     await page.waitForTimeout(400);
     const found = await faults(page);
+    if (!found.length) flagged.push(`${form.name}: no field turned invalid, so nothing was checked`);
     seen.push(`${form.name}: ${found.map((f) => `"${f.label}" -> "${f.message}"`).join("; ")}`);
     for (const f of found) {
       if (!f.message) flagged.push(`${form.name}: "${f.label}" is invalid with no message`);
