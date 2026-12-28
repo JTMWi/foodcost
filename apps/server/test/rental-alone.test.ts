@@ -98,6 +98,8 @@ describe("an install for rental", () => {
       bookings: 0,
       handoversToday: 0,
       returnsToday: 0,
+      overdue: 0,
+      requests: 0,
       toClose: 0,
       damageOpen: 0,
     });
