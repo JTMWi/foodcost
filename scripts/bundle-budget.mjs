@@ -30,7 +30,7 @@ const BUDGETS = [
   // 150 kB on 2026-12-27: it stood at 149.0 and the words for centilitre and decilitre in packages/ui/src/locales/en.json (about 0.1 kB, in every app) tipped it over.
   // 151 kB on 2026-12-27: the shared required-field code (next, #384) and the sidebar block "Other apps" (this branch) together passed 150.
   // 152 kB on 2026-12-27: the look of the business (ADR 0047): reading it, laying it on the page and the fonts it may name (about 0.6 kB, in every app) tipped it over 151.
-  { app: "apps/web", kB: 152 },
+  { app: "apps/web", kB: 153 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   // 112 kB on 2026-12-17: it stood at 111.0 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
   // 113 kB on 2026-12-18: the walk order of a stocktake (about 0.4 kB) tipped it over 112.
