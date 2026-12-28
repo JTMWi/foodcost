@@ -35,8 +35,10 @@ import { menuRoutes } from "./menu-routes.ts";
 import { menuVersionRoutes } from "./menu-version-routes.ts";
 import { floorRoutes } from "./floor-routes.ts";
 import { rentalRoutes } from "./rental-routes.ts";
+import { rentalInvoiceRoutes } from "./rental-invoice-routes.ts";
 import { quoteRoutes } from "./quote-routes.ts";
 import { loyaltyRoutes } from "./loyalty-routes.ts";
+import { loyaltyMailingRoutes } from "./loyalty-mailing-routes.ts";
 import { quoteWorkRoutes } from "./quote-work-routes.ts";
 import { quoteInvoiceRoutes } from "./quote-invoice-routes.ts";
 import { onlineRoutes } from "./online-routes.ts";
@@ -48,6 +50,7 @@ import { stationRoutes } from "./station-routes.ts";
 import { tillRoutes } from "./till-routes.ts";
 import { sayOf } from "./say.ts";
 import { homeLayoutRoutes } from "./home-layout-routes.ts";
+import { lookRoutes } from "./look-routes.ts";
 import { languageRoutes } from "./language-routes.ts";
 import { textRoutes } from "./text-routes.ts";
 import { homeRoutes } from "./home-routes.ts";
@@ -270,9 +273,11 @@ export function kitchenRoutes(
   menuRoutes(app, kit);
   stationRoutes(app, kit);
   floorRoutes(app, kit, opts.sealer ?? null);
-  rentalRoutes(app, kit);
+  rentalRoutes(app, kit, opts.sealer ?? null);
+  rentalInvoiceRoutes(app, kit, opts.sealer ?? null);
   quoteRoutes(app, kit);
   loyaltyRoutes(app, kit, opts.sealer ?? null);
+  loyaltyMailingRoutes(app, kit, opts.sealer ?? null);
   quoteWorkRoutes(app, kit);
   quoteInvoiceRoutes(app, kit);
   onlineRoutes(app, kit);
@@ -283,12 +288,13 @@ export function kitchenRoutes(
   menuVersionRoutes(app, kit);
   tillRoutes(app, kit);
 
-  stockRoutes(app, kit);
+  stockRoutes(app, kit, opts.startApp ?? "kitchen");
   // Before the history routes: "/orders/menu" and "/orders/open" are fixed paths, not an order's id.
   kitchenOrderRoutes(app, kit);
   orderHistoryRoutes(app, kit);
   homeRoutes(app, kit, opts.startApp ?? "kitchen");
   homeLayoutRoutes(app, kit);
+  lookRoutes(app, kit);
   languageRoutes(app, kit);
   textRoutes(app, kit);
 

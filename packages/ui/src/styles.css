@@ -199,6 +199,7 @@ label.fc-button {
 
 /* Text field */
 .fc-field {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -249,6 +250,13 @@ label.fc-button {
   border: var(--fc-border) solid var(--fc-ink);
   border-radius: var(--fc-radius-control);
   background: var(--fc-field);
+}
+.fc-field__req {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 12px;
+  color: var(--fc-ink-muted);
 }
 .fc-field__error {
   font-size: 14px;
@@ -533,6 +541,38 @@ label.fc-button {
   color: var(--fc-ink);
   box-shadow: inset 0 -4px 0 var(--fc-ink);
 }
+/* The row sits under the screen's black band, so the band starts at the same height on every menu, Home too (a menu with one
+   screen has no row). Only where the band is a direct child; any other layout keeps the row on top. */
+:is(.app-main, .fc-screen):has(> .fc-header) > .fc-tabs {
+  order: 1;
+}
+:is(.app-main, .fc-screen):has(> .fc-header) > :not(.fc-header, .fc-header__tools, .fc-tabs) {
+  order: 2;
+}
+
+/* A second row of tabs for the screens of one tab (Ingredients): the open one is a black box. */
+.fc-subtabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 10px 12px;
+  border-bottom: var(--fc-border) solid var(--fc-ink);
+}
+.fc-subtabs a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: var(--fc-border) solid var(--fc-ink);
+  font: 600 14px var(--fc-font-body);
+  text-decoration: none;
+  color: var(--fc-ink);
+}
+.fc-subtabs a[aria-current="page"] {
+  background: var(--fc-ink);
+  color: var(--fc-paper);
+}
 
 /* ---------- Signature: Pass ticket ---------- */
 [data-fc-theme="ticket"] .fc-header {
@@ -816,9 +856,6 @@ label.fc-button {
 
 /* The page's main buttons under its title: side by side and wrapping, not full width */
 /* A bar of its own, so it can stay at the top while the title above it scrolls away */
-.fc-header--tools {
-  padding-bottom: 0;
-}
 .fc-header__tools {
   display: flex;
   flex-wrap: wrap;
@@ -1079,7 +1116,7 @@ label.fc-button {
     flex: 0 0 auto;
     text-align: left;
     min-height: 0;
-    padding: 11px 12px;
+    padding: 7px 12px;
     font-size: 15px;
     border-radius: var(--fc-radius-control);
   }
@@ -1123,5 +1160,146 @@ label.fc-button {
   }
   .fc-screen--desk .fc-toasts {
     left: 208px;
+  }
+}
+
+/* ---------- The page's shared parts (uniform look, phase 1) ---------- */
+/* One checkbox everywhere: the same size, in the page's ink and not the browser's blue. */
+:where(.fc-app) input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  accent-color: var(--fc-ink);
+}
+.fc-check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+}
+.fc-check__hint {
+  display: block;
+  opacity: 0.7;
+  font-size: 14px;
+}
+/* The way back from a screen opened out of a list */
+.fc-backlink {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: 4px;
+  color: var(--fc-ink);
+  font: 600 15px var(--fc-font-body);
+  text-decoration: none;
+}
+.fc-backlink::before {
+  content: "\2039";
+  margin-right: 8px;
+  font-size: 22px;
+  line-height: 1;
+}
+.fc-backlink:hover {
+  text-decoration: underline;
+}
+/* An empty list: a sentence and, under it, the button that fills it */
+.fc-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 0;
+}
+.fc-empty p {
+  margin: 0;
+}
+.fc-empty .fc-button {
+  width: auto;
+}
+/* A long address or path wraps instead of widening the page */
+.fc-body p {
+  overflow-wrap: anywhere;
+}
+/* A value too long for its row (a folder path) drops under the label and wraps; a short one stays beside it on one line. */
+.fc-line {
+  flex-wrap: wrap;
+}
+.fc-line__value {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The menus stay in view (sticky-menus.ts): band, page buttons, tabs and second tabs stand one under the other, each stuck as far
+   down as the rows above it are tall (--fc-stick-*, measured by the script; 0 without it). */
+.fc-header,
+[data-fc-theme] .fc-header {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+}
+.fc-header__tools {
+  top: var(--fc-stick-tools, 0);
+  z-index: 7;
+}
+.fc-tabs {
+  position: sticky;
+  top: var(--fc-stick-tabs, 0);
+  z-index: 6;
+  background: var(--fc-paper);
+}
+.fc-subtabs {
+  position: sticky;
+  top: var(--fc-stick-subtabs, 0);
+  z-index: 5;
+  background: var(--fc-paper);
+}
+/* Once the page has scrolled the rows shrink: one small line for the title, no kicker, shorter buttons and tabs. */
+[data-fc-compact] .fc-header {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+[data-fc-compact] .fc-header__kicker {
+  display: none;
+}
+[data-fc-compact] .fc-header__title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
+}
+[data-fc-compact] .fc-header__tools {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+[data-fc-compact] .fc-header__tools .fc-button {
+  min-height: 40px;
+  padding: 4px 12px;
+  font-size: 14px;
+}
+[data-fc-compact] .fc-tabs a {
+  min-height: 40px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+[data-fc-compact] .fc-subtabs {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+[data-fc-compact] .fc-subtabs a {
+  min-height: 40px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+/* On a monitor there is room: the shrinking is slight and the small line above the title stays. */
+@media (min-width: 1100px) {
+  [data-fc-compact] .fc-header {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  [data-fc-compact] .fc-header__kicker {
+    display: block;
+  }
+  [data-fc-compact] .fc-header__title {
+    font-size: 28px;
   }
 }

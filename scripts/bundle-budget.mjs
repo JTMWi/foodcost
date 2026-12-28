@@ -25,23 +25,36 @@ const BUDGETS = [
   // 146 kB on 2026-12-20: it stood at 145.0 after the scale labels and the Loyalty route and its Account link (about 0.2 kB) tipped it over; the screen itself is fetched on first use.
   // 147 kB on 2026-12-21: it stood at 145.9 and the "Add several" button, its route and its words on the Prices list (about 0.2 kB) tipped it over; the screen itself is fetched on first use.
   // 149 kB on 2026-12-22: the main menus (navigation plan, phase 2) in the bottom bar and the row of screens; its More and Settings pages are fetched on first use.
-  { app: "apps/web", kB: 149 },
+  // 150 kB on 2026-12-27: the shared sidebar's block "Other apps" (its list, heading and words) is in every app; it stood at 149.4.
+  // 150 kB held on 2026-12-27 (no new raise): an app starts from the tab's last start (about 0.8 kB, `start-cache.ts` and each app's own start); the loading of other apps ahead is fetched after the page is idle.
+  // 150 kB on 2026-12-27: it stood at 149.0 and the words for centilitre and decilitre in packages/ui/src/locales/en.json (about 0.1 kB, in every app) tipped it over.
+  // 151 kB on 2026-12-27: the shared required-field code (next, #384) and the sidebar block "Other apps" (this branch) together passed 150.
+  // 152 kB on 2026-12-27: the look of the business (ADR 0047): reading it, laying it on the page and the fonts it may name (about 0.6 kB, in every app) tipped it over 151.
+  { app: "apps/web", kB: 152 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   // 112 kB on 2026-12-17: it stood at 111.0 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
   // 113 kB on 2026-12-18: the walk order of a stocktake (about 0.4 kB) tipped it over 112.
   // 114 kB on 2026-12-19: the desk keys, summary line and filter chips of the stock list (about 0.6 kB) tipped it over 113.
   // 117 kB on 2026-12-22: the main menus (navigation plan, phase 3), drawn on the list screens of the stock app; the description and its words are shared by every app.
   // 118 kB on 2026-12-23: the desk sidebar items in the shared bar (every menu in the sidebar, about 0.1 kB) tipped it over 117.
-  { app: "apps/inventory", kB: 118 },
+  // 119 kB on 2026-12-27: the shared required-field code (next, #384) and the sidebar block "Other apps" (this branch) together passed 118.
+  // 120 kB on 2026-12-27: the look of the business (ADR 0047): reading it, laying it on the page and the fonts it may name (about 0.6 kB, in every app) tipped it over 119.
+  { app: "apps/inventory", kB: 120 },
   // 94 kB on 2026-12-11 with people, positions and sites; the roster will be fetched on first use when it comes.
   // 102 kB on 2026-12-13: the greeting and the clock, hours and counters on Home (the numbers themselves are fetched after the first screen).
   // 103 kB on 2026-12-14: it was at 101.96 and the switch that hides the Dimona list (about 40 bytes on Home and the roster) tipped it over.
   // 104 kB on 2026-12-16: it stood at 103.0 and the language code every app shares (the saved choice, dates in the app's language) tipped it over.
   // 105 kB on 2026-12-17: it stood at 103.8 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
   // 108 kB on 2026-12-22: the main menus (navigation plan, phase 3) in the bottom bar and the row of screens; the description and its words are shared by every app.
-  { app: "apps/shifts", kB: 108 },
+  // 109 kB on 2026-12-27: the shared sidebar's block "Other apps" (its list, heading and words); it stood at 108.3.
+  // 109 kB held on 2026-12-27 (no new raise): Shifty starts from the tab's last start (about 0.8 kB, shared `start-cache.ts` and its own start).
+  // 109 kB on 2026-12-27: it stood at 108.0 and the words for centilitre and decilitre in packages/ui/src/locales/en.json (about 0.1 kB, in every app) tipped it over.
+  // 110 kB on 2026-12-27: the shared required-field code (next, #384) and the sidebar block "Other apps" (this branch) together passed 109.
+  { app: "apps/shifts", kB: 110 },
   // The rental app (RentOut, ADR 0044), 2026-12-22: a home screen and the shared look; its screens will be fetched on first use.
-  { app: "apps/rentout", kB: 93 },
+  // 95 kB on 2026-12-27 (phase 1): the routes, the menu bar and the shared form fields; the screens themselves are fetched on first use.
+  // 96 kB on 2026-12-27: the look of the business (ADR 0047): reading it, laying it on the page and the fonts it may name (about 0.6 kB, in every app) tipped it over 95.
+  { app: "apps/rentout", kB: 97 },
   // The back office (ADR 0029), 2026-12-13: the hub and the first-script screens; the rest is fetched on first use.
   // 96 kB on 2026-12-14: it stood at 95.0 and one more link in the hub (supplier price changes, two short texts) tipped it over.
   // 97 kB on 2026-12-16: it stood at 96.1 and the same shared language code tipped it over.
@@ -49,7 +62,11 @@ const BUDGETS = [
   // 100 kB on 2026-12-18 (Texts entry on top of 99 for Floor plan). 99 kB: it stood at 98.0 and the Floor plan entry of the hub, its switch under Apps and the words of the new rights (about 0.4 kB) tipped it over; the screen itself is fetched on first use.
   // 101 kB on 2026-12-20: it stood at 100.0 and the Loyalty entry of the hub with its group word and hint (about 0.3 kB) tipped it over; the screen itself is fetched on first use.
   // 103 kB on 2026-12-22: the sidebar draws the shared main menus (navigation plan, phase 4), so the back office now carries the menu description and its words.
-  { app: "apps/admin", kB: 103 },
+  // 104 kB on 2026-12-27: the back office now draws the shared bar with the block "Other apps"; it stood at 103.2.
+  // 104 kB on 2026-12-27: it stood at 103.0 and the shared required-field code and its words (about 0.3 kB, in every app) tipped it over.
+  // 105 kB on 2026-12-27: the shared required-field code (next, #384) and the sidebar block "Other apps" (this branch) together passed 104.
+  // 106 kB on 2026-12-27: the look of the business (ADR 0047): reading it, laying it on the page and the fonts it may name (about 0.6 kB, in every app) tipped it over 105.
+  { app: "apps/admin", kB: 106 },
   // The screens app (ADR 0029): a TV loads this and nothing else; React and the shared words are most of it.
   // 93 kB on 2026-12-14: it was at 92.0 and three shared words (Dine in, Takeaway, Delivery) for the price columns tipped it over; the menu views themselves are fetched on first use.
   // 94 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file (the texts themselves are fetched on first use).

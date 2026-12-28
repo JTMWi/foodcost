@@ -5,30 +5,25 @@ import {
   install,
   linkIn,
   MenuTabs,
+  cachedStart,
+  forgetStart,
+  rememberStart,
+  WarmApps,
   menuWords,
   Notice,
+  ownTabWords,
   rememberAccess,
+  rememberLook,
   Screen,
   setNumberFormat,
   textsOf,
 } from "@foodcost/ui";
-import {
-  runsBusiness,
-  booksOrders,
-  entersBackOffice,
-  seesOrders,
-  takesLoyalty,
-  setParts,
-  api,
-  ApiError,
-  type Apps,
-  type Me,
-} from "./api.ts";
+import { booksOrders, seesOrders, takesLoyalty, setParts, api, ApiError, type Apps, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
-import { barItems, menusFor, standing } from "./menus.tsx";
+import { appLinks, barItems, menusFor, standing } from "./menus.tsx";
 import { Home } from "./screens/Home.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
-import { IngredientForm, PriceList } from "./screens/Prices.tsx";
+import { IngredientForm, IngredientTabs, PriceList } from "./screens/Prices.tsx";
 import { RecipeDetail, RecipeEditor, RecipeList } from "./screens/Recipes.tsx";
 import type { SetupNeeds } from "./screens/ServerSetup.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
@@ -87,6 +82,22 @@ type State =
   | { kind: "company"; me: Me }
   | { kind: "ready"; me: Me & { activeCompany: NonNullable<Me["activeCompany"]> }; apps: Apps };
 
+/** The last start of this tab (an app opened from another one): drawn at once, checked again by `load`. */
+function startedState(): State {
+  const known = cachedStart<{ me: Extract<State, { kind: "ready" }>["me"]; apps: Apps }>("web");
+  if (!known?.me?.activeCompany) return { kind: "loading" };
+  rememberAccess(
+    known.me.activeCompany.role,
+    known.me.activeCompany.permissions,
+    known.me.activeCompany.roles,
+    known.me.activeCompany.plan,
+  );
+  rememberLook(known.me.activeCompany.look);
+  setNumberFormat(known.me.activeCompany.numberFormat);
+  setParts(known.apps);
+  return { kind: "ready", me: known.me, apps: known.apps };
+}
+
 const SHIFTS = "/shifts/";
 /** Equipment rental, RentOut (ADR 0044): its own app, opened the way shift planning is. */
 const RENT = "/rent/";
@@ -116,7 +127,7 @@ const NAV = (apps: Apps, role: string) => [
         : []),
   // The last tab is where a business is run (team, apps, backups) and where everyone has their own account:
   // "Admin" for owners and admins, "You" for everyone else. The screen is the same.
-  { id: "account", label: runsBusiness(role) ? t("app.admin") : t("app.you"), href: "#account" },
+  { id: "account", label: ownTabWords(role), href: "#account" },
 ];
 
 const LAST_COMPANY = "foodcost.company";
@@ -130,7 +141,7 @@ const Loading = () => (
 );
 
 export function App() {
-  const [state, setState] = useState<State>({ kind: "loading" });
+  const [state, setState] = useState<State>(startedState);
   const [path, setPath] = useState(readHash);
 
   const load = useCallback(async () => {
@@ -145,6 +156,7 @@ export function App() {
       }
       if (me.activeCompany) {
         rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles, me.activeCompany.plan);
+        rememberLook(me.activeCompany.look);
         try {
           localStorage.setItem(LAST_COMPANY, me.activeCompany.id);
         } catch {
@@ -157,6 +169,9 @@ export function App() {
       // An install for shift planning opens its own app; a link to a screen here (#account, #join/...) stays here.
       if (install().startApp === "shifts" && apps.shifts && !window.location.hash) return window.location.replace(SHIFTS);
       if (install().startApp === "rental" && apps.rental && !window.location.hash) return window.location.replace(RENT);
+      // Stock alone (ADR 0046): the Stock app is the front page; the phone app keeps the account.
+      if (install().startApp === "stock" && apps.stock && !apps.kitchen && !window.location.hash)
+        return window.location.replace("/inventory/");
       // A phone opened with no address in it goes to the tab this person chose to open on (their choice, on every phone).
       if (apps.kitchen && !window.location.hash) {
         const chosen = await api<{ openOn: string | null }>("/kitchen/open-on").then(
@@ -169,8 +184,10 @@ export function App() {
         }
       }
       setParts(apps);
+      rememberStart("web", { me, apps });
       setState({ kind: "ready", me: me as Extract<State, { kind: "ready" }>["me"], apps });
     } catch (e) {
+      if (e instanceof ApiError && e.status === 401) forgetStart();
       // A server that is not set up yet answers 503 to everything but its wizard.
       const setup =
         e instanceof ApiError && (e.status === 401 || e.status === 503)
@@ -312,13 +329,13 @@ export function App() {
     const menus = menusFor(me, apps);
     const here = standing(menus, path);
     // Without food costing this app is only the way to the other app and the account: its own two tabs, as before.
-    const bar = apps.kitchen
-      ? barItems(menus, { label: runsBusiness(role) ? t("app.admin") : t("app.you") })
-      : { items: NAV(apps, role), more: [] };
+    const bar = apps.kitchen ? barItems(menus, role, appLinks(me, apps)) : { items: NAV(apps, role), more: [] };
     const isNew = id === "new";
+    // Ingredients keeps one row of its own screens on all of them; the other screens under "prices" belong to other tabs.
+    const ownsIngredientTabs = section === "prices" && !["vendors", "nutrition", "invoice-readers", "suppliers"].includes(id ?? "");
     let screen;
     if (section === "home") {
-      screen = <Home key={me.activeCompany.id} me={me} apps={apps} onFind={apps.kitchen ? () => setFinding(true) : undefined} />;
+      screen = <Home key={me.activeCompany.id} me={me} apps={apps} findTabs={apps.kitchen ? screensOf(menus) : undefined} />;
     } else if (section === "prices" && id === "vendors") {
       screen = action ? (
         <VendorForm key={action} id={action === "new" ? null : action} role={role} go={go} />
@@ -338,7 +355,7 @@ export function App() {
     } else if (section === "prices" && id === "several") {
       screen = <AddSeveral currency={currency} go={go} />;
     } else if (section === "prices" && id === "similar") {
-      screen = <LookAlikes go={go} role={role} />;
+      screen = <LookAlikes role={role} />;
     } else if (section === "prices" && id === "changes") {
       screen = <PriceChanges currency={currency} go={go} />;
     } else if (section === "prices") {
@@ -398,7 +415,7 @@ export function App() {
     } else if (section === "welcome") {
       screen = <Welcome go={go} />;
     } else if (section === "more") {
-      screen = <MoreScreen menus={menus} me={me} />;
+      screen = <MoreScreen menus={menus} me={me} links={appLinks(me, apps)} />;
     } else if (section === "settings") {
       screen = <SettingsScreen menus={menus} id={id ?? ""} />;
     } else if (section === "account" && id === "notifications") {
@@ -439,7 +456,7 @@ export function App() {
     }
 
     return (
-      <Screen desk={entersBackOffice(role)}>
+      <Screen desk>
         {/* What the kitchen says about an order reaches whoever books orders, on every screen. */}
         {apps.kitchen && booksOrders(role) ? (
           <Suspense fallback={null}>
@@ -448,6 +465,8 @@ export function App() {
         ) : null}
         <div className="app-main">
           {here ? <MenuTabs app="web" menu={here.menu} tab={here.tab} /> : null}
+          {ownsIngredientTabs ? <IngredientTabs role={role} id={id} /> : null}
+          <WarmApps app="web" menus={menus} />
           <Suspense fallback={<Loading />}>{screen}</Suspense>
         </div>
         <PasswordPrompt />

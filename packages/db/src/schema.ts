@@ -665,6 +665,149 @@ export interface PriceRequestLinesTable {
   pack_note: string | null;
   note: string | null;
 }
+/** Rental items (ADR 0044, phase 1). A single item has `quantity` 1; a quantity item is a group of identical ones. */
+export interface RentalAssetsTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  name: string;
+  category: string | null;
+  kind: "single" | "quantity";
+  quantity: number;
+  serial_number: string | null;
+  purchase_value_cents: number | null;
+  replacement_value_cents: number | null;
+  /** Minutes an item is kept back after a rental ends (cleaning, a return check) before it counts as free. */
+  buffer_minutes: Generated<number>;
+  note: string | null;
+  archived_at: number | null;
+  created_at: number;
+  updated_at: number;
+}
+/** One price of an item's rate card: `price_cents` for one `per` (hour, day, weekend, week); `min_periods` is the shortest rental. */
+export interface RentalRatesTable {
+  id: string;
+  company_id: string;
+  asset_id: string;
+  per: "hour" | "day" | "weekend" | "week";
+  price_cents: number;
+  min_periods: Generated<number>;
+}
+/** Who rents (ADR 0044, phase 2). Name, kind and VAT number are plain; email, phone, address and note are sealed. */
+export interface RentalCustomersTable {
+  id: string;
+  company_id: string;
+  kind: "person" | "business";
+  name: string;
+  vat_number: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  note: string | null;
+  archived_at: number | null;
+  created_at: number;
+  updated_at: number;
+}
+/** One rental: `RB<year>-<number>`, the period `from_at` up to `to_at`, and the total in cents (lines plus delivery fee). */
+export interface RentalBookingsTable {
+  id: string;
+  company_id: string;
+  year: number;
+  number: number;
+  customer_id: string;
+  site_id: string;
+  from_at: number;
+  to_at: number;
+  status: "request" | "confirmed" | "out" | "returned" | "closed" | "cancelled";
+  delivery: "pickup" | "delivery";
+  delivery_fee_cents: Generated<number>;
+  total_cents: Generated<number>;
+  /** The deposit (phase 3): the amount agreed, when it was taken, and when it was settled with what was kept. Recorded only. */
+  deposit_cents: Generated<number>;
+  deposit_taken_at: number | null;
+  deposit_settled_at: number | null;
+  deposit_kept_cents: Generated<number>;
+  deposit_note: string | null;
+  /** The invoice of the books made from this booking (phase 4), once. */
+  sale_id: string | null;
+  out_at: number | null;
+  returned_at: number | null;
+  closed_at: number | null;
+  note: string | null;
+  created_by: string | null;
+  created_at: number;
+  updated_at: number;
+}
+/** An item on a booking: how many, and the price of the line in cents (`typed` = a person typed it, not the rate card). */
+export interface RentalBookingLinesTable {
+  id: string;
+  company_id: string;
+  booking_id: string;
+  asset_id: string;
+  qty: number;
+  price_cents: number;
+  typed: Generated<number>;
+}
+/** The things to check when an item goes out and comes back, per category (null = the rest); `items` is a JSON list of `{ id, label }`. */
+export interface RentalChecklistsTable {
+  id: string;
+  company_id: string;
+  category: string | null;
+  items: string;
+  updated_at: number;
+}
+/** One filled-in list for a booking line at hand-over (`out`) or return (`back`); `answers` is JSON, `signed_name` what the customer typed. */
+export interface RentalInspectionsTable {
+  id: string;
+  company_id: string;
+  booking_id: string;
+  line_id: string;
+  phase: "out" | "back";
+  answers: string;
+  note: string | null;
+  signed_name: string | null;
+  done_by: string | null;
+  done_at: number;
+}
+/** A note on damaged items; `block_id` is the block that holds them back until `fixed_at`. */
+export interface RentalDamageTable {
+  id: string;
+  company_id: string;
+  asset_id: string;
+  booking_id: string | null;
+  qty: number;
+  description: string;
+  cost_cents: number | null;
+  block_id: string | null;
+  found_at: number;
+  fixed_at: number | null;
+  created_by: string | null;
+}
+/** A photo of a booking or of damage; the type is read from the bytes. */
+export interface RentalFilesTable {
+  id: string;
+  company_id: string;
+  booking_id: string;
+  damage_id: string | null;
+  phase: "out" | "back" | null;
+  mime: string;
+  size: number;
+  data: Uint8Array;
+  created_by: string | null;
+  created_at: number;
+}
+/** Some or all of an item taken out of use from `from_at` up to but not including `to_at` (service, a hold). */
+export interface RentalBlocksTable {
+  id: string;
+  company_id: string;
+  asset_id: string;
+  from_at: number;
+  to_at: number;
+  qty: number;
+  reason: string | null;
+  created_by: string | null;
+  created_at: number;
+}
 export interface PriceRequestSuppliersTable {
   id: string;
   company_id: string;
@@ -895,6 +1038,28 @@ export interface LoyaltyOptinsTable {
   created_at: number;
   expires_at: number;
   confirmed_at: number | null;
+}
+
+/** A mailing of special offers: the words staff wrote and how many guests it went to (ADR 0040). */
+export interface LoyaltyMailingsTable {
+  id: string;
+  company_id: string;
+  subject: string;
+  body: string;
+  language: string;
+  created_by: string;
+  created_at: number;
+  recipients: number;
+}
+
+/** One guest's stop link for one mailing: only a hash of its secret is kept, and a guest gets a mailing once. */
+export interface LoyaltyMailSendsTable {
+  id: string;
+  company_id: string;
+  mailing_id: string;
+  guest_id: string;
+  token_hash: string;
+  created_at: number;
 }
 
 /** The customer's address for a quote: only a hash of its secret is kept. */
@@ -1815,6 +1980,8 @@ export interface MenuGroupsTable {
   position: Generated<number>;
   archived_at: number | null;
   created_at: number;
+  /** Food cost target in percent for the dishes of this group; null = the company's target. A dish's own target comes first. */
+  target_food_cost_percent: number | null;
 }
 
 /**
@@ -1989,6 +2156,10 @@ export interface StockItemsTable {
   pack_size: number | null;
   /** "Order up to" for the whole site; the minimum is the point to order at. */
   par_qty: number | null;
+  /** How much of `unit` one glass or measure is (a 25 cl glass of beer from a keg: 25); null = not said. */
+  serving_size: number | null;
+  /** Percent of a keg or open bottle lost to foam, spills and dregs; null = none counted on. */
+  loss_percent: number | null;
   archived_at: number | null;
   created_at: number;
 }
@@ -2047,6 +2218,8 @@ export interface StockLevelsTable {
   counted_by: string | null;
   /** Where the item stands in the order this place is walked (0 first); null = not placed. */
   shelf_pos: number | null;
+  /** 1 while the last count of this place was an estimate (an open bottle by eye); an exact count sets it back to 0. */
+  estimated: number;
 }
 
 export interface Database {
@@ -2102,6 +2275,16 @@ export interface Database {
   price_requests: PriceRequestsTable;
   price_request_lines: PriceRequestLinesTable;
   price_request_suppliers: PriceRequestSuppliersTable;
+  rental_assets: RentalAssetsTable;
+  rental_rates: RentalRatesTable;
+  rental_blocks: RentalBlocksTable;
+  rental_customers: RentalCustomersTable;
+  rental_bookings: RentalBookingsTable;
+  rental_booking_lines: RentalBookingLinesTable;
+  rental_checklists: RentalChecklistsTable;
+  rental_inspections: RentalInspectionsTable;
+  rental_damage: RentalDamageTable;
+  rental_files: RentalFilesTable;
   price_request_answers: PriceRequestAnswersTable;
   loyalty_programs: LoyaltyProgramsTable;
   loyalty_program_items: LoyaltyProgramItemsTable;
@@ -2112,6 +2295,8 @@ export interface Database {
   loyalty_ledger: LoyaltyLedgerTable;
   loyalty_asks: LoyaltyAsksTable;
   loyalty_optins: LoyaltyOptinsTable;
+  loyalty_mailings: LoyaltyMailingsTable;
+  loyalty_mail_sends: LoyaltyMailSendsTable;
   quote_links: QuoteLinksTable;
   gift_cards: GiftCardsTable;
   gift_card_moves: GiftCardMovesTable;

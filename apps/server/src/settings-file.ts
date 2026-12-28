@@ -291,6 +291,7 @@ export const MAIL_PASSWORD = "SMTP_PASSWORD";
  * sent to a screen. A newer refresh token Microsoft sends is kept by `rememberRefreshToken`.
  */
 export const MAIL_OAUTH_NAMES = [
+  "MAIL_OAUTH_PROVIDER",
   "MAIL_OAUTH_CLIENT_ID",
   "MAIL_OAUTH_CLIENT_SECRET",
   "MAIL_OAUTH_AUTHORITY",

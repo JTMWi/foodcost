@@ -16,6 +16,7 @@ import {
   useAppearance,
   type Appearance,
   textsOf,
+  forgetStart,
 } from "@foodcost/ui";
 import { api, entersBackOffice, runsBusiness, seesCosts, takesLoyalty, type Apps, type Me } from "../api.ts";
 import { BackupNotice } from "./BackupNotice.tsx";
@@ -38,7 +39,7 @@ const ROLE = (apps: Apps): Record<string, string> => ({
 });
 
 export function Account({ me, apps, onSignedOut, onSwitched }: { me: Me; apps: Apps; onSignedOut: () => void; onSwitched: () => void }) {
-  const { appearance, setAppearance } = useAppearance();
+  const { own: appearance, setAppearance, businessLook } = useAppearance();
   const set = (patch: Partial<Appearance>) => setAppearance({ ...appearance, ...patch });
   const [error, setError] = useState<string | null>(null);
   const admin = !!me.activeCompany && runsBusiness(me.activeCompany.role);
@@ -56,6 +57,7 @@ export function Account({ me, apps, onSignedOut, onSwitched }: { me: Me; apps: A
       // Told while the sign-in still holds (ADR 0033).
       await (await import("../forget-push.ts")).forgetPush();
       await api("/auth/sign-out", { method: "POST", body: {} });
+      forgetStart();
       onSignedOut();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("account.couldnTSignOutTryAgain"));
@@ -87,7 +89,7 @@ export function Account({ me, apps, onSignedOut, onSwitched }: { me: Me; apps: A
             value={ROLE(apps)[me.activeCompany.role] ?? me.activeCompany.role}
           />
         ) : null}
-        {apps.shifts || apps.rental || backOffice ? (
+        {!apps.kitchen && (apps.shifts || apps.rental || backOffice) ? (
           <Actions>
             {apps.rental && !apps.kitchen ? (
               <ButtonLink href="/rent/" variant="primary">
@@ -173,25 +175,33 @@ export function Account({ me, apps, onSignedOut, onSwitched }: { me: Me; apps: A
           </>
         ) : null}
         <h2 className="fc-h2">{t("account.lookOnThisDevice")}</h2>
-        <FilterChips
-          label={t("account.theme")}
-          value={appearance.theme}
-          onChange={(theme) => set({ theme })}
-          options={THEMES.map((theme) => ({ value: theme, label: THEME_INFO[theme].name }))}
-        />
-        <p className="fc-line__sub">{THEME_INFO[appearance.theme].description}</p>
+        {businessLook ? (
+          <p className="fc-line__sub">{t("account.businessChoseLook")}</p>
+        ) : (
+          <>
+            <FilterChips
+              label={t("account.theme")}
+              value={appearance.theme}
+              onChange={(theme) => set({ theme })}
+              options={THEMES.map((theme) => ({ value: theme, label: THEME_INFO[theme].name }))}
+            />
+            <p className="fc-line__sub">{THEME_INFO[appearance.theme].description}</p>
+          </>
+        )}
         <FilterChips
           label={t("account.mode")}
           value={appearance.mode}
           onChange={(mode) => set({ mode })}
           options={MODES.map((m) => ({ value: m, label: m === "contrast" ? t("account.highContrast") : m[0]!.toUpperCase() + m.slice(1) }))}
         />
-        <FilterChips
-          label={t("account.spacing")}
-          value={appearance.density}
-          onChange={(density) => set({ density })}
-          options={DENSITIES.map((d) => ({ value: d, label: d === "compact" ? t("account.compact") : t("account.comfortable") }))}
-        />
+        {businessLook ? null : (
+          <FilterChips
+            label={t("account.spacing")}
+            value={appearance.density}
+            onChange={(density) => set({ density })}
+            options={DENSITIES.map((d) => ({ value: d, label: d === "compact" ? t("account.compact") : t("account.comfortable") }))}
+          />
+        )}
         <Actions>
           <Button variant="secondary" onClick={() => void signOut()}>
             {t("account.signOut")}

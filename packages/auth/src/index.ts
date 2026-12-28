@@ -106,11 +106,26 @@ export {
 } from "./members.ts";
 export { BACK_OFFICE_TWO_STEP, entrantsWithoutTwoStep, getBackOfficeTwoStep, hasTwoStep, setBackOfficeTwoStep } from "./backoffice.ts";
 export {
+  LOOK_CORNERS,
+  LOOK_DENSITIES,
+  LOOK_FONTS,
+  LOOK_MIN_CONTRAST,
+  LOOK_SETTING,
+  LOOK_THEMES,
+  cleanLook,
+  getLook,
+  lookContrast,
+  setLook,
+  type Look,
+  type LookPair,
+} from "./look.ts";
+export {
   APP_NAMES,
   APP_NEEDS,
   appDefaults,
   defaultProductName,
   withNeeds,
+  needsOf,
   getCompanyApps,
   setCompanyApps,
   type CompanyApps,

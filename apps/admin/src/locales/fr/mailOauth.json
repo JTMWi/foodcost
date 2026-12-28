@@ -2,7 +2,7 @@
   "mailOauth.title": "Envoyer le courrier via Microsoft (Hotmail, Outlook.com)",
   "mailOauth.lead": "Microsoft n'accepte plus un simple mot de passe d'un serveur pour le courrier. Vous vous connectez à Microsoft dans une fenêtre, et ce serveur garde la connexion. Il faut pour cela une application gratuite à vous chez Microsoft : les étapes sont dans le guide de la documentation du projet.",
   "mailOauth.redirectLine": "Adresse de redirection à donner à Microsoft",
-  "mailOauth.redirectProblem": "Microsoft n'accepte qu'une adresse sécurisée (https), ou une adresse sur localhost. {{problem}}",
+  "mailOauth.redirectProblem": "Seule une adresse sécurisée (https), ou une adresse sur localhost, fonctionne pour la connexion. {{problem}}",
   "mailOauth.clientId": "ID de l'application (client)",
   "mailOauth.clientIdHint": "Sur la page d'aperçu de votre application dans Microsoft Entra : cinq groupes de lettres et de chiffres.",
   "mailOauth.account": "Compte Microsoft d'envoi",
@@ -24,5 +24,17 @@
   "mailOauth.inEnv": "La connexion est définie dans le fichier .env du serveur (MAIL_OAUTH_...). Modifiez-la là.",
   "mailOauth.disconnected": "Déconnecté. Après le prochain redémarrage, le courrier reprend les réglages de l'hôte de courrier (ou s'arrête).",
   "mailOauth.needFields": "Remplissez d'abord l'ID de l'application et le compte.",
-  "mailOauth.on": "Connecté"
+  "mailOauth.on": "Connecté",
+  "mailOauth.titleGoogle": "Envoyer le courrier via un compte Google (Gmail)",
+  "mailOauth.leadGoogle": "Google ne laisse ce serveur envoyer du courrier qu'après votre connexion à Google. Il faut pour cela une application gratuite à vous dans Google Cloud. Ce serveur envoie par l'API Gmail avec la seule permission d'envoyer : il ne peut pas lire votre courrier.",
+  "mailOauth.stepsGoogle": "Dans la console Google Cloud : créez un projet et activez l'API Gmail. Sous Google Auth Platform, configurez l'écran de consentement (type Externe) et mettez son état de publication sur En production, sinon Google met fin à la connexion après 7 jours. Créez ensuite un client OAuth de type Application Web, collez l'adresse de redirection ci-dessous sous URI de redirection autorisés, et copiez ici son ID client et son code secret. Google avertit que l'application n'est pas validée : choisissez Avancé, puis continuez. Vous seul l'utilisez.",
+  "mailOauth.redirectLineGoogle": "Adresse de redirection à donner à Google",
+  "mailOauth.clientIdGoogle": "ID client",
+  "mailOauth.clientIdHintGoogle": "Depuis votre client OAuth dans la console Google Cloud. Il se termine par .apps.googleusercontent.com.",
+  "mailOauth.accountGoogle": "Compte Google d'envoi",
+  "mailOauth.accountHintGoogle": "L'adresse avec laquelle vous vous connectez, par exemple bistro@gmail.com.",
+  "mailOauth.secretGoogle": "Code secret du client",
+  "mailOauth.secretHintGoogle": "Copié depuis votre client OAuth. Il est gardé dans le fichier de réglages et jamais plus affiché.",
+  "mailOauth.connectGoogle": "Connecter Google",
+  "mailOauth.reconnectGoogle": "Reconnecter Google"
 }

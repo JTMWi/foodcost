@@ -123,5 +123,6 @@
   "serverSettings.selfSignedOnHint": "De verbinding blijft versleuteld, maar deze server controleert niet meer of de mailhost degene is die je bedoelde, dus iemand op het netwerk kan zich als hem voordoen en de mail lezen. Gebruik het alleen op een gesloten netwerk.",
   "serverSettings.mailKind": "Hoe moet mail verstuurd worden?",
   "serverSettings.mailKindSmtp": "Een mailhost (SMTP)",
-  "serverSettings.mailKindMicrosoft": "Een Microsoft-account (Hotmail, Outlook.com)"
+  "serverSettings.mailKindMicrosoft": "Een Microsoft-account (Hotmail, Outlook.com)",
+  "serverSettings.mailKindGoogle": "Een Google-account (Gmail)"
 }

@@ -3,6 +3,92 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: the same band height on every page
+
+- The black band on Recipes and Menu is as tall as on every other page (it was 20 px shorter where the page has buttons under it). Shifty's Timesheets, Attendance and Email pages now show the menu they belong to (Staff, under Clock and Settings) instead of Overview. The stock app's way back to Foodcost is the shared back link.
+
+## Next: RentOut phase 5, Home
+
+- RentOut's Home also says how many bookings are out past their end and how many requests wait for an answer, when there are any.
+
+## Next: RentOut phase 5, rental in backups
+
+- Rental is a part of a backup, "Rental": items and rates, blocks, customers, bookings with their lines, hand-over checks, damage notes and photos. It is in every full backup and can be chosen alone. A restore only works in the business the file came from and only brings back what is gone: a row that is here is left as it is, a booking whose number is taken here stays out, a customer's sealed email, phone, address or note this server cannot open comes back empty, and a photo is checked again from its bytes.
+
+## Next: menus that stay in view
+
+- The black band, the page's buttons, the tabs of the menu and the second row of tabs now stay at the top while a page scrolls, one under the other. After a little scrolling they shrink: the title becomes one small line, the small line above it goes (on a phone), and buttons and tabs get shorter. They grow back at the top of the page. On a monitor the shrinking is slight.
+
+## Next: RentOut phase 5, reports
+
+- A Reports page in RentOut: for any period of up to a year, each item's rentals, days out, how much of the time it was used and days idle; with booking money rights also revenue and damage cost per item, deposits held now and open damage notes. Only rentals that went out count, and a rental that runs past the period counts for the part inside it. The page can be downloaded as a spreadsheet file.
+
+## Next: a plainer sidebar foot
+
+- The sidebar no longer has a line, the heading "Other apps" and the links "Foodcost" and "Shift planning" at its foot. "Overview" and the menus lead into those apps. "Back office" (and RentOut where it stands alone) stay as plain items after the menus.
+
+## Next: RentOut phase 4, invoice from a booking
+
+- A confirmed (or later) booking can be invoiced from its page with one button, once. The invoice is an ordinary one of Accounting (numbered, posted, on the receivables list) with a line for each item and one for the delivery, at the VAT rate you pick (0, 6, 12 or 21 percent). Prices on a booking are taken as amounts without VAT. A business customer needs its Belgian VAT number, so the invoice can go out as a Peppol file from Accounting. The deposit is held, not invoiced. Needs Accounting switched on.
+
+## Next: shared page parts
+
+- One checkbox for every app (same size, the page's ink instead of the browser's blue), a shared back link and empty-state block for screens to move onto, and a long address or path now wraps instead of making Online orders and Server settings scroll sideways on a phone.
+
+## Next: RentOut phase 3, deposit, hand-over and damage
+
+- A booking can carry a deposit: the amount agreed, when it was taken, and what was kept (with a reason) when it is settled. RentOut only records it; no money moves in the app.
+- Items are handed over and taken back with a checklist per kind of item, a note per line, pictures, and the customer's typed name as their signature. A booking is closed once its deposit is settled.
+- Damage can be noted on a booking, with what it will cost, and the item can be held back from bookings until it is marked fixed. Home shows what waits to be closed or fixed.
+
+## Next: Settings pages as a list
+
+- The Settings page of a menu (Kitchen, Stock, Staff) lists its screens as plain rows with an arrow, not as full-width buttons.
+
+## Next: RentOut phase 2, bookings and customers
+
+- RentOut can now take a booking: pick a customer, the place, the period and the items with how many. The price of each line is worked out from the item's rates for the length of the rental (the cheapest mix of hours, days, a weekend and weeks; a started hour or day is charged whole, and each rate's shortest rental is kept). Someone who may set prices can type the price of a line or a delivery fee instead.
+- A booking that is a request or confirmed holds its items: a new booking, or a change, is refused in plain words when too few are free, counting the minutes the item is kept back after a rental. Cancelling frees the items; reopening checks again. "Is it free?" and the item calendar count bookings too.
+- Customers (a person or a business) are kept by name; email, phone, address and note are stored sealed and shown only to people who take bookings. A customer can be archived. Removing the personal details of a customer who has bookings is in the server (password again) but has no button yet.
+- Home counts the bookings still to come and what is to be handed out or taken back today. Hand-over, deposits and invoices come in the next phases. Dutch and French words are not written yet.
+
+## Next: stock on its own, first step
+
+- A new kind of install, `START_APP=stock` (`docker-compose.stock.yml`), keeps stock, places, counts, orders and supplier prices and leaves out recipes, the menu and costing. Items made from a recipe, "made" and dish sales are refused there. The front door and the Stock app's own screens still show recipe parts; they come in the next step. Other installs are unchanged.
+
+## Next: a first step for bars
+
+- Recipes, stock and prices can now be measured in centilitres (cl) and decilitres (dl), so a cocktail can say 4 cl gin. Nothing you saved changes.
+- Each menu group can have its own food cost target (back office, Till, Menu groups). A dish is held to its own target first, then its menu group's, then the target of the whole menu. A bar's drinks can now aim lower than the kitchen's dishes.
+- Back office, Stations, "Set up a bar": adds the Bar station if it is missing, menu groups for cocktails, spirits, wine, beer and soft drinks with a starting target each, and the reasons Spilled, Comped and Wrong drink made for throwing a drink away. It never changes what you already have; every target can be edited afterwards.
+- Stocktake: an open bottle or keg can be counted by how full it looks (eighths and quarters of one bottle), and such a count is marked as a guess until it is counted exactly. Stock items can say how big one glass is and how much is lost to foam and dregs, and then the stock list and item page say how many drinks are left. Weighing bottles, a bar screen and wine by the glass come in the next steps.
+
+## Next: RentOut phase 1, items and the availability check
+
+- RentOut (the rental install) can now keep a list of items to rent out: one item with its own serial number, or several of the same, each kept at a place, with a category, a note, minutes to leave between two rentals, and, for people who may see prices, what it was bought for, what it costs to replace and a price per hour, day, weekend and week.
+- "Is it free?" shows, for any period, how many of each item can go out. An item can be taken out of use for a period (service, repair, held back); the item's page shows the next 14 days with how many are free. Archive an item to hide it, delete it only while nothing is held against it.
+- Bookings, hand-over and invoices come in the next phases. Dutch and French words for these screens are not written yet.
+
+## Next: special offers by mail
+
+- Loyalty, back office: a new section "Special offers by mail" lets whoever may change the loyalty program write a subject and a message and send it to the guests who confirmed special offers by email. It asks for your password, says how many guests will get it, and lists what you sent before.
+- Every mail has its own link to stop special offers, and a guest who presses it gets no more. A guest who never confirmed, or whose card is closed, never gets one.
+- The mail asking a guest to confirm special offers now comes in the language of the page they used (English, Dutch or French).
+
+## Next: send mail through a Google account (Gmail)
+
+- Under Server settings, Mail, the new dropdown "How should mail be sent?" now also offers "A Google account (Gmail)". As with Microsoft you give the client ID and secret of a free app of your own (Google Cloud, OAuth client of type Web application) and your address, sign in at Google, and the server keeps the sign-in. Mail goes out through the Gmail API with the send-only permission, so the server can't read your mail. Used from the next restart; the test buttons try it first. Disconnect takes it away.
+
+## Next: the guest's card page in Dutch and French
+
+- The guest's own pages (join, card, special offers, closing the card) now start in the language the phone asks for: English, Dutch or French, in the informal form. Small links at the bottom switch language; the choice travels in the page address (`?lang=`), so nothing is stored about the guest and no cookie is set. With no match the page stays English.
+- Not translated yet: the mail that confirms special offers, and the few refusals that come from the loyalty package itself (for example "agree to collect points"); these stay English.
+
+## Next: find a screen is a search bar
+
+- On Home, "Find a screen, setting or recipe" is now a search bar: type and the matches show right under it, with no popup. Ctrl K / ⌘ K still opens the box.
+- Screens no longer have the word "Screen" beside their name in find and go; recipes and ingredients still say "(recipe)" or "(ingredient)".
+
 ## Next: every menu in the sidebar, screens as tabs
 
 - On a wide screen (from 1100 px) the sidebar of the phone app, Shifty and the back office now holds every menu you can open: Home, Kitchen, Stock, Sales, Staff, Floor and screens, Accounting, Management and your own tab. Before, some were behind More. Phones keep four menus and More.
@@ -26,7 +112,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 ## Next: loyalty in Dutch and French
 
-- The loyalty screens of the back office and the phone app now have Dutch and French words. The guest's own page is still English.
+- The loyalty screens of the back office and the phone app now have Dutch and French words. The guest's own page follows in the next entry.
 
 ## Next: main menus in the back office
 

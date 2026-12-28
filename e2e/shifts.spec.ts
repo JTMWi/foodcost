@@ -37,7 +37,7 @@ test("the first owner signs up under the product's name and lands in shift plann
     "Staff",
     "Floor and screens",
     "Management",
-    "Admin",
+    "More",
   ]);
   await page.goto("/");
   await expect(page).toHaveURL(/\/shifts\/$/);
@@ -419,8 +419,7 @@ test("tasks are off until an owner switches them on, then a task is made and giv
 });
 
 test("You is the account screen at the front door, where staff are called Staff", async () => {
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Admin" }).click();
-  await expect(page).toHaveURL(/\/#account$/);
+  await page.goto("/#account");
   await expect(page.getByRole("link", { name: "Open the back office" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Shifts", "Admin"]);
 });

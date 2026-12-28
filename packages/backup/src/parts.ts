@@ -1,13 +1,13 @@
 import { InputError } from "@foodcost/kitchen";
 import type { Bundle, Row } from "./bundle.ts";
-import { BACKUP_TABLES, LOYALTY_TABLES, SETTING_PART, type BackupTable } from "./tables.ts";
+import { BACKUP_TABLES, LOYALTY_TABLES, RENTAL_TABLES, SETTING_PART, type BackupTable } from "./tables.ts";
 
 /**
  * The parts a backup can be made of. A backup of everything names none; one of parts names them (file version 3)
  * and holds, besides the base every file has (sites, kitchen stations, roles, which apps are on), only the tables,
  * settings, events and pictures of those parts. A part that can't stand without another brings it along.
  */
-export const PARTS = ["inventory", "stock", "recipes", "menu", "production", "shifts", "tasks", "books", "loyalty"] as const;
+export const PARTS = ["inventory", "stock", "recipes", "menu", "production", "shifts", "tasks", "books", "loyalty", "rental"] as const;
 export type Part = (typeof PARTS)[number];
 
 /** What a part can't be restored without; chosen for the person, never refused. */
@@ -21,6 +21,7 @@ export const PART_NEEDS: Record<Part, Part[]> = {
   tasks: ["shifts"],
   books: [],
   loyalty: [],
+  rental: [],
 };
 
 /** One letter per part, for the name of a file of parts. */
@@ -34,6 +35,7 @@ export const PART_LETTER: Record<Part, string> = {
   tasks: "t",
   books: "b",
   loyalty: "l",
+  rental: "n",
 };
 
 /**
@@ -124,6 +126,8 @@ export const TABLE_PART: Record<BackupTable, Part | "base" | "split"> = {
   ledger_vat_returns: "books",
   // Guests are personal data: they travel with their own part, never with a recipe or price backup.
   ...(Object.fromEntries(LOYALTY_TABLES.map((t) => [t, "loyalty"])) as Record<(typeof LOYALTY_TABLES)[number], "loyalty">),
+  // Rental bookings hold customers' sealed details and photos: they travel with their own part.
+  ...(Object.fromEntries(RENTAL_TABLES.map((t) => [t, "rental"])) as Record<(typeof RENTAL_TABLES)[number], "rental">),
 };
 
 /** An event belongs to the part that wrote it: the clock and the roster to shifts, a finished task to tasks, every stock movement, sale and stocktake to stock. */
@@ -213,6 +217,7 @@ export function narrowBundle(b: Bundle, asked: readonly Part[] | null | undefine
     pictures,
     media: parts.includes("tasks") ? b.media : new Map(),
     papers: parts.includes("inventory") ? b.papers : new Map(),
+    rentalFiles: parts.includes("rental") ? b.rentalFiles : new Map(),
     absent,
     priceHistory: parts.includes("inventory") ? b.priceHistory : [],
   };

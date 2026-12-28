@@ -105,6 +105,14 @@ import { loyaltyConfirm } from "./0101-loyalty-confirm.ts";
 import { quoteTerms } from "./0102-quote-terms.ts";
 import { loyaltyOptin } from "./0103-loyalty-optin.ts";
 import { menuGroups } from "./0104-menu-groups.ts";
+import { loyaltyMailings } from "./0105-loyalty-mailings.ts";
+import { rentalItems } from "./0106-rental-items.ts";
+import { barUnits } from "./0107-bar-units.ts";
+import { menuGroupTarget } from "./0108-menu-group-target.ts";
+import { openContainers } from "./0109-open-containers.ts";
+import { rentalBookings } from "./0110-rental-bookings.ts";
+import { rentalHandover } from "./0111-rental-handover.ts";
+import { rentalInvoice } from "./0112-rental-invoice.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -231,6 +239,14 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0102-quote-terms": quoteTerms,
     "0103-loyalty-optin": loyaltyOptin(kind),
     "0104-menu-groups": menuGroups(kind),
+    "0105-loyalty-mailings": loyaltyMailings(kind),
+    "0106-rental-items": rentalItems(kind),
+    "0107-bar-units": barUnits(kind),
+    "0108-menu-group-target": menuGroupTarget(kind),
+    "0109-open-containers": openContainers(kind),
+    "0110-rental-bookings": rentalBookings(kind),
+    "0111-rental-handover": rentalHandover(kind),
+    "0112-rental-invoice": rentalInvoice(kind),
   });
 }
 

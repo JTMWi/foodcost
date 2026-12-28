@@ -58,4 +58,10 @@ See also [0042](0042-online-orders.md): orders from guests (optional part `onlin
 
 See also [0043](0043-invitation-makes-the-person.md): an invitation that makes the person (switch `people invite`, `invitation_people`, link by id, email as fallback).
 
+See also [0045](0045-bar.md): bar support, step 1 (centilitre and decilitre, a cost target per menu group, "Set up a bar").
+
 See also [0044](0044-rentout.md): RentOut, equipment rental as a product of its own (install mode `rental`, part `rental`, app at `/rent/`).
+
+See also [0046](0046-stock-alone.md): stock alone, an install without recipes and food costing (install mode `stock`).
+
+See also [0047](0047-look-per-business.md): a look per business (setting `ui.look`, fixed lists and a contrast check, `rememberLook`, Management, Look).

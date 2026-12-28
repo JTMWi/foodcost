@@ -569,6 +569,7 @@ describe("kitchen API", () => {
       "tasks",
       "books",
       "loyalty",
+      "rental",
     ]);
     expect(info.parts.find((p) => p.id === "menu")!.needs).toEqual(["recipes", "inventory"]);
     expect((await call("/backups", cook, "POST", { parts: ["recipes"] })).status).toBe(403);
@@ -581,8 +582,8 @@ describe("kitchen API", () => {
     // Compared like any backup: the answer says which parts the file holds.
     const cmp = (await (await call(`/backups/files/${file.name}/compare`, owner, "POST", {})).json()) as { info: { parts: string[] } };
     expect(cmp.info.parts).toEqual(["inventory", "recipes"]);
-    // All nine parts is a backup of everything.
-    const all = await call("/backups", owner, "POST", { parts: ["stock", "menu", "production", "tasks", "books", "loyalty"] });
+    // All ten parts is a backup of everything.
+    const all = await call("/backups", owner, "POST", { parts: ["stock", "menu", "production", "tasks", "books", "loyalty", "rental"] });
     const whole = (await all.json()) as { name: string; kind: string };
     expect(whole.kind).toBe("manual");
     expect((await call("/confirm-password", owner, "POST", { password: PASSWORD })).status).toBe(200);
@@ -927,6 +928,7 @@ describe("audit scenarios", () => {
       "tasks",
       "books",
       "loyalty",
+      "rental",
     ]);
     expect(cmp.onlyHere).toEqual({ ingredient: 1, recipe: 1 });
 
@@ -954,7 +956,10 @@ describe("audit scenarios", () => {
     // All the parts there are is the whole file again.
     const again = await json<Cmp>(call(`/backups/files/${whole.name}/compare`, owner, "POST", {}));
     const all = await json<Cmp>(
-      call("/backups/restore/parts", owner, "POST", { id: again.id, parts: ["stock", "menu", "production", "tasks", "books", "loyalty"] }),
+      call("/backups/restore/parts", owner, "POST", {
+        id: again.id,
+        parts: ["stock", "menu", "production", "tasks", "books", "loyalty", "rental"],
+      }),
     );
     expect(all.chosen).toBeNull();
     expect(all.onlyHere).toEqual({ recipe: 1 });
@@ -1445,6 +1450,28 @@ describe("inventory app API", () => {
     const again = await (await call(`/stock/orders/${order.id}/receive`, cook, "POST", receipt)).json();
     expect([first.duplicate, again.duplicate]).toEqual([false, true]);
     expect(Object.values(await levels(beansItem)).reduce((a, b) => a + b, 0)).toBe(2);
+  });
+
+  it("counts an open bottle by its share and shows the drinks left, marked as a guess", async () => {
+    const gin = (await (await call("/ingredients", owner, "POST", { name: "Open-bottle gin" })).json()).id as string;
+    const place = (await (await call("/stock/locations", owner, "POST", { name: "Spirits shelf" })).json()).id as string;
+    const made = await call("/stock/items", owner, "POST", {
+      ingredientId: gin,
+      unit: "cl",
+      locationIds: [place],
+      packName: "bottle",
+      packSize: 70,
+      servingSize: 4,
+      lossPercent: 0,
+    });
+    expect(made.status).toBe(201);
+    const item = (await made.json()).id as string;
+    const counted = await call("/stock/count", cook, "PUT", { itemId: item, locationId: place, packs: 1, open: 0.5 });
+    expect([counted.status, (await counted.json()).estimated]).toEqual([200, true]);
+    const row = (await (await call("/stock", cook)).json()).items.find((i: { id: string }) => i.id === item);
+    expect([row.total, row.drinks, row.estimatedIn]).toEqual([105, 26, [place]]);
+    const refused = await call("/stock/count", cook, "PUT", { itemId: item, locationId: place, open: 2 });
+    expect([refused.status, (await refused.json()).field]).toEqual([400, "open"]);
   });
 
   it("refuses a count with no amount, and a use in a unit that can't be converted", async () => {

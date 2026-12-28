@@ -367,6 +367,7 @@ for (const target of TARGETS) {
         tables: Object.fromEntries(BACKUP_TABLES.map((t) => [t, []])) as unknown as Bundle["tables"],
         media: new Map(),
         papers: new Map(),
+        rentalFiles: new Map(),
         pictures: new Map([
           ["js", Buffer.from("alert(document.cookie)")],
           ["png", Buffer.from(PNG2)],
@@ -405,12 +406,23 @@ for (const target of TARGETS) {
 
     it("carries menu groups, and reads a backup made before the till columns existed", async () => {
       await withCompany(db, "a", async (s) => {
-        await s.insertInto("menu_groups", { id: "dep-food", code: "1", name: "Food", archived_at: null, created_at: 1 }).execute();
+        await s
+          .insertInto("menu_groups", {
+            id: "dep-food",
+            code: "1",
+            name: "Food",
+            archived_at: null,
+            created_at: 1,
+            target_food_cost_percent: null,
+          })
+          .execute();
         await s.updateTable("menu_items").set({ menu_group_id: "dep-food", product_code: "10006" }).where("id", "=", ids.menu!).execute();
         await s.updateTable("sites").set({ fiscal_mode: "own_till", till_cash: 0 }).execute();
       });
       const full = await backupOf("a");
-      expect(full.tables.menu_groups).toEqual([{ id: "dep-food", code: "1", name: "Food", position: 0, archived_at: null, created_at: 1 }]);
+      expect(full.tables.menu_groups).toEqual([
+        { id: "dep-food", code: "1", name: "Food", position: 0, archived_at: null, created_at: 1, target_food_cost_percent: null },
+      ]);
       expect(full.tables.sites[0]).toMatchObject({ fiscal_mode: "own_till", till_cash: 0 });
 
       // A file made before migration 0102 says "departments" and "department_id": it opens as menu groups.

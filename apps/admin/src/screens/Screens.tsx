@@ -419,7 +419,7 @@ function ScreenForm({
           autoComplete="off"
         />
       )}
-      <TextField label={t("screens.name")} value={name} onChange={setName} hint={t("screens.nameHint")} error={bad("name")} />
+      <TextField label={t("screens.name")} value={name} onChange={setName} hint={t("screens.nameHint")} error={bad("name")} required />
       {availableLanguages().length > 1 ? (
         <SelectField
           label={t("screens.language")}

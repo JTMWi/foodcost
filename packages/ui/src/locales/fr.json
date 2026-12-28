@@ -45,6 +45,12 @@
   "unit.ml.short": "ml",
   "unit.ml.name_one": "millilitre",
   "unit.ml.name_other": "millilitres",
+  "unit.cl.short": "cl",
+  "unit.cl.name_one": "centilitre",
+  "unit.cl.name_other": "centilitres",
+  "unit.dl.short": "dl",
+  "unit.dl.name_one": "décilitre",
+  "unit.dl.name_other": "décilitres",
   "unit.l.short": "l",
   "unit.l.name_one": "litre",
   "unit.l.name_other": "litres",
@@ -195,5 +201,7 @@
   "names.waste.sentBack": "Renvoyé par un client",
   "names.waste.other": "Autre",
   "names.department.foh": "Salle",
-  "names.department.boh": "Cuisine"
+  "names.department.boh": "Cuisine",
+  "components.isRequired": "{{label}} est obligatoire",
+  "components.requiredMark": "obligatoire"
 }

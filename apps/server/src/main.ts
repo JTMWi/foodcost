@@ -155,8 +155,8 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
   // What this install is for: food costing (the default) or shift planning alone. It decides which app the front
   // page opens and which apps a business uses until it chooses for itself; PRODUCT_NAME is what the screens call it.
   const startApp = (env.START_APP?.trim().toLowerCase() || "kitchen") as StartApp;
-  if (startApp !== "kitchen" && startApp !== "shifts" && startApp !== "rental") {
-    console.error(`START_APP must be "kitchen", "shifts" or "rental" (it is "${env.START_APP}").`);
+  if (startApp !== "kitchen" && startApp !== "shifts" && startApp !== "rental" && startApp !== "stock") {
+    console.error(`START_APP must be "kitchen", "shifts", "rental" or "stock" (it is "${env.START_APP}").`);
     process.exit(1);
   }
   const productName = env.PRODUCT_NAME?.trim().slice(0, 40) || defaultProductName(startApp);

@@ -1,16 +1,20 @@
 import { createTransport } from "nodemailer";
+import { createGmail, type ApiPost } from "./gmail.ts";
 import {
-  APP_ID,
+  clientIdOk,
   createTokenSource,
+  GOOGLE_API_HOST,
   MICROSOFT_AUTHORITIES,
   MICROSOFT_SMTP_HOST,
   MICROSOFT_SMTP_PORT,
   type MailOAuth,
   type MicrosoftAuthority,
+  type OAuthProvider,
   type TokenPost,
 } from "./oauth.ts";
 
 export * from "./oauth.ts";
+export * from "./gmail.ts";
 
 /*
  * Sending mail (ADR 0025). One transport, one library, no company data: callers hand over finished text. The
@@ -30,7 +34,7 @@ export interface MailConfig {
    * stays encrypted but the host is no longer proven to be the one meant. Off unless an owner switches it on.
    */
   selfSigned?: boolean;
-  /** Signed in to the account (Microsoft) instead of a password: `user` is the account, `password` is null. */
+  /** Signed in to the account (Microsoft or Google) instead of a password: `user` is the account, `password` is null. */
   oauth?: MailOAuth;
 }
 export interface Mail {
@@ -67,25 +71,42 @@ export function isAddress(raw: unknown): raw is string {
 }
 const nameOf = (from: string) => (/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(from) ?? [])[2] ?? from.trim();
 
-/** MAIL_OAUTH_*: a refresh token with the app and the account it belongs to. Nothing, or a message on what is half there. */
+/** MAIL_OAUTH_*: a refresh token with the app and the account it belongs to (`MAIL_OAUTH_PROVIDER`: microsoft, or google). Nothing, or a message on what is half there. */
 function oauthOf(env: Record<string, string | undefined>): { account: string; oauth: MailOAuth } | null {
   const refreshToken = env.MAIL_OAUTH_REFRESH_TOKEN?.trim();
   if (!refreshToken) return null;
+  const providerText = env.MAIL_OAUTH_PROVIDER?.trim().toLowerCase() || "microsoft";
+  if (providerText !== "microsoft" && providerText !== "google") throw new Error('MAIL_OAUTH_PROVIDER must be "microsoft" or "google".');
+  const provider: OAuthProvider = providerText;
+  const name = provider === "google" ? "Google" : "Microsoft";
   const clientId = env.MAIL_OAUTH_CLIENT_ID?.trim() ?? "";
-  if (!APP_ID.test(clientId)) throw new Error("MAIL_OAUTH_CLIENT_ID must be the application (client) ID of your Microsoft app.");
+  if (!clientIdOk(provider, clientId)) throw new Error(`MAIL_OAUTH_CLIENT_ID must be the client ID of your ${name} app.`);
   const account = env.MAIL_OAUTH_ACCOUNT?.trim() ?? "";
-  if (!isAddress(account)) throw new Error("MAIL_OAUTH_ACCOUNT must be the address of the connected Microsoft account.");
+  if (!isAddress(account)) throw new Error(`MAIL_OAUTH_ACCOUNT must be the address of the connected ${name} account.`);
+  const secret = env.MAIL_OAUTH_CLIENT_SECRET?.trim() || null;
+  if (provider === "google" && !secret) throw new Error("MAIL_OAUTH_CLIENT_SECRET is needed for a Google app.");
   const authority = (env.MAIL_OAUTH_AUTHORITY?.trim().toLowerCase() || "consumers") as MicrosoftAuthority;
   if (!MICROSOFT_AUTHORITIES.includes(authority)) throw new Error('MAIL_OAUTH_AUTHORITY must be "consumers", "common" or "organizations".');
   return {
     account,
-    oauth: { provider: "microsoft", clientId, clientSecret: env.MAIL_OAUTH_CLIENT_SECRET?.trim() || null, authority, refreshToken },
+    oauth: { provider, clientId, clientSecret: secret, authority, refreshToken },
   };
 }
 
 /** Reads SMTP_* from the environment; null when no mail host is set. Throws what is wrong with a value. */
 export function mailConfigOf(env: Record<string, string | undefined>): MailConfig | null {
   const oauth = oauthOf(env);
+  if (oauth?.oauth.provider === "google")
+    // Connected to a Google account: mail goes through the Gmail API, so the host is only a name for the status line.
+    return {
+      host: GOOGLE_API_HOST,
+      port: 443,
+      security: "tls",
+      user: oauth.account,
+      password: null,
+      from: oauth.account,
+      oauth: oauth.oauth,
+    };
   if (oauth) {
     // Connected to a Microsoft account: the host, the port and the encryption are Microsoft's, and the sender is the account itself.
     return {
@@ -141,6 +162,8 @@ export interface MailExtras {
   tokenPost?: TokenPost;
   /** Told when Microsoft sends a newer refresh token, so the server can keep it. */
   onRefreshToken?: (token: string) => void;
+  /** Where a Google account's mail is handed to the Gmail API: the server's guarded post. */
+  apiPost?: ApiPost;
   /** For tests: where a connected account's mail goes instead of Microsoft's host. */
   connect?: { host: string; port: number };
 }
@@ -184,14 +207,20 @@ function transportOf(config: MailConfig, extras: MailExtras) {
   });
 }
 
+/** Google mail does not go over SMTP: a sender with the same two jobs, sending and checking the sign-in. */
+const gmailOf = (config: MailConfig, extras: MailExtras) =>
+  config.oauth?.provider === "google" ? createGmail(config.from, config.oauth, extras) : null;
+
 export function createMailer(config: MailConfig, extras: MailExtras = {}): Mailer {
-  const transport = transportOf(config, extras);
+  const gmail = gmailOf(config, extras);
+  const transport = gmail ? null : transportOf(config, extras);
   let last: LastMail | null = null;
   return {
     async send(mail) {
       if (!isAddress(mail.to)) throw new Error("That is not an email address.");
       try {
-        await transport.sendMail({ from: config.from, to: mail.to, subject: oneLine(mail.subject), text: mail.text });
+        if (gmail) await gmail.send({ to: mail.to, subject: oneLine(mail.subject), text: mail.text });
+        else await transport!.sendMail({ from: config.from, to: mail.to, subject: oneLine(mail.subject), text: mail.text });
         last = { at: Date.now(), ok: true, reason: null };
       } catch (e) {
         last = { at: Date.now(), ok: false, reason: explainMailError(e, config).reason };
@@ -207,6 +236,8 @@ export function createMailer(config: MailConfig, extras: MailExtras = {}): Maile
  * mail library threw (`explainMailError` turns it into a sentence).
  */
 export async function checkMail(config: MailConfig, extras: MailExtras = {}): Promise<void> {
+  const gmail = gmailOf(config, extras);
+  if (gmail) return gmail.check();
   const transport = transportOf(config, extras);
   try {
     await transport.verify();
@@ -284,6 +315,8 @@ export function explainMailError(error: unknown, config: Pick<MailConfig, "host"
     )
   )
     reason = `The mail host has turned off sign-in with a password for this account. This is common with Outlook.com, Hotmail and Microsoft 365: Microsoft no longer accepts a normal password over SMTP. Your options: (1) if the account offers it, make an app password in your Microsoft account's security settings (it needs two-step verification) and use that as the mail password; (2) use another mail provider that accepts a password or an app password; (3) send through a mail relay or SMTP service that accepts a user name and password. A Microsoft 365 administrator can also switch "Authenticated SMTP" back on for one mailbox.`;
+  else if (is(/Google refused|Google signed you in/i))
+    reason = `Google would not take this. Check that the Gmail API is switched on for your Google project, and press "Connect Google" under Server settings, Mail, to sign in again if the sign-in has run out.`;
   else if (is(/Microsoft refused the (saved )?sign-in|sign-in was refused|Microsoft signed you in/i))
     reason = `The saved Microsoft sign-in no longer works. Press "Connect Microsoft" under Server settings, Mail, and sign in again.`;
   else if (code === "EAUTH")

@@ -30,5 +30,7 @@
   "home.keep": "keep {{minQty}} {{unit}}",
   "home.earlierStocktakes": "Earlier stocktakes",
   "home.seeWhatChanged": "See what changed",
-  "home.backToFoodcost": "Back to {{product}}"
+  "home.backToFoodcost": "Back to {{product}}",
+  "home.setUp": "Set up",
+  "home.setUpSub": "Items, suppliers and places"
 }

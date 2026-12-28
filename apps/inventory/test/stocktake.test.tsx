@@ -97,6 +97,21 @@ describe("counting a stocktake without signal", () => {
     expect(screen.queryByText(/No connection/)).toBeNull();
   });
 
+  it("counts an open pack by how full it looks, says it is a guess, and keeps the share on the phone", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    await openStocktake();
+    fireEvent.click(screen.getByRole("button", { name: /^Oat milk/ }));
+    fireEvent.click(screen.getByRole("button", { name: "More Oat milk, cases" }));
+    // One whole case and a case of 6 l that is half full: the loose amount is not asked while a share is chosen.
+    fireEvent.click(screen.getByRole("button", { name: "½" }));
+    expect(screen.queryByRole("button", { name: "More Oat milk, loose l" })).toBeNull();
+    expect(screen.getByText("About 9 l in all")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save count" }));
+    const row = await screen.findByRole("button", { name: /^Oat milk\s*counted/ });
+    expect(row.textContent).toContain("About 1 case + 3 l");
+    expect(kept("queue")).toMatchObject([{ itemId: "milk", packs: 1, qty: 0, open: 0.5 }]);
+  });
+
   it("keeps a count of packs and loose amount on the phone and moves on to the next item", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
     await openStocktake();

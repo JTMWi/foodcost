@@ -147,6 +147,14 @@ describe("updating the database at start", () => {
       "0102-quote-terms",
       "0103-loyalty-optin",
       "0104-menu-groups",
+      "0105-loyalty-mailings",
+      "0106-rental-items",
+      "0107-bar-units",
+      "0108-menu-group-target",
+      "0109-open-containers",
+      "0110-rental-bookings",
+      "0111-rental-handover",
+      "0112-rental-invoice",
     ]);
     expect(done.copy).toBe(join(home, "server", "foodcost-before-upgrade-20261211-220509.db"));
     expect(serverFiles(home)).toEqual(["foodcost-before-upgrade-20261211-220509.db"]);
@@ -244,6 +252,14 @@ describe("updating the database at start", () => {
           "0102-quote-terms",
           "0103-loyalty-optin",
           "0104-menu-groups",
+          "0105-loyalty-mailings",
+          "0106-rental-items",
+          "0107-bar-units",
+          "0108-menu-group-target",
+          "0109-open-containers",
+          "0110-rental-bookings",
+          "0111-rental-handover",
+          "0112-rental-invoice",
         ],
       },
     ]);
@@ -298,7 +314,7 @@ describe("updating the database at start", () => {
     const refused = await upgradeDatabase(db, opts).catch((e: unknown) => e);
     expect(refused).toBeInstanceOf(UpgradeError);
     const message = (refused as Error).message;
-    expect(message).toContain("87 steps");
+    expect(message).toContain("95 steps");
     expect(message).toContain(join(home, "server"));
     expect(message).toMatch(/ENOTDIR|EEXIST|not a directory/);
     expect(message).toContain("Nothing was changed");
@@ -392,6 +408,14 @@ describe("updating the database at start", () => {
       "0102-quote-terms",
       "0103-loyalty-optin",
       "0104-menu-groups",
+      "0105-loyalty-mailings",
+      "0106-rental-items",
+      "0107-bar-units",
+      "0108-menu-group-target",
+      "0109-open-containers",
+      "0110-rental-bookings",
+      "0111-rental-handover",
+      "0112-rental-invoice",
     ]);
 
     // With the override it goes on, and says in the log that there is no copy.
@@ -485,6 +509,14 @@ describe("updating the database at start", () => {
         "0102-quote-terms",
         "0103-loyalty-optin",
         "0104-menu-groups",
+        "0105-loyalty-mailings",
+        "0106-rental-items",
+        "0107-bar-units",
+        "0108-menu-group-target",
+        "0109-open-containers",
+        "0110-rental-bookings",
+        "0111-rental-handover",
+        "0112-rental-invoice",
       ],
       copy: null,
     });

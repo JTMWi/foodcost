@@ -1,7 +1,6 @@
 {
   "addSeveral.addSeveral": "Add several",
   "addSeveral.prices": "Prices",
-  "addSeveral.back": "Back to prices",
   "addSeveral.explain": "Paste one ingredient per line, typed or copied from a spreadsheet. Only the name is needed. After the name come the pack (for example 5 l), the price and the supplier, in that order.",
   "addSeveral.example": "For example: Olive oil, 5 l, 32.50, Metro",
   "addSeveral.pasteHere": "Ingredients",

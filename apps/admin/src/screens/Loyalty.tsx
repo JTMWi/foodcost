@@ -9,6 +9,7 @@ import {
   RecordGate,
   ScreenHeader,
   SelectField,
+  TextAreaField,
   TextField,
   textsOf,
   useRecord,
@@ -81,6 +82,7 @@ export function LoyaltyScreen({ role }: { role: string; go: (path: string) => vo
                 <ProgramForm start={data.program} canWrite={canWrite} />
                 {may(role, "settings", "write") ? <WalletSection /> : null}
                 <Rewards start={data.rewards} canWrite={canWrite} />
+                {canWrite ? <MailingSection /> : null}
                 {may(role, "settings", "write") ? <OddActivity /> : null}
               </>
             ) : null
@@ -510,6 +512,122 @@ function OddActivity() {
           )
         }
       </RecordGate>
+    </section>
+  );
+}
+
+interface Mailings {
+  mailOn: boolean;
+  audience: number;
+  mailings: { id: string; subject: string; language: string; recipients: number; createdAt: number }[];
+}
+
+/** Special offers by mail: only to guests who confirmed by email (ADR 0040); the server asks for the password and sends nothing else. */
+function MailingSection() {
+  const [version, setVersion] = useState(0);
+  const [status, setStatus] = useState<string | null>(null);
+  const loaded = useRecord<Mailings>(() => api<Mailings>("/kitchen/loyalty/mailings"), `loyalty-mailings-${version}`);
+  return (
+    <RecordGate record={loaded}>
+      {(m) =>
+        m ? (
+          <MailingForm
+            data={m}
+            status={status}
+            sent={(n) => {
+              setStatus(t("loyalty.mailSent", { count: n }));
+              setVersion((v) => v + 1);
+            }}
+          />
+        ) : null
+      }
+    </RecordGate>
+  );
+}
+
+function MailingForm({ data, status, sent }: { data: Mailings; status: string | null; sent: (count: number) => void }) {
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+  const [language, setLanguage] = useState<"en" | "nl" | "fr">("en");
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function send() {
+    setBusy(true);
+    setError(null);
+    try {
+      const out = await api<{ sent: number }>("/kitchen/loyalty/mailings", { method: "POST", body: { subject, body, language } });
+      setSubject("");
+      setBody("");
+      setSure(false);
+      sent(out.sent);
+    } catch (err) {
+      setError(said(err));
+      setSure(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const ready = data.mailOn && data.audience > 0;
+  return (
+    <section>
+      <h2>{t("loyalty.mailTitle")}</h2>
+      <p className="fc-line__sub">{t("loyalty.mailHint")}</p>
+      {!data.mailOn ? <Notice tone="info">{t("loyalty.mailOff")}</Notice> : null}
+      {data.mailOn && data.audience === 0 ? <p className="fc-line__sub">{t("loyalty.mailNobody")}</p> : null}
+      {ready ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setSure(true);
+          }}
+          noValidate
+        >
+          <p className="fc-line__sub">{t("loyalty.mailAudience", { count: data.audience })}</p>
+          {error ? <Notice tone="error">{error}</Notice> : null}
+          <TextField label={t("loyalty.mailSubject")} value={subject} onChange={setSubject} />
+          <TextAreaField label={t("loyalty.mailBody")} value={body} onChange={setBody} rows={6} hint={t("loyalty.mailBodyHint")} />
+          <SelectField
+            label={t("loyalty.mailLanguage")}
+            value={language}
+            onChange={setLanguage}
+            hint={t("loyalty.mailLanguageHint")}
+            options={[
+              { value: "en", label: "English" },
+              { value: "nl", label: "Nederlands" },
+              { value: "fr", label: "Français" },
+            ]}
+          />
+          {sure ? (
+            <>
+              <p role="alert">{t("loyalty.mailSure", { count: data.audience })}</p>
+              <Actions>
+                <Button disabled={busy} onClick={() => void send()}>
+                  {busy ? t("loyalty.mailSending") : t("loyalty.mailYes")}
+                </Button>
+                <Button variant="secondary" disabled={busy} onClick={() => setSure(false)}>
+                  {t("loyalty.mailCancel")}
+                </Button>
+              </Actions>
+            </>
+          ) : (
+            <Actions>
+              <Button type="submit" disabled={!subject.trim() || !body.trim()}>
+                {t("loyalty.mailSend", { count: data.audience })}
+              </Button>
+            </Actions>
+          )}
+        </form>
+      ) : null}
+      <div role="status">{status ? <Notice toast>{status}</Notice> : null}</div>
+      <h3>{t("loyalty.mailPast")}</h3>
+      {data.mailings.length === 0 ? (
+        <p className="fc-line__sub">{t("loyalty.mailPastNone")}</p>
+      ) : (
+        data.mailings.map((m) => (
+          <Line key={m.id} label={m.subject} sub={t("loyalty.mailPastLine", { date: day(m.createdAt), count: m.recipients })} value="" />
+        ))
+      )}
     </section>
   );
 }

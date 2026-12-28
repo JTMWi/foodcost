@@ -112,6 +112,7 @@ export async function moveStock(
         qty,
         counted_at: null,
         counted_by: null,
+        estimated: 0,
       })
       .execute();
 

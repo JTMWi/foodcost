@@ -2,7 +2,7 @@
   "mailOauth.title": "Send mail through Microsoft (Hotmail, Outlook.com)",
   "mailOauth.lead": "Microsoft no longer accepts a plain password from a server for mail. Instead you sign in to Microsoft, and this server keeps the sign-in. It needs a free app of your own at Microsoft: the steps are in the guide on the server's page in the project's documentation.",
   "mailOauth.redirectLine": "Redirect address to give Microsoft",
-  "mailOauth.redirectProblem": "Microsoft only accepts a secure (https) address, or one on localhost. {{problem}}",
+  "mailOauth.redirectProblem": "Only a secure (https) address, or one on localhost, works for signing in. {{problem}}",
   "mailOauth.clientId": "Application (client) ID",
   "mailOauth.clientIdHint": "From your app's overview page at Microsoft Entra, five groups of letters and digits.",
   "mailOauth.account": "Microsoft account to send from",
@@ -25,5 +25,17 @@
   "mailOauth.disconnected": "Disconnected. Mail uses the mail host settings again (or stops) after the next restart.",
   "mailOauth.needFields": "Fill in the application ID and the account first.",
   "mailOauth.on": "Connected",
-  "mailOauth.steps": "In Microsoft Entra, open your app, then Authentication, Add a platform, Web, and paste the redirect address below exactly as it is shown. Keep \"Allow public client flows\" on and personal Microsoft accounts allowed. If Entra asks for a secret for the Web platform, make one under Certificates and secrets and type it here."
+  "mailOauth.steps": "In Microsoft Entra, open your app, then Authentication, Add a platform, Web, and paste the redirect address below exactly as it is shown. Keep \"Allow public client flows\" on and personal Microsoft accounts allowed. If Entra asks for a secret for the Web platform, make one under Certificates and secrets and type it here.",
+  "mailOauth.titleGoogle": "Send mail through a Google account (Gmail)",
+  "mailOauth.leadGoogle": "Google lets this server send mail only after you sign in to Google. It needs a free app of your own in Google Cloud. This server sends through the Gmail API with permission to send only: it can't read your mail.",
+  "mailOauth.stepsGoogle": "In the Google Cloud console: make a project and switch on the Gmail API. Under Google Auth Platform, set up the consent screen (type External) and set its publishing status to In production, or Google ends the sign-in after 7 days. Then create an OAuth client of type Web application, paste the redirect address below under Authorized redirect URIs, and copy its client ID and client secret here. Google warns that the app is not verified: press Advanced, then continue. Only you use it.",
+  "mailOauth.redirectLineGoogle": "Redirect address to give Google",
+  "mailOauth.clientIdGoogle": "Client ID",
+  "mailOauth.clientIdHintGoogle": "From your OAuth client in the Google Cloud console. It ends in .apps.googleusercontent.com.",
+  "mailOauth.accountGoogle": "Google account to send from",
+  "mailOauth.accountHintGoogle": "The address you sign in with, such as bistro@gmail.com.",
+  "mailOauth.secretGoogle": "Client secret",
+  "mailOauth.secretHintGoogle": "Copied from your OAuth client. It is kept in the settings file and never shown again.",
+  "mailOauth.connectGoogle": "Connect Google",
+  "mailOauth.reconnectGoogle": "Connect Google again"
 }

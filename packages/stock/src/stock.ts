@@ -212,7 +212,16 @@ async function setPlaces(
       scope,
       ctx,
       "stock_levels",
-      { id: crypto.randomUUID(), stock_item_id: item.id, location_id: w, qty: 0, counted_at: null, counted_by: null, shelf_pos: null },
+      {
+        id: crypto.randomUUID(),
+        stock_item_id: item.id,
+        location_id: w,
+        qty: 0,
+        counted_at: null,
+        counted_by: null,
+        shelf_pos: null,
+        estimated: 0,
+      },
       label,
     );
   }
@@ -234,6 +243,26 @@ export interface TrackInput {
   packName?: string | null;
   /** How much of `unit` one pack holds. */
   packSize?: number | null;
+  /** How much of `unit` one glass or measure is (bar: a 25 cl glass from a keg); empty = not said. */
+  servingSize?: number | null;
+  /** Percent of a keg or open bottle lost to foam, spills and dregs; empty = none. */
+  lossPercent?: number | null;
+}
+
+/** The size of one glass or measure: empty, or more than 0. */
+function cleanServing(v: unknown): number | null {
+  if (v == null || v === "") return null;
+  const q = quantity(v, "servingSize", "The size of a glass");
+  if (q === 0) throw new InputError("The size of a glass is more than 0.", "servingSize");
+  return q;
+}
+
+/** What is lost to foam, spills and dregs: empty, or a percentage from 0 to 50 (more than that is a leak, not a loss). */
+function cleanLoss(v: unknown): number | null {
+  if (v == null || v === "") return null;
+  const n = typeof v === "boolean" ? Number.NaN : Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > 50) throw new InputError("What is lost is a percentage from 0 to 50.", "lossPercent");
+  return Math.round(n * 100) / 100;
 }
 
 /** Pack name and size together, or neither. */
@@ -309,6 +338,7 @@ export async function trackItem(scope: CompanyScope, ctx: ChangeContext, input: 
 
   const label = `Stock ${ing.name}`;
   const pack = cleanPack(input.packName, input.packSize);
+  const serving = { serving_size: cleanServing(input.servingSize), loss_percent: cleanLoss(input.lossPercent) };
   // Tracked before and stopped: it comes back with its counts and history, and the new settings.
   if (taken) {
     await updateRow(
@@ -316,7 +346,7 @@ export async function trackItem(scope: CompanyScope, ctx: ChangeContext, input: 
       ctx,
       "stock_items",
       taken.id,
-      { unit: input.unit, min_qty: minQty, par_qty: parQty, step, ...pack, archived_at: null },
+      { unit: input.unit, min_qty: minQty, par_qty: parQty, step, ...pack, ...serving, archived_at: null },
       label,
     );
     await setPlaces(scope, ctx, { id: taken.id, site_id: site.id }, locations, label);
@@ -336,6 +366,7 @@ export async function trackItem(scope: CompanyScope, ctx: ChangeContext, input: 
       par_qty: parQty,
       step,
       ...pack,
+      ...serving,
       archived_at: null,
       created_at: ctx.now ?? Date.now(),
     },
@@ -346,7 +377,16 @@ export async function trackItem(scope: CompanyScope, ctx: ChangeContext, input: 
       scope,
       ctx,
       "stock_levels",
-      { id: crypto.randomUUID(), stock_item_id: id, location_id: l, qty: 0, counted_at: null, counted_by: null, shelf_pos: null },
+      {
+        id: crypto.randomUUID(),
+        stock_item_id: id,
+        location_id: l,
+        qty: 0,
+        counted_at: null,
+        counted_by: null,
+        shelf_pos: null,
+        estimated: 0,
+      },
       label,
     );
   }
@@ -363,6 +403,8 @@ export async function updateItem(
     step?: number;
     packName?: string | null;
     packSize?: number | null;
+    servingSize?: number | null;
+    lossPercent?: number | null;
     locationIds?: string[];
   },
 ) {
@@ -375,8 +417,17 @@ export async function updateItem(
     .executeTakeFirst();
   if (!item) throw new InputError("That item is no longer kept track of.");
   if (input.locationIds !== undefined) await setPlaces(scope, ctx, item, input.locationIds, `Stock ${item.name}`);
-  const patch: { min_qty?: number | null; par_qty?: number | null; step?: number; pack_name?: string | null; pack_size?: number | null } =
-    {};
+  const patch: {
+    min_qty?: number | null;
+    par_qty?: number | null;
+    step?: number;
+    pack_name?: string | null;
+    pack_size?: number | null;
+    serving_size?: number | null;
+    loss_percent?: number | null;
+  } = {};
+  if ("servingSize" in input) patch.serving_size = cleanServing(input.servingSize);
+  if ("lossPercent" in input) patch.loss_percent = cleanLoss(input.lossPercent);
   if ("packSize" in input || "packName" in input) Object.assign(patch, cleanPack(input.packName, input.packSize));
   if ("minQty" in input) patch.min_qty = input.minQty == null ? null : quantity(input.minQty, "minQty", "The minimum");
   if ("parQty" in input || ("minQty" in input && item.par_qty != null))
@@ -395,6 +446,13 @@ export interface CountInput {
   qty: number;
   /** Whole packs counted; needs a pack size on the item. */
   packs?: number | null;
+  /**
+   * An open bottle or keg counted by eye: the share of one pack still in it, from 0 to 1 (0.5 = half). It stands for the loose amount
+   * (`qty` is then left out or 0), needs a pack size, and makes the count an estimate.
+   */
+  open?: number | null;
+  /** The count is a guess (an open bottle looked at, a keg lifted): the place says so until it is counted exactly. */
+  estimated?: boolean;
   userId: string | null;
   deviceId?: string | null;
   /** When it was counted. A count sent later (counted without signal) keeps this time. */
@@ -414,6 +472,8 @@ export interface CountResult {
   counted: number;
   /** This event id was already recorded: nothing was done again. */
   duplicate?: boolean;
+  /** The count was an estimate. */
+  estimated?: boolean;
   /** A later count of the same place was already in: this one is kept as history only. */
   superseded?: boolean;
   /** The stocktake had ended before this count was made: it is kept as an ordinary count. */
@@ -469,7 +529,18 @@ export async function recordCount(scope: CompanyScope, input: CountInput): Promi
     .where("archived_at", "is", null)
     .executeTakeFirst();
   if (!loc || loc.site_id !== item.site_id) throw new InputError("That location no longer exists.", "locationId");
-  const loose = quantity(input.qty, "qty");
+  // A missing amount is not a count of nothing, except beside a share of an open pack, which stands for it.
+  let loose = quantity(input.open != null && input.qty == null ? 0 : input.qty, "qty");
+  let open: number | null = null;
+  if (input.open != null) {
+    if (!item.pack_size) throw new InputError("This item has no pack size: count it loose.", "open");
+    const f = typeof input.open === "boolean" ? Number.NaN : Number(input.open);
+    if (!Number.isFinite(f) || f < 0 || f > 1) throw new InputError("What is left in the open pack is a share from 0 to 1.", "open");
+    if (loose !== 0) throw new InputError("Count an open pack by its share, or loose, not both.", "open");
+    open = Math.round(f * 10_000) / 10_000;
+    loose = Math.round(open * item.pack_size * 10_000) / 10_000;
+  }
+  const estimated = open != null || input.estimated === true;
   let packs = 0;
   if (input.packs != null && Number(input.packs) !== 0) {
     if (!item.pack_size) throw new InputError("This item has no pack size: count it loose.", "packs");
@@ -524,7 +595,7 @@ export async function recordCount(scope: CompanyScope, input: CountInput): Promi
     if (level) {
       await scope
         .updateTable("stock_levels")
-        .set({ qty: after, counted_at: at, counted_by: input.userId })
+        .set({ qty: after, counted_at: at, counted_by: input.userId, estimated: estimated ? 1 : 0 })
         .where("id", "=", level.id)
         .execute();
     } else {
@@ -536,6 +607,7 @@ export async function recordCount(scope: CompanyScope, input: CountInput): Promi
           qty: after,
           counted_at: at,
           counted_by: input.userId,
+          estimated: estimated ? 1 : 0,
         })
         .execute();
     }
@@ -558,6 +630,8 @@ export async function recordCount(scope: CompanyScope, input: CountInput): Promi
         after,
         counted,
         ...(packs ? { packs, packSize: item.pack_size } : {}),
+        ...(estimated ? { estimated: true } : {}),
+        ...(open != null ? { open } : {}),
         ...unitCentsNow(await packOf(scope, item.ingredient_id), item.unit),
         ...(stocktakeId ? { stocktakeId } : {}),
         ...(superseded ? { superseded: true } : {}),
@@ -571,6 +645,7 @@ export async function recordCount(scope: CompanyScope, input: CountInput): Promi
     locationId: loc.id,
     qty: after,
     counted,
+    ...(estimated ? { estimated: true } : {}),
     ...(superseded ? { superseded: true } : {}),
     ...(outsideStocktake ? { outsideStocktake: true } : {}),
   };
@@ -623,6 +698,13 @@ export interface StockView {
     servingQty?: number | null;
     /** Quantity per location id, only for locations where the item is kept. */
     levels: Record<string, number>;
+    /** One glass or measure in the item's unit, and what is lost to foam and dregs; null where not said. */
+    servingSize: number | null;
+    lossPercent: number | null;
+    /** Whole drinks the total makes (after the loss), when a glass size is set. */
+    drinks: number | null;
+    /** The places whose last count was an estimate (an open bottle by eye); the total is then partly a guess. */
+    estimatedIn: string[];
     /** Where the item stands in the order each place is walked (0 first), only where one was set. */
     shelf: Record<string, number>;
     total: number;
@@ -709,6 +791,8 @@ export async function getStock(
       "stock_items.step",
       "stock_items.pack_name",
       "stock_items.pack_size",
+      "stock_items.serving_size",
+      "stock_items.loss_percent",
     ])
     .where("stock_items.site_id", "=", site.id)
     .where("stock_items.archived_at", "is", null)
@@ -752,6 +836,10 @@ export async function getStock(
         made: i.kind === "prep",
         recipeId: recipe?.id ?? null,
         ...(i.kind === "prep" ? servingsLeft(total, i.unit, recipe) : {}),
+        servingSize: i.serving_size,
+        lossPercent: i.loss_percent,
+        drinks: drinksIn(total, i.serving_size, i.loss_percent),
+        estimatedIn: mine.filter((l) => l.estimated === 1).map((l) => l.location_id),
         levels: Object.fromEntries(mine.map((l) => [l.location_id, l.qty])),
         shelf: Object.fromEntries(mine.filter((l) => l.shelf_pos != null).map((l) => [l.location_id, l.shelf_pos!])),
         total,
@@ -766,6 +854,13 @@ export async function getStock(
     view.unpriced = view.items.filter((i) => i.valueCents == null).length;
   }
   return view;
+}
+
+/** Whole drinks in `qty` when one is `serving` big and `loss` percent is lost on the way; null when no glass size is set. */
+export function drinksIn(qty: number, serving: number | null | undefined, loss: number | null | undefined): number | null {
+  if (!serving || serving <= 0) return null;
+  // Rounded first, so 3 x 25 cl out of 75 cl is 3 drinks, not 2.999999.
+  return Math.floor(Math.round(((qty * (1 - (loss ?? 0) / 100)) / serving) * 1e6) / 1e6);
 }
 
 /** What is left of a recipe kept ready-made, in whole servings (rounded down), and the size of one serving in the stock's unit. */

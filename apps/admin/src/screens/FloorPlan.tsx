@@ -37,6 +37,7 @@ import {
   type Shape,
   type Wall,
   type Zone,
+  floor,
 } from "./floor-shared.ts";
 import { Furniture, Walls, ZoneEditor } from "./floor-parts.tsx";
 import { PhotoDraft } from "./PhotoDraft.tsx";
@@ -167,10 +168,7 @@ function AutoRoom({ siteId, change, pick }: { siteId: string; change: Change; pi
     if (started.current) return;
     started.current = true;
     void change(async () => {
-      const made = await api<{ id?: string }>("/kitchen/floor/walls", {
-        method: "POST",
-        body: { siteId, room: "dining", points: ROOM_BOX },
-      });
+      const made = await floor("POST /floor/walls", { body: { siteId, room: "dining", points: ROOM_BOX } });
       if (made.id) pick(made.id);
       return null;
     });
@@ -180,21 +178,21 @@ function AutoRoom({ siteId, change, pick }: { siteId: string; change: Change; pi
 
 function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
   const [reload, setReload] = useState(0);
-  const planPath = `/kitchen/floor?siteId=${encodeURIComponent(site.id)}`;
-  const first = useRecord<Plan>(() => api<Plan>(planPath), `floor-${site.id}`);
+  const siteId = site.id;
+  const first = useRecord<Plan>(() => floor("GET /floor", { query: { siteId } }), `floor-${site.id}`);
   /** The plan as last read after a change. It replaces the one on screen without a loading step, so the plan never blinks. */
   const [latest, setLatest] = useState<Plan | null>(null);
   useEffect(() => {
     if (reload === 0) return;
     let current = true;
-    api<Plan>(planPath).then(
+    floor("GET /floor", { query: { siteId } }).then(
       (plan) => current && setLatest(plan),
       (e: unknown) => current && setFailed(said(e)),
     );
     return () => {
       current = false;
     };
-  }, [reload, planPath]);
+  }, [reload, siteId]);
   const record = first.status === "ready" && latest ? { status: "ready" as const, value: latest } : first;
   const [message, setMessage] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -244,7 +242,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
   }
   const move = (table: Box, x: number, y: number) =>
     change(async () => {
-      await api(`/kitchen/floor/tables/${table.id}`, { method: "PATCH", body: { x, y } });
+      await floor("PATCH /floor/tables/:id", { params: { id: table.id }, body: { x, y } });
       return t("floor.moved", { name: (table as FloorTable).name });
     });
   const moveItem = (item: Box, x: number, y: number) =>
@@ -252,7 +250,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
       const kind = (item as Item).kind;
       // A door or window put down near a wall settles on it and lies along it.
       const body = kind === "door" || kind === "window" ? settleOnWall(item as Item, x, y, wallsNow.current) : { x, y };
-      await api(`/kitchen/floor/items/${item.id}`, { method: "PATCH", body });
+      await floor("PATCH /floor/items/:id", { params: { id: item.id }, body });
       return t("floor.itemMoved", { name: itemName(kind) });
     });
 
@@ -267,7 +265,12 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
   /** Sends new points for a table or a wall. */
   const reshape = (what: Shaping, points: Point[] | null, said: string) =>
     change(async () => {
-      await api(`/kitchen/floor/${what.kind}/${what.id}`, { method: "PATCH", body: what.kind === "zones" ? { area: points } : { points } });
+      const params = { id: what.id };
+      if (what.kind === "zones") await floor("PATCH /floor/zones/:id", { params, body: { area: points } });
+      else if (what.kind === "walls") {
+        // A wall always has points: only a table or a zone goes back to having none.
+        if (points) await floor("PATCH /floor/walls/:id", { params, body: { points } });
+      } else await floor("PATCH /floor/tables/:id", { params, body: { points } });
       return said;
     });
   /** A click on the wall that shows its points puts a new point there, to drag; a click on another wall picks it. */
@@ -394,7 +397,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
   }
   const saveChairs = (table: FloorTable, chairs: [number, number][]) =>
     change(async () => {
-      await api(`/kitchen/floor/tables/${table.id}`, { method: "PATCH", body: { chairs } });
+      await floor("PATCH /floor/tables/:id", { params: { id: table.id }, body: { chairs } });
       return t("floor.chairMoved", { name: table.name });
     });
   function chairDown(e: PointerEvent<HTMLButtonElement>, at: [number, number]) {
@@ -449,7 +452,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
   }
   const resize = (table: Box, w: number, h: number) =>
     change(async () => {
-      await api(`/kitchen/floor/tables/${table.id}`, { method: "PATCH", body: { w, h } });
+      await floor("PATCH /floor/tables/:id", { params: { id: table.id }, body: { w, h } });
       return t("floor.resized", { name: (table as FloorTable).name });
     });
   const fit = (table: Box, w: number, h: number) => ({
@@ -601,8 +604,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                       while (names.has(String(n))) n++;
                       const like = table ?? plan.tables[plan.tables.length - 1];
                       void change(async () => {
-                        const made = await api<{ id: string }>("/kitchen/floor/tables", {
-                          method: "POST",
+                        const made = await floor("POST /floor/tables", {
                           body: {
                             siteId: site.id,
                             name: String(n),
@@ -622,8 +624,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                       variant="secondary"
                       onClick={() =>
                         void change(async () => {
-                          const made = await api<{ id: string }>("/kitchen/floor/walls", {
-                            method: "POST",
+                          const made = await floor("POST /floor/walls", {
                             body: {
                               siteId: site.id,
                               room: "dining",
@@ -649,8 +650,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                       void change(async () => {
                         const w = 300;
                         const h = 70;
-                        const made = await api<{ id: string }>("/kitchen/floor/tables", {
-                          method: "POST",
+                        const made = await floor("POST /floor/tables", {
                           body: { siteId: site.id, name, seats: 6, shape: "rect", x: 350, y: 800, w, h, chairs: barChairs(6, w, h) },
                         });
                         pick({ table: made.id });
@@ -668,10 +668,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                       aria-label={t("floor.paletteAdd", { name: itemName(kind) })}
                       onClick={() =>
                         void change(async () => {
-                          const made = await api<{ id?: string }>("/kitchen/floor/items", {
-                            method: "POST",
-                            body: { siteId: site.id, room: "dining", kind },
-                          });
+                          const made = await floor("POST /floor/items", { body: { siteId: site.id, room: "dining", kind } });
                           if (made.id) pick({ item: made.id });
                           return t("floor.itemAdded", { name: itemName(kind) });
                         })
@@ -686,8 +683,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                     onClick={() =>
                       void change(async () => {
                         const y = clamp(300 + plan.walls.length * 60, 0, 1000);
-                        const made = await api<{ id?: string }>("/kitchen/floor/walls", {
-                          method: "POST",
+                        const made = await floor("POST /floor/walls", {
                           body: {
                             siteId: site.id,
                             room: "dining",
@@ -1078,8 +1074,8 @@ function TableForm({
     const w = clamp(Math.round(Number(width) * 10), 20, 1000);
     const h = clamp(Math.round(Number(height) * 10), 20, 1000);
     try {
-      await api(`/kitchen/floor/tables/${table.id}`, {
-        method: "PATCH",
+      await floor("PATCH /floor/tables/:id", {
+        params: { id: table.id },
         body: {
           name,
           seats: number(seats),
@@ -1121,7 +1117,7 @@ function TableForm({
             // The width in thousandths of the room; the height follows, so the table keeps its proportions, and it stays inside the room.
             const w = clamp(pct * 10, 20, 1000 - table.x);
             const h = clamp(Math.round((table.h * w) / table.w), 20, 1000 - table.y);
-            await api(`/kitchen/floor/tables/${table.id}`, { method: "PATCH", body: { w, h } });
+            await floor("PATCH /floor/tables/:id", { params: { id: table.id }, body: { w, h } });
             return t("floor.resized", { name: table.name });
           })
         }
@@ -1133,8 +1129,8 @@ function TableForm({
           onClick={() =>
             void change(async () => {
               const have = chairsOf(table);
-              await api(`/kitchen/floor/tables/${table.id}`, {
-                method: "PATCH",
+              await floor("PATCH /floor/tables/:id", {
+                params: { id: table.id },
                 body: { seats: table.seats - 1, chairs: chairsAreAuto(table) ? null : have.slice(0, -1) },
               });
               return t("floor.chairRemoved", { name: table.name });
@@ -1149,8 +1145,8 @@ function TableForm({
           variant="secondary"
           onClick={() =>
             void change(async () => {
-              await api(`/kitchen/floor/tables/${table.id}`, {
-                method: "PATCH",
+              await floor("PATCH /floor/tables/:id", {
+                params: { id: table.id },
                 body: { seats: table.seats + 1, chairs: chairsAreAuto(table) ? null : [...chairsOf(table), nextChair(table)] },
               });
               return t("floor.chairAdded", { name: table.name });
@@ -1166,7 +1162,7 @@ function TableForm({
             variant="secondary"
             onClick={() =>
               void change(async () => {
-                await api(`/kitchen/floor/tables/${table.id}`, { method: "PATCH", body: { chairs: null } });
+                await floor("PATCH /floor/tables/:id", { params: { id: table.id }, body: { chairs: null } });
                 return t("floor.chairsEvened", { name: table.name });
               })
             }
@@ -1180,7 +1176,7 @@ function TableForm({
         value={table.color ?? null}
         onCommit={(color) =>
           void change(async () => {
-            await api(`/kitchen/floor/tables/${table.id}`, { method: "PATCH", body: { color } });
+            await floor("PATCH /floor/tables/:id", { params: { id: table.id }, body: { color } });
             return t("floor.saved", { name: table.name });
           })
         }
@@ -1296,7 +1292,7 @@ function TableForm({
             <Button
               onClick={() =>
                 void change(async () => {
-                  await api(`/kitchen/floor/tables/${table.id}`, { method: "DELETE" });
+                  await floor("DELETE /floor/tables/:id", { params: { id: table.id } });
                   close();
                   return t("floor.removed", { name: table.name });
                 })
@@ -1329,7 +1325,7 @@ function PlanWidth({ siteId, widthM, change }: { siteId: string; widthM: number;
     if (value.trim() === String(widthM)) return;
     setError(null);
     try {
-      const made = await api<{ widthM: number }>("/kitchen/floor/scale", { method: "PUT", body: { siteId, widthM: value.trim() } });
+      const made = await floor("PUT /floor/scale", { body: { siteId, widthM: value.trim() } });
       await change(async () => t("floor.planWidthSaved", { m: made.widthM }));
     } catch (err) {
       setError(said(err));
@@ -1384,7 +1380,7 @@ function Zones({
     e.preventDefault();
     setNameError(null);
     try {
-      await api("/kitchen/floor/zones", { method: "POST", body: { siteId, name } });
+      await floor("POST /floor/zones", { body: { siteId, name } });
       const added = name.trim();
       setName("");
       await change(async () => t("floor.zoneAdded", { name: added }));
@@ -1404,7 +1400,7 @@ function Zones({
               onSubmit={(e) => {
                 e.preventDefault();
                 void change(async () => {
-                  await api(`/kitchen/floor/zones/${z.id}`, { method: "PATCH", body: { name: renaming.name } });
+                  await floor("PATCH /floor/zones/:id", { params: { id: z.id }, body: { name: renaming.name } });
                   setRenaming(null);
                   return t("floor.zoneRenamed", { name: renaming.name.trim() });
                 });
@@ -1425,7 +1421,7 @@ function Zones({
                 <Button
                   onClick={() =>
                     void change(async () => {
-                      await api(`/kitchen/floor/zones/${z.id}`, { method: "DELETE" });
+                      await floor("DELETE /floor/zones/:id", { params: { id: z.id } });
                       setRemoving(null);
                       return t("floor.zoneRemoved", { name: z.name });
                     })

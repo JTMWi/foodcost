@@ -13,7 +13,7 @@ export const parseNumber = (s: string) => {
 };
 /** The units for a select, written the way the app's language writes them (the stored value is the same in every language). */
 export const unitOptions = () => UNITS.map((u) => ({ value: u as string, label: unitShort(u) }));
-export const UNITS = ["g", "kg", "ml", "l", "each", "tsp", "tbsp", "cup", "oz", "lb", "fl oz", "pt", "qt", "gal"] as const;
+export const UNITS = ["g", "kg", "ml", "cl", "dl", "l", "each", "tsp", "tbsp", "cup", "oz", "lb", "fl oz", "pt", "qt", "gal"] as const;
 /** "3 Dec" this year, "3 Dec 2025" otherwise. */
 export function shortDate(ms: number): string {
   const d = new Date(ms);

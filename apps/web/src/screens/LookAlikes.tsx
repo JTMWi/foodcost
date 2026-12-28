@@ -36,7 +36,7 @@ const moveText = (m: (typeof MOVES)[number], count: number) =>
     orderLines: t("lookAlikes.move.orderLines", { count }),
   })[m];
 
-export function LookAlikes({ go, role }: { go: (path: string) => void; role: string }) {
+export function LookAlikes({ role }: { role: string }) {
   const [items, setItems] = useState<Ingredient[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [keepOf, setKeepOf] = useState<Record<string, string>>({});
@@ -80,11 +80,6 @@ export function LookAlikes({ go, role }: { go: (path: string) => void; role: str
       <ScreenHeader
         kicker={items ? t("lookAlikes.groups", { count: groups.length }) : t("lookAlikes.loading")}
         title={t("lookAlikes.lookAlikes")}
-        tools={
-          <Button variant="secondary" onClick={() => go("prices")}>
-            {t("lookAlikes.back")}
-          </Button>
-        }
       />
       <Body>
         <p className="fc-muted">{t("lookAlikes.explain")}</p>

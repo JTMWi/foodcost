@@ -73,6 +73,17 @@ const days = {
 };
 const saved = { status: 201, body: { shifts: [], made: 1, published: null, why: null } };
 
+/** The fields a shift cannot be saved without: the form is not sent while one is empty. */
+function fillRequired() {
+  for (const [label, value] of [
+    ["Start", "09:00"],
+    ["Site", "s1"],
+  ] as const) {
+    const box = screen.getByLabelText(label) as HTMLInputElement;
+    if (!box.value) fireEvent.change(box, { target: { value } });
+  }
+}
+
 describe("a new shift", () => {
   it("sends what was filled in as a draft and goes back to that week", async () => {
     const server = fakeServer({ ...base, "POST /kitchen/shifts": saved });
@@ -315,6 +326,7 @@ describe("a new shift", () => {
     });
     render(<ShiftForm id={null} day="2027-01-05" go={vi.fn()} />);
     await screen.findByLabelText("Date");
+    fillRequired();
     fireEvent.click(screen.getByRole("button", { name: "Ann" }));
     fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
     // The form names people in one place: a refusal about a person shows as a note under the chips.
@@ -326,6 +338,7 @@ describe("a new shift", () => {
     fakeServer({ ...base, "POST /kitchen/shifts": { status: 400, body: { error: "Something about the day.", field: "nothing-here" } } });
     render(<ShiftForm id={null} day="2027-01-05" go={vi.fn()} />);
     await screen.findByLabelText("Date");
+    fillRequired();
     fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Something about the day.");
   });

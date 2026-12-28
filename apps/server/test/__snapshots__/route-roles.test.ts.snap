@@ -21,6 +21,7 @@ DELETE /home-layout: owner admin manager front_of_house rental_staff cook kitche
 DELETE /import/learned: owner admin manager
 DELETE /ingredients/:id: owner admin manager
 DELETE /ingredients/:id/allergen-proposal: owner admin manager
+DELETE /look: owner admin
 DELETE /menu-logo: owner admin manager
 DELETE /menu-schedules/:id: owner admin manager
 DELETE /menu/:id: owner admin manager
@@ -41,6 +42,12 @@ DELETE /push/devices/:id: owner admin manager front_of_house rental_staff cook k
 DELETE /quotes/:id: owner admin manager
 DELETE /quotes/:id/link: owner admin manager
 DELETE /recipes/:id: owner admin manager
+DELETE /rental/assets/:id: owner admin manager
+DELETE /rental/blocks/:id: owner admin manager
+DELETE /rental/bookings/:id: owner admin manager
+DELETE /rental/checklists: owner admin manager
+DELETE /rental/customers/:id: owner admin manager
+DELETE /rental/files/:id: owner admin manager rental_staff
 DELETE /roles/:key: owner
 DELETE /roster/templates/:id: owner admin manager chef
 DELETE /screens/:id: owner admin manager
@@ -135,10 +142,12 @@ GET /invoices/:id/file: owner admin manager
 GET /invoices/settings: owner admin manager
 GET /invoices/suppliers: owner admin manager
 GET /language: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /look: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /loyalty/asks/:id: owner admin manager
 GET /loyalty/card: owner admin manager
 GET /loyalty/guest: owner admin manager
 GET /loyalty/join-link: owner admin manager
+GET /loyalty/mailings: owner admin manager
 GET /loyalty/odd-activity: owner admin
 GET /loyalty/program: owner admin manager
 GET /loyalty/wallet: owner admin
@@ -219,7 +228,24 @@ GET /quotes/seller: owner admin manager
 GET /recipes: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /recipes/:id: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /recipes/:id/cost-trend: owner admin manager viewer
+GET /rental/assets: owner admin manager rental_staff
+GET /rental/assets/:id: owner admin manager rental_staff
+GET /rental/assets/:id/blocks: owner admin manager rental_staff
+GET /rental/assets/:id/calendar: owner admin manager rental_staff
+GET /rental/availability: owner admin manager rental_staff
+GET /rental/bookings: owner admin manager rental_staff
+GET /rental/bookings/:id: owner admin manager rental_staff
+GET /rental/bookings/:id/deposit: owner admin manager
+GET /rental/bookings/:id/files: owner admin manager rental_staff
+GET /rental/bookings/:id/handover: owner admin manager rental_staff
+GET /rental/bookings/:id/invoice: owner admin
+GET /rental/checklists: owner admin manager rental_staff
+GET /rental/customers: owner admin manager rental_staff
+GET /rental/customers/:id: owner admin manager
+GET /rental/damage: owner admin manager rental_staff
+GET /rental/files/:id: owner admin manager rental_staff
 GET /rental/overview: owner admin manager rental_staff
+GET /rental/reports: owner admin manager rental_staff
 GET /reports/allergens: owner admin manager viewer
 GET /reports/costs: owner admin manager viewer
 GET /reports/suppliers/compare: owner admin manager viewer
@@ -380,6 +406,7 @@ POST /loyalty/card/replace: owner admin manager
 POST /loyalty/credit: owner admin manager
 POST /loyalty/guest/erase: owner admin manager
 POST /loyalty/guests: owner admin manager
+POST /loyalty/mailings: owner admin manager
 POST /loyalty/redeem: owner admin manager
 POST /loyalty/rewards: owner admin manager
 POST /mail/test: owner admin
@@ -438,6 +465,24 @@ POST /quotes/:id/send: owner admin manager
 POST /quotes/:id/withdraw: owner admin manager
 POST /quotes/:id/work: owner admin manager
 POST /recipes: owner admin manager cook kitchen_help chef
+POST /rental/assets: owner admin manager
+POST /rental/assets/:id/archive: owner admin manager
+POST /rental/assets/:id/blocks: owner admin manager
+POST /rental/assets/:id/restore: owner admin manager
+POST /rental/bookings: owner admin manager
+POST /rental/bookings/:id/close: owner admin manager rental_staff
+POST /rental/bookings/:id/deposit/settle: owner admin manager rental_staff
+POST /rental/bookings/:id/deposit/take: owner admin manager rental_staff
+POST /rental/bookings/:id/files: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+POST /rental/bookings/:id/hand-out: owner admin manager rental_staff
+POST /rental/bookings/:id/invoice: owner admin
+POST /rental/bookings/:id/status: owner admin manager
+POST /rental/bookings/:id/take-back: owner admin manager rental_staff
+POST /rental/customers: owner admin manager
+POST /rental/customers/:id/archive: owner admin manager
+POST /rental/customers/:id/restore: owner admin manager
+POST /rental/damage: owner admin manager rental_staff
+POST /rental/damage/:id/fixed: owner admin manager rental_staff
 POST /roles: owner
 POST /roster/copy-week: owner admin manager chef
 POST /roster/publish: owner admin manager
@@ -454,6 +499,7 @@ POST /shifts/:id/override: owner admin
 POST /shifts/:id/restore: owner admin manager chef
 POST /sites: owner admin
 POST /stations: owner admin manager
+POST /stations/bar: owner admin manager
 POST /stations/defaults: owner admin manager
 POST /stock/counts: owner admin manager cook kitchen_help chef
 POST /stock/items: owner admin manager
@@ -522,6 +568,7 @@ PUT /home-layout: owner admin manager front_of_house rental_staff cook kitchen_h
 PUT /import/settings: owner admin
 PUT /invoices/settings: owner admin
 PUT /language: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+PUT /look: owner admin
 PUT /loyalty/program: owner admin manager
 PUT /loyalty/rewards/:id: owner admin manager
 PUT /loyalty/wallet: owner admin
@@ -565,6 +612,11 @@ PUT /quotes/:id: owner admin manager
 PUT /quotes/:id/terms: owner admin manager
 PUT /quotes/seller: owner admin manager
 PUT /recipes/:id: owner admin manager cook kitchen_help chef
+PUT /rental/assets/:id: owner admin manager
+PUT /rental/bookings/:id: owner admin manager
+PUT /rental/bookings/:id/deposit: owner admin manager
+PUT /rental/checklists: owner admin manager
+PUT /rental/customers/:id: owner admin manager
 PUT /roles/:key: owner
 PUT /roster/checks: owner admin
 PUT /roster/labour/budget: owner admin

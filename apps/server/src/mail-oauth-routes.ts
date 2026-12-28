@@ -1,7 +1,7 @@
 import type { Context, Hono } from "hono";
 import { InputError } from "@foodcost/db";
 import {
-  APP_ID,
+  clientIdOk,
   finishSignIn,
   isAddress,
   MICROSOFT_AUTHORITIES,
@@ -9,6 +9,7 @@ import {
   signInAddress,
   type MailExtras,
   type MicrosoftAuthority,
+  type OAuthProvider,
 } from "@foodcost/mail";
 import type { Env, Kit } from "./route-kit.ts";
 import { MAIL_OAUTH_NAMES, readSettingsFile, writeSettingsFile, type Env as Settings } from "./settings-file.ts";
@@ -25,6 +26,7 @@ const CALLBACK = "/api/kitchen/server-settings/mail-oauth/callback";
 const WAIT_MS = 10 * 60_000;
 
 interface Pending {
+  provider: OAuthProvider;
   state: string;
   verifier: string;
   clientId: string;
@@ -44,6 +46,8 @@ interface Result {
 }
 /** What the screen needs to draw the Connect button, with nothing secret in it. */
 export interface MailOauthView {
+  /** Whose account is connected, or was typed last: microsoft or google. */
+  provider: OAuthProvider | null;
   /** Where Microsoft sends the person back to: what the owner types into the app's redirect list. */
   redirectUri: string;
   /** Why that address would be refused by Microsoft (not https, say), or null. */
@@ -75,7 +79,7 @@ export function redirectProblem(uri: string): string | null {
   } catch {
     /* falls through */
   }
-  return "Microsoft only sends people back to an https address (or localhost). Open this server over https first, then connect.";
+  return "Microsoft and Google only send people back to an https address (or localhost). Open this server over https first, then connect.";
 }
 
 export function mailOauthRoutes(
@@ -101,7 +105,9 @@ export function mailOauthRoutes(
   function view(next: Settings): MailOauthView {
     const connected = Boolean(next.MAIL_OAUTH_REFRESH_TOKEN?.trim());
     const authority = next.MAIL_OAUTH_AUTHORITY?.trim().toLowerCase() as MicrosoftAuthority | undefined;
+    const provider = next.MAIL_OAUTH_PROVIDER?.trim().toLowerCase();
     return {
+      provider: provider === "google" ? "google" : next.MAIL_OAUTH_CLIENT_ID?.trim() ? "microsoft" : null,
       redirectUri,
       redirectProblem: redirectProblem(redirectUri),
       account: connected ? next.MAIL_OAUTH_ACCOUNT?.trim() || null : null,
@@ -128,30 +134,49 @@ export function mailOauthRoutes(
     const again = passwordAgain(c);
     if (again) return again;
     if (inEnv) throw new InputError("The connection is set in the server's own .env (MAIL_OAUTH_*). Change it there.");
-    const input = await body<{ clientId?: unknown; clientSecret?: unknown; authority?: unknown; account?: unknown }>(c);
-    const clientId = text(input.clientId, "clientId", 60);
-    if (!APP_ID.test(clientId))
+    const input = await body<{ provider?: unknown; clientId?: unknown; clientSecret?: unknown; authority?: unknown; account?: unknown }>(c);
+    const providerText = text(input.provider, "provider", 20).toLowerCase() || "microsoft";
+    if (providerText !== "microsoft" && providerText !== "google") throw new InputError('Choose "microsoft" or "google".', "provider");
+    const provider: OAuthProvider = providerText;
+    const clientId = text(input.clientId, "clientId", 100);
+    if (!clientIdOk(provider, clientId))
       throw new InputError(
-        "Give the application (client) ID of your Microsoft app: five groups of letters and digits, like 0ae18060-b5c3-43f8-921e-80a81985b2f5.",
+        provider === "google"
+          ? "Give the client ID of your Google app: digits, a dash and letters, ending in .apps.googleusercontent.com."
+          : "Give the application (client) ID of your Microsoft app: five groups of letters and digits, like 0ae18060-b5c3-43f8-921e-80a81985b2f5.",
         "clientId",
       );
     const account = text(input.account, "account", 254).toLowerCase();
-    if (!isAddress(account)) throw new InputError("Give the address of the Microsoft account the mail should go out from.", "account");
-    const authorityText = (text(input.authority, "authority", 20).toLowerCase() || "consumers") as MicrosoftAuthority;
+    if (!isAddress(account)) throw new InputError("Give the address of the account the mail should go out from.", "account");
+    const authorityText = (
+      provider === "google" ? "consumers" : text(input.authority, "authority", 20).toLowerCase() || "consumers"
+    ) as MicrosoftAuthority;
     if (!MICROSOFT_AUTHORITIES.includes(authorityText))
       throw new InputError('Choose "consumers", "common" or "organizations".', "authority");
     const saved = readSettingsFile(opts.file);
     let clientSecret: string | null = text(input.clientSecret, "clientSecret", 500) || null;
     // Nothing typed keeps the secret already saved, but only for the same app.
     if (!clientSecret && saved.MAIL_OAUTH_CLIENT_ID === clientId) clientSecret = saved.MAIL_OAUTH_CLIENT_SECRET?.trim() || null;
+    if (provider === "google" && !clientSecret)
+      throw new InputError("A Google app needs its client secret: copy it from the Google Cloud console, Credentials.", "clientSecret");
     const problem = redirectProblem(redirectUri);
     if (problem) throw new InputError(problem);
     const state = randomToken(24);
     const verifier = randomToken(48);
-    pending = { state, verifier, clientId, clientSecret, authority: authorityText, account, redirectUri, expires: Date.now() + WAIT_MS };
+    pending = {
+      provider,
+      state,
+      verifier,
+      clientId,
+      clientSecret,
+      authority: authorityText,
+      account,
+      redirectUri,
+      expires: Date.now() + WAIT_MS,
+    };
     result = null;
     return c.json({
-      url: signInAddress({ clientId, authority: authorityText, redirectUri, state, verifier, loginHint: account }),
+      url: signInAddress({ provider, clientId, authority: authorityText, redirectUri, state, verifier, loginHint: account }),
     });
   });
 
@@ -181,16 +206,16 @@ export function mailOauthRoutes(
       return page(c, 400, false, why);
     };
     if (!mine || c.req.query("state") !== mine.state)
-      return fail("That sign-in was not started here, or it took longer than ten minutes. Press Connect Microsoft again.");
+      return fail("That sign-in was not started here, or it took longer than ten minutes. Press Connect again.");
     const denied = c.req.query("error");
     if (denied)
       return fail(
         denied === "access_denied"
-          ? "You did not approve the sign-in. Press Connect Microsoft and approve it to go on."
-          : `Microsoft stopped the sign-in (${oneLine(denied)}${c.req.query("error_description") ? `: ${oneLine((c.req.query("error_description") ?? "").split("\n")[0] ?? "")}` : ""}).`,
+          ? "You did not approve the sign-in. Press Connect and approve it to go on."
+          : `${mine.provider === "google" ? "Google" : "Microsoft"} stopped the sign-in (${oneLine(denied)}${c.req.query("error_description") ? `: ${oneLine((c.req.query("error_description") ?? "").split("\n")[0] ?? "")}` : ""}).`,
       );
     const code = c.req.query("code");
-    if (!code) return fail("Microsoft sent nothing to sign in with. Press Connect Microsoft again.");
+    if (!code) return fail("Nothing came back to sign in with. Press Connect again.");
     try {
       const got = await finishSignIn(
         {
@@ -203,11 +228,12 @@ export function mailOauthRoutes(
         },
         opts.extras.tokenPost ??
           (() => {
-            throw new Error("This server has no way to ask Microsoft for a sign-in.");
+            throw new Error("This server has no way to ask for a sign-in.");
           }),
       );
       const account = got.address && isAddress(got.address) ? got.address : mine.account;
       const inFile = readSettingsFile(opts.file);
+      inFile.MAIL_OAUTH_PROVIDER = mine.provider;
       inFile.MAIL_OAUTH_CLIENT_ID = mine.clientId;
       inFile.MAIL_OAUTH_AUTHORITY = mine.authority;
       inFile.MAIL_OAUTH_ACCOUNT = account;

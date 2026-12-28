@@ -3,7 +3,6 @@
   "lookAlikes.loading": "Chargement…",
   "lookAlikes.groups_one": "{{count}} nom à vérifier",
   "lookAlikes.groups_other": "{{count}} noms à vérifier",
-  "lookAlikes.back": "Retour aux prix",
   "lookAlikes.explain": "Ingrédients dont les noms utilisent les mêmes mots, comme « Tomates concassées » et « Tomate, concassée ». Si deux sont la même chose, choisissez celui à garder et fusionnez l'autre dedans. Les ingrédients déjà groupés ne sont pas listés.",
   "lookAlikes.none": "Aucun nom ne se ressemble.",
   "lookAlikes.keep": "Garder {{name}}",

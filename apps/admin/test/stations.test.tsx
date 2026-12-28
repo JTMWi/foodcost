@@ -96,6 +96,23 @@ describe("the Kitchen stations screen", () => {
     });
   });
 
+  it("sets up a bar in one tap and says what was added", async () => {
+    rememberAccess("owner", ["device.read", "device.write"]);
+    const server = fakeServer({
+      "GET /kitchen/sites": { body: [sites[0]] },
+      "GET /kitchen/stations": { body: { ...main, stations: [] } },
+      "POST /kitchen/stations/bar": { status: 201, body: { stations: 1, menuGroups: 5, wasteReasons: 3 } },
+    });
+    render(<StationsScreen role="owner" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Set up a bar" }));
+    expect(
+      await screen.findByText(
+        "The bar is set up: the Bar station is here, with 5 menu groups and 3 reasons for throwing a drink away added. Give each drink its menu group and the Bar station.",
+      ),
+    ).toBeTruthy();
+    expect(server.sent("/kitchen/stations/bar")[0]?.body).toEqual({ siteId: "s1" });
+  });
+
   it("gives one dish a station, takes it away, and gives a whole category one", async () => {
     rememberAccess("owner", ["device.read", "device.write"]);
     const server = fakeServer({

@@ -28,25 +28,6 @@ body {
   opacity: 0.7;
   font-size: 14px;
 }
-/* A yes-or-no on a form: the whole row is the target. */
-.sh-check {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  margin: 4px 0;
-}
-.sh-check input {
-  width: 40px;
-  height: 40px;
-  flex: none;
-}
-.sh-check__hint {
-  display: block;
-  opacity: 0.7;
-  font-size: 14px;
-}
-
 /* The roster: one column of days on a phone, seven next to each other where there is room. */
 .sh-steps {
   display: grid;
@@ -559,4 +540,44 @@ body {
   border: 0;
   margin: 0 0 var(--fc-space-3, 12px);
   padding: 0;
+}
+
+/* Who is free: a table of people by day, each cell a word as well as a colour. */
+.sh-free {
+  overflow-x: auto;
+  margin-bottom: 14px;
+}
+.sh-free__table {
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.sh-free__table th,
+.sh-free__table td {
+  padding: 4px 8px;
+  border: 1px solid var(--fc-line);
+  text-align: center;
+  white-space: nowrap;
+}
+.sh-free__table tbody th {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background: var(--fc-paper);
+}
+.sh-free__cell--free,
+.sh-free__cell--wants {
+  background: var(--fc-field);
+  font-weight: 700;
+}
+.sh-free__cell--off,
+.sh-free__cell--cant,
+.sh-free__cell--part {
+  text-decoration: line-through;
+  opacity: 0.75;
+}
+.sh-free__cell--shift {
+  border-bottom: 3px solid var(--fc-ink);
+}
+.sh-free__cell--asked {
+  border-style: dashed;
 }

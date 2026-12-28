@@ -100,7 +100,7 @@ export function OtherPacks({
       </ul>
       {canEdit ? (
         <form onSubmit={(e) => void add(e)} noValidate>
-          <TextField label={t("packs.size")} value={size} onChange={setSize} inputMode="decimal" />
+          <TextField label={t("packs.size")} value={size} onChange={setSize} inputMode="decimal" required />
           <SelectField label={t("packs.unit")} value={unit} onChange={setUnit} options={unitOptions()} />
           <TextField label={t("packs.price")} value={price} onChange={setPrice} inputMode="decimal" />
           <Button type="submit" variant="secondary" disabled={busy}>

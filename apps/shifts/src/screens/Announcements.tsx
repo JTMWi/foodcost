@@ -138,6 +138,7 @@ export function Announcements({ go }: { go: (path: string) => void }) {
                   value={text}
                   onChange={setText}
                   error={fieldError("text")}
+                  required
                 />
                 <TextField
                   label={t("announcements.until")}

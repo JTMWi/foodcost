@@ -1,12 +1,24 @@
 import { t } from "../texts";
 import { showToast, Toaster } from "../toast";
 import { productName } from "../install";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useRequired } from "../required";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 /* Small, theme-agnostic building blocks. They only use fc-* classes; the look comes from tokens. */
 
 /** `desk`: on a monitor the page takes the whole window and the tabs stand at the side (for people who run the business). */
 export function Screen({ children, desk }: { children: ReactNode; desk?: boolean }) {
+  useEffect(() => {
+    let release: (() => void) | undefined;
+    let live = true;
+    void import("../sticky-menus").then((m) => {
+      if (live) release = m.watchMenus();
+    });
+    return () => {
+      live = false;
+      release?.();
+    };
+  }, []);
   // First stop for the keyboard: jumps past the header to the content. A button, not a link: the apps use the
   // address's # part for their screens, so a link to "#content" would change the screen.
   const skip = (e: { currentTarget: HTMLElement }) => {
@@ -215,6 +227,8 @@ export function TextField({
   const noteId = `${id}-note`;
   const [shown, setShown] = useState(false);
   const secret = type === "password";
+  const need = useRequired(required, value, label, type !== "date" && type !== "time");
+  const shownError = error || need.message;
   const input = (
     <input
       id={id}
@@ -224,15 +238,20 @@ export function TextField({
       onChange={(e) => onChange(e.target.value)}
       autoComplete={autoComplete}
       inputMode={inputMode}
-      required={required}
-      aria-invalid={error ? true : undefined}
-      aria-describedby={error || hint ? noteId : undefined}
+      {...need.props}
+      aria-invalid={shownError ? true : undefined}
+      aria-describedby={shownError || hint ? noteId : undefined}
       {...(secret && shown ? { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } : {})}
     />
   );
   return (
     <div className="fc-field">
       <label htmlFor={id}>{label}</label>
+      {need.mark ? (
+        <span className="fc-field__req" aria-hidden="true">
+          {need.mark}
+        </span>
+      ) : null}
       {secret ? (
         <div className="fc-field__secret">
           {input}
@@ -248,9 +267,9 @@ export function TextField({
       ) : (
         input
       )}
-      {error ? (
+      {shownError ? (
         <span id={noteId} className="fc-field__error">
-          {error}
+          {shownError}
         </span>
       ) : hint ? (
         <span id={noteId} className="fc-field__hint">
@@ -269,6 +288,7 @@ export function TextAreaField({
   error,
   hint,
   rows = 4,
+  required,
 }: {
   label: string;
   value: string;
@@ -276,23 +296,32 @@ export function TextAreaField({
   error?: string | null | undefined;
   hint?: string;
   rows?: number;
+  required?: boolean;
 }) {
   const id = useId();
   const noteId = `${id}-note`;
+  const need = useRequired(required, value, label);
+  const shownError = error || need.message;
   return (
     <div className="fc-field">
       <label htmlFor={id}>{label}</label>
+      {need.mark ? (
+        <span className="fc-field__req" aria-hidden="true">
+          {need.mark}
+        </span>
+      ) : null}
       <textarea
         id={id}
         rows={rows}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error || hint ? noteId : undefined}
+        {...need.props}
+        aria-invalid={shownError ? true : undefined}
+        aria-describedby={shownError || hint ? noteId : undefined}
       />
-      {error ? (
+      {shownError ? (
         <span id={noteId} className="fc-field__error">
-          {error}
+          {shownError}
         </span>
       ) : hint ? (
         <span id={noteId} className="fc-field__hint">
@@ -311,6 +340,7 @@ export function SelectField<T extends string>({
   error,
   hint,
   disabled,
+  required,
 }: {
   label: string;
   value: T;
@@ -320,17 +350,27 @@ export function SelectField<T extends string>({
   hint?: string;
   /** Shown but not changeable: a value that is set for this person. */
   disabled?: boolean;
+  /** Needs a choice: an option with the empty value does not count. */
+  required?: boolean;
 }) {
   const id = useId();
+  const need = useRequired(required, value, label, false);
+  const shownError = error || need.message;
   return (
     <div className="fc-field">
       <label htmlFor={id}>{label}</label>
+      {need.mark ? (
+        <span className="fc-field__req" aria-hidden="true">
+          {need.mark}
+        </span>
+      ) : null}
       <select
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value as T)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error || hint ? `${id}-note` : undefined}
+        {...need.props}
+        aria-invalid={shownError ? true : undefined}
+        aria-describedby={shownError || hint ? `${id}-note` : undefined}
         disabled={disabled}
       >
         {options.map((o) => (
@@ -339,9 +379,9 @@ export function SelectField<T extends string>({
           </option>
         ))}
       </select>
-      {error ? (
+      {shownError ? (
         <span id={`${id}-note`} className="fc-field__error">
-          {error}
+          {shownError}
         </span>
       ) : hint ? (
         <span id={`${id}-note`} className="fc-field__hint">
@@ -366,6 +406,59 @@ export function Notice({ children, tone = "info", toast = false }: { children: R
     <p className={tone === "error" ? "fc-notice fc-notice--error" : "fc-notice"} role={tone === "error" ? "alert" : "status"}>
       {children}
     </p>
+  );
+}
+
+/** A yes-or-no on a form, with room for a line that says what it means. The one checkbox of every app. */
+export function Check({
+  label,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <label className="fc-check">
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        {label}
+        {hint ? <span className="fc-check__hint">{hint}</span> : null}
+      </span>
+    </label>
+  );
+}
+
+/** The way back from a screen opened out of a list, at the top of its page. `label` names where it goes ("Ingredients"). */
+export function BackLink({ href, label, onOpen }: { href: string; label: string; onOpen?: () => void }) {
+  return (
+    <a
+      className="fc-backlink"
+      href={href}
+      onClick={(e) => {
+        if (onOpen) {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+    >
+      {label}
+    </a>
+  );
+}
+
+/** What a list says when it has nothing in it: one sentence, and the button that fills it. */
+export function EmptyState({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="fc-empty">
+      <p>{children}</p>
+      {action}
+    </div>
   );
 }
 
@@ -701,6 +794,8 @@ export interface NavItem {
   href: string;
   /** "only": drawn only in the sidebar of a desk screen; "never": left out of it (the phone's "More"). */
   desk?: "only" | "never";
+  /** "apps": a link into another app; the sidebar sets these apart under one heading. */
+  group?: "apps";
 }
 
 export function BottomNav({ items, current, onNavigate }: { items: NavItem[]; current: string; onNavigate?: (id: string) => void }) {
@@ -709,20 +804,22 @@ export function BottomNav({ items, current, onNavigate }: { items: NavItem[]; cu
   return (
     <nav className="fc-nav" aria-label={t("components.main")}>
       {items.map((i) => (
-        <a
-          key={i.id}
-          href={i.href}
-          data-desk={i.desk}
-          aria-current={i.id === current || (inMore && i.id === "more") ? "page" : undefined}
-          onClick={(e) => {
-            if (onNavigate) {
-              e.preventDefault();
-              onNavigate(i.id);
-            }
-          }}
-        >
-          {i.label}
-        </a>
+        <Fragment key={i.id}>
+          <a
+            href={i.href}
+            data-desk={i.desk}
+            data-group={i.group}
+            aria-current={i.id === current || (inMore && i.id === "more") ? "page" : undefined}
+            onClick={(e) => {
+              if (onNavigate) {
+                e.preventDefault();
+                onNavigate(i.id);
+              }
+            }}
+          >
+            {i.label}
+          </a>
+        </Fragment>
       ))}
     </nav>
   );
