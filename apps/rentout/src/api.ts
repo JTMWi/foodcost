@@ -65,6 +65,8 @@ export interface Overview {
   bookings: number;
   handoversToday: number;
   returnsToday: number;
+  overdue: number;
+  requests: number;
   toClose: number;
   damageOpen: number;
 }

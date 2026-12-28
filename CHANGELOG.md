@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: RentOut phase 5, Home
+
+- RentOut's Home also says how many bookings are out past their end and how many requests wait for an answer, when there are any.
+
 ## Next: RentOut phase 5, rental in backups
 
 - Rental is a part of a backup, "Rental": items and rates, blocks, customers, bookings with their lines, hand-over checks, damage notes and photos. It is in every full backup and can be chosen alone. A restore only works in the business the file came from and only brings back what is gone: a row that is here is left as it is, a booking whose number is taken here stays out, a customer's sealed email, phone, address or note this server cannot open comes back empty, and a photo is checked again from its bytes.

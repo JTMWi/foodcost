@@ -456,11 +456,11 @@ export async function deleteBooking(scope: CompanyScope, id: string): Promise<vo
   await scope.deleteFrom("rental_bookings").where("id", "=", id).execute();
 }
 
-/** Counts for the overview: bookings still to come or out, and what is handed over or due back today on the wall clock of the first place. */
+/** Counts for the overview: bookings still to come or out, and what is handed over or due back today on the wall clock of the first place, what is out past its end, and requests still to answer. */
 export async function bookingFigures(
   scope: CompanyScope,
   now = Date.now(),
-): Promise<{ bookings: number; handoversToday: number; returnsToday: number }> {
+): Promise<{ bookings: number; handoversToday: number; returnsToday: number; overdue: number; requests: number }> {
   const open = await scope
     .selectFrom("rental_bookings")
     .select((eb) => eb.fn.countAll().as("n"))
@@ -484,9 +484,23 @@ export async function bookingFigures(
           .executeTakeFirst()
       )?.n ?? 0,
     );
+  const late = await scope
+    .selectFrom("rental_bookings")
+    .select((eb) => eb.fn.countAll().as("n"))
+    .where("status", "=", "out")
+    .where("to_at", "<", now)
+    .executeTakeFirst();
+  const asked = await scope
+    .selectFrom("rental_bookings")
+    .select((eb) => eb.fn.countAll().as("n"))
+    .where("status", "=", "request")
+    .where("to_at", ">", now)
+    .executeTakeFirst();
   return {
     bookings: Number(open?.n ?? 0),
     handoversToday: await count("from_at", ["confirmed"]),
     returnsToday: await count("to_at", ["out"]),
+    overdue: Number(late?.n ?? 0),
+    requests: Number(asked?.n ?? 0),
   };
 }

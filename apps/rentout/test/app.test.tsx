@@ -21,7 +21,7 @@ describe("the rental app", () => {
     fakeServer({
       "GET /me": { body: me("owner") },
       "GET /kitchen/apps": { body: { rental: true } },
-      "GET /rental/overview": { body: { assets: 0, bookings: 0, handoversToday: 0, returnsToday: 0 } },
+      "GET /rental/overview": { body: { assets: 0, bookings: 0, handoversToday: 0, returnsToday: 0, overdue: 0, requests: 0 } },
     });
     render(<App />);
     expect(await screen.findByRole("heading", { name: "RentOut" })).toBeTruthy();
