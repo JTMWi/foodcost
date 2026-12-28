@@ -81,6 +81,12 @@ describe("find and go", () => {
     );
     const bar = await screen.findByLabelText("Find a screen, setting or recipe", {}, { timeout: 10_000 });
     expect(screen.queryByRole("dialog")).toBeNull();
+    // Nothing is listed until the box is used; a click or focus opens the dropdown with every screen, and Escape closes it.
+    expect(screen.queryByRole("link", { name: /Suppliers/ })).toBeNull();
+    fireEvent.focus(bar);
+    expect((await screen.findByRole("link", { name: /Suppliers/ })).closest(".fc-findbar__list")).toBeTruthy();
+    fireEvent.keyDown(bar, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("link", { name: /Suppliers/ })).toBeNull());
     fireEvent.change(bar, { target: { value: "supplier" } });
     const link = await screen.findByRole("link", { name: /Suppliers/ });
     expect(link.getAttribute("href")).toBe("#prices/vendors");
