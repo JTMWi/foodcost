@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: RentOut phase 5, push
+
+- RentOut can send a phone notification each morning (from 08:00) to staff who may write rentals: how many returns are due today and how many are late, and nothing else. Switch it on under Notifications on RentOut's home page; each person can switch it off.
+- RentOut now has a service worker and a web app manifest, so it can be added to the Home Screen.
+
 ## Next: RentOut phase 5, Home
 
 - RentOut's Home also says how many bookings are out past their end and how many requests wait for an answer, when there are any.

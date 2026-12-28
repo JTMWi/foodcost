@@ -312,6 +312,7 @@ for (const target of TARGETS) {
         allergen: true,
         quote: true,
         news: true,
+        rentdue: true,
       };
       expect(await a((s) => notifyChoices(s, "u-ann"))).toEqual({ push: all, mail: mailAll });
       expect(await a((s) => setNotifyChoices(s, "u-ann", { push: { swap: false }, mail: { timeoff: false } }, NOW))).toEqual({

@@ -17,6 +17,7 @@ import {
 import { queueNotClockedIn, queueShiftReminders } from "@foodcost/roster";
 import { queueLateTaskPushes } from "@foodcost/tasks";
 import { queueBackupPushes, queueOrderDuePushes } from "./kitchen-pushes.ts";
+import { queueReturnsDuePushes } from "./rental-pushes.ts";
 
 type Log = (what: string, detail?: unknown) => void;
 
@@ -34,6 +35,7 @@ export async function queueTimedPushes(db: Db, startApp: StartApp, now = Date.no
     const people = await noticePeople(db, id);
     queued += await withCompany(db, id, async (s) => {
       let n = await queueBackupPushes(s, people.keepers, now);
+      if (state.apps.rental) n += await queueReturnsDuePushes(s, people.renters, now);
       if (!state.apps.shifts) return n;
       n += (await queueShiftReminders(s, now)) + (await queueNotClockedIn(s, people.correctors, now));
       if (state.apps.tasks) n += await queueLateTaskPushes(s, people.planners, now);

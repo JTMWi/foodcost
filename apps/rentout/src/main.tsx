@@ -9,6 +9,7 @@ import {
   loadInstall,
   parseAppearance,
   followSavedLanguage,
+  secureConnection,
   startLanguage,
   type Appearance,
 } from "@foodcost/ui";
@@ -30,6 +31,13 @@ const remember = (a: Appearance) => {
     /* private mode */
   }
 };
+
+// Shows notifications when the app is closed (ADR 0033). It keeps no files, and browsers only allow it on https.
+if (import.meta.env.PROD && secureConnection() && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
 
 // The words: English is in the app itself; another language (a folder next to locales/en) is fetched before the first screen is drawn.
 const otherLanguages = import.meta.glob(["./locales/*/*.json", "!./locales/en/*.json"], { import: "default" });
