@@ -59,6 +59,7 @@ const TwoStepScreen = later(() => import("./screens/SignInSettings.tsx").then((m
 const ApiTokens = later(() => import("./screens/ApiTokens.tsx").then((m) => m.ApiTokens));
 const Welcome = later(() => import("./screens/Welcome.tsx").then((m) => m.Welcome));
 const Notifications = later(() => import("./screens/Notifications.tsx").then((m) => m.Notifications));
+const ManageCookbooks = later(() => import("./screens/Cookbooks.tsx").then((m) => m.ManageCookbooks));
 const AllergenList = later(() => import("./screens/AllergenList.tsx").then((m) => m.AllergenList));
 const ImportScreen = later(() => import("./screens/Import.tsx").then((m) => m.ImportScreen));
 const VendorForm = later(() => import("./screens/Vendors.tsx").then((m) => m.VendorForm));
@@ -443,6 +444,8 @@ export function App() {
           }}
         />
       );
+    } else if (id === "cookbooks") {
+      screen = <ManageCookbooks role={role} go={go} />;
     } else if (id === "allergens") {
       screen = <AllergenList role={role} go={go} />;
     } else if (id === "import") {

@@ -60,9 +60,9 @@ describe("roles", () => {
     expect(can("kitchen_help", "cost", "read")).toBe(false);
   });
 
-  it("gives a chef what a cook has plus planning and the people list, and puts the roles in order for tasks", () => {
-    // The two extras (ADR 0027): `roster write` plans nobody until an owner lists positions for the chef.
-    const extra = ["staff.read", "roster.read", "roster.write"];
+  it("gives a chef what a cook has plus planning, the people list and cookbooks, and puts the roles in order for tasks", () => {
+    // The extras (ADR 0027): `roster write` plans nobody until an owner lists positions for the chef. `recipe organize` (cookbooks) is for chefs, not cooks.
+    const extra = ["staff.read", "roster.read", "roster.write", "recipe.organize"];
     for (const [resource, actions] of Object.entries(statements))
       for (const action of actions)
         expect(can("chef", resource as never, action as never), `${resource} ${action}`).toBe(

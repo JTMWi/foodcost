@@ -36,6 +36,7 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
  * others through a role of its own.
  * `people` (ADR 0043): `invite` sends an invitation that also makes the person (name, email, phone, positions within one's own reach) without needing `settings write`
  * or `hr`. Owners, admins and managers have it; a business gives it to others through a role of its own.
+ * `recipe organize` (John, 28 Dec): makes, renames, orders and takes away cookbooks. Owners, admins, managers and chefs have it, cooks do not.
  * `roles` (read, write) is who sees and edits the roles themselves: owners write, admins read.
  * Shift planning (ADR 0017) adds three: `roster` (read everyone's shifts, plan them, publish, and override a
  * block with a reason), `task` (see and set tasks) and `clock` (clock in and out; correct someone's times).
@@ -45,7 +46,7 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
  */
 export const statements = {
   ...defaultStatements,
-  recipe: ["read", "write", "delete"],
+  recipe: ["read", "write", "delete", "organize"],
   cost: ["read"],
   price: ["read", "write"],
   menu: ["read", "write"],
@@ -75,7 +76,7 @@ export const statements = {
 export const ac = createAccessControl(statements);
 
 const adminRights = {
-  recipe: ["read", "write", "delete"],
+  recipe: ["read", "write", "delete", "organize"],
   cost: ["read"],
   price: ["read", "write"],
   menu: ["read", "write"],
@@ -127,7 +128,7 @@ export const roles = {
     invitation: ["create", "cancel"],
   }),
   manager: ac.newRole({
-    recipe: ["read", "write", "delete"],
+    recipe: ["read", "write", "delete", "organize"],
     cost: ["read"],
     price: ["read", "write"],
     menu: ["read", "write"],
@@ -168,7 +169,7 @@ export const roles = {
   cook: ac.newRole(kitchenStaff),
   kitchen_help: ac.newRole(kitchenStaff),
   // A chef plans shifts only for the positions an owner lists (ADR 0027): `roster write` here plans nobody until then.
-  chef: ac.newRole({ ...kitchenStaff, roster: ["read", "write"], staff: ["read"] }),
+  chef: ac.newRole({ ...kitchenStaff, recipe: ["read", "write", "organize"], roster: ["read", "write"], staff: ["read"] }),
   viewer: ac.newRole({
     recipe: ["read"],
     cost: ["read"],

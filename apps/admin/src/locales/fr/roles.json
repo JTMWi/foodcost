@@ -2,6 +2,7 @@
   "roles.switch_recipeRead": "Voir les recettes",
   "roles.switch_recipeWrite": "Créer et modifier des recettes",
   "roles.switch_recipeDelete": "Supprimer des recettes",
+  "roles.switch_recipeOrganize": "Créer et ranger des livres de cuisine",
   "roles.switch_costRead": "Voir les coûts",
   "roles.switch_priceRead": "Voir les prix",
   "roles.switch_priceWrite": "Modifier les prix",

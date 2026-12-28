@@ -375,6 +375,8 @@ export const COLUMNS = {
     vat_percent: true,
     vat_code: true,
   }),
+  cookbooks: c<"cookbooks">({ id: true, name: true, name_key: true, position: true }),
+  cookbook_recipes: c<"cookbook_recipes">({ id: true, cookbook_id: true, recipe_id: true }),
   menu_item_stations: c<"menu_item_stations">({ id: true, menu_item_id: true, site_id: true, station_id: true }),
   menu_item_components: c<"menu_item_components">({
     id: true,

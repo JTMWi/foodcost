@@ -567,6 +567,10 @@ export const BODY = {
   "POST /groups": obj({ name: str, ingredientIds: strings }),
   "PUT /price-alerts/threshold": obj({ percent: num }),
 
+  "POST /cookbooks": obj({ name: any }),
+  "PUT /cookbooks/order": obj({ ids: strings }),
+  "PUT /cookbooks/:id": obj({ name: any }),
+  "PUT /recipes/:id/cookbooks": obj({ cookbookIds: strings }),
   "POST /recipes": recipe,
   "PUT /recipes/:id": recipe,
 
