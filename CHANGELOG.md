@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Ingredients looks like Recipes
+
+- Adding an ingredient, adding several and importing an invoice are buttons in the black band of the ingredient list, as on Recipes. The second row now only holds views of the list (All ingredients, Look-alikes, price changes), drawn like the sidebar's items with the open one filled. The tab rows are a little tighter.
+
 ## Next: the same band height on every page
 
 - The black band on Recipes and Menu is as tall as on every other page (it was 20 px shorter where the page has buttons under it). Shifty's Timesheets, Attendance and Email pages now show the menu they belong to (Staff, under Clock and Settings) instead of Overview. The stock app's way back to Foodcost is the shared back link.

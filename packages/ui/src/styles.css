@@ -530,8 +530,8 @@ label.fc-button {
 }
 .fc-tabs a {
   flex: none;
-  padding: 10px 12px;
-  min-height: 44px;
+  padding: 8px 12px;
+  min-height: 40px;
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
@@ -550,28 +550,30 @@ label.fc-button {
   order: 2;
 }
 
-/* A second row of tabs for the screens of one tab (Ingredients): the open one is a black box. */
+/* A second row for the views of one list (Ingredients): drawn like the desk sidebar's items, the open one a filled pill. */
 .fc-subtabs {
   display: flex;
-  gap: 8px;
+  gap: 4px;
+  align-items: center;
   overflow-x: auto;
-  padding: 10px 12px;
+  padding: 6px 12px;
   border-bottom: var(--fc-border) solid var(--fc-ink);
 }
 .fc-subtabs a {
   flex: none;
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding: 8px 14px;
-  border: var(--fc-border) solid var(--fc-ink);
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: var(--fc-radius-control);
   font: 600 14px var(--fc-font-body);
   text-decoration: none;
-  color: var(--fc-ink);
+  color: var(--fc-ink-muted);
 }
 .fc-subtabs a[aria-current="page"] {
-  background: var(--fc-ink);
-  color: var(--fc-paper);
+  background: var(--fc-header);
+  color: var(--fc-on-header);
 }
 
 /* ---------- Signature: Pass ticket ---------- */
