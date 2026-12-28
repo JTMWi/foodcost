@@ -20,6 +20,8 @@ const SERVERS = [
   { port: 3105, db: undefined, base: "http://localhost:3105", notSetUp: true },
   // The layout rules, on every page of every app (layout.spec.ts).
   { port: 3106, db: undefined, base: "http://localhost:3106" },
+  // Every field message speaks of its label (form-errors.spec.ts).
+  { port: 3107, db: undefined, base: "http://localhost:3107" },
 ];
 const dir = mkdtempSync(join(tmpdir(), "foodcost-e2e-"));
 // The spec reads the set-up code and the settings file from here; test workers inherit it.
