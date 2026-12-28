@@ -29,8 +29,8 @@
     "@foodcost/stock": "workspace:*",
     "@foodcost/tasks": "workspace:*",
     "@foodcost/till-contract": "workspace:*",
-    "@hono/node-server": "2.1.11",
-    "hono": "5.0.0",
+    "@hono/node-server": "2.1.13",
+    "hono": "5.0.3",
     "qrcode-generator": "2.0.4",
     "zod": "4.6.7",
     "@foodcost/api-contract": "workspace:*"

@@ -12,8 +12,8 @@
   },
   "dependencies": {
     "@foodcost/db": "workspace:*",
-    "better-auth": "1.7.30",
-    "kysely": "0.29.9"
+    "better-auth": "1.7.31",
+    "kysely": "0.29.10"
   },
   "devDependencies": {
     "vitest": "5.1.2"

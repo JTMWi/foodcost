@@ -11,14 +11,14 @@
     "test": "vitest run --testTimeout=20000"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.18.0",
+    "@anthropic-ai/sdk": "1.23.0",
     "@foodcost/costing": "workspace:*",
     "@foodcost/db": "workspace:*",
     "@foodcost/kitchen": "workspace:*",
     "@foodcost/stock": "workspace:*",
     "@tesseract.js-data/eng": "1.0.0",
     "@tesseract.js-data/nld": "1.0.0",
-    "read-excel-file": "9.3.24",
+    "read-excel-file": "9.3.30",
     "tesseract.js": "7.0.0",
     "unpdf": "2.2.3"
   },
