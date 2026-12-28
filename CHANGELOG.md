@@ -3,6 +3,22 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Ingredients looks like Recipes
+
+- Adding an ingredient, adding several and importing an invoice are buttons in the black band of the ingredient list, as on Recipes. The second row now only holds views of the list (All ingredients, Look-alikes, price changes), drawn like the sidebar's items with the open one filled. The tab menu (Ingredients, Recipes, Menu, Settings) now sits in the black band under the page title, above the buttons, and stays with the band while the page scrolls. The rows are a little tighter.
+
+## Next: the Overview search is a dropdown
+
+- The search box on Overview opens a list of every screen when you click or tab into it, and narrows it as you type. The list floats over the page and scrolls inside itself, so the page below no longer moves. Esc, a click elsewhere or picking a result closes it.
+
+## Next: the same band height on every page
+
+- The black band on Recipes and Menu is as tall as on every other page (it was 20 px shorter where the page has buttons under it). Shifty's Timesheets, Attendance and Email pages now show the menu they belong to (Staff, under Clock and Settings) instead of Overview. The stock app's way back to Foodcost is the shared back link.
+
+## Next: RentOut phase 5, Home
+
+- RentOut's Home also says how many bookings are out past their end and how many requests wait for an answer, when there are any.
+
 ## Next: RentOut phase 5, rental in backups
 
 - Rental is a part of a backup, "Rental": items and rates, blocks, customers, bookings with their lines, hand-over checks, damage notes and photos. It is in every full backup and can be chosen alone. A restore only works in the business the file came from and only brings back what is gone: a row that is here is left as it is, a booking whose number is taken here stays out, a customer's sealed email, phone, address or note this server cannot open comes back empty, and a photo is checked again from its bytes.
