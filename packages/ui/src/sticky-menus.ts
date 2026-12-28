@@ -1,13 +1,13 @@
 /**
- * The menus stay in view while a page scrolls: the black band, the page's buttons, the tabs of the menu and the second row of tabs
+ * The menus stay in view while a page scrolls: the black band with the title, the tab menu, the page's action menu and the submenu
  * stand one under the other at the top. Each is `position: sticky` in the style sheet; this file only does what a style sheet cannot:
  * it measures the rows so each one knows how far down to stick (`--fc-stick-*`), and it says when the page has scrolled
  * (`data-fc-compact` on the page's root), so the rows shrink. Properties are set through the CSSOM, which the CSP allows.
  */
 const ROWS = [
   { selector: ".fc-header", name: "--fc-stick-band" },
-  { selector: ".fc-header__tools", name: "--fc-stick-tools" },
   { selector: ".fc-tabs", name: "--fc-stick-tabs" },
+  { selector: ".fc-header__tools", name: "--fc-stick-tools" },
   { selector: ".fc-subtabs", name: "--fc-stick-subtabs" },
 ] as const;
 

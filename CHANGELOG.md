@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Ingredients looks like Recipes
+
+- Adding an ingredient, adding several and importing an invoice are buttons in the black band of the ingredient list, as on Recipes. The second row now only holds views of the list (All ingredients, Look-alikes, price changes), drawn like the sidebar's items with the open one filled. The tab menu (Ingredients, Recipes, Menu, Settings) now sits in the black band under the page title, above the buttons, and stays with the band while the page scrolls. The rows are a little tighter.
+
 ## Next: the Overview search is a dropdown
 
 - The search box on Overview opens a list of every screen when you click or tab into it, and narrows it as you type. The list floats over the page and scrolls inside itself, so the page below no longer moves. Esc, a click elsewhere or picking a result closes it.
