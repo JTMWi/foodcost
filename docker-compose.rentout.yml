@@ -4,6 +4,6 @@
 # for the test branch set FOODCOST_IMAGE=ghcr.io/jtmwi/rentout:next.
 services:
   app:
-    image: ${FOODCOST_IMAGE:-ghcr.io/jtmwi/rentout:latest}
+    image: ${FOODCOST_IMAGE:-ghcr.io/jtmwi/rentout:latest@sha256:3a80a85335d383df61114973d2afab7c2d6b74859698fa3b5c76de482b1d862b}
     environment:
       START_APP: rental

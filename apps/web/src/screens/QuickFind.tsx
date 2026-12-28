@@ -92,31 +92,63 @@ function HitLinks({ hits, onGo }: { hits: Hit[]; onGo: () => void }) {
 }
 
 /**
- * The search bar on Home: the same find and go, drawn in the page. Nothing is asked for until the person focuses or types in it,
- * and the results are plain links under it.
+ * The search bar on Home: the same find and go. Its results float over the page as a dropdown under the box, so the page never changes
+ * length. Nothing is asked for until the person focuses or types in it; the results are plain links.
  */
 export function FindBar({ tabs }: { tabs: { label: string; href: string }[] }) {
+  const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const field = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
   const [asked, setAsked] = useState(false);
+  const [open, setOpen] = useState(false);
   const hits = useHits(tabs, text, asked);
-  const keys = useKeys(list, () => field.current?.querySelector("input"));
-  const open = text.trim() !== "";
+  const keys = useKeys(list, () => root.current?.querySelector("input"));
+  const close = () => {
+    setText("");
+    setOpen(false);
+  };
+  useEffect(() => {
+    if (!open) return;
+    // A press anywhere outside the bar closes the list (a press on a link inside it must still reach the link).
+    const away = (e: Event) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
   return (
     <div
+      ref={root}
       role="search"
-      onFocus={() => setAsked(true)}
+      className="fc-findbar"
+      onFocus={() => {
+        setAsked(true);
+        setOpen(true);
+      }}
+      onClick={() => setOpen(true)}
+      onBlur={(e) => {
+        // Tabbing away (not a press, which has no related target in every browser) closes it.
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false);
+      }}
       onKeyDown={(e) => {
-        if (e.key === "Escape") setText("");
+        if (e.key === "Escape") close();
       }}
     >
-      <div ref={field} onKeyDown={keys.fromInput}>
-        <TextField label={t("quickFind.bar")} type="search" value={text} onChange={setText} autoComplete="off" />
+      <div onKeyDown={keys.fromInput}>
+        <TextField
+          label={t("quickFind.bar")}
+          type="search"
+          value={text}
+          onChange={(v) => {
+            setText(v);
+            setOpen(true);
+          }}
+          autoComplete="off"
+        />
       </div>
       {open ? (
-        <div ref={list} onKeyDown={keys.fromList} aria-live="polite">
-          <HitLinks hits={hits} onGo={() => setText("")} />
+        <div ref={list} className="fc-findbar__list" onKeyDown={keys.fromList} aria-live="polite">
+          <HitLinks hits={hits} onGo={close} />
         </div>
       ) : null}
     </div>

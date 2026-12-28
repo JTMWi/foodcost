@@ -27,7 +27,7 @@ import { isUnit, scaleAmount, scaleFactor, UNITS as UNIT_SIZES } from "@foodcost
 import { money, parseNumber, qty, unitOptions, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
 import { GapIcons, IngredientFold, LineMark, Labels, type LabelView, type LineAllergens, type LineGaps } from "./Labels.tsx";
-import { useCookingMode, useTicks, wakeLockState } from "../cooking.ts";
+import { Tick, useTicks } from "../cooking.tsx";
 import { CostTrend } from "./PriceHistory.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
 import { PutAwayField, readPlaces, type Places } from "../put-away.tsx";
@@ -221,7 +221,6 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
 export function RecipeDetail({ id, currency, role, go }: { id: string; currency: string; role: string; go: (path: string) => void }) {
   const [r, setR] = useState<RecipeView | null>(null);
   const ticks = useTicks(id);
-  const cooking = useCookingMode();
   const [error, setError] = useState<string | null>(null);
   // null = not touched yet: the box then shows what the recipe is for. Cleared by hand it is "" and the saved amounts show.
   const [typed, setWant] = useState<string | null>(null);
@@ -322,13 +321,9 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
           </Notice>
         ) : null}
         <div className="fc-chips">
-          {wakeLockState() === "yes" ? (
-            <button type="button" className="fc-chip" aria-pressed={cooking.on} onClick={() => cooking.set(!cooking.on)}>
-              {cooking.on ? t("recipes.screenStaysOn") : t("recipes.keepScreenOn")}
-            </button>
-          ) : wakeLockState() === "plain" ? (
-            <span className="fc-line__sub">{t("recipes.keepScreenOnNeedsSecure")}</span>
-          ) : null}
+          <Suspense fallback={null}>
+            <KeepScreenOn />
+          </Suspense>
           {ticks.count ? (
             <button type="button" className="fc-chip" onClick={ticks.clear}>
               {t("recipes.clearTicks")}
@@ -342,10 +337,10 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
                 key={l.id}
                 {...(totals ? { status: l.costCents == null ? ("attention" as const) : ("good" as const) } : {})}
                 label={
-                  <label className={ticks.has(l.id) ? "fc-tick fc-tick--done" : "fc-tick"}>
-                    <input type="checkbox" checked={ticks.has(l.id)} onChange={() => ticks.flip(l.id)} />
-                    <span>{`${qty(shownAmount(l.qty, l.unit))} ${l.unit === SERVING ? t("recipes.servings2", { count: shownAmount(l.qty, l.unit) }) : unitShort(l.unit)} ${l.name}`}</span>
-                  </label>
+                  <Tick
+                    ticks={ticks}
+                    id={l.id}
+                  >{`${qty(shownAmount(l.qty, l.unit))} ${l.unit === SERVING ? t("recipes.servings2", { count: shownAmount(l.qty, l.unit) }) : unitShort(l.unit)} ${l.name}`}</Tick>
                 }
                 {...(l.yieldPercent || l.usualYieldPercent || l.allergens || l.gaps?.allergens || (showNutrition && l.gaps?.nutrition)
                   ? {
@@ -382,10 +377,9 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
             <ol className="fc-method">
               {r.steps.map((s, i) => (
                 <li key={i}>
-                  <label className={ticks.has(`step${i}`) ? "fc-tick fc-tick--done" : "fc-tick"}>
-                    <input type="checkbox" checked={ticks.has(`step${i}`)} onChange={() => ticks.flip(`step${i}`)} />
-                    <span>{s.text}</span>
-                  </label>
+                  <Tick ticks={ticks} id={`step${i}`}>
+                    {s.text}
+                  </Tick>
                   {s.imageId ? <StepPhoto id={s.imageId} step={i + 1} /> : null}
                 </li>
               ))}
@@ -432,6 +426,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
 }
 
 // Planning a batch is used now and then, so it is fetched when a recipe is opened, not with the first script.
+const KeepScreenOn = lazy(() => import("../keep-screen-on.tsx").then((m) => ({ default: m.KeepScreenOn })));
 const RecipeCookbooks = lazy(() => import("./Cookbooks.tsx").then((m) => ({ default: m.RecipeCookbooks })));
 const AsksWaiting = lazy(() => import("./BatchAsks.tsx").then((m) => ({ default: m.AsksWaiting })));
 const PlanToMake = lazy(() => import("./PlanToMake.tsx").then((m) => ({ default: m.PlanToMake })));
