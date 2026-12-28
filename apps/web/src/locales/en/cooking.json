@@ -1,0 +1,5 @@
+{
+  "cooking.keepScreenOn": "Keep screen on",
+  "cooking.screenStaysOn": "Screen stays on",
+  "cooking.keepScreenOnNeedsSecure": "Keeping the screen on needs a secure connection (https)."
+}
