@@ -42,6 +42,7 @@ type Look = {
   sideways: number;
   backTexts: string[];
   bodyWidth: number | null;
+  navs: string[];
 };
 
 async function measure(page: Page): Promise<Omit<Look, "app" | "path" | "size">> {
@@ -51,7 +52,7 @@ async function measure(page: Page): Promise<Omit<Look, "app" | "path" | "size">>
     const bar = document.querySelector(".fc-header__tools");
     const filled = bar ? [...bar.querySelectorAll(".fc-button")].filter((b) => !b.classList.contains("fc-button--secondary")).length : 0;
     const body = document.querySelector<HTMLElement>(".fc-screen__body, main");
-    const back = [...document.querySelectorAll("a, button")]
+    const back = [...document.querySelectorAll("a:not(.fc-backlink), button:not(.fc-backlink)")]
       .map((e) => (e.textContent ?? "").trim())
       .filter((t) => /^(←\s*)?back to\b/i.test(t));
     return {
@@ -61,6 +62,10 @@ async function measure(page: Page): Promise<Omit<Look, "app" | "path" | "size">>
       current: document.querySelectorAll('nav [aria-current="page"], nav [aria-current="true"]').length,
       sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       backTexts: back,
+      navs: [...document.querySelectorAll("nav")].map(
+        (n) =>
+          `${n.getAttribute("aria-label")}: ${[...n.querySelectorAll("a,button")].map((a) => (a.textContent ?? "").trim() + (a.getAttribute("aria-current") ? "*" : "")).join(" | ")}`,
+      ),
       bodyWidth: body ? Math.round(body.getBoundingClientRect().width) : null,
     };
   });
@@ -78,6 +83,10 @@ test("the layout rules hold on every page, on a phone and at a desk", async ({ b
   await page.getByLabel("Business name").fill("Layout Bistro");
   await page.getByRole("button", { name: "Start" }).click();
   await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
+
+  // Shift planning is off in a new business: switch it on, or Shifty only shows a "switched off" page with no menu.
+  const on = await page.request.put("/api/kitchen/apps", { data: { shifts: true } });
+  expect(on.ok(), "switching shift planning on").toBe(true);
 
   const looks: Look[] = [];
   for (const size of SIZES) {
