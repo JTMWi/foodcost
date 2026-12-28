@@ -541,13 +541,46 @@ label.fc-button {
   color: var(--fc-ink);
   box-shadow: inset 0 -4px 0 var(--fc-ink);
 }
-/* The row sits under the screen's black band, so the band starts at the same height on every menu, Home too (a menu with one
-   screen has no row). Only where the band is a direct child; any other layout keeps the row on top. */
+/* The tab menu is part of the black band: it sits right under the title, and the action menu (the page's buttons) under it. Only
+   where the band is a direct child; any other layout keeps the row on top, as a plain row. */
 :is(.app-main, .fc-screen):has(> .fc-header) > .fc-tabs {
   order: 1;
+  background: var(--fc-header);
+  color: var(--fc-on-header);
+  border-bottom: 0;
+  padding: 0 8px;
+}
+:is(.app-main, .fc-screen):has(> .fc-header) > .fc-header__tools {
+  order: 2;
 }
 :is(.app-main, .fc-screen):has(> .fc-header) > :not(.fc-header, .fc-header__tools, .fc-tabs) {
-  order: 2;
+  order: 3;
+}
+:is(.app-main, .fc-screen):has(> .fc-header):has(> .fc-tabs) > .fc-header {
+  padding-bottom: 8px;
+}
+:is(.app-main, .fc-screen):has(> .fc-header) > .fc-tabs a {
+  color: var(--fc-on-header);
+  opacity: 0.8;
+}
+:is(.app-main, .fc-screen):has(> .fc-header) > .fc-tabs a[aria-current="page"] {
+  color: var(--fc-on-header);
+  opacity: 1;
+  box-shadow: inset 0 -4px 0 var(--fc-on-header);
+}
+/* The label and menu looks have a paper band, so their tab menu stays ink on paper with a line under it. */
+:is([data-fc-theme="label"], [data-fc-theme="menu"]) :is(.app-main, .fc-screen):has(> .fc-header) > .fc-tabs {
+  background: var(--fc-paper);
+  color: var(--fc-ink);
+  border-bottom: var(--fc-border) solid var(--fc-ink);
+}
+:is([data-fc-theme="label"], [data-fc-theme="menu"]) :is(.app-main, .fc-screen):has(> .fc-header) > .fc-tabs a {
+  color: var(--fc-ink-muted);
+  opacity: 1;
+}
+:is([data-fc-theme="label"], [data-fc-theme="menu"]) :is(.app-main, .fc-screen):has(> .fc-header) > .fc-tabs a[aria-current="page"] {
+  color: var(--fc-ink);
+  box-shadow: inset 0 -4px 0 var(--fc-ink);
 }
 
 /* A second row for the views of one list (Ingredients): drawn like the desk sidebar's items, the open one a filled pill. */
@@ -590,6 +623,21 @@ label.fc-button {
   bottom: -10px;
   height: 10px;
   background: radial-gradient(circle at 6px 0, var(--fc-header) 5px, transparent 5.5px) 0 0 / 12px 10px repeat-x;
+}
+/* With a tab menu under the title the scalloped edge belongs to the last row of the band: the tab menu, or the action menu under it. */
+[data-fc-theme="ticket"] :is(.app-main, .fc-screen):has(> .fc-tabs) > .fc-header {
+  margin-bottom: 0;
+}
+[data-fc-theme="ticket"] :is(.app-main, .fc-screen):has(> .fc-tabs) > .fc-header::after {
+  content: none;
+}
+/* The tab menu scrolls sideways, which would cut off a pseudo-element, so its scallops are part of its own background. */
+[data-fc-theme="ticket"] :is(.app-main, .fc-screen):has(> .fc-header) > .fc-tabs:not(:has(~ .fc-header__tools)) {
+  padding-bottom: 10px;
+  margin-bottom: 0;
+  background:
+    radial-gradient(circle at 6px 0, var(--fc-header) 5px, transparent 5.5px) 0 100% / 12px 10px repeat-x,
+    linear-gradient(var(--fc-header), var(--fc-header)) 0 0 / 100% calc(100% - 10px) no-repeat;
 }
 [data-fc-theme="ticket"] .fc-chip,
 [data-fc-theme="ticket"] .fc-nav a,
@@ -1131,6 +1179,11 @@ label.fc-button {
   .fc-screen--desk .fc-header__tools {
     padding-left: 32px;
     padding-right: 32px;
+  }
+  .fc-screen--desk > .fc-tabs,
+  .fc-screen--desk .app-main > .fc-tabs {
+    padding-left: 20px;
+    padding-right: 20px;
   }
   /* Lists and detail pages stop at a width a row can be followed across: a name and its price far apart are hard to read. */
   .fc-screen--desk .fc-body {
