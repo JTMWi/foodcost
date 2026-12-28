@@ -107,5 +107,9 @@
   "recipes.keepScreenOn": "Keep screen on",
   "recipes.screenStaysOn": "Screen stays on",
   "recipes.keepScreenOnNeedsSecure": "Keeping the screen on needs a secure connection (https).",
-  "recipes.clearTicks": "Clear ticks"
+  "recipes.clearTicks": "Clear ticks",
+  "recipes.manageCookbooks": "Manage cookbooks",
+  "recipes.cookbooks": "Cookbook",
+  "recipes.allRecipes": "All",
+  "recipes.noCookbook": "No cookbook"
 }

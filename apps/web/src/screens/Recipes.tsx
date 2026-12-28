@@ -6,6 +6,7 @@ import {
   Button,
   ButtonLink,
   Figure,
+  FilterChips,
   Line,
   LinkLine,
   Missing,
@@ -100,15 +101,25 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [allergenList, setAllergenList] = useState(false);
+  const [books, setBooks] = useState<{ id: string; name: string; recipeIds: string[] }[]>([]);
+  const [book, setBook] = useState<string>("all");
   useEffect(() => {
     api<RecipeSummary[]>("/kitchen/recipes").then(setItems, (e: Error) => setError(e.message));
+    // Cookbooks only filter the list: a failed answer leaves the list whole.
+    api<typeof books>("/kitchen/cookbooks").then(setBooks, () => {});
     // The allergen list is offered only while the business has the display on; a failed answer just leaves it out.
     api<{ allergenDisplay?: boolean }>("/kitchen/options").then(
       (o) => setAllergenList(!!o.allergenDisplay),
       () => {},
     );
   }, []);
-  const shown = (items ?? []).filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const inBook = (id: string) =>
+    book === "all"
+      ? true
+      : book === "none"
+        ? !books.some((b) => b.recipeIds.includes(id))
+        : !!books.find((b) => b.id === book)?.recipeIds.includes(id);
+  const shown = (items ?? []).filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase())).filter((r) => inBook(r.id));
   const hasCostReport = seesCosts(role) && !!items?.length;
   return (
     <>
@@ -122,6 +133,11 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
               {editsRecipes(role) && editsPrices(role) ? (
                 <Button variant="secondary" onClick={() => go("recipes/import")}>
                   {t("recipes.importRecipes")}
+                </Button>
+              ) : null}
+              {editsRecipes(role) ? (
+                <Button variant="secondary" onClick={() => go("recipes/cookbooks")}>
+                  {t("recipes.manageCookbooks")}
                 </Button>
               ) : null}
               {hasCostReport ? (
@@ -140,6 +156,18 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
           </Notice>
         ) : null}
         <TextField label={t("recipes.findARecipe")} type="search" value={q} onChange={setQ} />
+        {books.length ? (
+          <FilterChips
+            label={t("recipes.cookbooks")}
+            value={book}
+            onChange={setBook}
+            options={[
+              { value: "all", label: t("recipes.allRecipes") },
+              ...books.map((b) => ({ value: b.id, label: b.name })),
+              { value: "none", label: t("recipes.noCookbook") },
+            ]}
+          />
+        ) : null}
         {shown.map((r) => (
           <LinkLine
             key={r.id}
@@ -364,6 +392,9 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
             </ol>
           </>
         ) : null}
+        <Suspense fallback={null}>
+          <RecipeCookbooks recipeId={id} role={role} />
+        </Suspense>
         {countsStock(role) ? <ReadyMade id={id} /> : null}
         {countsStock(role) ? <MepForm id={id} servings={servingsNow} /> : null}
         {plansProduction(role) || countsStock(role) ? (
@@ -401,6 +432,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
 }
 
 // Planning a batch is used now and then, so it is fetched when a recipe is opened, not with the first script.
+const RecipeCookbooks = lazy(() => import("./Cookbooks.tsx").then((m) => ({ default: m.RecipeCookbooks })));
 const AsksWaiting = lazy(() => import("./BatchAsks.tsx").then((m) => ({ default: m.AsksWaiting })));
 const PlanToMake = lazy(() => import("./PlanToMake.tsx").then((m) => ({ default: m.PlanToMake })));
 

@@ -12,6 +12,7 @@ DELETE /backups/locations/:id/files/:name: owner admin
 DELETE /barcodes/:id: owner admin manager
 DELETE /books/entries/:id: owner admin
 DELETE /clock/pins/:staffId: owner admin manager
+DELETE /cookbooks/:id: owner admin manager cook kitchen_help chef
 DELETE /floor/items/:id: owner admin manager
 DELETE /floor/marks/:id: owner admin manager
 DELETE /floor/tables/:id: owner admin manager
@@ -121,6 +122,7 @@ GET /clock/pins: owner admin manager
 GET /clock/rules: owner admin manager
 GET /clock/settings: owner admin manager chef viewer
 GET /confirm-password: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /cookbooks: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /dimona: owner admin manager
 GET /floor: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /groups: owner admin manager viewer
@@ -376,6 +378,7 @@ POST /clock/corrections: owner admin manager
 POST /clock/pins/:staffId/one-time: owner admin manager
 POST /clock/rules/:siteId/new-tag: owner admin manager
 POST /confirm-password: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+POST /cookbooks: owner admin manager cook kitchen_help chef
 POST /dimona/filed: owner admin manager
 POST /dimona/unfiled: owner admin manager
 POST /floor/draft: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
@@ -562,6 +565,8 @@ PUT /books/seller: owner admin
 PUT /books/suppliers/:vendorId: owner admin
 PUT /clock/rules/:siteId: owner admin manager
 PUT /clock/settings: owner admin
+PUT /cookbooks/:id: owner admin manager cook kitchen_help chef
+PUT /cookbooks/order: owner admin manager cook kitchen_help chef
 PUT /floor/scale: owner admin manager
 PUT /floor/zones/:id/tables: owner admin manager
 PUT /home-layout: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
@@ -612,6 +617,7 @@ PUT /quotes/:id: owner admin manager
 PUT /quotes/:id/terms: owner admin manager
 PUT /quotes/seller: owner admin manager
 PUT /recipes/:id: owner admin manager cook kitchen_help chef
+PUT /recipes/:id/cookbooks: owner admin manager cook kitchen_help chef
 PUT /rental/assets/:id: owner admin manager
 PUT /rental/bookings/:id: owner admin manager
 PUT /rental/bookings/:id/deposit: owner admin manager
