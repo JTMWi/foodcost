@@ -156,12 +156,12 @@ describe("the roster of a week", () => {
       },
     });
     const { container } = render(<Roster company={owner} view="week" day="2027-01-04" go={vi.fn()} />);
-    const bar = within((await screen.findByRole("button", { name: "Publish" })).closest(".fc-header__tools") as HTMLElement);
+    const bar = within((await screen.findByRole("button", { name: "Publish" })).closest(".fc-header__action-menu") as HTMLElement);
     expect(bar.getByRole("button", { name: "Earlier" })).toBeTruthy();
     expect(bar.getByRole("button", { name: "Later" })).toBeTruthy();
     // Publish is the one filled button of the bar.
     expect(bar.getByRole("button", { name: "Publish" }).className).toBe("fc-button");
-    await waitFor(() => expect(container.querySelector(".fc-header__tools")!.textContent).toMatch(/1 shift/));
+    await waitFor(() => expect(container.querySelector(".fc-header__action-menu")!.textContent).toMatch(/1 shift/));
     // Only the shift a check stops is marked: not one that was let through, not one with a warning.
     expect(dayOf("2027-01-04").getByText(/Stopped by a check/)).toBeTruthy();
     expect(screen.getAllByText(/Stopped by a check/)).toHaveLength(1);

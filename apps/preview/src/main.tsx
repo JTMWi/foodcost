@@ -7,7 +7,7 @@ import {
   Actions,
   AppearanceProvider,
   Body,
-  BottomNav,
+  Sidebar,
   Button,
   DENSITIES,
   FilterChips,
@@ -294,7 +294,7 @@ function App() {
         {screen === "menu" && <MenuScreen />}
         {screen === "stock" && <StockScreen />}
         {screen === "look" && <LookScreen />}
-        <BottomNav items={NAV} current={screen} onNavigate={go} />
+        <Sidebar items={NAV} current={screen} onNavigate={go} />
       </Screen>
     </div>
   );

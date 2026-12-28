@@ -127,7 +127,7 @@ export function ManageCookbooks({ role, go }: { role: string; go: (path: string)
       <ScreenHeader
         kicker={books ? t("cookbooks.count", { count: books.length }) : t("cookbooks.loading")}
         title={t("cookbooks.title")}
-        tools={
+        actionMenu={
           <Button variant="secondary" onClick={() => go("recipes")}>
             {t("cookbooks.backToRecipes")}
           </Button>

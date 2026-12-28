@@ -81,7 +81,7 @@ export function TaskRepeats({ company, go }: { company: Company; go: (path: stri
       <ScreenHeader
         kicker={company.name}
         title={t("tasks.repeating")}
-        tools={
+        actionMenu={
           <>
             {editing ? null : <Button onClick={() => setEditing("new")}>{t("tasks.repeatNew")}</Button>}
             <Button variant="secondary" onClick={() => go("tasks")}>

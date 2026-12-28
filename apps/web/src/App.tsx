@@ -1,10 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
 import {
   Body,
-  BottomNav,
+  Sidebar,
   install,
   linkIn,
-  MenuTabs,
+  TabMenu,
   cachedStart,
   forgetStart,
   rememberStart,
@@ -23,7 +23,7 @@ import { Account } from "./screens/Account.tsx";
 import { appLinks, barItems, menusFor, standing } from "./menus.tsx";
 import { Home } from "./screens/Home.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
-import { IngredientForm, IngredientTabs, PriceList } from "./screens/Prices.tsx";
+import { IngredientForm, IngredientViews, PriceList } from "./screens/Prices.tsx";
 import { RecipeDetail, RecipeEditor, RecipeList } from "./screens/Recipes.tsx";
 import type { SetupNeeds } from "./screens/ServerSetup.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
@@ -467,8 +467,8 @@ export function App() {
           </Suspense>
         ) : null}
         <div className="app-main">
-          {here ? <MenuTabs app="web" menu={here.menu} tab={here.tab} /> : null}
-          {ownsIngredientTabs ? <IngredientTabs role={role} id={id} /> : null}
+          {here ? <TabMenu app="web" menu={here.menu} tab={here.tab} /> : null}
+          {ownsIngredientTabs ? <IngredientViews role={role} id={id} /> : null}
           <WarmApps app="web" menus={menus} />
           <Suspense fallback={<Loading />}>{screen}</Suspense>
         </div>
@@ -479,7 +479,7 @@ export function App() {
           </Suspense>
         ) : null}
         <UndoBar />
-        <BottomNav
+        <Sidebar
           items={bar.items}
           current={
             here && bar.items.some((n) => n.id === here.menu.id)

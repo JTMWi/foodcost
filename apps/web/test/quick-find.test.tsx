@@ -52,7 +52,7 @@ describe("find and go", () => {
         <App />
       </AppearanceProvider>,
     );
-    await waitFor(() => expect(document.querySelector(".fc-app nav, .fc-nav, nav")).toBeTruthy());
+    await waitFor(() => expect(document.querySelector(".fc-app nav, .fc-sidebar, nav")).toBeTruthy());
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     const box = await screen.findByLabelText("Type a recipe, an ingredient or a screen", {}, { timeout: 10_000 });
     fireEvent.change(box, { target: { value: "creme" } });

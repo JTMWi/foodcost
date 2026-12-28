@@ -245,7 +245,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
   };
   // The bar with the main button sticks above the bottom navigation, whatever height that has (it is slimmer on a phone on its side).
   useEffect(() => {
-    const measure = () => setNavHeight(document.querySelector<HTMLElement>(".fc-nav")?.offsetHeight ?? 0);
+    const measure = () => setNavHeight(document.querySelector<HTMLElement>(".fc-sidebar")?.offsetHeight ?? 0);
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);

@@ -97,7 +97,7 @@ export function VendorList({ role, currency, go }: { role: string; currency: str
       <ScreenHeader
         kicker={t("vendors.prices")}
         title={t("vendors.vendors")}
-        tools={
+        actionMenu={
           <>
             {editsPrices(role) ? <Button onClick={() => go("prices/vendors/new")}>{t("vendors.addAVendor")}</Button> : null}
             <Button variant="secondary" onClick={() => go("prices")}>
