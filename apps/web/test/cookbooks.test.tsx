@@ -62,3 +62,20 @@ describe("managing cookbooks", () => {
     expect(server.sent("/kitchen/cookbooks/order")[0]!.body).toEqual({ ids: ["soups", "beef"] });
   });
 });
+
+describe("cookbooks for a cook", () => {
+  it("shows the chips but no way to manage them or to put a recipe on one", async () => {
+    fakeServer({ "GET /kitchen/recipes": { body: recipes }, "GET /kitchen/cookbooks": { body: books } });
+    render(<RecipeList currency="EUR" role="cook" go={() => {}} />);
+    await screen.findByText("Beef stew");
+    expect(await screen.findByRole("button", { name: "Soups" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Manage cookbooks" })).toBeNull();
+  });
+
+  it("shows a cook only the cookbooks a recipe is on, as words", async () => {
+    fakeServer({ "GET /kitchen/cookbooks": { body: books } });
+    render(<RecipeCookbooks recipeId="stew" role="cook" />);
+    expect(await screen.findByText("In: Beef")).toBeTruthy();
+    expect(screen.queryByLabelText("New cookbook")).toBeNull();
+  });
+});

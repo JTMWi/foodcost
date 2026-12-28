@@ -22,7 +22,18 @@ import {
   unitShort,
 } from "@foodcost/ui";
 import { newStep, PhotoEditor, PhotoGallery, StepPhoto, StepsEditor, type StepDraft } from "./Photos.tsx";
-import { api, ApiError, costReportHref, countsStock, editsPrices, editsRecipes, givesTasks, plansProduction, seesCosts } from "../api.ts";
+import {
+  api,
+  ApiError,
+  costReportHref,
+  countsStock,
+  editsPrices,
+  editsRecipes,
+  organizesCookbooks,
+  givesTasks,
+  plansProduction,
+  seesCosts,
+} from "../api.ts";
 import { isUnit, scaleAmount, scaleFactor, UNITS as UNIT_SIZES } from "@foodcost/costing";
 import { money, parseNumber, qty, unitOptions, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
@@ -127,7 +138,7 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
         kicker={items ? t("recipes.recipes", { count: items.length }) : t("recipes.loading")}
         title={t("recipes.recipes2")}
         tools={
-          editsRecipes(role) || hasCostReport ? (
+          editsRecipes(role) || organizesCookbooks(role) || hasCostReport ? (
             <>
               {editsRecipes(role) ? <Button onClick={() => go("recipes/new")}>{t("recipes.addARecipe")}</Button> : null}
               {editsRecipes(role) && editsPrices(role) ? (
@@ -135,7 +146,7 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
                   {t("recipes.importRecipes")}
                 </Button>
               ) : null}
-              {editsRecipes(role) ? (
+              {organizesCookbooks(role) ? (
                 <Button variant="secondary" onClick={() => go("recipes/cookbooks")}>
                   {t("recipes.manageCookbooks")}
                 </Button>

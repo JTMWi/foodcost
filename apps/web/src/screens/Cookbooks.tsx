@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Actions, Body, Button, Line, Notice, ScreenHeader, TextField, ToggleChips, textsOf } from "@foodcost/ui";
-import { api, ApiError, editsRecipes } from "../api.ts";
+import { api, ApiError, organizesCookbooks } from "../api.ts";
 import { DeleteButton, offerUndo } from "../undo.tsx";
 import en from "../locales/en/cookbooks.json";
 
@@ -49,7 +49,7 @@ export function RecipeCookbooks({ recipeId, role, onChanged }: { recipeId: strin
   useEffect(() => void load(), []);
   if (!books) return error ? <Notice tone="error">{error}</Notice> : null;
   const on = books.filter((b) => b.recipeIds.includes(recipeId)).map((b) => b.id);
-  const mayEdit = editsRecipes(role);
+  const mayEdit = organizesCookbooks(role);
   if (!mayEdit && !on.length) return null;
   async function change(ids: string[]) {
     setError(null);
@@ -104,7 +104,7 @@ export function ManageCookbooks({ role, go }: { role: string; go: (path: string)
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const load = () => api<Cookbook[]>("/kitchen/cookbooks").then(setBooks, (e: Error) => setError(e.message));
   useEffect(() => void load(), []);
-  const mayEdit = editsRecipes(role);
+  const mayEdit = organizesCookbooks(role);
   async function act(fn: () => Promise<unknown>) {
     setError(null);
     try {
