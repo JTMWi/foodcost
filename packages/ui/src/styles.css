@@ -556,9 +556,6 @@ label.fc-button {
 :is(.app-main, .fc-screen):has(> .fc-header) > :not(.fc-header, .fc-header__tools, .fc-tabs) {
   order: 3;
 }
-:is(.app-main, .fc-screen):has(> .fc-header):has(> .fc-tabs) > .fc-header {
-  padding-bottom: 8px;
-}
 :is(.app-main, .fc-screen):has(> .fc-header) > .fc-tabs a {
   color: var(--fc-on-header);
   opacity: 0.8;
