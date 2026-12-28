@@ -99,18 +99,30 @@ export function menuBuildRoutes(app: Hono<Env>, k: Kit) {
   });
   app.post("/menus", async (c) => {
     if (!allowed(c, "device", "write")) return refuse(c);
-    const input = await body<{ name?: unknown; channel?: unknown; categories?: unknown; look?: unknown; kind?: unknown; layout?: unknown }>(
-      c,
-    );
+    const input = await body<{
+      name?: unknown;
+      channel?: unknown;
+      categories?: unknown;
+      look?: unknown;
+      kind?: unknown;
+      layout?: unknown;
+      dishIds?: unknown;
+    }>(c);
     const menu = await run(c, (s) => saveMenu(s, null, input));
     await log(c, "menus.changed", { id: menu.id, made: 1 });
     return c.json({ menu }, 201);
   });
   app.put("/menus/:id", async (c) => {
     if (!allowed(c, "device", "write")) return refuse(c);
-    const input = await body<{ name?: unknown; channel?: unknown; categories?: unknown; look?: unknown; kind?: unknown; layout?: unknown }>(
-      c,
-    );
+    const input = await body<{
+      name?: unknown;
+      channel?: unknown;
+      categories?: unknown;
+      look?: unknown;
+      kind?: unknown;
+      layout?: unknown;
+      dishIds?: unknown;
+    }>(c);
     const menu = await run(c, (s) => saveMenu(s, c.req.param("id"), input));
     await log(c, "menus.changed", { id: menu.id });
     return c.json({ menu });
@@ -124,7 +136,7 @@ export function menuBuildRoutes(app: Hono<Env>, k: Kit) {
   /** The answer for a look that is not saved yet, so the owner sees a change (and a refusal, such as a colour that can't be read) while typing. */
   app.post("/menus/preview", async (c) => {
     if (!allowed(c, "device", "read")) return refuse(c);
-    const input = await body<{ name?: unknown; channel?: unknown; categories?: unknown; look?: unknown }>(c);
+    const input = await body<{ name?: unknown; channel?: unknown; categories?: unknown; look?: unknown; dishIds?: unknown }>(c);
     const co = await companyFacts(c);
     return c.json(await run(c, (s) => builtFromMenu(s, draftMenu(input), co)));
   });

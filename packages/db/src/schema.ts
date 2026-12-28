@@ -1529,6 +1529,8 @@ export interface MenusTable {
   layout: Generated<string>;
   /** JSON: the layout before the last save that changed it, to put back; null until then. */
   layout_before: string | null;
+  /** JSON list of `menu_items` ids in the order shown; null = every live dish of `categories`, by name. */
+  dish_ids: Generated<string | null>;
   created_at: number;
   updated_at: number;
 }

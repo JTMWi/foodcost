@@ -20,7 +20,7 @@ import {
   textsOf,
   unitShort,
 } from "@foodcost/ui";
-import { api, ApiError, costReportHref, editsMenu, seesCosts } from "../api.ts";
+import { api, ApiError, costReportHref, editsMenu, makesScreenMenus, seesCosts } from "../api.ts";
 import { PhotoEditor, PhotoGallery } from "./Photos.tsx";
 import { GapIcons, IngredientFold, Labels, type LabelView, type LineGaps } from "./Labels.tsx";
 import { CostTrend } from "./PriceHistory.tsx";
@@ -141,6 +141,8 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | "over">("all");
+  const [picked, setPicked] = useState<string[]>([]);
+  const [making, setMaking] = useState(false);
   useEffect(() => {
     api<MenuListItem[]>("/kitchen/menu").then(setItems, (e: Error) => setError(e.message));
   }, []);
@@ -150,6 +152,29 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
     .filter((m) => m.name.toLowerCase().includes(q.trim().toLowerCase()))
     .filter((m) => filter === "all" || over(m));
   const costs = seesCosts(role);
+  const mayPick = makesScreenMenus(role);
+  const allShownPicked = shown.length > 0 && shown.every((m) => picked.includes(m.id));
+  const flip = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const pickAllShown = () =>
+    setPicked((p) =>
+      allShownPicked
+        ? p.filter((id) => !shown.some((m) => m.id === id))
+        : [...p, ...shown.map((m) => m.id).filter((id) => !p.includes(id))],
+    );
+  // Picked dishes go into a new screen menu in the order of the list, which the back office then lets the person change.
+  async function makeMenu() {
+    setMaking(true);
+    setError(null);
+    try {
+      const dishIds = (items ?? []).map((m) => m.id).filter((id) => picked.includes(id));
+      const name = t("menu.newScreenMenuName", { date: new Date().toISOString().slice(0, 10) });
+      const { menu } = await api<{ menu: { id: string } }>("/kitchen/menus", { method: "POST", body: { name, dishIds } });
+      window.location.assign(`/admin/#menus/${menu.id}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setMaking(false);
+    }
+  }
   return (
     <>
       <ScreenHeader
@@ -168,6 +193,11 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
               <Button variant="secondary" onClick={() => go("menu/settings")}>
                 {t("menu.targetAndVat")}
               </Button>
+              {mayPick && picked.length ? (
+                <Button variant="secondary" disabled={making} onClick={() => void makeMenu()}>
+                  {t("menu.makeScreenMenu", { count: picked.length })}
+                </Button>
+              ) : null}
             </>
           ) : undefined
         }
@@ -190,33 +220,48 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
             ]}
           />
         ) : null}
+        {mayPick && shown.length ? (
+          <label className="fc-tick fc-tick--bar">
+            <input type="checkbox" checked={allShownPicked} onChange={pickAllShown} />
+            <span>{t("menu.selectAllShown")}</span>
+          </label>
+        ) : null}
         {shown.map((m) => (
-          <LinkLine
-            key={m.id}
-            href={`#menu/${m.id}`}
-            onOpen={() => go(`menu/${m.id}`)}
-            label={<strong>{m.name}</strong>}
-            sub={m.category ?? ""}
-            value={
-              !costs ? (
-                ""
-              ) : !m.main ? (
-                <Missing>{t("menu.noPriceYet")}</Missing>
-              ) : (
-                <>
-                  {money(m.main.priceCents, currency)}
-                  <span className={over(m) ? "fc-delta--bad fc-block" : "fc-line__sub"}>
-                    {m.main.foodCostPercent == null
-                      ? t("menu.noCostYet")
-                      : t("menu.foodCost", { foodCostPercent: pct(m.main.foodCostPercent) })}
-                  </span>
-                  {m.main.foodCostPercent == null ? null : (
-                    <DishCostBar percent={m.main.foodCostPercent} target={m.targetPercent} partial={!!m.incompleteComponents} />
-                  )}
-                </>
-              )
-            }
-          />
+          <div key={m.id} className={mayPick ? "fc-pickrow" : undefined}>
+            {mayPick ? (
+              <input
+                type="checkbox"
+                checked={picked.includes(m.id)}
+                onChange={() => flip(m.id)}
+                aria-label={t("menu.pick", { name: m.name })}
+              />
+            ) : null}
+            <LinkLine
+              href={`#menu/${m.id}`}
+              onOpen={() => go(`menu/${m.id}`)}
+              label={<strong>{m.name}</strong>}
+              sub={m.category ?? ""}
+              value={
+                !costs ? (
+                  ""
+                ) : !m.main ? (
+                  <Missing>{t("menu.noPriceYet")}</Missing>
+                ) : (
+                  <>
+                    {money(m.main.priceCents, currency)}
+                    <span className={over(m) ? "fc-delta--bad fc-block" : "fc-line__sub"}>
+                      {m.main.foodCostPercent == null
+                        ? t("menu.noCostYet")
+                        : t("menu.foodCost", { foodCostPercent: pct(m.main.foodCostPercent) })}
+                    </span>
+                    {m.main.foodCostPercent == null ? null : (
+                      <DishCostBar percent={m.main.foodCostPercent} target={m.targetPercent} partial={!!m.incompleteComponents} />
+                    )}
+                  </>
+                )
+              }
+            />
+          </div>
         ))}
         {items && shown.length === 0 ? <p>{items.length === 0 ? t("menu.noDishesYet") : t("menu.nothingMatches", { q })}</p> : null}
         {costs && items?.length ? (

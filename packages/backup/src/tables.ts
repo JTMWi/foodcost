@@ -398,6 +398,7 @@ export const COLUMNS = {
     picture_h: true,
     layout: true,
     layout_before: true,
+    dish_ids: true,
     created_at: true,
     updated_at: true,
   }),

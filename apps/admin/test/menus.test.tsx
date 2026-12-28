@@ -107,6 +107,7 @@ describe("menus on screens", () => {
       name: "Lunch",
       channel: "dine_in",
       categories: ["Starters"],
+      dishIds: null,
       look: { ...look, style: "board", theme: "dark", brand: "#f5d38a", headingFont: "lora", bodyFont: "inter", textSize: 3 },
     });
     expect(await screen.findByText("Saved “Lunch”.")).toBeTruthy();

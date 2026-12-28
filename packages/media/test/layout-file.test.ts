@@ -24,6 +24,7 @@ const menu = (boxes: object[]): BuiltMenu => ({
   picture: { imageId: "img1", width: 1920, height: 1080 },
   layout: cleanLayout({ price: "short", boxes }),
   canPutBack: false,
+  dishIds: null,
 });
 
 describe("a layout file", () => {

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { MenuList } from "../src/screens/Menu.tsx";
 import { fakeServer } from "./server.ts";
@@ -53,5 +53,32 @@ describe("food cost bar on a dish in the Menu list", () => {
     await screen.findByText("Soup");
     expect(screen.queryAllByRole("meter")).toHaveLength(0);
     expect(screen.queryByText(/food cost/)).toBeNull();
+  });
+});
+
+describe("making a screen menu from picked dishes", () => {
+  it("offers ticks and a button only to someone who may make menus, and sends the picks in list order", async () => {
+    const server = fakeServer({
+      "GET /kitchen/menu": { body: dishes },
+      "POST /kitchen/menus": { status: 201, body: { menu: { id: "m1" } } },
+    });
+    render(<MenuList currency="EUR" role="manager" go={() => {}} />);
+    await screen.findByText("Soup");
+    expect(screen.queryByRole("button", { name: /Make a screen menu/ })).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Pick Steak" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Pick Soup" }));
+    fireEvent.click(screen.getByRole("button", { name: "Make a screen menu from these (2)" }));
+    await waitFor(() => expect(server.calls.some((c) => c.method === "POST")).toBe(true));
+    const post = server.calls.find((c) => c.method === "POST")!;
+    expect((post.body as { dishIds: string[] }).dishIds).toEqual(["soup", "steak"]);
+  });
+
+  it("shows no ticks to a cook", async () => {
+    fakeServer({
+      "GET /kitchen/menu": { body: dishes.map(({ id, name, category, targetPercent }) => ({ id, name, category, targetPercent })) },
+    });
+    render(<MenuList currency="EUR" role="cook" go={() => {}} />);
+    await screen.findByText("Soup");
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
   });
 });

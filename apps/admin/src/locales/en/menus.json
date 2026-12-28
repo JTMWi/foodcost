@@ -134,5 +134,20 @@
   "menus.showLogoAfter": "logo",
   "menus.previewShape": "Preview for a TV",
   "menus.previewLying": "On its side",
-  "menus.previewStanding": "Standing up"
+  "menus.previewStanding": "Standing up",
+  "menus.dishesInOrder": "Dishes, in this order",
+  "menus.dishesInOrderHint": "Only these dishes are shown. Under a category heading they follow this order, and headings come in the order of their first dish.",
+  "menus.dishesNone": "No dishes yet. Add some below.",
+  "menus.dishGone": "A dish that is no longer here",
+  "menus.moveUp": "Up",
+  "menus.moveDown": "Down",
+  "menus.moveUpNamed": "Move {{name}} up",
+  "menus.moveDownNamed": "Move {{name}} down",
+  "menus.removeDish": "Remove",
+  "menus.removeDishNamed": "Remove {{name}} from the menu",
+  "menus.addDish": "Add a dish",
+  "menus.addDishChoose": "Choose a dish",
+  "menus.dishesAllAgain": "Show every dish of the categories again",
+  "menus.dishesAllOfCategories": "This menu shows every live dish of the categories below, by name.",
+  "menus.dishesChoose": "Choose the dishes and their order"
 }

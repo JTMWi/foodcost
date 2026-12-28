@@ -569,6 +569,7 @@ function mapBackup(b: Bundle, cur: Tables, same: boolean, sealer: Sealer | null)
         if (row.image_id == null) row.picture_w = row.picture_h = null;
         row.layout = inJson(row.layout, layoutWith);
         row.layout_before = inJson(row.layout_before, layoutWith);
+        row.dish_ids = inJson(row.dish_ids, (v) => (Array.isArray(v) ? v.map((id) => dishRef(id)) : v));
       }
       if (t === "menu_schedules") {
         row.entries = inJson(row.entries, (v) => {
