@@ -261,7 +261,7 @@ export function App() {
       );
     } else if (section === "screens") screen = <ScreensScreen role={company.role} />;
     else if (section === "clockRules") screen = <ClockRulesScreen />;
-    else if (section === "menus") screen = <MenusScreen role={company.role} />;
+    else if (section === "menus") screen = <MenusScreen role={company.role} open={id} />;
     else if (section === "quotes") screen = <QuotesScreen role={company.role} go={go} />;
     else if (section === "requests") screen = <RequestsScreen />;
     else if (section === "online") screen = <OnlineScreen />;

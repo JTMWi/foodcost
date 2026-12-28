@@ -874,3 +874,21 @@ body {
   opacity: 0.55;
   text-decoration: line-through;
 }
+.fc-pickrow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.fc-pickrow > input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 14px;
+}
+.fc-pickrow > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+.fc-tick--bar {
+  margin: 4px 0 8px;
+}

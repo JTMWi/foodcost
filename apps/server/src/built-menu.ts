@@ -218,6 +218,25 @@ export async function builtAnswer(
   return menu ? builtFromMenu(scope, menu, opts) : null;
 }
 
+/**
+ * The dishes of a menu that names its own, in its order. Category headings stay: a category appears where its first dish does, and its
+ * dishes follow the menu's order. A dish that is archived, hidden or gone is not in `categories` and is skipped.
+ */
+export function inOrder<T extends { name: string | null; items: { id: string }[] }>(categories: T[], ids: string[]): T[] {
+  const found = new Map<string, { category: T; item: T["items"][number] }>();
+  for (const category of categories) for (const item of category.items) found.set(item.id, { category, item });
+  const out = new Map<string | null, T>();
+  for (const id of ids) {
+    const hit = found.get(id);
+    if (!hit) continue;
+    const key = hit.category.name;
+    const have = out.get(key);
+    if (have) have.items.push(hit.item);
+    else out.set(key, { ...hit.category, items: [hit.item] });
+  }
+  return [...out.values()];
+}
+
 /** The answer for a menu as it is, saved or not (the back office preview draws an unsaved look the same way). */
 export async function builtFromMenu(
   scope: CompanyScope,
@@ -225,14 +244,21 @@ export async function builtFromMenu(
   opts: { pricesIncludeTax: boolean; currency: string },
 ): Promise<BuiltAnswer> {
   if (menu.kind === "picture") return pictureFromMenu(scope, menu, opts);
-  const live = await menuForDisplay(scope, { channel: menu.channel, categories: menu.categories, pricesIncludeTax: opts.pricesIncludeTax });
+  // A menu with its own list of dishes shows those and no others; the categories chosen then play no part.
+  const picked = menu.dishIds;
+  const shaped = async (channel: SalesChannel) => {
+    const read = await menuForDisplay(scope, {
+      channel,
+      categories: picked ? [] : menu.categories,
+      pricesIncludeTax: opts.pricesIncludeTax,
+    });
+    return picked ? { ...read, categories: inOrder(read.categories, picked) } : read;
+  };
+  const live = await shaped(menu.channel);
   // Price columns: the same dishes read once more per other kind of price; only the price differs.
   const columns = new Map<SalesChannel, Map<string, number | null>>();
   for (const channel of menu.look.priceColumns) {
-    const other =
-      channel === menu.channel
-        ? live
-        : await menuForDisplay(scope, { channel, categories: menu.categories, pricesIncludeTax: opts.pricesIncludeTax });
+    const other = channel === menu.channel ? live : await shaped(channel);
     columns.set(channel, new Map(other.categories.flatMap((cat) => cat.items.map((i) => [i.id, i.priceCents] as const))));
   }
   const categories = columns.size

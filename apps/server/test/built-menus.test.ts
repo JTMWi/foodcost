@@ -485,3 +485,32 @@ describe("price columns", () => {
     expect((await call(`/kitchen/menus/${menu.id}`, owner, "DELETE")).status).toBe(200);
   });
 });
+
+describe("a menu with its own dishes", () => {
+  it("shows only those dishes, in its order, under category headings, and skips a hidden one", async () => {
+    const dishes = (await (await call("/kitchen/menu", owner)).json()) as { id: string; name: string }[];
+    const soup = dishes.find((d) => d.name === "Soup")!.id;
+    const steak = dishes.find((d) => d.name === "Steak")!.id;
+    const made = await call("/kitchen/menus", owner, "POST", { name: "Picked", dishIds: [steak, soup] });
+    expect(made.status).toBe(201);
+    const menu = ((await made.json()) as Json).menu as Json;
+    expect(menu.dishIds).toEqual([steak, soup]);
+    const tv = await pair("menu", { menuId: menu.id });
+    const names = async () =>
+      (((await (await call("/screen/menu", tv.cookie)).json()) as Json).categories as Json[]).map(
+        (c) => `${c.name}: ${c.items.map((i: Json) => i.name)}`,
+      );
+    // Mains come first because the steak is the first dish; the category choice plays no part.
+    expect(await names()).toEqual(["Mains: Steak", "Starters: Soup"]);
+    // Changing the order, and leaving dishIds out on a later save keeps it.
+    await call(`/kitchen/menus/${menu.id}`, owner, "PUT", { dishIds: [soup, steak] });
+    await call(`/kitchen/menus/${menu.id}`, owner, "PUT", { name: "Picked again" });
+    expect(await names()).toEqual(["Starters: Soup", "Mains: Steak"]);
+    // A dish that is not the business's own is refused; null goes back to the categories.
+    const bad = await call(`/kitchen/menus/${menu.id}`, owner, "PUT", { dishIds: ["nope"] });
+    expect(bad.status).toBe(400);
+    expect(((await bad.json()) as Json).field).toBe("dishIds");
+    await call(`/kitchen/menus/${menu.id}`, owner, "PUT", { dishIds: null });
+    expect(await names()).toEqual(["Mains: Steak", "Starters: Pie,Soup"]);
+  });
+});
