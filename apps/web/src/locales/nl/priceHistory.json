@@ -20,7 +20,6 @@
   "priceHistory.whenToFlagARise": "Wanneer een stijging markeren",
   "priceHistory.flagRisesOfThisManyPercent": "Stijgingen van zoveel procent of meer markeren",
   "priceHistory.save": "Opslaan",
-  "priceHistory.backToPrices": "Terug naar prijzen",
   "priceHistory.priceHistory": "Prijsgeschiedenis",
   "priceHistory.before": "Voor",
   "priceHistory.for": "{{priceCents}} voor {{packQty}} {{packUnit}}",

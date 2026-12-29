@@ -98,7 +98,7 @@ export function RecipeCookbooks({ recipeId, role, onChanged }: { recipeId: strin
 }
 
 /** The back office of cookbooks on the phone: add, rename, move up or down, and take away. Taking one away never takes a recipe. */
-export function ManageCookbooks({ role, go }: { role: string; go: (path: string) => void }) {
+export function ManageCookbooks({ role }: { role: string }) {
   const [books, setBooks] = useState<Cookbook[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
@@ -124,15 +124,7 @@ export function ManageCookbooks({ role, go }: { role: string; go: (path: string)
   };
   return (
     <>
-      <ScreenHeader
-        kicker={books ? t("cookbooks.count", { count: books.length }) : t("cookbooks.loading")}
-        title={t("cookbooks.title")}
-        actionMenu={
-          <Button variant="secondary" onClick={() => go("recipes")}>
-            {t("cookbooks.backToRecipes")}
-          </Button>
-        }
-      />
+      <ScreenHeader kicker={books ? t("cookbooks.count", { count: books.length }) : t("cookbooks.loading")} title={t("cookbooks.title")} />
       <Body>
         {error ? (
           <Notice tone="error" toast>

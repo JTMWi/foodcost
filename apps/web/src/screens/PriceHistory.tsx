@@ -158,11 +158,6 @@ export function PriceChanges({ currency, go }: { currency: string; go: (path: st
             </Actions>
           </>
         ) : null}
-        <Actions>
-          <Button variant="secondary" onClick={() => go("prices")}>
-            {t("priceHistory.backToPrices")}
-          </Button>
-        </Actions>
       </Body>
     </>
   );

@@ -14,6 +14,5 @@
   "orderHistory.cancel": "Non",
   "orderHistory.allBack": "Tous renvoyés",
   "orderHistory.done": "Marqué comme renvoyé par un client.",
-  "orderHistory.back": "Retour au stock",
   "orderHistory.bookAnOrder": "Enregistrer une commande"
 }

@@ -20,7 +20,6 @@
   "priceHistory.whenToFlagARise": "When to flag a rise",
   "priceHistory.flagRisesOfThisManyPercent": "Flag rises of this many percent or more",
   "priceHistory.save": "Save",
-  "priceHistory.backToPrices": "Back to prices",
   "priceHistory.priceHistory": "Price history",
   "priceHistory.before": "Before",
   "priceHistory.for": "{{priceCents}} for {{packQty}} {{packUnit}}",

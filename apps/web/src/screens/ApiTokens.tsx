@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, ButtonLink, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { Actions, BackLink, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import { shortDate } from "../format.ts";
 import en from "../locales/en/apiTokens.json";
@@ -94,9 +94,7 @@ export function ApiTokens() {
 
   return (
     <Body>
-      <ButtonLink href="#account" variant="secondary">
-        {t("apiTokens.backToYou")}
-      </ButtonLink>
+      <BackLink href="#account" label={t("apiTokens.backToYou")} />
       <ScreenHeader kicker={t("apiTokens.account")} title={t("apiTokens.apiTokens")} />
       <p className="fc-lead">{t("apiTokens.aTokenLetsAScriptSpreadsheet")}</p>
       {error && !field && (

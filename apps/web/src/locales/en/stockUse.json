@@ -36,7 +36,6 @@
   "stockUse.recordEachDishOneWayAs": "Prepped is for recipes and Sold is for menu items. Don't record the same food both ways: its ingredients would come off stock twice.",
   "stockUse.saving": "Saving…",
   "stockUse.takeItOffStock": "Take it off stock",
-  "stockUse.backToCounting": "Back to counting",
   "stockUse.putInStock": "Put in stock: {{amount}} {{name}} ({{where}}).",
   "stockUse.putItIn": "Put it in",
   "stockUse.putItInHint": "Where the prepped recipe is stored. To move it later, use Move stock in the Stock app."

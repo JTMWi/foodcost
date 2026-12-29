@@ -45,7 +45,7 @@ describe("nutrition lookup settings", () => {
       "GET /kitchen/nutrition/settings": { body: settings },
       "PUT /kitchen/nutrition/settings": { body: { ...settings, lists: [{ ...CIQUAL, enabled: false }, FOUNDATION] } },
     });
-    render(<NutritionSettingsForm go={() => {}} />);
+    render(<NutritionSettingsForm />);
     expect(
       await screen.findByText(
         "Anses. 2020. Ciqual French food composition table. Licence: Creative Commons Attribution 4.0 (CC BY 4.0). Version 2020, 2298 foods.",
