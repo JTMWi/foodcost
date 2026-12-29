@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Continue with Google
+
+- When the server has a Google client (`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`), the invitation page offers "Continue with Google" next to a password. It works only for the address the invitation was sent to, and only when Google has checked that address. Nothing changes where the two settings are empty.
+
 ## Next: Production planning
 
 - The page title under Stock, Production is now "Production planning" (it said "Plans to make").

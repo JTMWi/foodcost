@@ -195,3 +195,23 @@ describe("client address", () => {
     expect(() => parseTrustedProxies("nonsense")).toThrow(/TRUSTED_PROXIES/);
   });
 });
+
+describe("sign in with a provider", () => {
+  it("names the providers the join page may offer, only where the server has their credentials", async () => {
+    const withGoogle = connect({ kind: "sqlite", path: ":memory:" });
+    await migrateToLatest(withGoogle);
+    const cfg: AuthConfig = {
+      db: withGoogle,
+      secret: "x".repeat(40),
+      baseURL: BASE,
+      google: { clientId: "id.apps.googleusercontent.com", clientSecret: "secret" },
+    };
+    await migrateAuth(cfg);
+    const both = createApp({ db: withGoogle, auth: createAuth(cfg), baseURL: BASE });
+    expect(((await (await both.request(`${BASE}/api/setup`)).json()) as { signInWith?: string[] }).signInWith).toEqual(["google"]);
+    expect(((await (await req("/api/setup")).json()) as { signInWith?: string[] }).signInWith).toBeUndefined();
+    // The credentials themselves are never in the answer.
+    expect(JSON.stringify(await (await both.request(`${BASE}/api/setup`)).json())).not.toContain("secret");
+    await withGoogle.close();
+  });
+});

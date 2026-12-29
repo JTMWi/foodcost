@@ -293,7 +293,15 @@ export function createApp({
       .selectFrom("users" as never)
       .select(db.kysely.fn.countAll().as("n"))
       .executeTakeFirst()) as { n: number | string } | undefined;
-    return c.json({ needsFirstUser: Number(row?.n ?? 0) === 0, productName, startApp, version });
+    // Which providers the join page may offer next to a password: the ones this server was given credentials for.
+    const providers = Object.keys((auth.options as { socialProviders?: Record<string, unknown> }).socialProviders ?? {});
+    return c.json({
+      needsFirstUser: Number(row?.n ?? 0) === 0,
+      productName,
+      startApp,
+      version,
+      ...(providers.length ? { signInWith: providers } : {}),
+    });
   });
 
   // What an invitation link is for (the join screen shows it before anyone has an account). The id in the
