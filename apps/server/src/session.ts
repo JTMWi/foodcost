@@ -1,5 +1,14 @@
 import type { Context, MiddlewareHandler } from "hono";
-import { clearFailures, lockedFor, logSecurity, recordFailure, type Auth, type SecurityEvent } from "@foodcost/auth";
+import {
+  clearFailures,
+  lockedFor,
+  logSecurity,
+  providerOnly,
+  recordFailure,
+  signInMethodsOf,
+  type Auth,
+  type SecurityEvent,
+} from "@foodcost/auth";
 import type { Db } from "@foodcost/db";
 
 /** The signed-in session, as the guard found it; set on every /api/me and /api/kitchen request. */
@@ -14,6 +23,8 @@ export type SessionVars = { session?: SessionInfo; ip?: string | null };
 
 /** How long a typed password counts for the actions that ask for it again (ASVS 5.0 V7.5). */
 export const REAUTH_MS = 10 * 60_000;
+/** How recent a provider sign-in must be to stand in for a typed password (ADR 0048). */
+export const PROVIDER_FRESH_MS = 5 * 60_000;
 
 export interface SessionGuardOptions {
   db: Db;
@@ -94,6 +105,12 @@ export function passwordConfirmations(db: Db, auth: Auth, now: () => number = Da
     for (const [k, at] of confirmed) if (t - at > REAUTH_MS) confirmed.delete(k);
   };
 
+  const how = async (session: SessionInfo): Promise<{ method: "password" | "provider"; provider: string | null; fresh: boolean }> => {
+    const m = (await signInMethodsOf(db, [session.userId])).get(session.userId);
+    if (!providerOnly(m)) return { method: "password", provider: null, fresh: false };
+    return { method: "provider", provider: m?.providers[0] ?? null, fresh: now() - session.createdAt <= PROVIDER_FRESH_MS };
+  };
+
   return {
     /** True when this session typed its password in the last 10 minutes. */
     recent(session: SessionInfo | undefined): boolean {
@@ -126,6 +143,51 @@ export function passwordConfirmations(db: Db, auth: Auth, now: () => number = Da
       await clearFailures(db, session.email, ip);
       confirmed.set(session.id, now());
       await log({ kind: "password_confirm.ok", userId: session.userId, companyId, email: session.email, ip });
+      return c.json({ ok: true, validMinutes: REAUTH_MS / 60_000 });
+    },
+    /**
+     * What this person is asked for: their password, or (a login with no password) a fresh sign-in with their provider.
+     * `fresh` is true when the session itself is a provider sign-in made in the last 5 minutes.
+     */
+    how,
+    /**
+     * The same confirmation for a login with no password: a session made by signing in with the provider in the last
+     * 5 minutes. A new sign-in makes a new session, so an older session (or a stolen cookie) never counts.
+     */
+    async confirmProvider(c: Context, session: SessionInfo, companyId: string | null): Promise<Response> {
+      const ip = (c.get("ip") as string | null | undefined) ?? null;
+      const found = await how(session);
+      if (found.method !== "provider") {
+        await log({
+          kind: "password_confirm.failed",
+          userId: session.userId,
+          companyId,
+          email: session.email,
+          ip,
+          detail: { reason: "has_password" },
+        });
+        return c.json({ error: "That password isn't right.", field: "password" }, 400);
+      }
+      if (!found.fresh) {
+        await log({
+          kind: "password_confirm.failed",
+          userId: session.userId,
+          companyId,
+          email: session.email,
+          ip,
+          detail: { reason: "provider_stale", with: found.provider },
+        });
+        return c.json({ error: "Sign in again with your provider to do this.", provider: found.provider }, 403);
+      }
+      confirmed.set(session.id, now());
+      await log({
+        kind: "password_confirm.ok",
+        userId: session.userId,
+        companyId,
+        email: session.email,
+        ip,
+        detail: { with: found.provider },
+      });
       return c.json({ ok: true, validMinutes: REAUTH_MS / 60_000 });
     },
     /** Forgets every confirmation (tests). */

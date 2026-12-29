@@ -125,7 +125,7 @@ describe("server settings", () => {
     setPasswordAsker(async () => "my password");
     fireEvent.click(screen.getByRole("button", { name: "Download the settings file" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/api/kitchen/server-settings/file"));
-    expect(server.sent("/kitchen/confirm-password")[0]!.body).toEqual({ password: "my password" });
+    expect(server.sent("/kitchen/confirm-password").filter((c) => c.method === "POST")[0]!.body).toEqual({ password: "my password" });
   });
 
   it("says so to someone the server refuses", async () => {

@@ -61,6 +61,14 @@ for (const target of TARGETS) {
       });
       await auth.api.createInvitation({ headers: owner, body: { email: "Sam@Example.com", role: "cook", organizationId: company!.id } });
 
+      await auth.api.createInvitation({ headers: owner, body: { email: "boss@example.com", role: "admin", organizationId: company!.id } });
+      await auth.api.createInvitation({
+        headers: owner,
+        body: { email: "mix@example.com", role: ["cook", "owner"], organizationId: company!.id },
+      });
+      // Owners and admins keep a password, so a provider does not make their account.
+      expect(await google("create-user", "boss@example.com")).toMatchObject({ error: "needs_password" });
+      expect(await google("create-user", "mix@example.com")).toMatchObject({ error: "needs_password" });
       expect(await google("create-user", "stranger@example.com")).toMatchObject({ error: "not_invited" });
       expect(await google("create-user", "sam@example.com", false)).toMatchObject({ error: "email_not_verified" });
       expect(await google("create-user", "SAM@example.com")).toBeUndefined();
@@ -79,7 +87,7 @@ for (const target of TARGETS) {
 
     it("writes each refusal to the security log, with no secret in it", async () => {
       const refused = await db.kysely.selectFrom("security_events").selectAll().where("kind", "=", "sign_up.refused").execute();
-      expect(refused.length).toBe(5);
+      expect(refused.length).toBe(7);
       expect(JSON.stringify(refused)).not.toContain("secret");
       expect(JSON.stringify(refused)).toContain("not_invited");
     });

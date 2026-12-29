@@ -39,5 +39,6 @@
   "join.orWithAPassword": "Ou utilisez plutôt un mot de passe :",
   "join.googleNotInvited": "L'adresse de ce compte Google n'est pas celle à laquelle l'invitation a été envoyée. Utilisez le compte Google avec cette adresse, ou choisissez un mot de passe.",
   "join.googleNotVerified": "Google n'a pas confirmé cette adresse e-mail. Utilisez un autre compte Google, ou choisissez un mot de passe.",
+  "join.googleNeedsPassword": "Les propriétaires et les administrateurs se connectent avec un mot de passe. Choisissez un mot de passe ci-dessous.",
   "join.googleFailed": "La connexion avec Google n'a pas fonctionné. Réessayez, ou choisissez un mot de passe."
 }

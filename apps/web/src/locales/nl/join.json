@@ -39,5 +39,6 @@
   "join.orWithAPassword": "Of gebruik een wachtwoord:",
   "join.googleNotInvited": "Het adres van dat Google-account is niet het adres waarnaar deze uitnodiging is gestuurd. Gebruik het Google-account met dat adres, of kies een wachtwoord.",
   "join.googleNotVerified": "Google heeft dat e-mailadres niet bevestigd. Gebruik een ander Google-account, of kies een wachtwoord.",
+  "join.googleNeedsPassword": "Eigenaars en beheerders melden zich aan met een wachtwoord. Kies hieronder een wachtwoord.",
   "join.googleFailed": "Aanmelden met Google is niet gelukt. Probeer opnieuw, of kies een wachtwoord."
 }

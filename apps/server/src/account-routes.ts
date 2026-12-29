@@ -6,11 +6,18 @@ import { type Env, type Kit } from "./route-kit.ts";
 export function accountRoutes(app: Hono<Env>, k: Kit) {
   const { db, confirmations, allowed, refuse, passwordAgain, body, log } = k;
   /** Whether this session typed its password in the last 10 minutes (the app asks before a download). */
-  app.get("/confirm-password", (c) => c.json({ recent: confirmations.recent(c.get("session")) }));
+  app.get("/confirm-password", async (c) => {
+    const session = c.get("session");
+    const recent = confirmations.recent(session);
+    // `method` says what the app asks for: the password, or (a login with no password) a fresh sign-in with `provider`.
+    const how = session ? await confirmations.how(session) : { method: "password", provider: null, fresh: false };
+    return c.json({ recent, ...how });
+  });
   app.post("/confirm-password", async (c) => {
     const session = c.get("session");
     if (!session) return c.json({ error: "Sign in first." }, 401);
-    const input = await body<{ password?: unknown }>(c);
+    const input = await body<{ password?: unknown; provider?: unknown }>(c);
+    if (input.provider === true) return confirmations.confirmProvider(c, session, c.get("member").companyId);
     return confirmations.confirm(c, session, typeof input.password === "string" ? input.password : "", c.get("member").companyId);
   });
   /** API tokens: everyone manages their own; owners and admins see and revoke everyone's in the business. */

@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Password again without a password
+
+- A person who signs in only with Google has no password to type, so before backups, server settings and the like the app asks them to sign in with Google again and then comes back to the same page. A sign-in from the last 5 minutes counts like a typed password, for 10 minutes. People with a password are asked for it as before.
+- Owners and admins keep a password: an invitation for them can't be taken up with Google.
+- A person with no password at all counts as having the back office second step, because Google is the only way in for them.
+- The Team screen says how each person signs in, and the security log says when Google stood in for the password.
+
 ## Next: Page buttons in the action menu
 
 - Stock (Count), Places and items and Production planning keep their buttons in the action menu under the ribbon, as the other pages do. Places and items lost its "Back to counting" button.
