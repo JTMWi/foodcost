@@ -22,6 +22,8 @@ const SERVERS = [
   { port: 3106, db: undefined, base: "http://localhost:3106" },
   // Every field message speaks of its label (form-errors.spec.ts).
   { port: 3107, db: undefined, base: "http://localhost:3107" },
+  // Pictures of the main screens (screens.spec.ts).
+  { port: 3108, db: undefined, base: "http://localhost:3108" },
 ];
 const dir = mkdtempSync(join(tmpdir(), "foodcost-e2e-"));
 // The spec reads the set-up code and the settings file from here; test workers inherit it.
