@@ -172,7 +172,11 @@ describe("the shopping list", () => {
     ],
   };
   it("shows what to buy in whole packs under its supplier, and groups it as chosen", async () => {
-    const server = fakeServer({ ...base(true), "GET /kitchen/mealplan/shopping": { body: shopping } });
+    const server = fakeServer({
+      ...base(true),
+      "GET /kitchen/mealplan/shopping": { body: shopping },
+      "GET /kitchen/mealplan/lists": { body: [] },
+    });
     render(<MealPlan role="manager" currency="EUR" />);
     await screen.findByText("Tomato soup");
     fireEvent.click(screen.getByRole("button", { name: "Shopping list" }));
@@ -183,5 +187,86 @@ describe("the shopping list", () => {
     expect(server.sent("/kitchen/mealplan/shopping").length).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText("Group by"), { target: { value: "group" } });
     expect(await screen.findByText("No group")).toBeTruthy();
+  });
+});
+
+describe("saved shopping lists", () => {
+  const trip = (over: Record<string, unknown> = {}, bought = 0) => ({
+    id: "l1",
+    siteId: "s1",
+    from: FROM,
+    status: "open",
+    note: "Market first",
+    lines: 1,
+    ticked: bought > 0 ? 1 : 0,
+    locationId: null,
+    stockOn: true,
+    mayShop: true,
+    mayNote: true,
+    mayMake: true,
+    changes: null,
+    items: [
+      {
+        id: "x1",
+        ingredientId: "flour",
+        name: "Flour",
+        vendorName: "Mill",
+        groupName: "",
+        unit: "g",
+        need: 2200,
+        packs: "3 x 1 kg",
+        step: 1000,
+        bought,
+        note: null,
+      },
+    ],
+    ...over,
+  });
+  const summary = { id: "l1", from: FROM, status: "open", note: null, lines: 1, ticked: 0 };
+
+  it("saves the week as a list and opens it, then ticks a line and changes the amount bought", async () => {
+    let bought = 0;
+    const server = fakeServer({
+      ...base(true),
+      "GET /kitchen/mealplan/shopping": { body: { from: FROM, dishes: 0, left: [], lines: [] } },
+      "GET /kitchen/mealplan/lists": { body: [] },
+      "POST /kitchen/mealplan/lists": { body: { id: "l1" } },
+      "GET /kitchen/mealplan/lists/l1": () => ({ body: trip({}, bought) }),
+      "PUT /kitchen/mealplan/lists/l1/lines/x1": (call) => {
+        bought = (call.body as { bought: number }).bought;
+        return { body: { notInStock: false } };
+      },
+    });
+    render(<MealPlan role="manager" currency="EUR" />);
+    await screen.findByText("Tomato soup");
+    fireEvent.click(screen.getByRole("button", { name: "Shopping list" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save this week as a list" }));
+    expect(await screen.findByText("Flour")).toBeTruthy();
+    expect(server.sent("/kitchen/mealplan/lists")[1]?.body).toMatchObject({ siteId: "s1", from: FROM });
+    expect(screen.getByText("0 of 1 bought")).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Flour/ }));
+    await waitFor(() => expect(server.sent("/kitchen/mealplan/lists/l1/lines/x1")).toHaveLength(1));
+    expect(server.sent("/kitchen/mealplan/lists/l1/lines/x1")[0]?.body).toMatchObject({ bought: 2200 });
+    expect(await screen.findByText("1 of 1 bought")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Less.*Bought of Flour|Bought of Flour.*less/i }));
+    await waitFor(() => expect(server.sent("/kitchen/mealplan/lists/l1/lines/x1")).toHaveLength(2));
+    expect(server.sent("/kitchen/mealplan/lists/l1/lines/x1")[1]?.body).toMatchObject({ bought: 1200 });
+  });
+
+  it("lets someone who only reads the plan see the list but not tick it", async () => {
+    fakeServer({
+      ...base(false),
+      "GET /kitchen/mealplan/shopping": { body: { from: FROM, dishes: 0, left: [], lines: [] } },
+      "GET /kitchen/mealplan/lists": { body: [summary] },
+      "GET /kitchen/mealplan/lists/l1": { body: trip({ mayShop: false, mayNote: false, mayMake: false }, 500) },
+    });
+    render(<MealPlan role="viewer" currency="EUR" />);
+    await screen.findByText("Tomato soup");
+    fireEvent.click(screen.getByRole("button", { name: "Shopping list" }));
+    expect(screen.queryByRole("button", { name: "Save this week as a list" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /Open the list of the week of/ }));
+    expect(await screen.findByText("Bought 500 g")).toBeTruthy();
+    expect((screen.getByRole("checkbox", { name: /Flour/ }) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Delete the list" })).toBeNull();
   });
 });

@@ -74,7 +74,12 @@ export interface UsageInput {
   training?: boolean;
   /** wasted, of a dish: the sold entry a guest sent back (order-history.ts). The reason is then "Sent back by a guest", whatever the list says. */
   sentBackOf?: string | null;
+  /** wasted, of an ingredient: a correction of an amount a shopping list put into stock too high. The reason is then SHOPPING_FIX_REASON, whatever the list says. */
+  shoppingFix?: boolean;
 }
+
+/** The waste reason of stock a shopping list took back out because the amount bought was lowered; `setBought` in shopping-lists.ts books it. */
+export const SHOPPING_FIX_REASON = "Shopping list correction";
 
 /** The waste reason of a dish a guest sent back; `sentBack` in order-history.ts books it. */
 export const SENT_BACK_REASON = "Sent back by a guest";
@@ -121,6 +126,10 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
   if (input.sentBackOf) {
     if (input.kind !== "wasted" || !input.menuItemId) throw new InputError("Only a dish that was sold can be sent back.", "sentBackOf");
     reason = SENT_BACK_REASON;
+  } else if (input.shoppingFix) {
+    if (input.kind !== "wasted" || !input.ingredientId)
+      throw new InputError("Only an ingredient can be taken back off a shopping list.", "shoppingFix");
+    reason = SHOPPING_FIX_REASON;
   } else if (input.reason != null && String(input.reason).trim()) {
     if (input.kind !== "wasted") throw new InputError("A reason is only for stock thrown away.", "reason");
     reason = String(input.reason).trim();
@@ -135,7 +144,7 @@ export async function recordUsage(scope: CompanyScope, input: UsageInput): Promi
     if (seen) return { eventId, duplicate: true, moves: [], short: [], skipped: [], problems: [] };
   }
 
-  if (reason && !input.sentBackOf) {
+  if (reason && !input.sentBackOf && !input.shoppingFix) {
     const allowed = await wasteReasons(scope);
     // The default "Past its date" is now "Expired": a stale screen or queued count still gets through, and is recorded under the new word.
     if (reason === OLD_EXPIRED_REASON && !allowed.includes(reason) && allowed.includes("Expired")) reason = "Expired";

@@ -1079,6 +1079,9 @@ export type BackupTable = keyof typeof COLUMNS;
 export const BACKUP_TABLES = Object.keys(COLUMNS) as BackupTable[];
 
 export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> = {
+  shopping_lists:
+    "a trip's tally: what was bought is already in stock events, and a restored list would offer to book the same goods a second time",
+  shopping_list_lines: "the lines of a saved shopping list: see shopping_lists",
   loyalty_mailings:
     "what staff wrote to guests who agreed to offers: guest data decides who gets a mailing, so a restored record would send to nobody and say it did",
   loyalty_mail_sends:
