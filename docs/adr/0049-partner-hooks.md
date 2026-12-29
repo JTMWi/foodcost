@@ -28,8 +28,23 @@ Some tills call partner web apps while a sale is going on and let the partner ch
 it is and which fields it has; it checks against the sample secret or the `x-sandbox-secret` header, so developers are told to use a
 throwaway one). `apps/server/test/partner-sandbox.test.ts` keeps the samples' fields equal to what the server really sends.
 
+## Phase 3: ask hooks
+
+A business may give a partner up to five questions the till may ask (`partners.hooks`, JSON of `{ id, kind, label, mustAnswer }`; kinds
+`lookup`, `discount`, `payment`; added or changed only with the password again). Foodcost is the broker: the hub never calls a partner.
+- Contract 0.13.0 (`packages/till-contract/src/hooks.ts`): `HookOffer` in `TillSettings.hooks` (told only to a hub whose `x-till-contract`
+  says 0.13.0 or later, `readsHooks`), `HookAsk`, `HookAnswer`, `POST /api/till/v1/hooks/ask` (`tillClient.askHook`).
+- `packages/partners/src/asks.ts` (`askPartner`): the partner is asked signed (event `ask.<kind>`), has 3 seconds, and must answer with JSON
+  signed the same way (headers `x-foodcost-timestamp` and `x-foodcost-signature` over `<timestamp>.<body>`). Anything else (late, down, not 2xx, unsigned,
+  signed wrongly, old, cut off, not JSON, a paused partner, a removed hook, a Training sale) is `unavailable`, never an error. Five failures in a
+  minute and the partner is left alone for a minute (in memory). `readAnswer` cuts the answer down: a line of 120 letters, a whole percentage 1 to
+  100 per product that is on the bill (once each), a payment accepted only by a plain `true`, a reference of 80 letters. Each ask is one row in
+  `partner_deliveries` (`ask.<kind>`, sent or failed) for the owner's log, without the card or room number the person typed.
+- The till applies a proposed discount as its ordinary discount; a partner never edits a registered ticket. A payment a partner accepts is
+  registered as another way of paying (`OTHER`), and the certified till does that in Training mode only until the certifier has agreed, like gift
+  cards (till ADR 0012). Hooks are off until an owner adds one, and the till has its own off-by-default switch.
+
 ## Not built yet
 
-- Ask hooks (phase 3): contract 0.12.0, a broker route, a hub change in both tills behind an off-by-default switch. John chose to carry partner discounts and payments into both CheckOut and the certified till; the certifier questions in the plan doc are still to be sent, and John is told before the certified build changes.
 - Live "sale started / line added" events (phase 4), partners calling in with scoped tokens (phase 5).
 - A partner chooses sites through the API (`siteIds`) but the screen tells about every site. `order.sent` is sent for the till's orders, not for orders booked on a phone.

@@ -1,7 +1,7 @@
 {
   "partners.backOffice": "Back office",
   "partners.title": "Partners",
-  "partners.intro": "A partner is another program you choose to tell about what happens here, such as an order sent to the kitchen or a sale closed. Each message is signed with the partner's own secret, so it can tell the message is from you. A partner can only be told things: it cannot change an order, a price or a sale. Nothing about a person is sent.",
+  "partners.intro": "A partner is another program you choose to connect to what happens here, such as an order sent to the kitchen or a sale closed. Each message is signed with the partner's own secret, so it can tell the message is from you. By default a partner is only told things: it cannot change an order, a price or a sale. Nothing about a person is sent.",
   "partners.noSeal": "This install has no seal key, so partners cannot be added. Ask whoever runs the server to set one.",
   "partners.empty": "No partner yet.",
   "partners.add": "Add a partner",
@@ -40,5 +40,21 @@
   "partners.status.sent": "sent",
   "partners.status.failed": "failed",
   "partners.retry": "Send again",
-  "partners.retried": "It will be sent again shortly."
+  "partners.retried": "It will be sent again shortly.",
+  "partners.hooks": "Questions the till may ask this partner",
+  "partners.hooksHelp": "Leave this empty and the partner is only told things. A question lets the till ask the partner something while a sale is going on, with a few seconds to answer. If the partner is late, down or does not answer properly, the till carries on without it. The partner can never change a ticket that is registered.",
+  "partners.hookKind": "What the till asks",
+  "partners.kind.lookup": "Look something up",
+  "partners.kind.discount": "A discount",
+  "partners.kind.payment": "A payment",
+  "partners.kindHelp.lookup": "Shows the person a line of text, such as a guest's name or a card's balance. Changes nothing on the bill.",
+  "partners.kindHelp.discount": "The partner may propose a whole percentage off products on the bill. The till applies it as its normal discount, with the person's name on it, and the person can refuse it.",
+  "partners.kindHelp.payment": "The partner may accept the bill as paid on an account it keeps, such as a hotel room. Only a clear yes counts. Turn this on only for a partner you trust with your money.",
+  "partners.hookLabel": "Name on the till's button",
+  "partners.hookLabelHelp": "What the person at the till reads, such as Hotel room or Loyalty card.",
+  "partners.mustAnswer": "The till needs an answer (a payment is then offered another way when the partner is down)",
+  "partners.hookAdd": "Add a question",
+  "partners.hookRemove": "Remove this question",
+  "partners.hooksSave": "Save the questions",
+  "partners.hooksSaved": "The questions for {{name}} were saved."
 }

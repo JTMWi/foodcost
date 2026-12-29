@@ -12,17 +12,35 @@ const eventWords = (): Record<string, string> => ({
   "sale.closed": t("partners.event.sale.closed"),
   "cash.counted": t("partners.event.cash.counted"),
 });
+const kindWords = (): Record<Hook["kind"], string> => ({
+  lookup: t("partners.kind.lookup"),
+  discount: t("partners.kind.discount"),
+  payment: t("partners.kind.payment"),
+});
+const kindHelp = (): Record<Hook["kind"], string> => ({
+  lookup: t("partners.kindHelp.lookup"),
+  discount: t("partners.kindHelp.discount"),
+  payment: t("partners.kindHelp.payment"),
+});
 const stateWords = (): Record<string, string> => ({
   queued: t("partners.status.queued"),
   sent: t("partners.status.sent"),
   failed: t("partners.status.failed"),
 });
 
+interface Hook {
+  /** Missing on one that is being added; the server gives it an id. */
+  id?: string;
+  kind: "lookup" | "discount" | "payment";
+  label: string;
+  mustAnswer: boolean;
+}
 interface Partner {
   id: string;
   name: string;
   url: string;
   events: string[];
+  hooks: Hook[];
   enabled: boolean;
 }
 interface Delivery {
@@ -39,7 +57,47 @@ interface Listing {
   ready: boolean;
 }
 
-/** Partners (ADR 0049, phase 1): the programs this business tells about what happens, their secrets, and the log of what was sent. */
+/**
+ * The questions the till may ask a partner (ADR 0049, phase 3): a row each, with what the person at the till sees on the button.
+ * Nothing is saved here; the form that holds it sends the whole list.
+ */
+function HooksEditor({ hooks, onChange }: { hooks: Hook[]; onChange: (h: Hook[]) => void }) {
+  const set = (i: number, patch: Partial<Hook>) => onChange(hooks.map((h, n) => (n === i ? { ...h, ...patch } : h)));
+  return (
+    <>
+      <p className="fc-line__label">{t("partners.hooks")}</p>
+      <p className="fc-line__sub">{t("partners.hooksHelp")}</p>
+      {hooks.map((h, i) => (
+        <div key={h.id ?? i}>
+          <FilterChips
+            label={t("partners.hookKind")}
+            value={h.kind}
+            onChange={(v) => set(i, { kind: v as Hook["kind"] })}
+            options={(["lookup", "discount", "payment"] as const).map((k) => ({ value: k, label: kindWords()[k] }))}
+          />
+          <p className="fc-line__sub">{kindHelp()[h.kind]}</p>
+          <TextField
+            label={t("partners.hookLabel")}
+            value={h.label}
+            onChange={(v) => set(i, { label: v })}
+            hint={t("partners.hookLabelHelp")}
+          />
+          <Check label={t("partners.mustAnswer")} checked={h.mustAnswer} onChange={(on) => set(i, { mustAnswer: on })} />
+          <Button variant="secondary" onClick={() => onChange(hooks.filter((_, n) => n !== i))}>
+            {t("partners.hookRemove")}
+          </Button>
+        </div>
+      ))}
+      {hooks.length < 5 ? (
+        <Button variant="secondary" onClick={() => onChange([...hooks, { kind: "lookup", label: "", mustAnswer: false }])}>
+          {t("partners.hookAdd")}
+        </Button>
+      ) : null}
+    </>
+  );
+}
+
+/** Partners (ADR 0049, phases 1 and 3): the programs this business tells about what happens, their secrets, and the log of what was sent. */
 export function PartnersScreen() {
   const [data, setData] = useState<Listing | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +110,7 @@ export function PartnersScreen() {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
+  const [hooks, setHooks] = useState<Hook[]>([]);
   async function add(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -59,13 +118,14 @@ export function PartnersScreen() {
     try {
       const made = await api<{ partner: Partner; secret: string }>("/kitchen/partners", {
         method: "POST",
-        body: { name, url, events: picked },
+        body: { name, url, events: picked, hooks },
       });
       setSecret({ name: made.partner.name, value: made.secret });
       setSaved(t("partners.added"));
       setName("");
       setUrl("");
       setPicked([]);
+      setHooks([]);
       await load();
     } catch (err) {
       setError(errorText(err));
@@ -121,7 +181,8 @@ export function PartnersScreen() {
                 onChange={(on) => setPicked((cur) => (on ? [...cur, ev] : cur.filter((x) => x !== ev)))}
               />
             ))}
-            <Button type="submit" disabled={!name.trim() || !url.trim() || picked.length === 0}>
+            <HooksEditor hooks={hooks} onChange={setHooks} />
+            <Button type="submit" disabled={!name.trim() || !url.trim() || picked.length === 0 || hooks.some((h) => !h.label.trim())}>
               {t("partners.save")}
             </Button>
           </form>
@@ -145,6 +206,8 @@ function PartnerCard({
   onSecret: (s: { name: string; value: string }) => void;
 }) {
   const [log, setLog] = useState<Delivery[] | null>(null);
+  const [hooks, setHooks] = useState<Hook[]>(partner.hooks);
+  const changed = JSON.stringify(hooks) !== JSON.stringify(partner.hooks);
   const run = async (fn: () => Promise<void>) => {
     onError(null);
     onSaved(null);
@@ -160,6 +223,9 @@ function PartnerCard({
       <h2 className="fc-h2">{partner.name}</h2>
       <p className="fc-line__sub">{partner.url}</p>
       <p className="fc-line__sub">{partner.events.map((e) => eventWords()[e] ?? e).join(" · ")}</p>
+      {partner.hooks.length > 0 ? (
+        <p className="fc-line__sub">{partner.hooks.map((h) => `${h.label} (${kindWords()[h.kind]})`).join(" · ")}</p>
+      ) : null}
       <FilterChips
         label={t("partners.status", { name: partner.name })}
         value={partner.enabled ? "on" : "off"}
@@ -175,6 +241,24 @@ function PartnerCard({
           { value: "off", label: t("partners.off") },
         ]}
       />
+      <HooksEditor hooks={hooks} onChange={setHooks} />
+      {changed ? (
+        <Actions>
+          <Button
+            variant="secondary"
+            disabled={hooks.some((h) => !h.label.trim())}
+            onClick={() =>
+              void run(async () => {
+                await api(`/kitchen/partners/${partner.id}`, { method: "PUT", body: { hooks } });
+                onSaved(t("partners.hooksSaved", { name: partner.name }));
+                await onChanged();
+              })
+            }
+          >
+            {t("partners.hooksSave")}
+          </Button>
+        </Actions>
+      ) : null}
       <Actions>
         <Button
           variant="secondary"

@@ -9,6 +9,20 @@ import { InputError, isPrivateIp, type CompanyScope, type Sealer } from "@foodco
 export const PARTNER_EVENTS = ["order.sent", "order.ready", "sale.closed", "cash.counted"] as const;
 export type PartnerEvent = (typeof PARTNER_EVENTS)[number];
 
+/** The questions a till may ask a partner (phase 3, ask hooks); the till contract's `HOOK_KINDS` are the same three words. */
+export const HOOK_KINDS = ["lookup", "discount", "payment"] as const;
+export type HookKind = (typeof HOOK_KINDS)[number];
+export interface Hook {
+  /** Made by the server when the hook is added; a till sends it back in its ask. */
+  id: string;
+  kind: HookKind;
+  /** What the person at the till sees on the button. */
+  label: string;
+  /** True: a hub does not go on without an answer (a payment then offers other ways). Left false, a partner that is down is simply skipped. */
+  mustAnswer: boolean;
+}
+export const HOOKS_MAX = 5;
+
 export const PARTNERS_MAX = 20;
 /** After a new secret, the old one still signs for this long, so the partner can change over without missing a message. */
 export const OVERLAP_MS = 24 * 3_600_000;
@@ -21,6 +35,8 @@ export interface Partner {
   events: PartnerEvent[];
   /** Sites the partner hears about, or null for every site. */
   siteIds: string[] | null;
+  /** What a till may ask this partner while a sale goes on; empty: nothing. */
+  hooks: Hook[];
   enabled: boolean;
   createdAt: number;
   updatedAt: number;
@@ -31,6 +47,7 @@ export interface PartnerRow {
   url: string;
   events: string;
   site_ids: string | null;
+  hooks: string | null;
   enabled: number;
   created_at: number;
   updated_at: number;
@@ -44,12 +61,31 @@ const list = (text: string | null): string[] => {
     return [];
   }
 };
+export const hooksOf = (text: string | null): Hook[] => {
+  try {
+    const v = JSON.parse(text ?? "[]");
+    return Array.isArray(v)
+      ? v.flatMap((h): Hook[] =>
+          h &&
+          typeof h.id === "string" &&
+          (HOOK_KINDS as readonly string[]).includes(h.kind) &&
+          typeof h.label === "string" &&
+          typeof h.mustAnswer === "boolean"
+            ? [{ id: h.id, kind: h.kind as HookKind, label: h.label, mustAnswer: h.mustAnswer }]
+            : [],
+        )
+      : [];
+  } catch {
+    return [];
+  }
+};
 export const viewOf = (r: PartnerRow): Partner => ({
   id: r.id,
   name: r.name,
   url: r.url,
   events: list(r.events).filter((e): e is PartnerEvent => (PARTNER_EVENTS as readonly string[]).includes(e)),
   siteIds: r.site_ids === null ? null : list(r.site_ids),
+  hooks: hooksOf(r.hooks),
   enabled: r.enabled === 1,
   createdAt: Number(r.created_at),
   updatedAt: Number(r.updated_at),
@@ -88,6 +124,27 @@ export function cleanEvents(value: unknown): PartnerEvent[] {
   if (wanted.length === 0) throw new InputError("Pick at least one thing the partner is told about.", "events");
   return PARTNER_EVENTS.filter((e) => wanted.includes(e));
 }
+/** The hooks as typed: a new one has no id yet and gets one; an id that is already here stays, so the till's settings do not change under it. */
+export function cleanHooks(value: unknown, before: Hook[] = []): Hook[] {
+  if (value === null || value === undefined) return [];
+  if (!Array.isArray(value)) throw new InputError("Say what the till may ask this partner.", "hooks");
+  if (value.length > HOOKS_MAX) throw new InputError(`A partner can have ${HOOKS_MAX} questions at most.`, "hooks");
+  const known = new Set(before.map((h) => h.id));
+  const used = new Set<string>();
+  return value.map((raw): Hook => {
+    const h = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+    if (typeof h.kind !== "string" || !(HOOK_KINDS as readonly string[]).includes(h.kind))
+      throw new InputError("Pick what the till asks: a lookup, a discount or a payment.", "hooks");
+    const label = typeof h.label === "string" ? h.label.replace(/\s+/g, " ").trim() : "";
+    if (!label) throw new InputError("Give each question a name the person at the till can read.", "hooks");
+    if (label.length > 40) throw new InputError("Keep a question's name to 40 letters.", "hooks");
+    if (h.mustAnswer !== undefined && typeof h.mustAnswer !== "boolean")
+      throw new InputError("Say whether an answer is required.", "hooks");
+    const id = typeof h.id === "string" && known.has(h.id) && !used.has(h.id) ? h.id : randomUUID();
+    used.add(id);
+    return { id, kind: h.kind as HookKind, label, mustAnswer: h.mustAnswer === true };
+  });
+}
 async function cleanSites(scope: CompanyScope, value: unknown): Promise<string[] | null> {
   if (value === null || value === undefined) return null;
   if (!Array.isArray(value) || value.some((s) => typeof s !== "string"))
@@ -106,7 +163,7 @@ const context = (id: string, which: "secret" | "previous") =>
 export async function listPartners(scope: CompanyScope): Promise<Partner[]> {
   const rows = await scope
     .selectFrom("partners")
-    .select(["id", "name", "url", "events", "site_ids", "enabled", "created_at", "updated_at"])
+    .select(["id", "name", "url", "events", "site_ids", "hooks", "enabled", "created_at", "updated_at"])
     .orderBy("created_at")
     .orderBy("id")
     .execute();
@@ -117,13 +174,14 @@ export async function listPartners(scope: CompanyScope): Promise<Partner[]> {
 export async function addPartner(
   scope: CompanyScope,
   sealer: Sealer,
-  input: { name?: unknown; url?: unknown; events?: unknown; siteIds?: unknown },
+  input: { name?: unknown; url?: unknown; events?: unknown; siteIds?: unknown; hooks?: unknown },
   now = Date.now(),
 ): Promise<{ partner: Partner; secret: string }> {
   const name = cleanName(input.name);
   const url = cleanUrl(input.url);
   const events = cleanEvents(input.events);
   const siteIds = await cleanSites(scope, input.siteIds);
+  const hooks = cleanHooks(input.hooks);
   const have = await scope.selectFrom("partners").select("id").execute();
   if (have.length >= PARTNERS_MAX) throw new InputError(`A business can have ${PARTNERS_MAX} partners. Remove one first.`);
   const id = randomUUID();
@@ -138,24 +196,29 @@ export async function addPartner(
       previous_until: null,
       events: JSON.stringify(events),
       site_ids: siteIds ? JSON.stringify(siteIds) : null,
+      hooks: hooks.length ? JSON.stringify(hooks) : null,
       enabled: 1,
       created_at: now,
       updated_at: now,
     })
     .execute();
-  return { partner: { id, name, url, events, siteIds, enabled: true, createdAt: now, updatedAt: now }, secret };
+  return { partner: { id, name, url, events, siteIds, hooks, enabled: true, createdAt: now, updatedAt: now }, secret };
 }
 
 /** Changes what is given; what is left out stays. Returns null when the partner is gone. */
 export async function updatePartner(
   scope: CompanyScope,
   id: string,
-  input: { name?: unknown; url?: unknown; events?: unknown; siteIds?: unknown; enabled?: unknown },
+  input: { name?: unknown; url?: unknown; events?: unknown; siteIds?: unknown; hooks?: unknown; enabled?: unknown },
   now = Date.now(),
 ): Promise<Partner | null> {
-  const row = await scope.selectFrom("partners").select("id").where("id", "=", id).executeTakeFirst();
+  const row = await scope.selectFrom("partners").select(["id", "hooks"]).where("id", "=", id).executeTakeFirst();
   if (!row) return null;
   const set: Record<string, unknown> = { updated_at: now };
+  if (input.hooks !== undefined) {
+    const hooks = cleanHooks(input.hooks, hooksOf(row.hooks));
+    set.hooks = hooks.length ? JSON.stringify(hooks) : null;
+  }
   if (input.name !== undefined) set.name = cleanName(input.name);
   if (input.url !== undefined) set.url = cleanUrl(input.url);
   if (input.events !== undefined) set.events = JSON.stringify(cleanEvents(input.events));

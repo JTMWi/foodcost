@@ -2120,6 +2120,8 @@ export interface PartnersTable {
   previous_until: number | null;
   events: string;
   site_ids: string | null;
+  /** JSON list of the questions a till may ask this partner (ask hooks): `{ id, kind, label, mustAnswer }`; null = none. */
+  hooks: string | null;
   enabled: number;
   created_at: number;
   updated_at: number;

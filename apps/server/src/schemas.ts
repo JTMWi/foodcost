@@ -568,8 +568,8 @@ export const BODY = {
   "POST /groups": obj({ name: str, ingredientIds: strings }),
   "PUT /price-alerts/threshold": obj({ percent: num }),
 
-  "POST /partners": obj({ name: any, url: any, events: any, siteIds: any }),
-  "PUT /partners/:id": obj({ name: any, url: any, events: any, siteIds: any, enabled: any }),
+  "POST /partners": obj({ name: any, url: any, events: any, siteIds: any, hooks: any }),
+  "PUT /partners/:id": obj({ name: any, url: any, events: any, siteIds: any, hooks: any, enabled: any }),
   "POST /cookbooks": obj({ name: any }),
   "PUT /cookbooks/order": obj({ ids: strings }),
   "PUT /cookbooks/:id": obj({ name: any }),

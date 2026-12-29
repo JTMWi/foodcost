@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createAuth, migrateAuth, type Auth, type AuthConfig, type StartApp } from "@foodcost/auth";
 import { connect, migrateToLatest, type Db, type Sealer } from "@foodcost/db";
 import type { Mailer } from "@foodcost/mail";
+import type { PartnerPost } from "@foodcost/partners";
 import type { Pusher } from "@foodcost/push";
 import { createApp } from "../src/app.ts";
 
@@ -44,6 +45,7 @@ export async function install(
   sealer?: Sealer,
   mailer?: Mailer,
   pusher?: Pusher,
+  partnerPost?: PartnerPost,
 ): Promise<Install> {
   const db = connect({ kind: "sqlite", path: ":memory:" });
   await migrateToLatest(db);
@@ -69,6 +71,7 @@ export async function install(
     ...(sealer ? { sealer } : {}),
     ...(mailer ? { mailer } : {}),
     ...(pusher ? { pusher } : {}),
+    ...(partnerPost ? { partnerPost } : {}),
   });
   const userIds: Record<string, string> = {};
   const o = await auth.api.signUpEmail({ body: { email: "owner@example.com", password: PASSWORD, name: "Owner" }, returnHeaders: true });

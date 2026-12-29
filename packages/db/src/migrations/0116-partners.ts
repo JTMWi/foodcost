@@ -8,6 +8,7 @@ import { enableCompanyIsolation } from "./isolation.ts";
  * ready, a sale closed). `secret_sealed` signs every message; `previous_secret_sealed` stays valid until `previous_until` after a new
  * secret was made. `events` is a JSON list of event names, `site_ids` a JSON list of sites or null for all. `partner_deliveries` is the
  * queue and the log in one: a message waiting to go, or how it went; the body is what was sent, with no personal data.
+ * `partners.hooks` (phase 3) is a JSON list of the questions a till may ask this partner: `{ id, kind, label, mustAnswer }`; null = none.
  */
 const TABLES = ["partners", "partner_deliveries"] as const;
 
@@ -25,6 +26,7 @@ export const partners = (kind: DbKind): Migration => ({
       .addColumn("previous_until", "bigint")
       .addColumn("events", "text", (c) => c.notNull())
       .addColumn("site_ids", "text")
+      .addColumn("hooks", "text")
       .addColumn("enabled", "integer", (c) => c.notNull())
       .addColumn("created_at", "bigint", (c) => c.notNull())
       .addColumn("updated_at", "bigint", (c) => c.notNull())

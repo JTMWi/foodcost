@@ -1,4 +1,5 @@
 import type { Schema } from "./check.ts";
+import { hookOfferSchema, type HookOffer } from "./hooks.ts";
 
 /**
  * What a till needs to know about the site it stands in: what goes on a receipt and how the day is counted. Foodcost is where these
@@ -53,6 +54,11 @@ export interface TillSettings {
    * a site with no duty to use one; such a hub is sent no national numbers.
    */
   registered?: boolean;
+  /**
+   * Optional (0.13.0). The questions this site's till may ask a connected partner program (ask hooks, see `hooks.ts`). Absent or empty:
+   * none, and the till shows nothing about partners. Off by default in a till as well: a till that does not know them ignores the list.
+   */
+  hooks?: HookOffer[];
 }
 export interface TillLayout {
   preset: "standard" | "ticket_left" | "large_products" | "compact" | "list" | "wide_ticket";
@@ -98,6 +104,7 @@ export const tillSettingsSchema: Schema = {
     latestMenuVersion: { type: ["integer", "null"], minimum: 1 },
     trainingDisplay: { type: "string", enum: ["band", "background"] },
     registered: { type: "boolean" },
+    hooks: { type: "array", maxItems: 20, items: hookOfferSchema },
     layout: {
       type: "object",
       additionalProperties: false,

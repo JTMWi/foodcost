@@ -34,7 +34,7 @@ export interface PartnerMessage {
 export async function queuePartnerEvent(scope: CompanyScope, m: PartnerMessage, now = Date.now(), only?: string[]): Promise<number> {
   const rows = await scope
     .selectFrom("partners")
-    .select(["id", "name", "url", "events", "site_ids", "enabled", "created_at", "updated_at"])
+    .select(["id", "name", "url", "events", "site_ids", "hooks", "enabled", "created_at", "updated_at"])
     .where("enabled", "=", 1)
     .execute();
   let queued = 0;
@@ -79,8 +79,12 @@ export interface PartnerRequest {
   url: string;
   headers: Record<string, string>;
   body: string;
+  /** How long to wait for the answer; a tell message waits 10 seconds, an ask hook 3. */
+  timeoutMs?: number;
+  /** How many letters of the answer to keep; 2000 for the log of a tell message, more for an ask whose answer is read. */
+  keep?: number;
 }
-export type PartnerPost = (req: PartnerRequest) => Promise<{ status: number; text: string }>;
+export type PartnerPost = (req: PartnerRequest) => Promise<{ status: number; text: string; headers?: Record<string, string> }>;
 
 const PRIVATE = "The partner's address is on a private network, which isn't allowed.";
 /** The real call: https only, every resolved address checked, no redirect followed, at most 2000 letters of the answer kept. */
@@ -100,18 +104,31 @@ export const httpsPostGuarded: PartnerPost = (req) =>
     };
     const out = request(
       req.url,
-      { method: "POST", headers: { ...req.headers, "content-length": String(Buffer.byteLength(req.body)) }, lookup, timeout: TIMEOUT_MS },
+      {
+        method: "POST",
+        headers: { ...req.headers, "content-length": String(Buffer.byteLength(req.body)) },
+        lookup,
+        timeout: req.timeoutMs ?? TIMEOUT_MS,
+      },
       (res) => {
         const parts: Buffer[] = [];
         let size = 0;
+        const keep = req.keep ?? 2000;
         res.on("data", (d: Buffer) => {
-          if ((size += d.length) <= 2000) parts.push(d);
+          if ((size += d.length) <= keep) parts.push(d);
         });
-        res.on("end", () => resolve({ status: res.statusCode ?? 0, text: Buffer.concat(parts).toString("utf8") }));
+        res.on("end", () => {
+          const headers: Record<string, string> = {};
+          for (const [k, v] of Object.entries(res.headers)) if (typeof v === "string") headers[k.toLowerCase()] = v;
+          // An answer larger than we keep is cut, and a cut answer never reads as JSON, so it is refused rather than half believed.
+          resolve({ status: res.statusCode ?? 0, text: Buffer.concat(parts).toString("utf8"), headers });
+        });
         res.on("error", reject);
       },
     );
-    out.on("timeout", () => out.destroy(new Error("The partner did not answer in 10 seconds.")));
+    out.on("timeout", () =>
+      out.destroy(new Error(`The partner did not answer in ${Math.round((req.timeoutMs ?? TIMEOUT_MS) / 1000)} seconds.`)),
+    );
     out.on("error", reject);
     out.end(req.body);
   });

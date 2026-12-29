@@ -1,4 +1,5 @@
 import type { CashCounted, ClockPunch, EventBatch, OrderChanged, OrderReleased, OrderSent, SaleClosed } from "./events.ts";
+import { sampleHookOffers } from "./hooks.ts";
 import type { KitchenState } from "./kitchen-state.ts";
 import type { MenuVersion } from "./menu-version.ts";
 import type { TillSettings } from "./settings.ts";
@@ -6,7 +7,7 @@ import type { TillStaff } from "./staff.ts";
 
 /** One sample per message. Both sides test against these; the product codes are those of the official GKS test restaurant's style. */
 export const sampleMenuVersion: MenuVersion = {
-  contract: "0.12.0",
+  contract: "0.13.0",
   siteId: "site-1",
   number: 3,
   publishedAt: 1_765_780_000_000,
@@ -88,7 +89,7 @@ export const sampleMenuVersion: MenuVersion = {
 };
 
 export const sampleTillSettings: TillSettings = {
-  contract: "0.12.0",
+  contract: "0.13.0",
   companyId: "company-1",
   companyName: "Bistro BV",
   vatNumber: "BE0123456749",
@@ -104,6 +105,7 @@ export const sampleTillSettings: TillSettings = {
   latestMenuVersion: 3,
   trainingDisplay: "band",
   layout: { preset: "standard", tabs: ["order", "tables", "tickets"] },
+  hooks: sampleHookOffers,
 };
 
 export const sampleOrderSent: OrderSent = {

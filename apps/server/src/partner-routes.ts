@@ -34,22 +34,27 @@ export function partnerRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
     if (!allowed(c, "settings", "write")) return refuse(c);
     const again = passwordAgain(c);
     if (again) return again;
-    const input = await body<{ name?: unknown; url?: unknown; events?: unknown; siteIds?: unknown }>(c);
+    const input = await body<{ name?: unknown; url?: unknown; events?: unknown; siteIds?: unknown; hooks?: unknown }>(c);
     const made = await run(c, (s) => addPartner(s, needSealer(), input));
     await log(c, "partner.added", { partner: made.partner.id, url: made.partner.url });
     return c.json(made, 201);
   });
   app.put("/partners/:id", async (c) => {
     if (!allowed(c, "settings", "write")) return refuse(c);
-    const input = await body<{ name?: unknown; url?: unknown; events?: unknown; siteIds?: unknown; enabled?: unknown }>(c);
-    // A new address sends messages somewhere else, so it asks for the password like a new partner does.
-    if (input.url !== undefined) {
+    const input = await body<{ name?: unknown; url?: unknown; events?: unknown; siteIds?: unknown; hooks?: unknown; enabled?: unknown }>(c);
+    // A new address sends messages somewhere else, and a question the till may ask (above all a payment it can accept, a discount it
+    // applies) lets a partner decide what a till does: both ask for the password like a new partner does.
+    if (input.url !== undefined || input.hooks !== undefined) {
       const again = passwordAgain(c);
       if (again) return again;
     }
     const partner = await run(c, (s) => updatePartner(s, c.req.param("id"), input));
     if (!partner) return c.json({ error: "That partner isn't here any more." }, 404);
-    await log(c, "partner.changed", { partner: partner.id, enabled: partner.enabled });
+    await log(c, "partner.changed", {
+      partner: partner.id,
+      enabled: partner.enabled,
+      ...(input.hooks !== undefined ? { hooks: partner.hooks.map((h) => h.kind) } : {}),
+    });
     return c.json(partner);
   });
   app.post("/partners/:id/secret", async (c) => {
