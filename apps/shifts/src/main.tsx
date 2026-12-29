@@ -12,6 +12,7 @@ import {
   followSavedLanguage,
   startLanguage,
   type Appearance,
+  preloadScreens,
 } from "@foodcost/ui";
 import { App } from "./App.tsx";
 import { takePlaceLink } from "./here.ts";
@@ -57,4 +58,5 @@ void Promise.all([startLanguage("shifts", otherLanguages), loadInstall()]).then(
       </AppearanceProvider>
     </StrictMode>,
   );
+  preloadScreens();
 });

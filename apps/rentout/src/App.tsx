@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import {
   Actions,
   appLinksForRole,
@@ -15,6 +15,7 @@ import {
   ScreenHeader,
   textsOf,
   type MenuApps,
+  later,
 } from "@foodcost/ui";
 import {
   api,
@@ -30,7 +31,6 @@ import {
 } from "./api.ts";
 
 // The screens people open less often are fetched on first use, to keep the first script small.
-const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
 const FreeCheck = later(() => import("./screens/Free.tsx").then((m) => m.FreeCheck));
 const Item = later(() => import("./screens/Items.tsx").then((m) => m.Item));
 const Items = later(() => import("./screens/Items.tsx").then((m) => m.Items));
