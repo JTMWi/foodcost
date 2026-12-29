@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import {
   Actions,
   Body,
@@ -24,6 +24,7 @@ import {
   standingIn,
   textsOf,
   type MenuApps,
+  later,
 } from "@foodcost/ui";
 import { api, ApiError, changesPeople, correctsClock, plansRoster, seesPeople, type Apps, type Me } from "./api.ts";
 import { isDay, mondayOf, today } from "./days.ts";
@@ -35,7 +36,6 @@ import en from "./locales/en/app.json";
 const t = textsOf("shifts", en);
 
 // The roster is what this app is opened for; the screens that set it up are fetched when first used.
-const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
 // The shift form is opened from the roster by a tap: fetched then, so the first script stays small.
 const ShiftForm = later(() => import("./screens/Shift.tsx").then((m) => m.ShiftForm));
 const PeopleList = later(() => import("./screens/People.tsx").then((m) => m.PeopleList));

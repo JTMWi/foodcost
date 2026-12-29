@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   Actions,
   appLinksForRole,
@@ -9,6 +9,7 @@ import {
   heldBack,
   TabMenu,
   WarmApps,
+  later,
   menusForRole,
   ownTabWords,
   Notice,
@@ -36,9 +37,9 @@ import en from "./locales/en/app.json";
 // The reports are opened rarely and need the server anyway: fetched on first use, so the first script stays small.
 import { recipesOn, setRecipes } from "./recipes.ts";
 
-const Setup = lazy(async () => ({ default: (await import("./screens/Setup.tsx")).Setup }));
-const Plans = lazy(async () => ({ default: (await import("./screens/Plans.tsx")).Plans }));
-const Numbers = lazy(async () => ({ default: (await import("./screens/Numbers.tsx")).Numbers }));
+const Setup = later(() => import("./screens/Setup.tsx").then((m) => m.Setup));
+const Plans = later(() => import("./screens/Plans.tsx").then((m) => m.Plans));
+const Numbers = later(() => import("./screens/Numbers.tsx").then((m) => m.Numbers));
 
 const t = textsOf("inventory", en);
 
