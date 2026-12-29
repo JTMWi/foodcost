@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Less ribbon under the tabs
+
+- The dark ribbon under the words of the tab menu is smaller: the tabs sit lower in it, so the page starts higher.
+
 ## Next: Password again without a password
 
 - A person who signs in only with Google has no password to type, so before backups, server settings and the like the app asks them to sign in with Google again and then comes back to the same page. A sign-in from the last 5 minutes counts like a typed password, for 10 minutes. People with a password are asked for it as before.
