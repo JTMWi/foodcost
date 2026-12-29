@@ -15,10 +15,11 @@ import {
   textsOf,
   useRecord,
 } from "@foodcost/ui";
-import { api, ApiError, errorText, plansMeals } from "../api.ts";
+import { api, ApiError, errorText, plansMeals, setsUpStock } from "../api.ts";
 import { addDays, mondayOf, today } from "../mealplan-days.ts";
 import { money, parseNumber } from "../format.ts";
 import { offerUndo } from "../undo.tsx";
+import { MealShopping } from "./MealShopping.tsx";
 import en from "../locales/en/mealplan.json";
 
 const t = textsOf("web", en);
@@ -115,6 +116,8 @@ function PlanWeek({ siteId, role, currency, siteChoice }: { siteId: string; role
   const [reload, setReload] = useState(0);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [shopping, setShopping] = useState(false);
   const mayPlan = plansMeals(role);
   const week = useRecord<Week>(
     () => api<Week>(`/kitchen/mealplan/week?siteId=${encodeURIComponent(siteId)}&from=${from}`),
@@ -146,6 +149,16 @@ function PlanWeek({ siteId, role, currency, siteChoice }: { siteId: string; role
       else setError(t("mealplan.copiedNothing"));
     });
   }
+  async function makePlans() {
+    setError(null);
+    setInfo(null);
+    try {
+      const done = await api<{ made: number }>("/kitchen/mealplan/work", { method: "POST", body: { siteId, from } });
+      setInfo(done.made ? t("mealplan.made", { count: done.made }) : t("mealplan.madeNothing"));
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
   return (
     <>
       <ScreenHeader
@@ -163,6 +176,14 @@ function PlanWeek({ siteId, role, currency, siteChoice }: { siteId: string; role
                 {t("mealplan.copyLastWeek")}
               </Button>
             ) : null}
+            {mayPlan && setsUpStock(role) ? (
+              <Button variant="secondary" onClick={() => void makePlans()}>
+                {t("mealplan.makePlans")}
+              </Button>
+            ) : null}
+            <Button variant="secondary" onClick={() => setShopping((on) => !on)} aria-expanded={shopping}>
+              {t("mealplan.shop.button")}
+            </Button>
             <Button variant="secondary" onClick={() => window.print()}>
               {t("mealplan.print")}
             </Button>
@@ -183,6 +204,7 @@ function PlanWeek({ siteId, role, currency, siteChoice }: { siteId: string; role
             {t("mealplan.nextWeek")}
           </Button>
         </div>
+        {info ? <Notice>{info}</Notice> : null}
         {error ? (
           <Notice tone="error" toast>
             {error}
@@ -208,6 +230,7 @@ function PlanWeek({ siteId, role, currency, siteChoice }: { siteId: string; role
                     {t(w.costIncomplete ? "mealplan.weekCostPartial" : "mealplan.weekCost", { amount: money(w.costCents, currency) })}
                   </p>
                 ) : null}
+                {shopping ? <MealShopping siteId={siteId} from={from} currency={currency} /> : null}
                 {w.days.map((d) => (
                   <DaySection
                     key={d.day}

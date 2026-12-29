@@ -100,10 +100,10 @@ export interface Suggestion {
 }
 
 /** `loose`: no pack is known, so an amount is ordered as it is; every other pack is bought whole. */
-type Pack = { packQty: number; packUnit: string; label: string; priceCents: number | null; inStock: number; loose: boolean };
+export type Pack = { packQty: number; packUnit: string; label: string; priceCents: number | null; inStock: number; loose: boolean };
 
 /** The supplier's pack (from the price list) when it converts to the stock unit; else the counting pack; else loose. */
-function packFor(
+export function packFor(
   ing: { pack_qty: number | null; pack_unit: string | null; pack_price_cents: number | null },
   item: { unit: string; pack_name: string | null; pack_size: number | null },
 ): Pack {
@@ -136,7 +136,7 @@ function planOf(p: PlanView, qty: number): SuggestedPlan {
 }
 
 /** Every pack the ingredient is bought in that converts to the stock unit: its own pack and the other sizes saved for it. */
-function packOptions(
+export function packOptions(
   ing: { pack_qty: number | null; pack_unit: string | null; pack_price_cents: number | null },
   extras: { id: string; qty: number; unit: string; price_cents: number | null }[],
   unit: string,
@@ -153,7 +153,7 @@ function packOptions(
 }
 
 /** Amounts still to come in on orders sent and not closed, per ingredient, in `unit`. */
-async function onOrder(scope: CompanyScope, siteId: string): Promise<{ ingredientId: string; qty: number; unit: string }[]> {
+export async function onOrder(scope: CompanyScope, siteId: string): Promise<{ ingredientId: string; qty: number; unit: string }[]> {
   const rows = await scope
     .selectFrom("purchase_order_lines")
     .innerJoin("purchase_orders", "purchase_orders.id", "purchase_order_lines.order_id")
