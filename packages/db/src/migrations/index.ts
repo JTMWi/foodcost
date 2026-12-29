@@ -115,7 +115,8 @@ import { rentalHandover } from "./0111-rental-handover.ts";
 import { rentalInvoice } from "./0112-rental-invoice.ts";
 import { menuDishIds } from "./0113-menu-dish-ids.ts";
 import { cookbooks } from "./0114-cookbooks.ts";
-import { partners } from "./0115-partners.ts";
+import { menuDailyLimit } from "./0115-menu-daily-limit.ts";
+import { partners } from "./0116-partners.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -252,7 +253,8 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0112-rental-invoice": rentalInvoice(kind),
     "0113-menu-dish-ids": menuDishIds(kind),
     "0114-cookbooks": cookbooks(kind),
-    "0115-partners": partners(kind),
+    "0115-menu-daily-limit": menuDailyLimit(kind),
+    "0116-partners": partners(kind),
   });
 }
 

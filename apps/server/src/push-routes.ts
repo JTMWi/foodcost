@@ -69,7 +69,9 @@ export function pushRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
                     ? allergensOn
                     : kind === "news"
                       ? apps.shifts
-                      : true;
+                      : kind === "rentdue"
+                        ? apps.rental && allowed(c, "rental", "write")
+                        : true;
     return { push: kindsOf("push").filter(fits), mail: kindsOf("mail").filter(fits) };
   };
   app.get("/push/choices", async (c) =>
@@ -138,7 +140,7 @@ export function pushRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
     const result = await pushToPerson(k.db, k.pusher, me.companyId, me.userId, (appName) => ({
       title: k.productName,
       body: "This is a test. Notifications reach this phone.",
-      url: appName === "shifts" ? "/shifts/" : "/",
+      url: appName === "shifts" ? "/shifts/" : appName === "rentout" ? "/rent/" : "/",
       tag: "test",
     }));
     await log(c, result.sent ? "push.test" : "push.test_failed", { phones: result.phones, sent: result.sent });

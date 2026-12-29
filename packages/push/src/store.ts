@@ -12,7 +12,7 @@ import type { PushMessage, PushTarget } from "./send.ts";
  */
 export const PUSH_ON = "push.enabled";
 /** The apps whose service worker can hold a subscription. */
-export const PUSH_APPS = ["shifts", "web"] as const;
+export const PUSH_APPS = ["shifts", "web", "rentout"] as const;
 export type PushApp = (typeof PUSH_APPS)[number];
 /** Phones and browsers one person may have switched on in one business. */
 export const DEVICES_MAX = 10;

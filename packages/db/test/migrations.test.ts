@@ -179,7 +179,8 @@ describe("pendingMigrations", () => {
         "0112-rental-invoice",
         "0113-menu-dish-ids",
         "0114-cookbooks",
-        "0115-partners",
+        "0115-menu-daily-limit",
+        "0116-partners",
       ],
       isNew: false,
       unknown: [],
@@ -473,7 +474,7 @@ for (const target of TARGETS) {
       // 0114: no cookbook is made for a business that had recipes before; they are simply in none.
       expect(await db.selectFrom("cookbooks").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       expect(await db.selectFrom("cookbook_recipes").select("id").where("company_id", "=", "up").execute()).toEqual([]);
-      // 0115: no partner is told anything before the owner adds one.
+      // 0116: no partner is told anything before the owner adds one.
       expect(await db.selectFrom("partners").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       expect(await db.selectFrom("partner_deliveries").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0053: a dish that existed before has no station at any site.
@@ -578,6 +579,7 @@ for (const target of TARGETS) {
             "customer_description",
             "hidden_from_display",
             "sold_out",
+            "daily_limit",
             "course",
             "plate_minutes",
             "addons",
@@ -594,6 +596,7 @@ for (const target of TARGETS) {
           customer_description: null,
           hidden_from_display: 0,
           sold_out: 0,
+          daily_limit: null,
           course: null,
           plate_minutes: null,
           addons: null,

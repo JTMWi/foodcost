@@ -26,7 +26,16 @@ export default tseslint.config(
     rules: { "@typescript-eslint/no-explicit-any": "off" },
   },
   {
-    files: ["apps/web/**", "apps/admin/**", "apps/screen/**", "apps/inventory/**", "apps/shifts/**", "apps/preview/**", "packages/ui/**"],
+    files: [
+      "apps/web/**",
+      "apps/admin/**",
+      "apps/screen/**",
+      "apps/inventory/**",
+      "apps/rentout/**",
+      "apps/shifts/**",
+      "apps/preview/**",
+      "packages/ui/**",
+    ],
     languageOptions: { globals: { ...globals.browser, ...globals.serviceworker } },
     plugins: { "react-hooks": reactHooks },
     rules: {

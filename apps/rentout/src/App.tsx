@@ -34,6 +34,7 @@ import {
 const FreeCheck = later(() => import("./screens/Free.tsx").then((m) => m.FreeCheck));
 const Item = later(() => import("./screens/Items.tsx").then((m) => m.Item));
 const Items = later(() => import("./screens/Items.tsx").then((m) => m.Items));
+const Notifications = later(() => import("./screens/Notifications.tsx").then((m) => m.Notifications));
 const Reports = later(() => import("./screens/Reports.tsx").then((m) => m.Reports));
 const Bookings = later(() => import("./screens/Bookings.tsx").then((m) => m.Bookings));
 const Booking = later(() => import("./screens/Bookings.tsx").then((m) => m.Booking));
@@ -102,6 +103,7 @@ export function App() {
     if (route.startsWith("items/")) return <Item id={route.slice(6)} mayWrite={write} mayPrice={price} />;
     if (route === "free") return <FreeCheck />;
     if (route === "damage") return <DamageList mayHandover={mayHandoverRental(company.role)} currency={company.currency} />;
+    if (route === "notifications") return <Notifications />;
     if (route === "reports") return <Reports currency={company.currency} />;
     if (route === "checklists") return <Checklists mayWrite={write} />;
     if (route === "bookings") return <Bookings mayWrite={write} currency={company.currency} />;
@@ -241,6 +243,13 @@ function Home({ company }: { company: Company }) {
             {overview.toClose > 0 ? <li>{t("app.toClose", { count: overview.toClose })}</li> : null}
             {overview.damageOpen > 0 ? <li>{t("app.damageOpen", { count: overview.damageOpen })}</li> : null}
           </ul>
+        ) : null}
+        {mayWriteRental(company.role) ? (
+          <Actions>
+            <ButtonLink href="#notifications" variant="secondary">
+              {t("app.notifications")}
+            </ButtonLink>
+          </Actions>
         ) : null}
       </Body>
     </>

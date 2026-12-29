@@ -91,14 +91,23 @@ export async function dishesForBoxes(
     channel: BuiltMenu["channel"];
     pricesIncludeTax: boolean;
     /** Kinds of sale whose prices are sent too. */ channels?: SalesChannel[];
+    /** The site whose business day counts for a daily limit; none: every site's. */
+    siteId?: string | null;
   },
 ): Promise<({ id: string; category: string | null } & BoxDish)[]> {
-  const live = await menuForDisplay(scope, { channel: opts.channel, categories: [], pricesIncludeTax: opts.pricesIncludeTax });
+  const live = await menuForDisplay(scope, {
+    channel: opts.channel,
+    categories: [],
+    pricesIncludeTax: opts.pricesIncludeTax,
+    siteId: opts.siteId,
+  });
   // The same dishes with another kind of price: only the price differs, so one more read per kind asked for.
   const others = new Map<SalesChannel, Map<string, number | null>>();
   for (const channel of new Set(opts.channels ?? [])) {
     const menu =
-      channel === opts.channel ? live : await menuForDisplay(scope, { channel, categories: [], pricesIncludeTax: opts.pricesIncludeTax });
+      channel === opts.channel
+        ? live
+        : await menuForDisplay(scope, { channel, categories: [], pricesIncludeTax: opts.pricesIncludeTax, siteId: opts.siteId });
     others.set(channel, new Map(menu.categories.flatMap((cat) => cat.items.map((i) => [i.id, i.priceCents] as const))));
   }
   const pricesOf = (id: string) =>
@@ -144,7 +153,7 @@ export async function goneBoxes(
 async function pictureFromMenu(
   scope: CompanyScope,
   menu: BuiltMenu,
-  opts: { pricesIncludeTax: boolean; currency: string },
+  opts: { pricesIncludeTax: boolean; currency: string; siteId?: string | null },
 ): Promise<PictureAnswer> {
   const named = new Set(menu.layout.boxes.map((b) => b.itemId));
   const dishes: Record<string, BoxDish> = {};
@@ -154,6 +163,7 @@ async function pictureFromMenu(
     channel: menu.channel,
     pricesIncludeTax: opts.pricesIncludeTax,
     channels,
+    siteId: opts.siteId,
   }))
     if (named.has(id)) dishes[id] = dish;
   // A box whose font the business no longer has shows the page's own font.
@@ -241,7 +251,7 @@ export function inOrder<T extends { name: string | null; items: { id: string }[]
 export async function builtFromMenu(
   scope: CompanyScope,
   menu: BuiltMenu,
-  opts: { pricesIncludeTax: boolean; currency: string },
+  opts: { pricesIncludeTax: boolean; currency: string; siteId?: string | null },
 ): Promise<BuiltAnswer> {
   if (menu.kind === "picture") return pictureFromMenu(scope, menu, opts);
   // A menu with its own list of dishes shows those and no others; the categories chosen then play no part.
@@ -251,6 +261,7 @@ export async function builtFromMenu(
       channel,
       categories: picked ? [] : menu.categories,
       pricesIncludeTax: opts.pricesIncludeTax,
+      siteId: opts.siteId,
     });
     return picked ? { ...read, categories: inOrder(read.categories, picked) } : read;
   };
