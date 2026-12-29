@@ -170,6 +170,17 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
   const setup = setsUpStock(role);
   const shownLocations = view.locations.filter((l) => where.length === 0 || where.includes(l.id));
   const one = shownLocations.length === 1 && view.locations.length > 1 ? shownLocations[0]! : null;
+  // Only the next useful step is filled; no inactive button is black (John, 29 Dec).
+  const main =
+    setup && !view.locations.length
+      ? "location"
+      : setup && !view.items.length
+        ? "item"
+        : inventory
+          ? "count"
+          : countsStock(role)
+            ? "used"
+            : "";
   const lowCount = view.items.filter((i) => i.low).length;
   const rows = shownLocations.flatMap((l) =>
     view.items
@@ -294,12 +305,12 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
         )}
         <Actions>
           {inventory ? (
-            <ButtonLink href="/inventory/" variant="primary">
+            <ButtonLink href="/inventory/" variant={main === "count" ? "primary" : "secondary"}>
               {t("stock.takeStock")}
             </ButtonLink>
           ) : null}
           {view.items.length && countsStock(role) ? (
-            <Button variant={inventory ? "secondary" : "primary"} onClick={() => go("stock/used")}>
+            <Button variant={main === "used" ? "primary" : "secondary"} onClick={() => go("stock/used")}>
               {t("stock.takeStockOff")}
             </Button>
           ) : null}
@@ -319,12 +330,12 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
             </Button>
           ) : null}
           {setup && view.locations.length ? (
-            <Button variant={view.items.length ? "secondary" : "primary"} onClick={() => go("stock/items/new")}>
+            <Button variant={main === "item" ? "primary" : "secondary"} onClick={() => go("stock/items/new")}>
               {t("stock.keepTrackOfAnIngredient")}
             </Button>
           ) : null}
           {setup ? (
-            <Button variant={view.locations.length ? "secondary" : "primary"} onClick={() => go("stock/locations/new")}>
+            <Button variant={main === "location" ? "primary" : "secondary"} onClick={() => go("stock/locations/new")}>
               {t("stock.addALocation")}
             </Button>
           ) : null}

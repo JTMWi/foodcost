@@ -292,7 +292,7 @@ export function App() {
     });
     return (
       <>
-        <div className="bo-main">
+        <div className="bo-main app-main">
           {where ? <TabMenu app="admin" menu={where.menu} tab={where.tab} /> : null}
           <Suspense
             fallback={

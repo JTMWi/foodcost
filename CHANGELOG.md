@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: One look for the black ribbon, tabs and action menu
+
+- The tab menu sits in the black ribbon as real tabs: the open tab is drawn like a tab joined to the page. The action menu (the page's main buttons) is a bar below the ribbon, on the page colour. The ribbon is the same height on every page, in the back office too.
+- Floor and screens: the panel sits beside the plan on a wide screen and the spacing is tighter.
+- Stock: only the next useful step is black (Add a location, then Keep track of an ingredient, then Take stock). No button is black without a reason.
+- The buttons that only took you back (Production planning, Supplier order, Places and items, Numbers, and Back to prices on Suppliers) are gone: the tab menu does that.
+
 ## Next: Production planning
 
 - The page title under Stock, Production is now "Production planning" (it said "Plans to make").

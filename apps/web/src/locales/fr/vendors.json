@@ -6,7 +6,6 @@
   "vendors.withoutAPrice": "{{withoutPrice}} sans prix",
   "vendors.noVendorsYetAddTheSuppliers": "Pas encore de fournisseurs. Ajoute les fournisseurs chez qui tu achètes, puis choisis-en un sur chaque ingrédient.",
   "vendors.addAVendor": "Ajouter un fournisseur",
-  "vendors.backToPrices": "Retour aux prix",
   "vendors.thatVendorDoesnTExistAny": "Ce fournisseur n'existe plus.",
   "vendors.somethingWentWrong": "Quelque chose s'est mal passé.",
   "vendors.vendor": "Fournisseur",
