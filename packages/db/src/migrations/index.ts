@@ -113,6 +113,7 @@ import { openContainers } from "./0109-open-containers.ts";
 import { rentalBookings } from "./0110-rental-bookings.ts";
 import { rentalHandover } from "./0111-rental-handover.ts";
 import { rentalInvoice } from "./0112-rental-invoice.ts";
+import { rentalTasks } from "./0115-rental-tasks.ts";
 import { menuDishIds } from "./0113-menu-dish-ids.ts";
 import { cookbooks } from "./0114-cookbooks.ts";
 
@@ -251,6 +252,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0112-rental-invoice": rentalInvoice(kind),
     "0113-menu-dish-ids": menuDishIds(kind),
     "0114-cookbooks": cookbooks(kind),
+    "0115-rental-tasks": rentalTasks(kind),
   });
 }
 

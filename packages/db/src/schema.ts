@@ -730,6 +730,9 @@ export interface RentalBookingsTable {
   deposit_note: string | null;
   /** The invoice of the books made from this booking (phase 4), once. */
   sale_id: string | null;
+  /** The tasks made from this booking by a button (phase 5): when, and the JSON list of assignment ids. Plain data, once. */
+  tasks_made_at: number | null;
+  task_ids: string | null;
   out_at: number | null;
   returned_at: number | null;
   closed_at: number | null;

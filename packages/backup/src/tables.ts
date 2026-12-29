@@ -981,6 +981,9 @@ export const COLUMNS = {
     deposit_kept_cents: true,
     deposit_note: true,
     sale_id: true,
+    // Assignments of the tasks made from a booking: a restored booking has none made, so the button can make them again.
+    tasks_made_at: false,
+    task_ids: false,
     out_at: true,
     returned_at: true,
     closed_at: true,
