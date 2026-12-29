@@ -288,7 +288,22 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
     const count = edits.filter((x) => !x.skip).length;
     return (
       <>
-        <ScreenHeader kicker={t("import.import")} title={t("import.checkBeforeSaving")} />
+        <ScreenHeader
+          kicker={t("import.import")}
+          title={t("import.checkBeforeSaving")}
+          actionMenu={
+            <>
+              {count ? (
+                <Button disabled={busy} onClick={() => void save()}>
+                  {busy ? t("import.saving") : t("import.saveRecipes", { n: count, count })}
+                </Button>
+              ) : null}
+              <Button variant="secondary" onClick={() => setStep("pick")}>
+                {t("import.back")}
+              </Button>
+            </>
+          }
+        />
         <Body>
           {readErrors.map((x) => (
             <Notice key={x.ref} tone="error">
@@ -302,6 +317,7 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
               edit={x}
               ingredients={ingredients}
               showMissing={tried}
+              onlyOne={edits.length === 1}
               onChange={(next) => setEdits((all) => all.map((y, i) => (i === di ? next : y)))}
             />
           ))}
@@ -318,16 +334,6 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
           ) : null}
           {count && autoNutrition === "yes" ? <p className="fc-muted">{t("import.onlyForIngredientsThisImportAdds")}</p> : null}
           {error ? <SeenError message={error} /> : null}
-          <Actions>
-            {count ? (
-              <Button disabled={busy} onClick={() => void save()}>
-                {busy ? t("import.saving") : t("import.saveRecipes", { n: count, count })}
-              </Button>
-            ) : null}
-            <Button variant="secondary" onClick={() => setStep("pick")}>
-              {t("import.back")}
-            </Button>
-          </Actions>
         </Body>
       </>
     );
@@ -440,20 +446,31 @@ function DraftEditor({
   edit,
   ingredients,
   showMissing,
+  onlyOne,
   onChange,
 }: {
   edit: Edit;
   ingredients: Named[];
   showMissing: boolean;
+  onlyOne: boolean;
   onChange: (e: Edit) => void;
 }) {
   const d = edit.draft;
   const others = useMemo(() => [...ingredients].sort((a, b) => a.name.localeCompare(b.name)), [ingredients]);
   const setLine = (i: number, patch: Partial<Edit["lines"][number]>) =>
     onChange({ ...edit, lines: edit.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
+  const timesNote = d.times ? (
+    <p className="fc-muted">
+      {t("import.timesStated", { prep: d.times.prepMin ?? "?", cook: d.times.cookMin ?? "?", total: d.times.totalMin ?? "?" })}
+      {d.times.waitingMin ? ` ${t("import.timesWaiting", { waiting: d.times.waitingMin })}` : ""}
+    </p>
+  ) : null;
   return (
-    <section className="fc-draft">
-      <h2 className="fc-h2">{edit.name || t("import.recipe")}</h2>
+    <details className="fc-draft" open={onlyOne || !edit.skip || undefined}>
+      <summary className="fc-draft__head">
+        <span className="fc-draft__name">{edit.name || t("import.recipe")}</span>
+        {edit.skip ? <span className="fc-muted">{t("import.leftOut")}</span> : null}
+      </summary>
       {d.alreadyImported ? <Notice>{t("import.alreadyImportedAsItIsLeft", { alreadyImported: d.alreadyImported })}</Notice> : null}
       <SelectField
         label={t("import.include")}
@@ -466,23 +483,61 @@ function DraftEditor({
       />
       {edit.skip ? null : (
         <>
-          <div className="fc-row">
-            <TextField
-              label={t("import.name")}
-              value={edit.name}
-              onChange={(v) => onChange({ ...edit, name: v })}
-              error={showMissing && !edit.name.trim() ? t("import.everyRecipeNeedsAName") : null}
-              required
-            />
-            <TextField
-              label={t("import.servings")}
-              value={edit.servings}
-              onChange={(v) => onChange({ ...edit, servings: v })}
-              inputMode="decimal"
-              error={showMissing && !((parseNumber(edit.servings) ?? 0) > 0) ? t("import.enterServingsHere") : null}
-              {...(d.servings ? {} : { hint: t("import.theSourceDidnTSay") })}
-            />
+          <div className="fc-draft__top">
+            <div className="fc-draft__facts">
+              <div className="fc-row">
+                <TextField
+                  label={t("import.name")}
+                  value={edit.name}
+                  onChange={(v) => onChange({ ...edit, name: v })}
+                  error={showMissing && !edit.name.trim() ? t("import.everyRecipeNeedsAName") : null}
+                  required
+                />
+                <TextField
+                  label={t("import.servings")}
+                  value={edit.servings}
+                  onChange={(v) => onChange({ ...edit, servings: v })}
+                  inputMode="decimal"
+                  error={showMissing && !((parseNumber(edit.servings) ?? 0) > 0) ? t("import.enterServingsHere") : null}
+                  {...(d.servings ? {} : { hint: t("import.theSourceDidnTSay") })}
+                />
+              </div>
+              {timesNote}
+              {d.steps.length ? (
+                <p className="fc-lead">
+                  {d.nutrition
+                    ? t("import.andTheNutritionTheSourceStates", { count: d.steps.length })
+                    : t("import.stepsInTheMethod", { count: d.steps.length })}
+                </p>
+              ) : null}
+            </div>
+            {d.images?.length ? (
+              <fieldset className="fc-pickphoto fc-draft__photo">
+                <legend>{d.images.length > 1 && !edit.image ? t("import.pickOne") : t("import.photo")}</legend>
+                {d.images.map((im, k) => (
+                  <label key={im.id} className="fc-pickphoto__option">
+                    <input
+                      type="radio"
+                      name={`photo-${d.source.ref}`}
+                      checked={edit.image === im.id}
+                      onChange={() => onChange({ ...edit, image: im.id })}
+                    />
+                    <img src={imageUrl(im.id)} alt={t("import.pictureFrom", { value: k + 1, from: im.from })} loading="lazy" />
+                  </label>
+                ))}
+                <label className="fc-pickphoto__option fc-pickphoto__none">
+                  <input
+                    type="radio"
+                    name={`photo-${d.source.ref}`}
+                    checked={!edit.image}
+                    onChange={() => onChange({ ...edit, image: null })}
+                  />
+                  {t("import.noPhoto")}
+                </label>
+              </fieldset>
+            ) : null}
           </div>
+          <h3 className="fc-h2">{t("import.ingredients")}</h3>
           {d.lines.map((l, i) => {
             const e = edit.lines[i]!;
             const seen = new Set(l.candidates.map((c) => `${c.kind}:${c.id}`));
@@ -495,9 +550,9 @@ function DraftEditor({
               ...others.filter((o) => !seen.has(`ingredient:${o.id}`)).map((o) => ({ value: `ingredient:${o.id}`, label: o.name })),
             ];
             return (
-              <fieldset key={i} className="fc-lineedit">
+              <fieldset key={i} className="fc-lineedit fc-linerow">
                 <legend>{l.approx ? t("import.roughly", { text: l.text }) : l.text}</legend>
-                <div className="fc-row">
+                <div className="fc-linerow__fields">
                   <TextField
                     label={t("import.amount")}
                     value={e.qty}
@@ -506,85 +561,49 @@ function DraftEditor({
                     {...(e.qty ? {} : { hint: t("import.noAmountKeptAsANote") })}
                   />
                   <SelectField label={t("import.unit")} value={e.unit} onChange={(v) => setLine(i, { unit: v })} options={unitOptions()} />
+                  <SelectField
+                    label={t("import.priceList")}
+                    value={e.choice}
+                    onChange={(v) => setLine(i, { choice: v })}
+                    options={options}
+                  />
                 </div>
-                <SelectField label={t("import.priceList")} value={e.choice} onChange={(v) => setLine(i, { choice: v })} options={options} />
                 {e.choice === "new" ? (
                   <TextField label={t("import.newIngredientSName")} value={e.newName} onChange={(v) => setLine(i, { newName: v })} />
                 ) : null}
               </fieldset>
             );
           })}
-          {d.images?.length ? (
-            <fieldset className="fc-pickphoto">
-              <legend>{d.images.length > 1 && !edit.image ? t("import.pickOne") : t("import.photo")}</legend>
-              {d.images.map((im, k) => (
-                <label key={im.id} className="fc-pickphoto__option">
-                  <input
-                    type="radio"
-                    name={`photo-${d.source.ref}`}
-                    checked={edit.image === im.id}
-                    onChange={() => onChange({ ...edit, image: im.id })}
-                  />
-                  <img src={imageUrl(im.id)} alt={t("import.pictureFrom", { value: k + 1, from: im.from })} loading="lazy" />
-                </label>
-              ))}
-              <label className="fc-pickphoto__option fc-pickphoto__none">
-                <input
-                  type="radio"
-                  name={`photo-${d.source.ref}`}
-                  checked={!edit.image}
-                  onChange={() => onChange({ ...edit, image: null })}
-                />
-                {t("import.noPhoto")}
-              </label>
-            </fieldset>
-          ) : null}
           {d.steps.length ? (
-            <details className="fc-times" open={!!d.stepWaits?.some(Boolean)}>
-              <summary>{t("import.timesOfTheSteps")}</summary>
+            <section className="fc-times">
+              <h3 className="fc-h2">{t("import.timesOfTheSteps")}</h3>
               <p className="fc-muted">{t("import.timesHint")}</p>
-              {d.times ? (
-                <p className="fc-muted">
-                  {t("import.timesStated", {
-                    prep: d.times.prepMin ?? "?",
-                    cook: d.times.cookMin ?? "?",
-                    total: d.times.totalMin ?? "?",
-                  })}
-                  {d.times.waitingMin ? ` ${t("import.timesWaiting", { waiting: d.times.waitingMin })}` : ""}
-                </p>
-              ) : null}
               {d.steps.map((text, i) => (
-                <div key={i} className="fc-field">
-                  <p className="fc-line__sub">
-                    {t("import.stepText", { n: i + 1, text: text.length > 80 ? `${text.slice(0, 80)}…` : text })}
-                  </p>
-                  <TextField
-                    label={t("import.handsOnMinutes", { n: i + 1 })}
-                    inputMode="numeric"
-                    value={edit.hands[i] ?? ""}
-                    onChange={(v) => onChange({ ...edit, hands: edit.hands.map((x, j) => (j === i ? v.replace(/\D/g, "") : x)) })}
-                  />
-                  <TextField
-                    label={t("import.waitsMinutes", { n: i + 1 })}
-                    hint={d.stepWaits?.[i] ? t("import.waitGuess", { phrase: d.stepWaits[i]!.phrase }) : undefined}
-                    inputMode="numeric"
-                    value={edit.waits[i] ?? ""}
-                    onChange={(v) => onChange({ ...edit, waits: edit.waits.map((x, j) => (j === i ? v.replace(/\D/g, "") : x)) })}
-                  />
+                <div key={i} className="fc-stepcard">
+                  <p className="fc-stepcard__n">{t("import.stepNumber", { n: i + 1 })}</p>
+                  <p className="fc-stepcard__text">{text}</p>
+                  <div className="fc-row">
+                    <TextField
+                      label={t("import.handsOnMinutes", { n: i + 1 })}
+                      inputMode="numeric"
+                      value={edit.hands[i] ?? ""}
+                      onChange={(v) => onChange({ ...edit, hands: edit.hands.map((x, j) => (j === i ? v.replace(/\D/g, "") : x)) })}
+                    />
+                    <TextField
+                      label={t("import.waitsMinutes", { n: i + 1 })}
+                      hint={d.stepWaits?.[i] ? t("import.waitGuess", { phrase: d.stepWaits[i]!.phrase }) : undefined}
+                      inputMode="numeric"
+                      value={edit.waits[i] ?? ""}
+                      onChange={(v) => onChange({ ...edit, waits: edit.waits.map((x, j) => (j === i ? v.replace(/\D/g, "") : x)) })}
+                    />
+                  </div>
                 </div>
               ))}
-            </details>
-          ) : null}
-          {d.steps.length ? (
-            <p className="fc-lead">
-              {d.nutrition
-                ? t("import.andTheNutritionTheSourceStates", { count: d.steps.length })
-                : t("import.stepsInTheMethod", { count: d.steps.length })}
-            </p>
+            </section>
           ) : null}
         </>
       )}
-    </section>
+    </details>
   );
 }
 
