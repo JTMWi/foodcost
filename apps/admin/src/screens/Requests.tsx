@@ -103,7 +103,7 @@ export function RequestsScreen({ role = "owner" }: { role?: string }) {
   return (
     <>
       <ScreenHeader
-        kicker={t("requests.backOffice")}
+        kicker={t("requests.stock")}
         title={t("requests.title")}
         actionMenu={
           open === null ? (
