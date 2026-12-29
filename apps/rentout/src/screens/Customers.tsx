@@ -32,7 +32,7 @@ export function Customers({ mayWrite }: { mayWrite: boolean }) {
     <>
       <ScreenHeader
         title={t("customers.title")}
-        tools={mayWrite ? <Button onClick={() => (window.location.hash = "customers/new")}>{t("customers.add")}</Button> : undefined}
+        actionMenu={mayWrite ? <Button onClick={() => (window.location.hash = "customers/new")}>{t("customers.add")}</Button> : undefined}
       />
       <Body>
         <TextField label={t("customers.search")} value={search} onChange={setSearch} />

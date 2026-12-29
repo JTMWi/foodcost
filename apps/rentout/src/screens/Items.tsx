@@ -48,7 +48,7 @@ export function Items({ mayWrite }: { mayWrite: boolean }) {
     <>
       <ScreenHeader
         title={t("items.title")}
-        tools={mayWrite ? <Button onClick={() => (window.location.hash = "items/new")}>{t("items.add")}</Button> : undefined}
+        actionMenu={mayWrite ? <Button onClick={() => (window.location.hash = "items/new")}>{t("items.add")}</Button> : undefined}
       />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}

@@ -10,6 +10,7 @@ const SWITCH_WORDS = (): Record<string, string> => ({
   "recipe.read": t("roles.switch_recipeRead"),
   "recipe.write": t("roles.switch_recipeWrite"),
   "recipe.delete": t("roles.switch_recipeDelete"),
+  "recipe.organize": t("roles.switch_recipeOrganize"),
   "cost.read": t("roles.switch_costRead"),
   "price.read": t("roles.switch_priceRead"),
   "price.write": t("roles.switch_priceWrite"),

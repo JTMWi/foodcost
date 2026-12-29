@@ -47,6 +47,8 @@ export interface Menu {
   kind?: "built" | "picture";
   picture?: { imageId: string; width: number; height: number } | null;
   layout?: PictureLayout;
+  /** A built menu's own dishes in order; null or absent = every live dish of its categories. */
+  dishIds?: string[] | null;
 }
 const isPicture = (m: Menu): m is Menu & PictureMenu => m.kind === "picture";
 interface Font {
@@ -98,10 +100,10 @@ async function sendLogo(file: File): Promise<void> {
 }
 
 /** Built menus (ADR 0029, phase 6): menus with a look, the logo, and schedules. Managers may too; the server checks again. */
-export function MenusScreen({ role }: { role: string }) {
+export function MenusScreen({ role, open }: { role: string; open?: string | undefined }) {
   const [reload, setReload] = useState(0);
   const record = useRecord<Loaded>(() => api<Loaded>("/kitchen/menus"), `menus-${reload}`);
-  const [editing, setEditing] = useState<string | "new" | "new-picture" | "brief" | null>(null);
+  const [editing, setEditing] = useState<string | "new" | "new-picture" | "brief" | null>(open ?? null);
   const [message, setMessage] = useState<string | null>(null);
   const canWrite = may(role, "device", "write");
   const done = (text: string) => {
@@ -352,6 +354,113 @@ const onOff = () => [
   { value: "off", label: t("menus.off") },
 ];
 
+interface DishChoice {
+  id: string;
+  name: string;
+  category: string | null;
+}
+
+/**
+ * A built menu's own list of dishes, in the order they are shown (inside each category heading). Up and Down move a dish by one place, so
+ * it works with a keyboard and on a phone; "Show every dish of the categories again" gives the list up.
+ */
+function DishOrder({
+  menuId,
+  channel,
+  dishIds,
+  onChange,
+}: {
+  menuId: string;
+  channel: Menu["channel"];
+  dishIds: string[] | null;
+  onChange: (ids: string[] | null) => void;
+}) {
+  const [dishes, setDishes] = useState<DishChoice[] | null>(null);
+  const [adding, setAdding] = useState("");
+  useEffect(() => {
+    api<{ dishes: DishChoice[] }>(`/kitchen/menus/${menuId}/dishes`).then(
+      (a) => setDishes(a.dishes),
+      () => setDishes([]),
+    );
+  }, [menuId, channel]);
+  if (!dishes) return null;
+  const byId = new Map(dishes.map((d) => [d.id, d]));
+  if (!dishIds)
+    return (
+      <>
+        <p className="fc-line__sub">{t("menus.dishesAllOfCategories")}</p>
+        <Actions>
+          <Button variant="secondary" onClick={() => onChange([])}>
+            {t("menus.dishesChoose")}
+          </Button>
+        </Actions>
+      </>
+    );
+  const move = (i: number, by: -1 | 1) => {
+    const next = [...dishIds];
+    const j = i + by;
+    if (j < 0 || j >= next.length) return;
+    [next[i], next[j]] = [next[j]!, next[i]!];
+    onChange(next);
+  };
+  const left = dishes.filter((d) => !dishIds.includes(d.id));
+  return (
+    <section aria-labelledby="menu-dishes">
+      <h2 className="fc-h2" id="menu-dishes">
+        {t("menus.dishesInOrder")}
+      </h2>
+      <p className="fc-line__sub">{t("menus.dishesInOrderHint")}</p>
+      {dishIds.length === 0 ? <p>{t("menus.dishesNone")}</p> : null}
+      {dishIds.map((id, i) => {
+        const name = byId.get(id)?.name ?? t("menus.dishGone");
+        return (
+          <div key={id}>
+            <Line label={`${i + 1}. ${name}`} sub={byId.get(id)?.category ?? undefined} value="" />
+            <Actions>
+              <Button variant="secondary" disabled={i === 0} onClick={() => move(i, -1)} label={t("menus.moveUpNamed", { name })}>
+                {t("menus.moveUp")}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={i === dishIds.length - 1}
+                onClick={() => move(i, 1)}
+                label={t("menus.moveDownNamed", { name })}
+              >
+                {t("menus.moveDown")}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => onChange(dishIds.filter((d) => d !== id))}
+                label={t("menus.removeDishNamed", { name })}
+              >
+                {t("menus.removeDish")}
+              </Button>
+            </Actions>
+          </div>
+        );
+      })}
+      {left.length ? (
+        <>
+          <SelectField
+            label={t("menus.addDish")}
+            value={adding}
+            onChange={(id) => {
+              if (id) onChange([...dishIds, id]);
+              setAdding("");
+            }}
+            options={[{ value: "", label: t("menus.addDishChoose") }, ...left.map((d) => ({ value: d.id, label: d.name }))]}
+          />
+        </>
+      ) : null}
+      <Actions>
+        <Button variant="secondary" onClick={() => onChange(null)}>
+          {t("menus.dishesAllAgain")}
+        </Button>
+      </Actions>
+    </section>
+  );
+}
+
 function MenuForm({
   data,
   menu,
@@ -366,6 +475,7 @@ function MenuForm({
   const [name, setName] = useState(menu?.name ?? "");
   const [channel, setChannel] = useState<Menu["channel"]>(menu?.channel ?? "dine_in");
   const [categories, setCategories] = useState<string[]>(menu?.categories ?? []);
+  const [dishIds, setDishIds] = useState<string[] | null>(menu?.dishIds ?? null);
   const [look, setLook] = useState<Look>(
     menu?.look ?? {
       style: "list",
@@ -399,7 +509,10 @@ function MenuForm({
   useEffect(() => {
     const n = ++latest.current;
     const wait = setTimeout(() => {
-      api<BuiltMenuData>("/kitchen/menus/preview", { method: "POST", body: { name: name || "Preview", channel, categories, look } }).then(
+      api<BuiltMenuData>("/kitchen/menus/preview", {
+        method: "POST",
+        body: { name: name || "Preview", channel, categories, look, dishIds },
+      }).then(
         (answer) => {
           if (n !== latest.current) return;
           setPreview(answer);
@@ -411,14 +524,14 @@ function MenuForm({
       );
     }, 250);
     return () => clearTimeout(wait);
-  }, [name, channel, categories, look]);
+  }, [name, channel, categories, look, dishIds]);
 
   async function save(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setSaving(true);
     try {
-      const body = { name, channel, categories, look };
+      const body = { name, channel, categories, look, dishIds };
       if (menu) await api(`/kitchen/menus/${menu.id}`, { method: "PUT", body });
       else await api("/kitchen/menus", { method: "POST", body });
       onDone(t("menus.saved", { name }));
@@ -458,7 +571,8 @@ function MenuForm({
           options={CHANNELS() as { value: Menu["channel"]; label: string }[]}
         />
       </div>
-      {data.categories.length ? (
+      {menu ? <DishOrder menuId={menu.id} channel={channel} dishIds={dishIds} onChange={setDishIds} /> : null}
+      {dishIds ? null : data.categories.length ? (
         <ToggleChips
           label={t("menus.categories")}
           value={categories}
@@ -468,7 +582,7 @@ function MenuForm({
       ) : (
         <p className="fc-line__sub">{t("menus.noCategories")}</p>
       )}
-      {data.categories.length ? <p className="fc-line__sub bo-hint-close">{t("menus.categoriesHint")}</p> : null}
+      {!dishIds && data.categories.length ? <p className="fc-line__sub bo-hint-close">{t("menus.categoriesHint")}</p> : null}
       <div className="bo-choice">
         <span className="bo-choice__name" aria-hidden="true">
           {t("menus.style")}

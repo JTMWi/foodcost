@@ -2,6 +2,7 @@
   "roles.switch_recipeRead": "Recepten bekijken",
   "roles.switch_recipeWrite": "Recepten maken en wijzigen",
   "roles.switch_recipeDelete": "Recepten verwijderen",
+  "roles.switch_recipeOrganize": "Kookboeken maken en ordenen",
   "roles.switch_costRead": "Kosten bekijken",
   "roles.switch_priceRead": "Prijzen bekijken",
   "roles.switch_priceWrite": "Prijzen wijzigen",

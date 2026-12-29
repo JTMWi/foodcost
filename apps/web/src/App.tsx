@@ -1,10 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
 import {
   Body,
-  BottomNav,
+  Sidebar,
   install,
   linkIn,
-  MenuTabs,
+  TabMenu,
   cachedStart,
   forgetStart,
   rememberStart,
@@ -23,7 +23,7 @@ import { Account } from "./screens/Account.tsx";
 import { appLinks, barItems, menusFor, standing } from "./menus.tsx";
 import { Home } from "./screens/Home.tsx";
 import { MenuDetail, MenuEditor, MenuList, MenuSettingsForm } from "./screens/Menu.tsx";
-import { IngredientForm, IngredientTabs, PriceList } from "./screens/Prices.tsx";
+import { IngredientForm, IngredientViews, PriceList } from "./screens/Prices.tsx";
 import { RecipeDetail, RecipeEditor, RecipeList } from "./screens/Recipes.tsx";
 import type { SetupNeeds } from "./screens/ServerSetup.tsx";
 import { SignIn } from "./screens/SignIn.tsx";
@@ -59,6 +59,7 @@ const TwoStepScreen = later(() => import("./screens/SignInSettings.tsx").then((m
 const ApiTokens = later(() => import("./screens/ApiTokens.tsx").then((m) => m.ApiTokens));
 const Welcome = later(() => import("./screens/Welcome.tsx").then((m) => m.Welcome));
 const Notifications = later(() => import("./screens/Notifications.tsx").then((m) => m.Notifications));
+const ManageCookbooks = later(() => import("./screens/Cookbooks.tsx").then((m) => m.ManageCookbooks));
 const AllergenList = later(() => import("./screens/AllergenList.tsx").then((m) => m.AllergenList));
 const ImportScreen = later(() => import("./screens/Import.tsx").then((m) => m.ImportScreen));
 const VendorForm = later(() => import("./screens/Vendors.tsx").then((m) => m.VendorForm));
@@ -443,6 +444,8 @@ export function App() {
           }}
         />
       );
+    } else if (id === "cookbooks") {
+      screen = <ManageCookbooks role={role} go={go} />;
     } else if (id === "allergens") {
       screen = <AllergenList role={role} go={go} />;
     } else if (id === "import") {
@@ -464,8 +467,8 @@ export function App() {
           </Suspense>
         ) : null}
         <div className="app-main">
-          {here ? <MenuTabs app="web" menu={here.menu} tab={here.tab} /> : null}
-          {ownsIngredientTabs ? <IngredientTabs role={role} id={id} /> : null}
+          {here ? <TabMenu app="web" menu={here.menu} tab={here.tab} /> : null}
+          {ownsIngredientTabs ? <IngredientViews role={role} id={id} /> : null}
           <WarmApps app="web" menus={menus} />
           <Suspense fallback={<Loading />}>{screen}</Suspense>
         </div>
@@ -476,7 +479,7 @@ export function App() {
           </Suspense>
         ) : null}
         <UndoBar />
-        <BottomNav
+        <Sidebar
           items={bar.items}
           current={
             here && bar.items.some((n) => n.id === here.menu.id)

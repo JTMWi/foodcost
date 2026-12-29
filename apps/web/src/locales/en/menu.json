@@ -101,5 +101,9 @@
   "menu.howServed": "How it is served",
   "menu.howServedField": "How it is served (optional)",
   "menu.howServedHint": "For the people who plate it: what goes where, the plate, the garnish. Guests never see this.",
-  "menu.howServedPhotos": "Pictures of the finished plate"
+  "menu.howServedPhotos": "Pictures of the finished plate",
+  "menu.selectAllShown": "Select all shown",
+  "menu.pick": "Pick {{name}}",
+  "menu.makeScreenMenu": "Make a screen menu from these ({{count}})",
+  "menu.newScreenMenuName": "New menu, {{date}}"
 }

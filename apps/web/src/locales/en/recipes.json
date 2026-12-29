@@ -103,5 +103,10 @@
   "recipes.yieldFromIngredient": "Yield {{yieldPercent}}% (from the ingredient)",
   "recipes.yieldUsesIngredient": "Left empty, this line uses the ingredient's yield of {{yieldPercent}}%. Type a number to use another one here.",
   "recipes.priceComplete": "Price complete",
-  "recipes.priceIncomplete": "Price incomplete"
+  "recipes.priceIncomplete": "Price incomplete",
+  "recipes.clearTicks": "Clear ticks",
+  "recipes.manageCookbooks": "Manage cookbooks",
+  "recipes.cookbooks": "Cookbook",
+  "recipes.allRecipes": "All",
+  "recipes.noCookbook": "No cookbook"
 }

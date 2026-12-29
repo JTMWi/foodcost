@@ -33,7 +33,7 @@ body {
 .bo-main > .fc-header {
   order: 0;
 }
-.bo-main > .fc-tabs {
+.bo-main > .fc-tab-menu {
   order: 1;
 }
 .bo-cards {
@@ -70,7 +70,7 @@ body {
 }
 @media (min-width: 860px) {
   .fc-header,
-  .fc-header__tools {
+  .fc-header__action-menu {
     padding-left: 32px;
     padding-right: 32px;
   }
@@ -916,36 +916,82 @@ body {
   }
 }
 
-/* Management, Look (ADR 0047): the form beside a preview box that carries the look being made. */
-.bo-look {
+/* Management, Look (ADR 0047): the library and the form beside sample pages that carry the look being made. */
+.bo-lookpage {
   display: grid;
   gap: 24px;
   grid-template-columns: minmax(0, 1fr);
 }
 @media (min-width: 900px) {
-  .bo-look {
-    grid-template-columns: minmax(0, 720px) minmax(300px, 400px);
+  .bo-lookpage {
+    grid-template-columns: minmax(0, 620px) minmax(320px, 1fr);
     align-items: start;
   }
-  .bo-look__side {
+  .bo-lookpage__side {
     position: sticky;
     top: 12px;
   }
 }
-.bo-look__pair {
+.bo-lookpage__library {
+  margin-bottom: 20px;
+}
+.bo-lookpage__list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+.bo-lookpage__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--fc-rule);
+  padding: 4px 0;
+}
+.bo-lookpage__name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 8px 10px;
+  border-radius: var(--fc-radius-control);
+  cursor: pointer;
+}
+.bo-lookpage__name[aria-pressed="true"] {
+  background: var(--fc-action);
+  color: var(--fc-on-action);
+}
+.bo-lookpage__name[aria-pressed="true"] .fc-line__sub {
+  color: inherit;
+  opacity: 0.85;
+}
+.bo-lookpage__live {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border: 1px solid var(--fc-ink);
+  border-radius: 999px;
+}
+.bo-lookpage__pair {
   margin: 0 0 12px;
   min-width: 0;
 }
-.bo-look__colours {
+.bo-lookpage__colours {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
-.bo-look__colours .fc-field__hint,
-.bo-look__colours .fc-field__error {
+.bo-lookpage__colours .fc-field__hint,
+.bo-lookpage__colours .fc-field__error {
   grid-column: 1 / -1;
 }
-.bo-look__colours input[type="color"] {
+.bo-lookpage__colours input[type="color"] {
   min-height: 48px;
   padding: 4px;
   width: 100%;
@@ -953,27 +999,83 @@ body {
   border: var(--fc-border) solid var(--fc-ink);
   border-radius: var(--fc-radius-control);
 }
-.bo-look__preview {
+/* The sample page is drawn at its natural width and shrunk to the box (the box takes the shrunk height through the CSSOM). */
+.bo-lookpage__fit {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--fc-rule);
+  border-radius: 12px;
+}
+.bo-sample {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  max-width: none;
+  margin: 0;
+  min-height: 0;
   background: var(--fc-paper);
   color: var(--fc-ink);
   font-family: var(--fc-font-body);
-  border: 1px solid var(--fc-rule);
-  border-radius: 12px;
-  overflow: hidden;
-  max-width: 400px;
+  display: flex;
+  flex-direction: column;
 }
-.bo-look__preview .fc-header__title {
-  font-size: 32px;
+.bo-sample .fc-body {
+  flex: 1;
 }
-.bo-look__previewBody {
-  padding: 14px 18px 18px;
+.bo-sample .fc-sidebar {
+  position: static;
 }
-.bo-look__previewBody .fc-actions {
-  padding-top: 14px;
+.bo-sample__two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
 }
-.bo-look__previewBody .fc-button {
-  display: block;
+/* At a desk the sidebar stands at the left and the page body keeps a readable width, as `.fc-screen--desk` does from 1100 px. */
+.bo-sample--desk {
+  flex-direction: row;
+  flex-wrap: wrap;
+  padding-left: 208px;
   box-sizing: border-box;
-  text-align: center;
-  margin-top: 8px;
+  min-height: 560px;
+}
+.bo-sample--desk > :not(.fc-sidebar) {
+  width: 100%;
+}
+.bo-sample--desk > .fc-sidebar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 208px;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 12px;
+  border-top: 0;
+  border-right: var(--fc-border) solid var(--fc-ink);
+}
+.bo-sample--desk > .fc-sidebar a {
+  flex: 0 0 auto;
+  text-align: left;
+  min-height: 0;
+  padding: 7px 12px;
+  font-size: 15px;
+  border-radius: var(--fc-radius-control);
+}
+.bo-sample--desk > .fc-sidebar a[aria-current="page"] {
+  box-shadow: none;
+  background: var(--fc-header);
+  color: var(--fc-on-header);
+}
+.bo-sample--desk .fc-header,
+.bo-sample--desk .fc-header__action-menu {
+  padding-left: 32px;
+  padding-right: 32px;
+}
+.bo-sample--desk .fc-body {
+  max-width: 840px;
+  box-sizing: border-box;
+  padding-left: 32px;
+  padding-right: 32px;
 }

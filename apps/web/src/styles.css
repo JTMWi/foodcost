@@ -857,3 +857,62 @@ body {
   border-width: 2px;
   font-weight: 700;
 }
+
+.fc-tick {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.fc-tick input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+}
+.fc-tick--done span {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+/* The search bar on Home: its results float under the box and scroll inside themselves, so the page never changes length. */
+.fc-findbar {
+  position: relative;
+}
+.fc-findbar__list {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  z-index: 20;
+  max-height: min(60vh, 24rem);
+  overflow-y: auto;
+  padding: 4px 12px;
+  background: var(--fc-paper);
+  color: var(--fc-ink);
+  border: var(--fc-border) solid var(--fc-ink);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--fc-ink) 22%, transparent);
+}
+.fc-findbar__list .fc-linkline {
+  padding: 8px 0;
+}
+.fc-findbar__list .fc-linkline + .fc-linkline {
+  border-top: 1px solid var(--fc-rule);
+}
+.fc-pickrow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.fc-pickrow > input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 14px;
+}
+.fc-pickrow > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+.fc-tick--bar {
+  margin: 4px 0 8px;
+}

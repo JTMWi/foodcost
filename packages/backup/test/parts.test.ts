@@ -290,6 +290,8 @@ for (const target of TARGETS) {
           "barcodes",
           "company_roles",
           "company_settings",
+          "cookbook_recipes",
+          "cookbooks",
           "events",
           "floor_items",
           "floor_tables",

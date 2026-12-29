@@ -3,6 +3,26 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Production planning
+
+- The page title under Stock, Production is now "Production planning" (it said "Plans to make").
+
+## Next: Ingredients looks like Recipes
+
+- Adding an ingredient, adding several and importing an invoice are buttons in the black band of the ingredient list, as on Recipes. The second row now only holds views of the list (All ingredients, Look-alikes, price changes), drawn like the sidebar's items with the open one filled. The tab menu (Ingredients, Recipes, Menu, Settings) now sits in the black band under the page title, above the buttons, and stays with the band while the page scrolls. The rows are a little tighter.
+
+## Next: the menus have the names John uses
+
+- Nothing changes on screen. In the code the sidebar (main menu), tab menu, action menu and a list's view menu are called by those names (`Sidebar`, `TabMenu`, `actionMenu`, `fc-view-menu`).
+
+## Next: the Overview search is a dropdown
+
+- The search box on Overview opens a list of every screen when you click or tab into it, and narrows it as you type. The list floats over the page and scrolls inside itself, so the page below no longer moves. Esc, a click elsewhere or picking a result closes it.
+
+## Next: the same band height on every page
+
+- The black band on Recipes and Menu is as tall as on every other page (it was 20 px shorter where the page has buttons under it). Shifty's Timesheets, Attendance and Email pages now show the menu they belong to (Staff, under Clock and Settings) instead of Overview. The stock app's way back to Foodcost is the shared back link.
+
 ## Next: RentOut phase 5, push
 
 - RentOut can send a phone notification each morning (from 08:00) to staff who may write rentals: how many returns are due today and how many are late, and nothing else. Switch it on under Notifications on RentOut's home page; each person can switch it off.

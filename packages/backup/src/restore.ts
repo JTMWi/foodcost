@@ -59,6 +59,7 @@ export type UnitKind =
   | "vendor"
   | "group"
   | "ingredient"
+  | "cookbook"
   | "recipe"
   | "menu_group"
   | "menu"
@@ -81,6 +82,7 @@ export const KIND_LABELS: Record<UnitKind, string> = {
   vendor: "Vendors",
   group: "Ingredient groups",
   ingredient: "Ingredients",
+  cookbook: "Cookbooks",
   recipe: "Recipes",
   menu_group: "Menu groups",
   menu: "Menu items",
@@ -168,10 +170,14 @@ const KINDS: KindSpec[] = [
     removable: true,
     recreate: true,
   },
+  { kind: "cookbook", table: "cookbooks", children: [], natural: (r) => low(r.name_key), unique: true, removable: false, recreate: true },
   {
     kind: "recipe",
     table: "recipes",
-    children: [{ table: "recipe_lines", fk: "recipe_id", label: "lines" }],
+    children: [
+      { table: "recipe_lines", fk: "recipe_id", label: "lines" },
+      { table: "cookbook_recipes", fk: "recipe_id", label: "cookbooks" },
+    ],
     natural: (r) => low(r.name),
     removable: true,
     recreate: true,
@@ -260,6 +266,7 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   ingredients: { group_id: "ingredient_groups", vendor_id: "vendors" },
   barcodes: { ingredient_id: "ingredients", pack_id: "ingredient_packs", vendor_id: "vendors" },
   ingredient_packs: { ingredient_id: "ingredients" },
+  cookbook_recipes: { cookbook_id: "cookbooks", recipe_id: "recipes" },
   recipes: { prep_ingredient_id: "ingredients" },
   recipe_lines: { recipe_id: "recipes", ingredient_id: "ingredients", group_id: "ingredient_groups", sub_recipe_id: "recipes" },
   menu_items: { station_id: "stations", menu_group_id: "menu_groups" },
@@ -317,6 +324,7 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   barcodes: ["ingredient_id"],
   ingredient_packs: ["ingredient_id"],
   recipe_lines: ["recipe_id"],
+  cookbook_recipes: ["cookbook_id", "recipe_id"],
   menu_item_prices: ["menu_item_id"],
   menu_item_components: ["menu_item_id"],
   menu_item_stations: ["menu_item_id", "site_id", "station_id"],
@@ -569,6 +577,7 @@ function mapBackup(b: Bundle, cur: Tables, same: boolean, sealer: Sealer | null)
         if (row.image_id == null) row.picture_w = row.picture_h = null;
         row.layout = inJson(row.layout, layoutWith);
         row.layout_before = inJson(row.layout_before, layoutWith);
+        row.dish_ids = inJson(row.dish_ids, (v) => (Array.isArray(v) ? v.map((id) => dishRef(id)) : v));
       }
       if (t === "menu_schedules") {
         row.entries = inJson(row.entries, (v) => {

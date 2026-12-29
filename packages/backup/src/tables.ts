@@ -375,6 +375,8 @@ export const COLUMNS = {
     vat_percent: true,
     vat_code: true,
   }),
+  cookbooks: c<"cookbooks">({ id: true, name: true, name_key: true, position: true }),
+  cookbook_recipes: c<"cookbook_recipes">({ id: true, cookbook_id: true, recipe_id: true }),
   menu_item_stations: c<"menu_item_stations">({ id: true, menu_item_id: true, site_id: true, station_id: true }),
   menu_item_components: c<"menu_item_components">({
     id: true,
@@ -398,6 +400,7 @@ export const COLUMNS = {
     picture_h: true,
     layout: true,
     layout_before: true,
+    dish_ids: true,
     created_at: true,
     updated_at: true,
   }),
@@ -1147,6 +1150,7 @@ export const SETTING_PART: Record<string, Part | "base"> = {
   "quotes.seller": "base",
   "texts.overrides": "base",
   "ui.look": "base",
+  "ui.looks": "base",
 };
 /** The settings that go into a backup: an allow list. */
 export const BACKED_UP_SETTINGS = Object.keys(SETTING_PART);

@@ -1529,6 +1529,8 @@ export interface MenusTable {
   layout: Generated<string>;
   /** JSON: the layout before the last save that changed it, to put back; null until then. */
   layout_before: string | null;
+  /** JSON list of `menu_items` ids in the order shown; null = every live dish of `categories`, by name. */
+  dish_ids: Generated<string | null>;
   created_at: number;
   updated_at: number;
 }
@@ -2105,6 +2107,22 @@ export interface KitchenOrderNoticesTable {
   seen_by: string | null;
 }
 
+/** A shelf a business made for its recipes. `name_key` is the lower-case name, unique per business. */
+export interface CookbooksTable {
+  id: string;
+  company_id: string;
+  name: string;
+  name_key: string;
+  position: number;
+}
+/** A recipe on a cookbook (a recipe may be on several). */
+export interface CookbookRecipesTable {
+  id: string;
+  company_id: string;
+  cookbook_id: string;
+  recipe_id: string;
+}
+
 /** The kitchen station that prepares a menu item at one site (at most one row per item and site). No row: no station there. */
 export interface MenuItemStationsTable {
   id: string;
@@ -2348,6 +2366,8 @@ export interface Database {
   menu_item_prices: MenuItemPricesTable;
   menu_item_components: MenuItemComponentsTable;
   menu_item_stations: MenuItemStationsTable;
+  cookbooks: CookbooksTable;
+  cookbook_recipes: CookbookRecipesTable;
   kitchen_orders: KitchenOrdersTable;
   kitchen_order_lines: KitchenOrderLinesTable;
   kitchen_order_notices: KitchenOrderNoticesTable;

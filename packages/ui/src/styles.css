@@ -493,7 +493,7 @@ label.fc-button {
 }
 
 /* Bottom navigation */
-.fc-nav {
+.fc-sidebar {
   position: sticky;
   bottom: 0;
   display: flex;
@@ -501,7 +501,7 @@ label.fc-button {
   background: var(--fc-paper);
   padding-bottom: env(safe-area-inset-bottom);
 }
-.fc-nav a {
+.fc-sidebar a {
   flex: 1;
   text-align: center;
   padding: 12px 0 14px;
@@ -511,67 +511,99 @@ label.fc-button {
   text-decoration: none;
   color: var(--fc-ink-muted);
 }
-.fc-nav a[aria-current="page"] {
+.fc-sidebar a[aria-current="page"] {
   color: var(--fc-ink);
   box-shadow: inset 0 4px 0 var(--fc-ink);
 }
 /* Menus that a phone keeps behind "More" stand in the desk sidebar instead (see the desk block below). */
-.fc-nav a[data-desk="only"] {
+.fc-sidebar a[data-desk="only"] {
   display: none;
 }
 
 /* The screens of the menu a person stands in: a row of links under the header, scrolled sideways when it is long. */
-.fc-tabs {
+.fc-tab-menu {
   display: flex;
   gap: 4px;
   overflow-x: auto;
   border-bottom: var(--fc-border) solid var(--fc-ink);
   padding: 0 12px;
 }
-.fc-tabs a {
+.fc-tab-menu a {
   flex: none;
-  padding: 10px 12px;
-  min-height: 44px;
+  padding: 8px 12px;
+  min-height: 40px;
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
   color: var(--fc-ink-muted);
 }
-.fc-tabs a[aria-current="page"] {
+.fc-tab-menu a[aria-current="page"] {
   color: var(--fc-ink);
   box-shadow: inset 0 -4px 0 var(--fc-ink);
 }
-/* The row sits under the screen's black band, so the band starts at the same height on every menu, Home too (a menu with one
-   screen has no row). Only where the band is a direct child; any other layout keeps the row on top. */
-:is(.app-main, .fc-screen):has(> .fc-header) > .fc-tabs {
+/* The tab menu is part of the black band: it sits right under the title, and the action menu (the page's buttons) under it. Only
+   where the band is a direct child; any other layout keeps the row on top, as a plain row. */
+:is(.app-main, .fc-screen):has(> .fc-header) > .fc-tab-menu {
   order: 1;
+  background: var(--fc-header);
+  color: var(--fc-on-header);
+  border-bottom: 0;
+  padding: 0 8px;
 }
-:is(.app-main, .fc-screen):has(> .fc-header) > :not(.fc-header, .fc-header__tools, .fc-tabs) {
+:is(.app-main, .fc-screen):has(> .fc-header) > .fc-header__action-menu {
   order: 2;
 }
-
-/* A second row of tabs for the screens of one tab (Ingredients): the open one is a black box. */
-.fc-subtabs {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 10px 12px;
+:is(.app-main, .fc-screen):has(> .fc-header) > :not(.fc-header, .fc-header__action-menu, .fc-tab-menu) {
+  order: 3;
+}
+:is(.app-main, .fc-screen):has(> .fc-header) > .fc-tab-menu a {
+  color: var(--fc-on-header);
+  opacity: 0.8;
+}
+:is(.app-main, .fc-screen):has(> .fc-header) > .fc-tab-menu a[aria-current="page"] {
+  color: var(--fc-on-header);
+  opacity: 1;
+  box-shadow: inset 0 -4px 0 var(--fc-on-header);
+}
+/* The label and menu looks have a paper band, so their tab menu stays ink on paper with a line under it. */
+:is([data-fc-theme="label"], [data-fc-theme="menu"]) :is(.app-main, .fc-screen):has(> .fc-header) > .fc-tab-menu {
+  background: var(--fc-paper);
+  color: var(--fc-ink);
   border-bottom: var(--fc-border) solid var(--fc-ink);
 }
-.fc-subtabs a {
+:is([data-fc-theme="label"], [data-fc-theme="menu"]) :is(.app-main, .fc-screen):has(> .fc-header) > .fc-tab-menu a {
+  color: var(--fc-ink-muted);
+  opacity: 1;
+}
+:is([data-fc-theme="label"], [data-fc-theme="menu"]) :is(.app-main, .fc-screen):has(> .fc-header) > .fc-tab-menu a[aria-current="page"] {
+  color: var(--fc-ink);
+  box-shadow: inset 0 -4px 0 var(--fc-ink);
+}
+
+/* A second row for the views of one list (Ingredients): drawn like the desk sidebar's items, the open one a filled pill. */
+.fc-view-menu {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  overflow-x: auto;
+  padding: 6px 12px;
+  border-bottom: var(--fc-border) solid var(--fc-ink);
+}
+.fc-view-menu a {
   flex: none;
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding: 8px 14px;
-  border: var(--fc-border) solid var(--fc-ink);
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: var(--fc-radius-control);
   font: 600 14px var(--fc-font-body);
   text-decoration: none;
-  color: var(--fc-ink);
+  color: var(--fc-ink-muted);
 }
-.fc-subtabs a[aria-current="page"] {
-  background: var(--fc-ink);
-  color: var(--fc-paper);
+.fc-view-menu a[aria-current="page"] {
+  background: var(--fc-header);
+  color: var(--fc-on-header);
 }
 
 /* ---------- Signature: Pass ticket ---------- */
@@ -589,8 +621,23 @@ label.fc-button {
   height: 10px;
   background: radial-gradient(circle at 6px 0, var(--fc-header) 5px, transparent 5.5px) 0 0 / 12px 10px repeat-x;
 }
+/* With a tab menu under the title the scalloped edge belongs to the last row of the band: the tab menu, or the action menu under it. */
+[data-fc-theme="ticket"] :is(.app-main, .fc-screen):has(> .fc-tab-menu) > .fc-header {
+  margin-bottom: 0;
+}
+[data-fc-theme="ticket"] :is(.app-main, .fc-screen):has(> .fc-tab-menu) > .fc-header::after {
+  content: none;
+}
+/* The tab menu scrolls sideways, which would cut off a pseudo-element, so its scallops are part of its own background. */
+[data-fc-theme="ticket"] :is(.app-main, .fc-screen):has(> .fc-header) > .fc-tab-menu:not(:has(~ .fc-header__action-menu)) {
+  padding-bottom: 10px;
+  margin-bottom: 0;
+  background:
+    radial-gradient(circle at 6px 0, var(--fc-header) 5px, transparent 5.5px) 0 100% / 12px 10px repeat-x,
+    linear-gradient(var(--fc-header), var(--fc-header)) 0 0 / 100% calc(100% - 10px) no-repeat;
+}
 [data-fc-theme="ticket"] .fc-chip,
-[data-fc-theme="ticket"] .fc-nav a,
+[data-fc-theme="ticket"] .fc-sidebar a,
 [data-fc-theme="ticket"] .fc-button {
   font-stretch: 85%;
 }
@@ -640,15 +687,15 @@ label.fc-button {
 [data-fc-theme="label"] .fc-figure {
   border-bottom: 0;
 }
-[data-fc-theme="label"] .fc-nav {
+[data-fc-theme="label"] .fc-sidebar {
   background: var(--fc-ink);
   border-top: 0;
 }
-[data-fc-theme="label"] .fc-nav a {
+[data-fc-theme="label"] .fc-sidebar a {
   color: var(--fc-paper);
   opacity: 0.75;
 }
-[data-fc-theme="label"] .fc-nav a[aria-current="page"] {
+[data-fc-theme="label"] .fc-sidebar a[aria-current="page"] {
   opacity: 1;
   font-weight: 800;
   box-shadow: inset 0 4px 0 var(--fc-header);
@@ -736,14 +783,14 @@ label.fc-button {
   font-family: var(--fc-font-display);
   font-weight: 400;
 }
-[data-fc-theme="menu"] .fc-nav {
+[data-fc-theme="menu"] .fc-sidebar {
   border-top-width: 1px;
   margin: 0 18px;
 }
-[data-fc-theme="menu"] .fc-nav a {
+[data-fc-theme="menu"] .fc-sidebar a {
   font: 400 16px var(--fc-font-display);
 }
-[data-fc-theme="menu"] .fc-nav a[aria-current="page"] {
+[data-fc-theme="menu"] .fc-sidebar a[aria-current="page"] {
   box-shadow: none;
   font-weight: 700;
   text-decoration: underline;
@@ -779,8 +826,8 @@ label.fc-button {
 
 /* Phone on its side: the screen is short, so the bottom navigation gives space back */
 @media (max-height: 480px) {
-  .fc-nav a,
-  [data-fc-theme] .fc-nav a {
+  .fc-sidebar a,
+  [data-fc-theme] .fc-sidebar a {
     padding: 4px 0;
     min-height: 44px;
     display: flex;
@@ -856,10 +903,7 @@ label.fc-button {
 
 /* The page's main buttons under its title: side by side and wrapping, not full width */
 /* A bar of its own, so it can stay at the top while the title above it scrolls away */
-.fc-header--tools {
-  padding-bottom: 0;
-}
-.fc-header__tools {
+.fc-header__action-menu {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -870,7 +914,7 @@ label.fc-button {
   background: var(--fc-header);
   color: var(--fc-on-header);
 }
-.fc-header__tools .fc-button {
+.fc-header__action-menu .fc-button {
   width: auto;
   min-height: 44px;
   padding: 8px 14px;
@@ -879,26 +923,26 @@ label.fc-button {
   color: inherit;
   border-color: currentColor;
 }
-.fc-header__tools .fc-button:not(.fc-button--secondary) {
+.fc-header__action-menu .fc-button:not(.fc-button--secondary) {
   background: var(--fc-on-header);
   color: var(--fc-header);
   border-color: var(--fc-on-header);
 }
-[data-fc-theme="label"] .fc-header__tools {
+[data-fc-theme="label"] .fc-header__action-menu {
   padding: 10px 22px;
   background: var(--fc-paper);
   color: var(--fc-ink);
 }
-[data-fc-theme="ticket"] .fc-header--tools {
+[data-fc-theme="ticket"] .fc-header--action-menu {
   margin-bottom: 0;
 }
-[data-fc-theme="ticket"] .fc-header--tools::after {
+[data-fc-theme="ticket"] .fc-header--action-menu::after {
   content: none;
 }
-[data-fc-theme="ticket"] .fc-header__tools {
+[data-fc-theme="ticket"] .fc-header__action-menu {
   margin-bottom: 10px;
 }
-[data-fc-theme="ticket"] .fc-header__tools::after {
+[data-fc-theme="ticket"] .fc-header__action-menu::after {
   content: "";
   position: absolute;
   left: 0;
@@ -907,15 +951,15 @@ label.fc-button {
   height: 10px;
   background: radial-gradient(circle at 6px 0, var(--fc-header) 5px, transparent 5.5px) 0 0 / 12px 10px repeat-x;
 }
-[data-fc-theme="menu"] .fc-header--tools {
+[data-fc-theme="menu"] .fc-header--action-menu {
   border-bottom: 0;
 }
-[data-fc-theme="menu"] .fc-header__tools {
+[data-fc-theme="menu"] .fc-header__action-menu {
   justify-content: center;
   padding: 12px 18px;
   border-bottom: 1px solid var(--fc-ink);
 }
-[data-fc-theme="label"] .fc-header__tools .fc-button:not(.fc-button--secondary) {
+[data-fc-theme="label"] .fc-header__action-menu .fc-button:not(.fc-button--secondary) {
   background: var(--fc-header);
   color: var(--fc-on-header);
   border-color: var(--fc-header);
@@ -1095,7 +1139,7 @@ label.fc-button {
     padding-left: 208px;
     box-sizing: border-box;
   }
-  .fc-screen--desk > .fc-nav {
+  .fc-screen--desk > .fc-sidebar {
     position: fixed;
     left: 0;
     top: 0;
@@ -1109,13 +1153,13 @@ label.fc-button {
     border-right: var(--fc-border) solid var(--fc-ink);
     overflow-y: auto;
   }
-  .fc-screen--desk > .fc-nav a[data-desk="only"] {
+  .fc-screen--desk > .fc-sidebar a[data-desk="only"] {
     display: block;
   }
-  .fc-screen--desk > .fc-nav a[data-desk="never"] {
+  .fc-screen--desk > .fc-sidebar a[data-desk="never"] {
     display: none;
   }
-  .fc-screen--desk > .fc-nav a {
+  .fc-screen--desk > .fc-sidebar a {
     flex: 0 0 auto;
     text-align: left;
     min-height: 0;
@@ -1123,15 +1167,20 @@ label.fc-button {
     font-size: 15px;
     border-radius: var(--fc-radius-control);
   }
-  .fc-screen--desk > .fc-nav a[aria-current="page"] {
+  .fc-screen--desk > .fc-sidebar a[aria-current="page"] {
     box-shadow: none;
     background: var(--fc-header);
     color: var(--fc-on-header);
   }
   .fc-screen--desk .fc-header,
-  .fc-screen--desk .fc-header__tools {
+  .fc-screen--desk .fc-header__action-menu {
     padding-left: 32px;
     padding-right: 32px;
+  }
+  .fc-screen--desk > .fc-tab-menu,
+  .fc-screen--desk .app-main > .fc-tab-menu {
+    padding-left: 20px;
+    padding-right: 20px;
   }
   /* Lists and detail pages stop at a width a row can be followed across: a name and its price far apart are hard to read. */
   .fc-screen--desk .fc-body {
@@ -1241,19 +1290,19 @@ label.fc-button {
   top: 0;
   z-index: 8;
 }
-.fc-header__tools {
-  top: var(--fc-stick-tools, 0);
+.fc-header__action-menu {
+  top: var(--fc-stick-action-menu, 0);
   z-index: 7;
 }
-.fc-tabs {
+.fc-tab-menu {
   position: sticky;
-  top: var(--fc-stick-tabs, 0);
+  top: var(--fc-stick-tab-menu, 0);
   z-index: 6;
   background: var(--fc-paper);
 }
-.fc-subtabs {
+.fc-view-menu {
   position: sticky;
-  top: var(--fc-stick-subtabs, 0);
+  top: var(--fc-stick-view-menu, 0);
   z-index: 5;
   background: var(--fc-paper);
 }
@@ -1261,9 +1310,6 @@ label.fc-button {
 [data-fc-compact] .fc-header {
   padding-top: 6px;
   padding-bottom: 6px;
-}
-[data-fc-compact] .fc-header--tools {
-  padding-bottom: 0;
 }
 [data-fc-compact] .fc-header__kicker {
   display: none;
@@ -1273,25 +1319,25 @@ label.fc-button {
   font-size: 20px;
   line-height: 1.2;
 }
-[data-fc-compact] .fc-header__tools {
+[data-fc-compact] .fc-header__action-menu {
   padding-top: 6px;
   padding-bottom: 6px;
 }
-[data-fc-compact] .fc-header__tools .fc-button {
+[data-fc-compact] .fc-header__action-menu .fc-button {
   min-height: 40px;
   padding: 4px 12px;
   font-size: 14px;
 }
-[data-fc-compact] .fc-tabs a {
+[data-fc-compact] .fc-tab-menu a {
   min-height: 40px;
   padding: 6px 10px;
   font-size: 13px;
 }
-[data-fc-compact] .fc-subtabs {
+[data-fc-compact] .fc-view-menu {
   padding-top: 6px;
   padding-bottom: 6px;
 }
-[data-fc-compact] .fc-subtabs a {
+[data-fc-compact] .fc-view-menu a {
   min-height: 40px;
   padding: 4px 12px;
   font-size: 13px;
@@ -1307,8 +1353,5 @@ label.fc-button {
   }
   [data-fc-compact] .fc-header__title {
     font-size: 28px;
-  }
-  [data-fc-compact] .fc-header--tools {
-    padding-bottom: 0;
   }
 }

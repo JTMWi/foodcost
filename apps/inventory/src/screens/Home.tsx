@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   Actions,
+  BackLink,
   Body,
   Button,
   ButtonLink,
@@ -240,9 +241,7 @@ export function Home({ company, go, person }: { company: Company; go: (path: str
             ) : null}
           </>
         )}
-        <Actions>
-          <ButtonLink href="/">{t("home.backToFoodcost", { product: productName() })}</ButtonLink>
-        </Actions>
+        <BackLink href="/" label={t("home.backToFoodcost", { product: productName() })} />
       </Body>
     </>
   );

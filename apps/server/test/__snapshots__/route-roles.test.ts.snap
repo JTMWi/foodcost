@@ -12,6 +12,7 @@ DELETE /backups/locations/:id/files/:name: owner admin
 DELETE /barcodes/:id: owner admin manager
 DELETE /books/entries/:id: owner admin
 DELETE /clock/pins/:staffId: owner admin manager
+DELETE /cookbooks/:id: owner admin manager chef
 DELETE /floor/items/:id: owner admin manager
 DELETE /floor/marks/:id: owner admin manager
 DELETE /floor/tables/:id: owner admin manager
@@ -22,6 +23,7 @@ DELETE /import/learned: owner admin manager
 DELETE /ingredients/:id: owner admin manager
 DELETE /ingredients/:id/allergen-proposal: owner admin manager
 DELETE /look: owner admin
+DELETE /looks/:id: owner admin
 DELETE /menu-logo: owner admin manager
 DELETE /menu-schedules/:id: owner admin manager
 DELETE /menu/:id: owner admin manager
@@ -121,6 +123,7 @@ GET /clock/pins: owner admin manager
 GET /clock/rules: owner admin manager
 GET /clock/settings: owner admin manager chef viewer
 GET /confirm-password: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /cookbooks: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /dimona: owner admin manager
 GET /floor: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /groups: owner admin manager viewer
@@ -143,6 +146,7 @@ GET /invoices/settings: owner admin manager
 GET /invoices/suppliers: owner admin manager
 GET /language: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /look: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /looks: owner admin
 GET /loyalty/asks/:id: owner admin manager
 GET /loyalty/card: owner admin manager
 GET /loyalty/guest: owner admin manager
@@ -376,6 +380,7 @@ POST /clock/corrections: owner admin manager
 POST /clock/pins/:staffId/one-time: owner admin manager
 POST /clock/rules/:siteId/new-tag: owner admin manager
 POST /confirm-password: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+POST /cookbooks: owner admin manager chef
 POST /dimona/filed: owner admin manager
 POST /dimona/unfiled: owner admin manager
 POST /floor/draft: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
@@ -399,6 +404,7 @@ POST /ingredients/merge: owner admin manager
 POST /invoices/apply: owner admin manager
 POST /invoices/preview: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 POST /invoices/settings/test: owner admin
+POST /looks: owner admin
 POST /loyalty/adjust: owner admin manager
 POST /loyalty/asks/:id/cancel: owner admin manager
 POST /loyalty/birthday: owner admin manager
@@ -562,6 +568,8 @@ PUT /books/seller: owner admin
 PUT /books/suppliers/:vendorId: owner admin
 PUT /clock/rules/:siteId: owner admin manager
 PUT /clock/settings: owner admin
+PUT /cookbooks/:id: owner admin manager chef
+PUT /cookbooks/order: owner admin manager chef
 PUT /floor/scale: owner admin manager
 PUT /floor/zones/:id/tables: owner admin manager
 PUT /home-layout: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
@@ -569,6 +577,7 @@ PUT /import/settings: owner admin
 PUT /invoices/settings: owner admin
 PUT /language: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /look: owner admin
+PUT /looks/:id: owner admin
 PUT /loyalty/program: owner admin manager
 PUT /loyalty/rewards/:id: owner admin manager
 PUT /loyalty/wallet: owner admin
@@ -612,6 +621,7 @@ PUT /quotes/:id: owner admin manager
 PUT /quotes/:id/terms: owner admin manager
 PUT /quotes/seller: owner admin manager
 PUT /recipes/:id: owner admin manager cook kitchen_help chef
+PUT /recipes/:id/cookbooks: owner admin manager chef
 PUT /rental/assets/:id: owner admin manager
 PUT /rental/bookings/:id: owner admin manager
 PUT /rental/bookings/:id/deposit: owner admin manager

@@ -1,6 +1,6 @@
 {
   "plans.inventory": "Stock",
-  "plans.plans": "Mises en place prévues",
+  "plans.plans": "Planification de la production",
   "plans.loading": "Chargement…",
   "plans.nothingPlanned": "Rien n'est prévu. Ajoute un plan pour que ce dont la recette a besoin soit ajouté aux commandes suggérées.",
   "plans.plansNeedSignal": "Les plans demandent du signal. Rien n'a été modifié.",

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { IngredientTabs, PriceList } from "../src/screens/Prices.tsx";
+import { IngredientViews, PriceList } from "../src/screens/Prices.tsx";
 import { fakeServer } from "./server.ts";
 
 /* Ingredients: its screens are a row of tabs that stays on all of them; the open one is marked. */
@@ -14,7 +14,7 @@ const ingredient = (id: string, name: string, priceCents: number | null) => ({
 afterEach(cleanup);
 
 describe("Ingredients tabs", () => {
-  it("header holds the title and the count only", async () => {
+  it("header holds the title, the count and the actions", async () => {
     fakeServer({
       "GET /kitchen/ingredients": { body: [ingredient("a", "Flour", 250), ingredient("b", "Salt", null)] },
       "GET /kitchen/price-alerts": { body: { ingredients: [], recipes: [], menuItems: [] } },
@@ -25,33 +25,31 @@ describe("Ingredients tabs", () => {
     const header = container.querySelector("header")!;
     expect(within(header).getByRole("heading", { name: "Ingredients" })).toBeTruthy();
     expect(within(header).getByText("2 ingredients, 1 without a price")).toBeTruthy();
-    // The buttons are gone from the header: the screens of Ingredients are a row of tabs that App draws on all of them.
-    expect(header.nextElementSibling?.className).not.toBe("fc-header__tools");
-    expect(screen.queryByRole("button", { name: "Add an ingredient" })).toBeNull();
+    // Like Recipes: the actions are buttons in the band, the main one filled.
+    expect(screen.getByRole("button", { name: "Add an ingredient" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add several" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Import an invoice" })).toBeTruthy();
     // Nothing is left under the list.
     expect(container.querySelector(".fc-actions")).toBeNull();
   });
 
   it("has a tab for each screen, marks the open one, and leaves out what a role may not use", () => {
-    const { rerender } = render(<IngredientTabs role="owner" id="several" />);
+    const { rerender } = render(<IngredientViews role="owner" id="several" />);
     const nav = screen.getByRole("navigation", { name: "Ingredient screens" });
     const names = within(nav)
       .getAllByRole("link")
       .map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("aria-current")]);
     expect(names).toEqual([
-      ["All ingredients", "#prices", null],
-      ["Add an ingredient", "#prices/new", null],
-      ["Add several", "#prices/several", "page"],
-      ["Import an invoice", "#prices/invoices", null],
+      ["All ingredients", "#prices", "page"],
       ["Look-alikes", "#prices/similar", null],
       ["View price changes", "#prices/changes", null],
       ["Supplier price changes", "#prices/supplier-prices", null],
     ]);
     // An ingredient's own page is part of the list.
-    rerender(<IngredientTabs role="owner" id="abc" />);
+    rerender(<IngredientViews role="owner" id="abc" />);
     expect(screen.getByRole("link", { name: "All ingredients" }).getAttribute("aria-current")).toBe("page");
     // A cook has the list only, so there is no row.
-    rerender(<IngredientTabs role="cook" id={undefined} />);
+    rerender(<IngredientViews role="cook" id={undefined} />);
     expect(screen.queryByRole("navigation", { name: "Ingredient screens" })).toBeNull();
   });
 

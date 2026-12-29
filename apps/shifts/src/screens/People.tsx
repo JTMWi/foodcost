@@ -121,7 +121,7 @@ export function PeopleList({ company, go }: { company: Company; go: (path: strin
       <ScreenHeader
         kicker={company.name}
         title={t("people.people")}
-        tools={
+        actionMenu={
           <>
             {edits ? <Button onClick={() => go("people/new")}>{t("people.addAPerson")}</Button> : null}
             <Button variant="secondary" onClick={() => go("people/chart")}>

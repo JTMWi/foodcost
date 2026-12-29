@@ -30,6 +30,8 @@ export interface BuiltMenu {
   layout: Layout;
   /** True when the layout from before the last save that changed it is kept, so it can be put back. */
   canPutBack: boolean;
+  /** A built menu's dishes in the order shown; null = every live dish of `categories`, by name. */
+  dishIds: string[] | null;
 }
 export interface Schedule {
   id: string;
@@ -62,6 +64,7 @@ const COLUMNS = [
   "picture_h",
   "layout",
   "layout_before",
+  "dish_ids",
 ] as const;
 const toMenu = (r: {
   id: string;
@@ -75,6 +78,7 @@ const toMenu = (r: {
   picture_h: number | null;
   layout: string;
   layout_before: string | null;
+  dish_ids: string | null;
 }): BuiltMenu => {
   const kind: MenuKind = r.kind === "picture" ? "picture" : "built";
   return {
@@ -90,6 +94,7 @@ const toMenu = (r: {
         : null,
     layout: kind === "picture" ? readLayout(r.layout) : EMPTY_LAYOUT,
     canPutBack: kind === "picture" && r.layout_before != null,
+    dishIds: kind === "built" && r.dish_ids != null ? list(r.dish_ids) : null,
   };
 };
 
@@ -122,6 +127,13 @@ export interface MenuInput {
   kind?: unknown;
   /** A picture menu's boxes and how it is shown. */
   layout?: unknown;
+  /** A built menu's dishes in order, or null to show every live dish of its categories again. Left out = unchanged. */
+  dishIds?: unknown;
+}
+
+function cleanDishIds(v: unknown): string[] {
+  if (!Array.isArray(v)) throw new InputError("Choose dishes from the list.", "dishIds");
+  return [...new Set(v.map((d) => (typeof d === "string" ? d : "")).filter(Boolean))].slice(0, 300);
 }
 
 /**
@@ -136,12 +148,21 @@ export function draftMenu(input: MenuInput, before?: BuiltMenu, itemIds?: Readon
   if (before && input.kind != null && input.kind !== before.kind)
     throw new InputError("A menu keeps its kind. Make a new menu for the other kind.", "kind");
   if (kind === "built" && input.layout != null) throw new InputError("Only a picture menu has boxes.", "boxes");
+  if (kind === "picture" && input.dishIds != null) throw new InputError("Only a built menu has a list of dishes.", "dishIds");
   return {
     kind,
     picture: before?.picture ?? null,
     layout:
       kind === "picture" && input.layout != null ? cleanLayout(input.layout, before?.layout, itemIds) : (before?.layout ?? EMPTY_LAYOUT),
     canPutBack: before?.canPutBack ?? false,
+    dishIds:
+      kind === "picture"
+        ? null
+        : input.dishIds === undefined
+          ? (before?.dishIds ?? null)
+          : input.dishIds === null
+            ? null
+            : cleanDishIds(input.dishIds),
     id: before?.id ?? "",
     name: input.name === undefined && before ? before.name : cleanName(input.name ?? "Preview"),
     channel,
@@ -160,8 +181,13 @@ export async function saveMenu(scope: CompanyScope, id: string | null, input: Me
     });
   // Boxes name dishes by id; one that names a dish of nobody, or of another business, is refused. An archived dish is still the business's own.
   const itemIds =
-    input.layout != null ? new Set((await scope.selectFrom("menu_items").select("id").execute()).map((m) => m.id)) : undefined;
+    input.layout != null || (input.dishIds != null && input.dishIds !== undefined)
+      ? new Set((await scope.selectFrom("menu_items").select("id").execute()).map((m) => m.id))
+      : undefined;
   const menu = { ...draftMenu(input, before ?? undefined, itemIds), id: id ?? crypto.randomUUID() };
+  // A dish the business does not have (or that belongs to another business) is refused; an archived one is still its own.
+  if (input.dishIds != null && menu.dishIds && itemIds && menu.dishIds.some((d) => !itemIds.has(d)))
+    throw new InputError("One of those dishes isn't on your menu.", "dishIds");
   // The pure checks only know what a font id looks like; whether the business has the font is asked here.
   await refuseUnknownFonts(scope, [menu.look.headingFont], "headingFont");
   await refuseUnknownFonts(scope, [menu.look.bodyFont], "bodyFont");
@@ -177,6 +203,7 @@ export async function saveMenu(scope: CompanyScope, id: string | null, input: Me
     categories: JSON.stringify(menu.categories),
     look: JSON.stringify(menu.look),
     layout,
+    dish_ids: menu.dishIds ? JSON.stringify(menu.dishIds) : null,
     updated_at: now,
   };
   // A save that changes a picture menu's layout keeps the one before it, so it can be put back once.

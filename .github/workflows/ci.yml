@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
         env:
           POSTGRES_PASSWORD: ci-only
         ports: ["5432:5432"]
@@ -59,6 +59,13 @@ jobs:
           # The package mirrors sometimes fail for a moment: try once more before giving up.
           pnpm exec playwright install --with-deps chromium || (sleep 20 && pnpm exec playwright install --with-deps chromium)
           pnpm e2e
+      - name: Keep the screen pictures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: screens-snapshots
+          path: e2e/screens.spec.ts-snapshots
+          if-no-files-found: ignore
 
   docker:
     # Builds the image and starts it with both compose setups: SQLite, then PostgreSQL as a normal user.

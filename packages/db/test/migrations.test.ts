@@ -177,6 +177,8 @@ describe("pendingMigrations", () => {
         "0110-rental-bookings",
         "0111-rental-handover",
         "0112-rental-invoice",
+        "0113-menu-dish-ids",
+        "0114-cookbooks",
       ],
       isNew: false,
       unknown: [],
@@ -467,6 +469,9 @@ for (const target of TARGETS) {
       expect(await db.selectFrom("kitchen_orders").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       expect(await db.selectFrom("kitchen_order_lines").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       expect(await db.selectFrom("kitchen_order_notices").select("id").where("company_id", "=", "up").execute()).toEqual([]);
+      // 0114: no cookbook is made for a business that had recipes before; they are simply in none.
+      expect(await db.selectFrom("cookbooks").select("id").where("company_id", "=", "up").execute()).toEqual([]);
+      expect(await db.selectFrom("cookbook_recipes").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0053: a dish that existed before has no station at any site.
       expect(await db.selectFrom("menu_item_stations").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0050: no site has asked another for a batch before anyone does.

@@ -132,7 +132,13 @@ export const editsPrices = (role: string) =>
 /** May say an ingredient contains none (ADR 0028); the server decides, this only shows or hides the button. */
 export const confirmsAllergens = (role: string) =>
   mayDo(role, "allergen", "confirm", () => role === "owner" || role === "admin" || role === "manager");
+/** Makes and arranges cookbooks: owners, admins, managers and chefs; cooks only read them. */
+export const organizesCookbooks = (role: string) =>
+  mayDo(role, "recipe", "organize", () => role === "owner" || role === "admin" || role === "manager" || role === "chef");
 export const editsRecipes = (role: string) => mayDo(role, "recipe", "write", () => role !== "viewer");
+/** Makes a screen menu from picked dishes: the back office menus need `device write`. */
+export const makesScreenMenus = (role: string) =>
+  mayDo(role, "device", "write", () => role === "owner" || role === "admin" || role === "manager");
 export const editsMenu = (role: string) => mayDo(role, "menu", "write", () => editsPricesGuess(role));
 /**
  * The parts this business uses (ADR 0034), kept when the app loads them so that every helper below follows the switches:

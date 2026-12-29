@@ -49,7 +49,7 @@ export function Bookings({ mayWrite, currency }: { mayWrite: boolean; currency: 
     <>
       <ScreenHeader
         title={t("bookings.title")}
-        tools={mayWrite ? <Button onClick={() => (window.location.hash = "bookings/new")}>{t("bookings.add")}</Button> : undefined}
+        actionMenu={mayWrite ? <Button onClick={() => (window.location.hash = "bookings/new")}>{t("bookings.add")}</Button> : undefined}
       />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}

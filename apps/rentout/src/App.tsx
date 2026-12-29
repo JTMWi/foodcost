@@ -3,7 +3,7 @@ import {
   Actions,
   appLinksForRole,
   Body,
-  BottomNav,
+  Sidebar,
   ButtonLink,
   menuWords,
   Notice,
@@ -194,7 +194,7 @@ export function App() {
         <div className="app-main">
           <Suspense fallback={<p role="status">{t("app.loading")}</p>}>{screenFor(company)}</Suspense>
         </div>
-        <BottomNav
+        <Sidebar
           items={nav}
           current={
             route.startsWith("bookings") ||
