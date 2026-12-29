@@ -20,7 +20,23 @@ export class ApiError extends Error {
  * Asks the person for their password (the PasswordPrompt on screen); resolves with what they typed,
  * or null when they cancel. `problem` is the reason the last try failed.
  */
-export type PasswordAsker = (problem: string | null) => Promise<string | null>;
+export type PasswordAsker = (problem: string | null, how: ReAuthHow) => Promise<string | null>;
+/** What the server asks for before the actions that matter: the password, or (a login with none) a fresh provider sign-in. */
+export interface ReAuthHow {
+  method: "password" | "provider";
+  provider: string | null;
+  fresh: boolean;
+}
+
+/** Sends the person to their provider (Google) to sign in again, and back to this page. Never answers: the page is left. */
+export async function signInAgainWith(provider: string): Promise<void> {
+  const back = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  const res = await api<{ url?: string }>("/auth/sign-in/social", {
+    method: "POST",
+    body: { provider, callbackURL: back, errorCallbackURL: back },
+  });
+  if (res.url) window.location.assign(res.url);
+}
 let askPassword: PasswordAsker | null = null;
 export function setPasswordAsker(asker: PasswordAsker | null) {
   askPassword = asker;
@@ -28,9 +44,20 @@ export function setPasswordAsker(asker: PasswordAsker | null) {
 
 /** Has the person type their password again (some actions need it within the last 10 minutes). False if they cancel. */
 export async function confirmPassword(): Promise<boolean> {
+  // If the server cannot say, ask for the password as before.
+  const how = await api<ReAuthHow>("/kitchen/confirm-password").catch((): ReAuthHow => ({
+    method: "password",
+    provider: null,
+    fresh: false,
+  }));
+  if (how.method === "provider" && how.fresh) {
+    // No password to type: the sign-in with the provider made a minute ago is the proof.
+    await api("/kitchen/confirm-password", { method: "POST", body: { provider: true } });
+    return true;
+  }
   let problem: string | null = null;
   for (;;) {
-    const password = askPassword ? await askPassword(problem) : null;
+    const password = askPassword ? await askPassword(problem, how) : null;
     if (password === null) return false;
     try {
       await api("/kitchen/confirm-password", { method: "POST", body: { password } });

@@ -167,7 +167,7 @@ const document = obj({ kind: any, from: any, to: any, quarter: any, note: any })
 const availability = obj({ staffId: any, kind: any, day: any, weekday: any, startsOn: any, endsOn: any, start: any, end: any, note: any });
 
 export const BODY = {
-  "POST /confirm-password": obj({ password: any }),
+  "POST /confirm-password": obj({ password: any, provider: any }),
   "POST /api-tokens": obj({ name: any, scope: any, expiresInDays: any }),
   "POST /team/invitations": obj({
     email: any,

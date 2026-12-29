@@ -45,6 +45,15 @@ const ROLE_HINT = (): Record<string, string> => ({
   viewer: t("team.canLookAtEverythingExceptStaff"),
 });
 
+const PROVIDER_NAMES: Record<string, string> = { google: "Google" };
+/** "Signs in with a password", "... with Google" or both, for the person's line; nothing when the server did not say. */
+function signInLine(s: Person["signIn"]): string | null {
+  if (!s || (!s.password && s.providers.length === 0)) return null;
+  const provider = s.providers.map((p) => PROVIDER_NAMES[p] ?? p).join(", ");
+  if (s.password && provider) return t("team.signInBoth", { provider });
+  return s.password ? t("team.signInPassword") : t("team.signInProvider", { provider });
+}
+
 interface Person {
   id: string;
   userId: string;
@@ -56,6 +65,8 @@ interface Person {
   you: boolean;
   /** The person record joined to this login (ADR 0043); null when there is none. */
   person?: { id: string; name: string } | null;
+  /** How this login can sign in (ADR 0048). */
+  signIn?: { password: boolean; providers: string[] };
 }
 interface Invitation {
   id: string;
@@ -495,7 +506,7 @@ export function TeamScreen({ company, person }: { company: string; person?: stri
           <div key={p.id} className="team-person">
             <Line
               label={<strong>{p.you ? t("team.you", { name: p.name }) : p.name}</strong>}
-              sub={t("team.since", { email: p.email, joinedAt: shortDate(p.joinedAt) })}
+              sub={[t("team.since", { email: p.email, joinedAt: shortDate(p.joinedAt) }), signInLine(p.signIn)].filter(Boolean).join(" · ")}
               value={namesOf(team, p.roles)}
             />
             {team.shiftsOn && p.person === null ? (

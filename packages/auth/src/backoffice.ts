@@ -1,6 +1,7 @@
 import { sql } from "kysely";
 import { InputError, type CompanyScope, type Db } from "@foodcost/db";
 import { accessFor, loadStoredRoles, rolesOf } from "./access.ts";
+import { providerOnly, signInMethodsOf } from "./sign-in-methods.ts";
 
 /**
  * "Two-step sign-in to enter the back office" (ADR 0029): a choice of the business, off until an owner or admin
@@ -25,11 +26,15 @@ export async function setBackOfficeTwoStep(scope: CompanyScope, on: unknown, now
   return on;
 }
 
-/** Whether this account signs in with a second step. */
+/**
+ * Whether this account signs in with a second step: the app's own two-step sign-in, or a login with no password at all
+ * that can only get in through a provider such as Google (ADR 0048: that sign-in counts as the second step).
+ */
 export async function hasTwoStep(db: Db, userId: string): Promise<boolean> {
   const { rows } = await sql<{ on: unknown }>`select "twoFactorEnabled" as "on" from users where id = ${userId}`.execute(db.kysely);
   const on = rows[0]?.on;
-  return on === true || on === 1 || on === "1";
+  if (on === true || on === 1 || on === "1") return true;
+  return providerOnly((await signInMethodsOf(db, [userId])).get(userId));
 }
 
 /** The people of a business who may enter the back office and have no two-step sign-in: who the setting would stop. */
@@ -37,7 +42,11 @@ export async function entrantsWithoutTwoStep(db: Db, companyId: string): Promise
   const { rows } = await sql<{ id: string; name: string; role: string; on: unknown }>`
     select u.id, u.name, m.role, u."twoFactorEnabled" as "on" from memberships m join users u on u.id = m."userId"
     where m."organizationId" = ${companyId} order by u.name, u.id limit 500`.execute(db.kysely);
-  const without = rows.filter((r) => !(r.on === true || r.on === 1 || r.on === "1"));
+  const methods = await signInMethodsOf(
+    db,
+    rows.map((r) => r.id),
+  );
+  const without = rows.filter((r) => !(r.on === true || r.on === 1 || r.on === "1") && !providerOnly(methods.get(r.id)));
   const stored = await loadStoredRoles(db, companyId, [...new Set(without.flatMap((r) => rolesOf(r.role)))]);
   return without.filter((r) => accessFor(r.role, stored).has("backoffice", "enter")).map((r) => ({ userId: r.id, name: r.name }));
 }

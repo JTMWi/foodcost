@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Actions, Button, Notice, TextField, textsOf } from "@foodcost/ui";
-import { setPasswordAsker } from "../api.ts";
+import { setPasswordAsker, signInAgainWith, type ReAuthHow } from "../api.ts";
 import en from "../locales/en/passwordPrompt.json";
 
 const t = textsOf("web", en);
@@ -13,13 +13,15 @@ export function PasswordPrompt() {
   const resolver = useRef<((v: string | null) => void) | null>(null);
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const [how, setHow] = useState<ReAuthHow | null>(null);
 
   useEffect(() => {
     setPasswordAsker(
-      (why) =>
+      (why, asked) =>
         new Promise((resolve) => {
           resolver.current = resolve;
           setProblem(why);
+          setHow(asked);
           setPassword("");
           if (!dialog.current?.open) dialog.current?.showModal();
         }),
@@ -37,6 +39,44 @@ export function PasswordPrompt() {
     e.preventDefault();
     finish(password);
   };
+
+  const provider = how?.method === "provider" ? how.provider : null;
+  const providerName = provider ? (provider === "google" ? "Google" : provider) : "";
+  const again = async () => {
+    if (!provider) return;
+    try {
+      await signInAgainWith(provider);
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : t("passwordPrompt.couldNotStart"));
+    }
+  };
+
+  if (provider)
+    return (
+      <dialog
+        ref={dialog}
+        className="fc-ask"
+        aria-labelledby="fc-ask-title"
+        onCancel={(e) => {
+          e.preventDefault();
+          finish(null);
+        }}
+      >
+        <div>
+          <h2 id="fc-ask-title" className="fc-h2">
+            {t("passwordPrompt.signInAgain", { provider: providerName })}
+          </h2>
+          <p className="fc-lead">{t("passwordPrompt.signInAgainWhy", { provider: providerName })}</p>
+          {problem && <Notice tone="error">{problem}</Notice>}
+          <Actions>
+            <Button onClick={() => void again()}>{t("passwordPrompt.signInAgainButton", { provider: providerName })}</Button>
+            <Button variant="secondary" onClick={() => finish(null)}>
+              {t("passwordPrompt.cancel")}
+            </Button>
+          </Actions>
+        </div>
+      </dialog>
+    );
 
   return (
     <dialog

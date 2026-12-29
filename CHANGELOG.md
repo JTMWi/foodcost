@@ -7,6 +7,13 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - An owner can add a partner, another program that is told, with a signed message, when an order is sent from the till, a dish is marked ready in the kitchen, a sale or refund is closed or a drawer is counted. It sits in the back office under Integrations, Partners, with its own secret (shown once, a new one can be made, the old one works for a day), a pause switch, a test message and a log of what was sent. A partner that is down is tried again for a day and never slows the till or the kitchen. Nothing about a person goes out, and a partner can change nothing here.
 
+## Next: Password again without a password
+
+- A person who signs in only with Google has no password to type, so before backups, server settings and the like the app asks them to sign in with Google again and then comes back to the same page. A sign-in from the last 5 minutes counts like a typed password, for 10 minutes. People with a password are asked for it as before.
+- Owners and admins keep a password: an invitation for them can't be taken up with Google.
+- A person with no password at all counts as having the back office second step, because Google is the only way in for them.
+- The Team screen says how each person signs in, and the security log says when Google stood in for the password.
+
 ## Next: Page buttons in the action menu
 
 - Stock (Count), Places and items and Production planning keep their buttons in the action menu under the ribbon, as the other pages do. Places and items lost its "Back to counting" button.

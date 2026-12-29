@@ -106,6 +106,8 @@ export function SecurityLog() {
               e.detail?.role ? `role: ${String(e.detail.role)}` : "",
               e.detail?.from ? `from ${String(e.detail.from)}` : "",
               e.detail?.file ? String(e.detail.file) : "",
+              e.detail?.with ? `with ${String(e.detail.with)}` : "",
+              e.detail?.reason ? String(e.detail.reason).replaceAll("_", " ") : "",
             ]
               .filter(Boolean)
               .join(" · ") || undefined
