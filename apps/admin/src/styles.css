@@ -333,6 +333,8 @@ body {
   border-radius: var(--fc-radius-control);
   background: var(--fc-field);
   touch-action: none;
+  /* The handles inside have their own z-index: keep them under the bottom bar and the sticky menus when the page scrolls. */
+  isolation: isolate;
 }
 .bo-floor-stage {
   display: grid;
