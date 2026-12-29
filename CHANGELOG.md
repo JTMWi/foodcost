@@ -9,6 +9,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A developer of a partner program can try it before any business has added it: a description in `docs/partners/` (the headers, the four events, retries, how to check the signature, with checking code for Node and Python) and two public test routes on every server, `GET /api/partner-sandbox/samples` (one signed sample message per event) and `POST /api/partner-sandbox/echo` (says whether a message's signature fits and what is in it). They touch no business and keep nothing.
 - A partner can also be asked something while a sale is going on, if the owner gives it questions on the Partners page (up to five): look something up (a guest's name), propose a discount, or accept a payment (such as a hotel room). The till asks Foodcost, Foodcost asks the partner within three seconds, and a partner that is late, down or wrong is simply skipped. The partner can never change a registered ticket. Adding or changing questions asks for the password again. Needs till contract 0.13.0.
 
+## Next: Less ribbon under the tabs
+
+- The dark ribbon under the words of the tab menu is smaller: the tabs sit lower in it, so the page starts higher.
+
 ## Next: Password again without a password
 
 - A person who signs in only with Google has no password to type, so before backups, server settings and the like the app asks them to sign in with Google again and then comes back to the same page. A sign-in from the last 5 minutes counts like a typed password, for 10 minutes. People with a password are asked for it as before.
