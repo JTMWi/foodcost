@@ -113,6 +113,40 @@ describe("menus on screens", () => {
     expect(await screen.findByText("Saved “Lunch”.")).toBeTruthy();
   });
 
+  it("puts the dishes of a menu in order with the grip: Space picks one up, the arrow keys move it, Space puts it down, and Save sends the order", async () => {
+    owner();
+    const server = fakeServer({
+      "GET /kitchen/menus": { body: loaded({ menus: [{ ...lunch, dishIds: ["d1", "d2", "d3"] }] }) },
+      "GET /kitchen/menus/m1/dishes": {
+        body: {
+          dishes: [
+            { id: "d1", name: "Tomato soup", category: "Starters" },
+            { id: "d2", name: "Steak", category: "Mains" },
+            { id: "d3", name: "Pie", category: "Desserts" },
+          ],
+        },
+      },
+      "POST /kitchen/menus/preview": { body: answer() },
+      "PUT /kitchen/menus/m1": { body: { menu: lunch } },
+    });
+    render(<MenusScreen role="owner" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Change Lunch" }));
+    const grip = await screen.findByRole("button", { name: /^Move Tomato soup:/ });
+    fireEvent.keyDown(grip, { key: " " });
+    expect(await screen.findByText(/Tomato soup picked up/)).toBeTruthy();
+    fireEvent.keyDown(grip, { key: "ArrowDown" });
+    expect(await screen.findByText("Tomato soup is now number 2 of 3.")).toBeTruthy();
+    fireEvent.keyDown(grip, { key: " " });
+    expect(screen.getByText("Tomato soup put down at number 2 of 3.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(server.sent("/kitchen/menus/m1").some((c) => c.method === "PUT")).toBe(true));
+    expect((server.sent("/kitchen/menus/m1").find((c) => c.method === "PUT")!.body as { dishIds: string[] }).dishIds).toEqual([
+      "d2",
+      "d1",
+      "d3",
+    ]);
+  });
+
   it("offers price columns for dine in, takeaway and delivery, headed by words or icons, and sends what was ticked", async () => {
     owner();
     const server = fakeServer({

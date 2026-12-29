@@ -14,7 +14,8 @@
     "./menu-display": "./src/menu-display.tsx",
     "./picture-menu": "./src/picture-menu.tsx",
     "./kitchen-map": "./src/kitchen-map.tsx",
-    "./walk-order": "./src/walk-order.ts"
+    "./walk-order": "./src/walk-order.ts",
+    "./drag-rows": "./src/drag-rows.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
