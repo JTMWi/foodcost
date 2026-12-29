@@ -1,0 +1,5 @@
+{
+  "cooking.keepScreenOn": "Garder l'écran allumé",
+  "cooking.screenStaysOn": "L'écran reste allumé",
+  "cooking.keepScreenOnNeedsSecure": "Garder l'écran allumé nécessite une connexion sécurisée (https)."
+}

@@ -117,5 +117,6 @@
   "menu.selectAllShown": "Select all shown",
   "menu.pick": "Pick {{name}}",
   "menu.makeScreenMenu": "Make a screen menu from these ({{count}})",
-  "menu.newScreenMenuName": "New menu, {{date}}"
+  "menu.newScreenMenuName": "New menu, {{date}}",
+  "menu.clearTicks": "Clear ticks"
 }

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RecipeDetail } from "../src/screens/Recipes.tsx";
+import { MenuDetail } from "../src/screens/Menu.tsx";
 import { fakeServer } from "./server.ts";
 
 /* Ticks on a recipe's lines and steps stay on this phone; "Keep screen on" asks the browser for a wake lock. */
@@ -60,5 +61,29 @@ describe("cooking on the recipe page", () => {
     render(<RecipeDetail id="soup" currency="EUR" role="owner" go={() => {}} />);
     await screen.findByText("Soup");
     expect(screen.queryByRole("button", { name: "Keep screen on" })).toBeNull();
+  });
+
+  it("ticks the parts of a dish and remembers them", async () => {
+    const labels = { allergens: { contains: [], mayContain: [], notChecked: [], diet: {} }, incomplete: [], nutrition: null };
+    const dish = {
+      id: "m1",
+      name: "Stew plate",
+      category: "Mains",
+      stationId: null,
+      hidden: false,
+      soldOut: false,
+      ownTargetPercent: null,
+      targetPercent: 30,
+      components: [{ id: "c1", recipeId: null, ingredientId: "bread", name: "Bread", qty: 2, unit: "g" }],
+      labels,
+    };
+    fakeServer({ "GET /kitchen/menu/m1": { body: dish } });
+    const first = render(<MenuDetail id="m1" currency="EUR" role="owner" go={() => {}} />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Bread/, hidden: true }));
+    first.unmount();
+    render(<MenuDetail id="m1" currency="EUR" role="owner" go={() => {}} />);
+    expect(((await screen.findByRole("checkbox", { name: /Bread/, hidden: true })) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Clear ticks" }));
+    expect((screen.getByRole("checkbox", { name: /Bread/, hidden: true }) as HTMLInputElement).checked).toBe(false);
   });
 });
