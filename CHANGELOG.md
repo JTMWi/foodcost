@@ -9,6 +9,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - Owners and admins keep a password: an invitation for them can't be taken up with Google.
 - A person with no password at all counts as having the back office second step, because Google is the only way in for them.
 - The Team screen says how each person signs in, and the security log says when Google stood in for the password.
+
 ## Next: Meal plan
 
 - New part "Meal plan" (Apps in the back office, off until chosen, needs food costing): a week of days and meals (Lunch and Dinner to start, your own names allowed) per site, each with a recipe or a note and its servings. Move a dish, copy a day or last week, print the week. Each day shows its allergens, and the dish, day and week show their cost to people who may read costs.
