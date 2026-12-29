@@ -430,7 +430,7 @@ export function ImportScreen({ go, role = "viewer" }: { go: (path: string) => vo
             <div className="fc-readprogress" role="status">
               {progress.connected ? (
                 <p className="fc-readprogress-ok">
-                  <span className="fc-tick" aria-hidden="true" />
+                  <span className="fc-checkmark" aria-hidden="true" />
                   {progress.connected}
                 </p>
               ) : null}

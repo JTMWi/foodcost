@@ -5,6 +5,7 @@ import {
   Body,
   Button,
   ButtonLink,
+  Check,
   FilterChips,
   Line,
   LinkLine,
@@ -224,12 +225,7 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
             ]}
           />
         ) : null}
-        {mayPick && shown.length ? (
-          <label className="fc-tick fc-tick--bar">
-            <input type="checkbox" checked={allShownPicked} onChange={pickAllShown} />
-            <span>{t("menu.selectAllShown")}</span>
-          </label>
-        ) : null}
+        {mayPick && shown.length ? <Check label={t("menu.selectAllShown")} checked={allShownPicked} onChange={pickAllShown} /> : null}
         {shown.map((m) => (
           <div key={m.id} className={mayPick ? "fc-pickrow" : undefined}>
             {mayPick ? (
