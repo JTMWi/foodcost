@@ -19,7 +19,7 @@ describe("Plans to make", () => {
       "GET /kitchen/stock/production": { body: [plan] },
       "POST /kitchen/stock/production/p1/finish": { body: { usage: null } },
     });
-    render(<Plans company={company as never} go={() => {}} />);
+    render(<Plans company={company as never} />);
     expect(await screen.findByText("Tomato sauce")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Prepped: book it as made" }));
     await waitFor(() => expect(server.sent("/kitchen/stock/production/p1/finish")[0]?.body).toEqual({ record: true }));
@@ -33,7 +33,7 @@ describe("Plans to make", () => {
       "PUT /kitchen/stock/production/p1": { body: { batchId: "b" } },
       "POST /kitchen/stock/production": { status: 201, body: {} },
     });
-    render(<Plans company={company as never} go={() => {}} />);
+    render(<Plans company={company as never} />);
     await screen.findByText("Tomato sauce");
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
     fireEvent.change(screen.getByLabelText("Servings"), { target: { value: "30" } });
@@ -66,7 +66,7 @@ describe("Plans to make", () => {
         return { status: 201, body: { made: [suggestion] } };
       },
     });
-    render(<Plans company={company as never} go={() => {}} />);
+    render(<Plans company={company as never} />);
     expect(await screen.findByText("Below par")).toBeTruthy();
     expect(screen.getByText("1.2 kg on hand, par 5 kg")).toBeTruthy();
     expect(screen.getByText("Make 8 servings")).toBeTruthy();
@@ -84,7 +84,7 @@ describe("Plans to make", () => {
       "GET /kitchen/stock/production": { body: [plan] },
       "POST /kitchen/stock/production/p1/cancel": { body: {} },
     });
-    render(<Plans company={company as never} go={() => {}} />);
+    render(<Plans company={company as never} />);
     await screen.findByText("Tomato sauce");
     fireEvent.click(screen.getByRole("button", { name: "Drop the plan" }));
     expect(server.sent("/kitchen/stock/production/p1/cancel")).toHaveLength(0);

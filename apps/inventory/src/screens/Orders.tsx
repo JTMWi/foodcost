@@ -269,11 +269,6 @@ export function Orders({ company, go }: { company: Company; go: (path: string) =
             value=""
           />
         ))}
-        <Actions>
-          <Button variant="secondary" onClick={() => go("home")}>
-            {t("orders.back")}
-          </Button>
-        </Actions>
       </Body>
     </>
   );

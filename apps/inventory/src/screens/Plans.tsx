@@ -43,7 +43,7 @@ const dayText = (iso: string) =>
  * The batches planned for a site (ADR 0031), seen from the stock room: plan one, change its servings or day, finish it (booked as made,
  * or only closed) or drop it. Giving a plan to a person, sharing it with other sites and sending it on stay in the phone app.
  */
-export function Plans({ company, go }: { company: Company; go: (path: string) => void }) {
+export function Plans({ company }: { company: Company }) {
   const site = useSite(company);
   const siteId = site.siteId;
   const [plans, setPlans] = useState<Plan[] | null>(null);
@@ -272,11 +272,6 @@ export function Plans({ company, go }: { company: Company; go: (path: string) =>
           ))
         )}
         <p className="fc-muted">{t("plans.tasksStayInTheFoodcostApp", { product: productName() })}</p>
-        <Actions>
-          <Button variant="secondary" onClick={() => go("home")}>
-            {t("plans.cancel")}
-          </Button>
-        </Actions>
       </Body>
     </>
   );

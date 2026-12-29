@@ -17,7 +17,7 @@ afterEach(() => {
 
 async function open() {
   const { Numbers } = await import("../src/screens/Numbers.tsx");
-  render(<Numbers company={company} go={vi.fn()} />);
+  render(<Numbers company={company} />);
   fireEvent.click(await screen.findByRole("button", { name: "Check" }));
 }
 

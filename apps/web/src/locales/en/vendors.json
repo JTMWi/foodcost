@@ -6,7 +6,6 @@
   "vendors.withoutAPrice": "{{withoutPrice}} without a price",
   "vendors.noVendorsYetAddTheSuppliers": "No vendors yet. Add the suppliers you buy from, then pick one on each ingredient.",
   "vendors.addAVendor": "Add a vendor",
-  "vendors.backToPrices": "Back to prices",
   "vendors.thatVendorDoesnTExistAny": "That vendor doesn't exist any more.",
   "vendors.somethingWentWrong": "Something went wrong.",
   "vendors.vendor": "Vendor",
