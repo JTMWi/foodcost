@@ -740,9 +740,9 @@ export const BODY = {
   "PUT /language": obj({ language: str }),
   "PUT /texts": obj({ part: str, language: str, key: str, text: any }),
   "PUT /home-layout": obj({ order: strings, hidden: strings }),
-  "PUT /look": obj({ theme: str, density: str, font: str, corners: str, band: any, button: any, kitchen: any }),
-  "POST /looks": obj({ name: str, theme: str, density: str, font: str, corners: str, band: any, button: any, kitchen: any }),
-  "PUT /looks/:id": obj({ name: str, theme: str, density: str, font: str, corners: str, band: any, button: any, kitchen: any }),
+  "PUT /look": obj({ theme: str, density: str, font: str, corners: str, band: any, button: any, kitchen: any, menus: any }),
+  "POST /looks": obj({ name: str, theme: str, density: str, font: str, corners: str, band: any, button: any, kitchen: any, menus: any }),
+  "PUT /looks/:id": obj({ name: str, theme: str, density: str, font: str, corners: str, band: any, button: any, kitchen: any, menus: any }),
   "PUT /options": obj({
     historyKeepMonths: num,
     timeZone: str,
