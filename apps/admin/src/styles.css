@@ -25,17 +25,6 @@ body {
   flex-direction: column;
   min-width: 0;
 }
-/* The tab row of a menu stands under the page's header, so the black band starts at the same height on every page
-   (a menu with one tab has no row). The screen draws its header and body as children of .bo-main, so order is enough. */
-.bo-main > * {
-  order: 2;
-}
-.bo-main > .fc-header {
-  order: 0;
-}
-.bo-main > .fc-tab-menu {
-  order: 1;
-}
 .bo-cards {
   list-style: none;
   margin: 0;
@@ -358,9 +347,19 @@ body {
 }
 .bo-panel {
   display: grid;
-  gap: 8px;
+  gap: 6px;
   align-content: start;
   min-width: 0;
+}
+/* The settings beside the plan sit close together: the page's own gaps and margins would add to the grid's. */
+.bo-panel .fc-field {
+  margin-bottom: 0;
+}
+.bo-panel .fc-actions,
+.fc-screen--desk .bo-panel .fc-actions {
+  margin-top: 0;
+  padding-top: 0;
+  gap: 8px;
 }
 .bo-floor__scale {
   position: absolute;
@@ -411,7 +410,7 @@ body {
     align-items: start;
   }
   .bo-panel {
-    grid-column: 2;
+    grid-column: 1 / -1;
   }
   .bo-palette {
     flex-direction: column;
@@ -867,6 +866,8 @@ body {
     gap: 20px;
   }
   .fc-screen--desk .bo-panel {
+    grid-column: 3;
+    grid-row: 1;
     position: sticky;
     top: 72px;
   }

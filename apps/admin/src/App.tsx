@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import {
   Actions,
   Body,
@@ -24,6 +24,7 @@ import {
   standingIn,
   textsOf,
   type MenuApps,
+  later,
 } from "@foodcost/ui";
 import { api, ApiError, entersBackOffice, TWO_STEP_SETUP, type Apps, type Me } from "./api.ts";
 import { groupsFor, type Group } from "./hub.ts";
@@ -34,7 +35,6 @@ import en from "./locales/en/app.json";
 const t = textsOf("admin", en);
 
 /** Every screen but the overview is fetched when first opened, so the first script stays small. */
-const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
 const AppsScreen = later(() => import("./screens/Apps.tsx").then((m) => m.AppsScreen));
 const BackupLocationForm = later(() => import("./screens/Backups.tsx").then((m) => m.BackupLocationForm));
 const BackupScreen = later(() => import("./screens/Backups.tsx").then((m) => m.BackupScreen));
@@ -292,7 +292,7 @@ export function App() {
     });
     return (
       <>
-        <div className="bo-main">
+        <div className="bo-main app-main">
           {where ? <TabMenu app="admin" menu={where.menu} tab={where.tab} /> : null}
           <Suspense
             fallback={

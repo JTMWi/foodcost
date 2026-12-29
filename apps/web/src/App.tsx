@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import {
   Body,
   Sidebar,
@@ -17,6 +17,7 @@ import {
   Screen,
   setNumberFormat,
   textsOf,
+  later,
 } from "@foodcost/ui";
 import { booksOrders, seesOrders, takesLoyalty, setParts, api, ApiError, type Apps, type Me } from "./api.ts";
 import { Account } from "./screens/Account.tsx";
@@ -38,7 +39,6 @@ const t = textsOf("web", en);
  * Screens most people open rarely are fetched when first opened, so the app starts with less to download.
  * The four tabs, sign-in and the recipe and price forms stay in the first file.
  */
-const later = <P extends object>(load: () => Promise<ComponentType<P>>) => lazy(async () => ({ default: await load() }));
 const MoreScreen = later(() => import("./menu-screens.tsx").then((m) => m.MoreScreen));
 const SettingsScreen = later(() => import("./menu-screens.tsx").then((m) => m.SettingsScreen));
 const AddSeveral = later(() => import("./screens/AddSeveral.tsx").then((m) => m.AddSeveral));
