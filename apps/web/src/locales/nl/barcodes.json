@@ -13,7 +13,6 @@
   "barcodes.stock": "Stock",
   "barcodes.scanABarcode": "Een streepjescode scannen",
   "barcodes.barcodeServices": "Streepjescode aanbieders",
-  "barcodes.backToStock": "Terug naar stock",
   "barcodes.enterHowMuchThereIs0": "Vul in hoeveel er is, 0 of meer.",
   "barcodes.enterAnAmountAbove0": "Vul een getal boven 0 in.",
   "barcodes.countedOfIn": "{{n}} {{unit}} {{ingredient}} geteld in {{location}}.",

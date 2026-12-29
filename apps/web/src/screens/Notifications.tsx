@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, ButtonLink, ScreenHeader, textsOf } from "@foodcost/ui";
+import { Actions, BackLink, Body, Button, ScreenHeader, textsOf } from "@foodcost/ui";
 import { deviceNames, pushEndpoint, pushSupport, switchPushOff, switchPushOn, type PushSupport } from "@foodcost/ui/push";
 import { api, ApiError } from "../api.ts";
 import en from "../locales/en/notifications.json";
@@ -46,11 +46,7 @@ export function Notifications() {
     });
   }, []);
 
-  const back = (
-    <ButtonLink href="#account" variant="secondary">
-      {t("notifications.backToYou")}
-    </ButtonLink>
-  );
+  const back = <BackLink href="#account" label={t("notifications.backToYou")} />;
   const header = <ScreenHeader kicker={t("notifications.account")} title={t("notifications.title")} />;
   if (mine === undefined)
     return (

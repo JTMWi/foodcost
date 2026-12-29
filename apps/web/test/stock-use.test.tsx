@@ -25,7 +25,7 @@ describe("taking stock off", () => {
         body: { moves: [{ name: "Flour", locationId: "cooler", qty: 1.5, unit: "kg" }], short: [], skipped: [], problems: [] },
       },
     });
-    render(<StockUse role="owner" go={() => {}} />);
+    render(<StockUse role="owner" />);
     fireEvent.change(await screen.findByLabelText("Recipe"), { target: { value: "r1" } });
     fireEvent.change(screen.getByLabelText("Servings"), { target: { value: "3" } });
     fireEvent.click(screen.getByRole("button", { name: "Take it off stock" }));
@@ -66,7 +66,7 @@ describe("taking stock off", () => {
         },
       },
     });
-    render(<StockUse role="owner" go={() => {}} />);
+    render(<StockUse role="owner" />);
     // A recipe that is not kept in stock has no place to go to.
     fireEvent.change(await screen.findByLabelText("Recipe"), { target: { value: "r2" } });
     expect(screen.queryByLabelText("Put it in")).toBeNull();
@@ -87,7 +87,7 @@ describe("taking stock off", () => {
         body: { error: "Flour is kept in a unit that ml can't be converted to, so nothing was taken off.", field: "unit" },
       },
     });
-    render(<StockUse role="owner" go={() => {}} />);
+    render(<StockUse role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Thrown away" }));
     fireEvent.click(screen.getByRole("button", { name: "An ingredient" }));
     fireEvent.change(screen.getByLabelText("Ingredient"), { target: { value: "i1" } });
@@ -107,7 +107,7 @@ describe("taking stock off", () => {
       ...base,
       "GET /kitchen/menu": { body: [{ id: "m1", name: "Pizza" }] },
     });
-    render(<StockUse role="owner" go={() => {}} />);
+    render(<StockUse role="owner" />);
     const option = (label: string) => screen.queryByRole("option", { name: label });
     expect(await screen.findByRole("button", { name: "Prepped" })).toBeTruthy();
     expect(await screen.findByRole("option", { name: "Dough" })).toBeTruthy();

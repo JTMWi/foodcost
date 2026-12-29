@@ -167,7 +167,7 @@ export function NutritionLookup({
 }
 
 /** Which databases to ask, and the USDA key (stored sealed; never shown again). */
-export function NutritionSettingsForm({ go }: { go: (path: string) => void }) {
+export function NutritionSettingsForm() {
   const [s, setS] = useState<Settings | null>(null);
   const [usda, setUsda] = useState<"on" | "off">("on");
   const [off, setOff] = useState<"on" | "off">("on");
@@ -308,9 +308,6 @@ export function NutritionSettingsForm({ go }: { go: (path: string) => void }) {
               </Button>
               <Button variant="secondary" onClick={() => void test("off")} disabled={busy}>
                 {t("nutrition.testOpenFoodFacts")}
-              </Button>
-              <Button variant="secondary" onClick={() => go("prices")}>
-                {t("nutrition.backToPrices")}
               </Button>
             </Actions>
             {s.editable ? null : <p className="fc-muted">{t("nutrition.onlyOwnersAndAdminsCanChange")}</p>}

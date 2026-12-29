@@ -36,7 +36,6 @@
   "stockUse.recordEachDishOneWayAs": "« Mise en place faite » est pour les recettes et « Vendu » pour les plats du menu. N'enregistre pas la même nourriture des deux façons : ses ingrédients seraient retirés deux fois du stock.",
   "stockUse.saving": "Enregistrement…",
   "stockUse.takeItOffStock": "Le retirer du stock",
-  "stockUse.backToCounting": "Retour au comptage",
   "stockUse.putInStock": "Mis en stock : {{amount}} {{name}} ({{where}}).",
   "stockUse.putItIn": "Le mettre en stock",
   "stockUse.putItInHint": "Où la mise en place est rangée. Pour la déplacer plus tard, utilise Déplacer le stock dans l'appli Stock."

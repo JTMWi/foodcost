@@ -56,7 +56,7 @@ describe("a recipe's cookbooks", () => {
 describe("managing cookbooks", () => {
   it("moves a cookbook down by sending the new order", async () => {
     const server = fakeServer({ "GET /kitchen/cookbooks": { body: books }, "PUT /kitchen/cookbooks/order": { body: { batchId: "b2" } } });
-    render(<ManageCookbooks role="owner" go={() => {}} />);
+    render(<ManageCookbooks role="owner" />);
     fireEvent.click(await screen.findByRole("button", { name: "Move Beef down" }));
     await waitFor(() => expect(server.sent("/kitchen/cookbooks/order")).toHaveLength(1));
     expect(server.sent("/kitchen/cookbooks/order")[0]!.body).toEqual({ ids: ["soups", "beef"] });

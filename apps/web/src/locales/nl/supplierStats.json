@@ -24,7 +24,6 @@
   "supplierStats.nothingYet": "Nog geen enkel ingrediënt heeft een prijs. Voeg prijzen toe onder Ingrediënten, of importeer een factuur, en de wijzigingen verschijnen hier.",
   "supplierStats.download": "De prijswijzigingen downloaden (CSV)",
   "supplierStats.compare": "Leveranciers vergelijken op hetzelfde product",
-  "supplierStats.backToPrices": "Terug naar prijzen",
   "supplierStats.bought_one": "Gekocht: {{amount}} op {{count}} factuur.",
   "supplierStats.bought_other": "Gekocht: {{amount}} op {{count}} facturen.",
   "supplierStats.charges": "Leverings- en andere kosten: {{amount}}.",

@@ -344,7 +344,7 @@ export function App() {
         <VendorList role={role} currency={currency} go={go} />
       );
     } else if (section === "prices" && id === "nutrition") {
-      screen = <NutritionSettingsForm go={go} />;
+      screen = <NutritionSettingsForm />;
     } else if (section === "prices" && id === "invoices") {
       screen = action === "history" ? <InvoiceHistory go={go} /> : <InvoiceImport currency={currency} role={role} go={go} />;
     } else if (section === "prices" && id === "supplier-prices") {
@@ -401,7 +401,7 @@ export function App() {
             go={go}
           />
         ) : id === "used" ? (
-          <StockUse role={role} go={go} />
+          <StockUse role={role} />
         ) : id === "orders" ? (
           action === "new" ? (
             <BookOrder role={role} go={go} />
@@ -445,7 +445,7 @@ export function App() {
         />
       );
     } else if (id === "cookbooks") {
-      screen = <ManageCookbooks role={role} go={go} />;
+      screen = <ManageCookbooks role={role} />;
     } else if (id === "allergens") {
       screen = <AllergenList role={role} go={go} />;
     } else if (id === "import") {

@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: One way back on the phone app
+
+- The "Back to prices", "Back to stock", "Back to counting" and "Back to recipes" buttons are gone from the pages that already have the tab menu above them (Nutrition settings, Price history, Supplier changes, Supplier comparison, Barcodes, Take off stock, Book an order, Order history and Cookbooks): the tab menu is the way back. Changes, API tokens and Notifications use the same small back link at the top as the other detail pages.
+
 ## Next: Less ribbon under the tabs
 
 - The dark ribbon under the words of the tab menu is smaller: the tabs sit lower in it, so the page starts higher.
