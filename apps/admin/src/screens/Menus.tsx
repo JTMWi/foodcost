@@ -12,9 +12,9 @@ import {
   TextField,
   textsOf,
   ToggleChips,
-  useDragRows,
   useRecord,
 } from "@foodcost/ui";
+import { useDragRows } from "@foodcost/ui/drag-rows";
 import { BuiltMenuView, type BuiltMenuData } from "@foodcost/ui/menu-display";
 import { api, ApiError, errorText, may } from "../api.ts";
 import { DesignerBrief } from "./DesignerBrief.tsx";
