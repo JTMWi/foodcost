@@ -1,5 +1,13 @@
 import type { Hono } from "hono";
-import { addCookbook, listCookbooks, orderCookbooks, removeCookbook, renameCookbook, setRecipeCookbooks } from "@foodcost/kitchen";
+import {
+  addCookbook,
+  addRecipesToCookbook,
+  listCookbooks,
+  orderCookbooks,
+  removeCookbook,
+  renameCookbook,
+  setRecipeCookbooks,
+} from "@foodcost/kitchen";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -41,6 +49,15 @@ export function cookbookRoutes(app: Hono<Env>, k: Kit) {
     if (!(await run(c, (s) => removeCookbook(s, ctx, c.req.param("id")))))
       return c.json({ error: "That cookbook isn't here any more." }, 404);
     return c.json({ batchId: ctx.batchId });
+  });
+  // Several recipes at once onto one cookbook; what is on it already stays, and asking twice changes nothing.
+  app.post("/cookbooks/:id/recipes", async (c) => {
+    if (!allowed(c, "recipe", "organize")) return refuse(c);
+    const input = await body<{ recipeIds?: unknown }>(c);
+    const ctx = changeContext(c);
+    const added = await run(c, (s) => addRecipesToCookbook(s, ctx, c.req.param("id"), input.recipeIds));
+    if (added === null) return c.json({ error: "That cookbook isn't here any more." }, 404);
+    return c.json({ added, batchId: ctx.batchId });
   });
   app.put("/recipes/:id/cookbooks", async (c) => {
     if (!allowed(c, "recipe", "organize")) return refuse(c);

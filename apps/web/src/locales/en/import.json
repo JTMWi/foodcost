@@ -89,5 +89,6 @@
   "import.group": "{{name}} (group)",
   "import.stepNumber": "Step {{n}}",
   "import.ingredients": "Ingredients",
-  "import.leftOut": "Left out"
+  "import.leftOut": "Left out",
+  "import.putOnCookbooks": "Put these recipes on cookbooks"
 }
