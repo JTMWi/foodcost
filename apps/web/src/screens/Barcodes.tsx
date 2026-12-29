@@ -261,9 +261,6 @@ export function ScanScreen({ role, currency, go }: { role: string; currency: str
               {t("barcodes.barcodeServices")}
             </Button>
           ) : null}
-          <Button variant="secondary" onClick={() => go("stock")}>
-            {t("barcodes.backToStock")}
-          </Button>
         </Actions>
       </Body>
     </>

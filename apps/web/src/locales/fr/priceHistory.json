@@ -20,7 +20,6 @@
   "priceHistory.whenToFlagARise": "Quand signaler une hausse",
   "priceHistory.flagRisesOfThisManyPercent": "Signaler les hausses d'au moins ce pourcentage",
   "priceHistory.save": "Enregistrer",
-  "priceHistory.backToPrices": "Retour aux prix",
   "priceHistory.priceHistory": "Historique des prix",
   "priceHistory.before": "Avant",
   "priceHistory.for": "{{priceCents}} pour {{packQty}} {{packUnit}}",
