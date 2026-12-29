@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { kitchenLookOf, lookProperties, parseLook } from "../src/look";
+import { applyLook, kitchenLookOf, lookProperties, menuPlacesOf, parseLook } from "../src/look";
 
 /* The look of a business (ADR 0047) as the screens apply it: custom properties over the starting look's tokens. */
 describe("a business's look on the page", () => {
@@ -14,6 +15,7 @@ describe("a business's look on the page", () => {
       band: null,
       button: null,
       kitchen: null,
+      menus: null,
     });
     expect(
       parseLook({ theme: "label", density: "compact", font: "system", corners: "square", band: { color: "#000000", text: "#FFFFFF" } }),
@@ -25,6 +27,7 @@ describe("a business's look on the page", () => {
       band: { color: "#000000", text: "#ffffff" },
       button: null,
       kitchen: null,
+      menus: null,
     });
   });
 
@@ -43,6 +46,29 @@ describe("a business's look on the page", () => {
     });
     expect(kitchenLookOf(null)).toEqual({ layout: "cards", columns: null, first: "order", text: "normal" });
     expect(kitchenLookOf(parseLook({ theme: "ticket" }))).toEqual({ layout: "cards", columns: null, first: "order", text: "normal" });
+  });
+
+  it("reads where the menus stand, gives the standard places where a look has none, and marks a moved menu on the page", () => {
+    expect(parseLook({ theme: "ticket", menus: { tabMenu: "row", actionMenu: "bottom", sidebar: "bottom" } })?.menus).toEqual({
+      tabMenu: "row",
+      actionMenu: "bottom",
+      sidebar: "bottom",
+    });
+    expect(parseLook({ theme: "ticket", menus: { tabMenu: "ceiling" } })?.menus).toEqual({
+      tabMenu: "band",
+      actionMenu: "top",
+      sidebar: "left",
+    });
+    expect(menuPlacesOf(null)).toEqual({ tabMenu: "band", actionMenu: "top", sidebar: "left" });
+    const el = document.createElement("div");
+    applyLook(el, parseLook({ theme: "ticket", menus: { tabMenu: "row", actionMenu: "bottom" } }), "light");
+    expect(el.getAttribute("data-fc-tab-menu")).toBe("row");
+    expect(el.getAttribute("data-fc-action-menu")).toBe("bottom");
+    expect(el.hasAttribute("data-fc-sidebar")).toBe(false);
+    // A later look with the menus in their places takes the marks off again.
+    applyLook(el, parseLook({ theme: "ticket" }), "light");
+    expect(el.hasAttribute("data-fc-tab-menu")).toBe(false);
+    expect(el.hasAttribute("data-fc-action-menu")).toBe(false);
   });
 
   it("sets only what the business chose, and no colours in high contrast", () => {

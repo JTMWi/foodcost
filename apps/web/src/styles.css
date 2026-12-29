@@ -916,6 +916,17 @@ body {
 .fc-tick--bar {
   margin: 4px 0 8px;
 }
+/* Recipes list: the cookbook for the ticked recipes and its button, side by side where there is room. */
+.fc-pickbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 4px 0 12px;
+}
+.fc-pickbar > :first-child {
+  flex: 1 1 220px;
+}
 
 /* Import, "Check before saving": a recipe as a page like Mealie's edit page. */
 .fc-draft {

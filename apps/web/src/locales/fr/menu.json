@@ -113,5 +113,6 @@
   "menu.howServed": "Comment il est servi",
   "menu.howServedField": "Comment il est servi (facultatif)",
   "menu.howServedHint": "Pour ceux qui dressent l'assiette : ce qui va où, l'assiette, la garniture. Les clients ne voient jamais ceci.",
-  "menu.howServedPhotos": "Photos de l'assiette terminée"
+  "menu.howServedPhotos": "Photos de l'assiette terminée",
+  "menu.clearTicks": "Effacer les coches"
 }

@@ -72,6 +72,7 @@ export {
 } from "./stations.ts";
 export {
   addCookbook,
+  addRecipesToCookbook,
   listCookbooks,
   orderCookbooks,
   removeCookbook,

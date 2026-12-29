@@ -107,6 +107,7 @@ export {
 export { providerOnly, signInMethodsOf, type SignInMethods } from "./sign-in-methods.ts";
 export { BACK_OFFICE_TWO_STEP, entrantsWithoutTwoStep, getBackOfficeTwoStep, hasTwoStep, setBackOfficeTwoStep } from "./backoffice.ts";
 export {
+  ACTION_MENU_PLACES,
   KITCHEN_COLUMNS,
   KITCHEN_FIRSTS,
   KITCHEN_LAYOUTS,
@@ -120,6 +121,8 @@ export {
   LOOK_THEMES,
   LOOKS_MAX,
   LOOKS_SETTING,
+  SIDEBAR_PLACES,
+  TAB_MENU_PLACES,
   cleanLook,
   cleanLookName,
   getLook,
@@ -131,6 +134,7 @@ export {
   type KitchenLook,
   type Look,
   type LookPair,
+  type MenuPlaces,
   type SavedLook,
 } from "./look.ts";
 export {

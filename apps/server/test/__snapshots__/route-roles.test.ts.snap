@@ -387,6 +387,7 @@ POST /clock/pins/:staffId/one-time: owner admin manager
 POST /clock/rules/:siteId/new-tag: owner admin manager
 POST /confirm-password: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 POST /cookbooks: owner admin manager chef
+POST /cookbooks/:id/recipes: owner admin manager chef
 POST /dimona/filed: owner admin manager
 POST /dimona/unfiled: owner admin manager
 POST /floor/draft: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer

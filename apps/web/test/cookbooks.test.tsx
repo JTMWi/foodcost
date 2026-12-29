@@ -40,6 +40,32 @@ describe("cookbook chips on the Recipes list", () => {
   });
 });
 
+describe("adding several recipes to a cookbook", () => {
+  it("sends the ticked recipes to the chosen cookbook", async () => {
+    const server = fakeServer({
+      "GET /kitchen/recipes": { body: recipes },
+      "GET /kitchen/cookbooks": { body: books },
+      "POST /kitchen/cookbooks/soups/recipes": { body: { added: 2, batchId: "b9" } },
+    });
+    render(<RecipeList currency="EUR" role="manager" go={() => {}} />);
+    await screen.findByText("Beef stew");
+    await screen.findByRole("button", { name: "Soups" });
+    fireEvent.click(screen.getByLabelText("Pick Beef stew"));
+    fireEvent.click(screen.getByLabelText("Pick Apple tart"));
+    fireEvent.change(screen.getByLabelText("Put the 2 ticked recipes on"), { target: { value: "soups" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 recipes" }));
+    await waitFor(() => expect(server.sent("/kitchen/cookbooks/soups/recipes")).toHaveLength(1));
+    expect(server.sent("/kitchen/cookbooks/soups/recipes")[0]!.body).toEqual({ recipeIds: ["stew", "tart"] });
+  });
+
+  it("offers no ticking to a cook", async () => {
+    fakeServer({ "GET /kitchen/recipes": { body: recipes }, "GET /kitchen/cookbooks": { body: books } });
+    render(<RecipeList currency="EUR" role="cook" go={() => {}} />);
+    await screen.findByText("Beef stew");
+    expect(screen.queryByLabelText("Pick Beef stew")).toBeNull();
+  });
+});
+
 describe("a recipe's cookbooks", () => {
   it("puts the recipe on a cookbook with one tap and sends the whole list", async () => {
     const server = fakeServer({

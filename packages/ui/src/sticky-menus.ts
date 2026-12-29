@@ -11,6 +11,9 @@ const ROWS = [
   { selector: ".fc-view-menu", name: "--fc-stick-view-menu" },
 ] as const;
 
+/** The sidebar as a bottom bar (a phone, or a look that keeps it there at a desk): its height, so a page's action menu at the bottom stands above it. */
+const BOTTOM_BAR = "--fc-bottom-bar";
+
 /** Compact after this many pixels of scrolling, and loose again only back near the top, so the shrinking itself cannot flicker. */
 export const COMPACT_ON = 80;
 export const COMPACT_OFF = 20;
@@ -40,8 +43,13 @@ function install(): () => void {
       const el = document.querySelector<HTMLElement>(row.selector);
       if (!el) continue;
       now.add(el);
-      top += el.getBoundingClientRect().height;
+      // A look may put the action menu at the bottom of the page: it then takes no room at the top.
+      if (getComputedStyle(el).top !== "auto") top += el.getBoundingClientRect().height;
     }
+    const bar = document.querySelector<HTMLElement>(".fc-sidebar");
+    const atBottom = bar && getComputedStyle(bar).position === "sticky";
+    root.style.setProperty(BOTTOM_BAR, `${atBottom ? bar.getBoundingClientRect().height : 0}px`);
+    if (bar) now.add(bar);
     for (const el of now) if (!seen.has(el)) watcher?.observe(el);
     for (const el of seen) if (!now.has(el)) watcher?.unobserve(el);
     seen.clear();
@@ -73,6 +81,7 @@ function install(): () => void {
     if (frame) cancelAnimationFrame(frame);
     root.removeAttribute("data-fc-compact");
     for (const row of ROWS) root.style.removeProperty(row.name);
+    root.style.removeProperty(BOTTOM_BAR);
   };
 }
 

@@ -1347,3 +1347,113 @@ label.fc-button {
     font-size: 28px;
   }
 }
+
+/* ---------- Where the menus stand (ADR 0047, amendment "movable menus") ----------
+   A business's look may move a menu. `applyLook` puts one attribute per moved menu on the page's root (the Look page's
+   sample pages carry the same ones on their own root, so a menu is matched as "inside an element with the attribute"); the rules
+   below draw the other place. No script moves a menu, and a look that chose nothing sets no attribute, so these rules change
+   nothing for it. */
+
+/* The tab menu as a row on the page under the band: the plain row again, the open screen underlined in ink. */
+:is(.app-main, .fc-screen):has(> .fc-header) > .fc-tab-menu:is([data-fc-tab-menu="row"] *) {
+  align-items: stretch;
+  background: var(--fc-paper);
+  color: var(--fc-ink);
+  border-bottom: var(--fc-border) solid var(--fc-ink);
+  padding: 0 12px;
+  margin-bottom: 0;
+}
+:is(.app-main, .fc-screen):has(> .fc-header) > .fc-tab-menu:is([data-fc-tab-menu="row"] *) a {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 0;
+  margin-bottom: 0;
+  color: var(--fc-ink-muted);
+  opacity: 1;
+}
+:is(.app-main, .fc-screen):has(> .fc-header) > .fc-tab-menu:is([data-fc-tab-menu="row"] *) a:hover {
+  background: transparent;
+  color: var(--fc-ink);
+}
+:is(.app-main, .fc-screen):has(> .fc-header) > .fc-tab-menu:is([data-fc-tab-menu="row"] *) a[aria-current="page"] {
+  background: transparent;
+  color: var(--fc-ink);
+  box-shadow: inset 0 -4px 0 var(--fc-ink);
+  padding-bottom: 8px;
+}
+/* With the tab menu off the band, the ticket look's scallops are the band's own lower edge again. */
+:is(.app-main, .fc-screen):has(> .fc-tab-menu) > .fc-header:is([data-fc-theme="ticket"][data-fc-tab-menu="row"] *) {
+  margin-bottom: 10px;
+}
+:is(.app-main, .fc-screen):has(> .fc-tab-menu) > .fc-header:is([data-fc-theme="ticket"][data-fc-tab-menu="row"] *)::after {
+  content: "";
+}
+:is(.app-main, .fc-screen):has(> .fc-header) > .fc-tab-menu:is([data-fc-theme="ticket"][data-fc-tab-menu="row"] *) {
+  padding-bottom: 0;
+  background: var(--fc-paper);
+}
+:is(.app-main, .fc-screen):has(> .fc-header) > .fc-tab-menu:is([data-fc-theme="ticket"][data-fc-tab-menu="row"] *) a[aria-current="page"] {
+  margin-bottom: 0;
+  padding-bottom: 8px;
+}
+
+/* The action menu at the bottom of the page: after the page's body, stuck to the lower edge of the window, above the bottom bar
+   where there is one (`--fc-bottom-bar` is the bar's height, measured by sticky-menus.ts; 0 without it or with the sidebar at the left). */
+.fc-header__action-menu:is([data-fc-action-menu="bottom"] *),
+:is(.app-main, .fc-screen):has(> .fc-header) > .fc-header__action-menu:is([data-fc-action-menu="bottom"] *) {
+  order: 4;
+  top: auto;
+  bottom: var(--fc-bottom-bar, 0px);
+  border-bottom: 0;
+  border-top: var(--fc-border) solid var(--fc-ink);
+}
+/* The sidebar as the bottom bar at a desk too: the page takes the whole width and the bar is the phone's. */
+@media (min-width: 1100px) {
+  [data-fc-sidebar="bottom"] .fc-screen--desk {
+    padding-left: 0;
+  }
+  [data-fc-sidebar="bottom"] .fc-screen--desk > .fc-sidebar {
+    position: sticky;
+    left: auto;
+    top: auto;
+    bottom: 0;
+    width: auto;
+    flex-direction: row;
+    gap: 0;
+    padding: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: var(--fc-border) solid var(--fc-ink);
+    border-right: 0;
+    overflow-y: visible;
+  }
+  [data-fc-sidebar="bottom"] .fc-screen--desk > .fc-sidebar a {
+    flex: 1;
+    text-align: center;
+    padding: 12px 0 14px;
+    min-height: 44px;
+    font-size: 13px;
+    border-radius: 0;
+  }
+  [data-fc-sidebar="bottom"] .fc-screen--desk > .fc-sidebar a[data-desk="only"] {
+    display: none;
+  }
+  [data-fc-sidebar="bottom"] .fc-screen--desk > .fc-sidebar a[data-desk="never"] {
+    display: block;
+  }
+  [data-fc-sidebar="bottom"] .fc-screen--desk > .fc-sidebar a[aria-current="page"] {
+    background: transparent;
+    color: var(--fc-ink);
+    box-shadow: inset 0 4px 0 var(--fc-ink);
+  }
+  /* The open item as each look's phone bar marks it (the desk rule above would otherwise hide it on the label look's dark bar). */
+  [data-fc-theme="label"][data-fc-sidebar="bottom"] .fc-screen--desk > .fc-sidebar a[aria-current="page"] {
+    color: var(--fc-paper);
+    box-shadow: inset 0 4px 0 var(--fc-header);
+  }
+  [data-fc-theme="menu"][data-fc-sidebar="bottom"] .fc-screen--desk > .fc-sidebar a[aria-current="page"] {
+    box-shadow: none;
+  }
+  [data-fc-sidebar="bottom"] .fc-screen--desk .fc-toasts {
+    left: 0;
+  }
+}

@@ -23,9 +23,10 @@ const warm: Saved = {
   band: { color: "#1f3d2b", text: "#ffffff" },
   button: null,
   kitchen: null,
+  menus: null,
 };
 const cool: Saved = { ...warm, id: "l-cool", name: "Cool counter", theme: "ticket", band: null };
-const values = ({ theme, density, font, corners, band, button, kitchen }: Saved): Look => ({
+const values = ({ theme, density, font, corners, band, button, kitchen, menus }: Saved): Look => ({
   theme,
   density,
   font,
@@ -33,6 +34,7 @@ const values = ({ theme, density, font, corners, band, button, kitchen }: Saved)
   band,
   button,
   kitchen,
+  menus,
 });
 
 const show = (looks: Saved[], live: unknown) => {
@@ -110,6 +112,7 @@ describe("the Look page", () => {
       band: null,
       button: null,
       kitchen: null,
+      menus: null,
       name: "Summer terrace",
     });
     expect(server.sent("/kitchen/look").filter((c) => c.method === "PUT")).toHaveLength(0);
@@ -170,7 +173,7 @@ describe("the Look page", () => {
   it("shows whole sample pages at phone and desk width", async () => {
     show([warm], values(warm));
     await screen.findByRole("list");
-    const samples = screen.getByRole("img", { name: "Preview" });
+    const samples = screen.getByRole("group", { name: "Preview" });
     expect(within(samples).getByText("Add an ingredient")).toBeTruthy();
     expect(within(samples).getByText("Tomatoes")).toBeTruthy();
     fireEvent.click(within(screen.getByRole("group", { name: "Sample page" })).getByRole("button", { name: "Form" }));
@@ -218,6 +221,61 @@ describe("the Look page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByText("Saved. Everyone sees the change the next time a page loads.");
     expect(server.sent("/kitchen/looks/l-warm").at(-1)?.body).toMatchObject({ kitchen: null });
+  });
+
+  it("moves the tab menu, the action menu and the sidebar on the sample pages, by pick-up and by the chips, and saves the places", async () => {
+    const server = show([warm], values(warm));
+    await screen.findByRole("list");
+    const samples = screen.getByRole("group", { name: "Preview" });
+    const page = () => samples.querySelector(".bo-sample")!;
+    // Nothing moved: the sample carries no place attribute, and no slot shows until a menu is picked up.
+    expect(page().hasAttribute("data-fc-tab-menu")).toBe(false);
+    expect(within(samples).queryByRole("button", { name: /^Put the/ })).toBeNull();
+    // Pick up the tab menu: only its other place is offered, and the status line says what is going on.
+    fireEvent.click(within(samples).getByRole("button", { name: "Move the tab menu" }));
+    expect(screen.getByRole("status").textContent).toBe("Moving the tab menu. Choose a place on the sample page, or press Escape.");
+    expect(
+      within(samples)
+        .getAllByRole("button", { name: /^Put the/ })
+        .map((b) => b.textContent),
+    ).toEqual(["Put the tab menu in a row under the band"]);
+    fireEvent.click(within(samples).getByRole("button", { name: "Put the tab menu in a row under the band" }));
+    expect(screen.getByRole("status").textContent).toBe("");
+    expect(page().getAttribute("data-fc-tab-menu")).toBe("row");
+    expect(
+      within(screen.getByRole("group", { name: "Tab menu" }).parentElement!)
+        .getByRole("button", { name: "A row under the band" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    // Escape puts a picked-up menu down where it was.
+    fireEvent.click(within(samples).getByRole("button", { name: "Move the action menu" }));
+    fireEvent.keyDown(within(samples).getByRole("button", { name: "Move the action menu" }), { key: "Escape" });
+    expect(within(samples).queryByRole("button", { name: /^Put the/ })).toBeNull();
+    expect(page().hasAttribute("data-fc-action-menu")).toBe(false);
+    // The chips move a menu too; the sidebar moves only on the desk sample (a phone always has the bottom bar).
+    const menus = screen.getByRole("group", { name: "Menus" });
+    fireEvent.click(
+      within(within(menus).getByRole("group", { name: "Action menu" })).getByRole("button", { name: "At the bottom of the page" }),
+    );
+    expect(page().getAttribute("data-fc-action-menu")).toBe("bottom");
+    expect(within(samples).queryByRole("button", { name: "Move the sidebar" })).toBeNull();
+    fireEvent.click(within(screen.getByRole("group", { name: "Width" })).getByRole("button", { name: "Desk" }));
+    fireEvent.click(within(samples).getByRole("button", { name: "Move the sidebar" }));
+    fireEvent.click(within(samples).getByRole("button", { name: "Put the sidebar at the bottom" }));
+    expect(page().getAttribute("data-fc-sidebar")).toBe("bottom");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Saved. Everyone sees the change the next time a page loads.");
+    expect(server.sent("/kitchen/looks/l-warm").at(-1)?.body).toMatchObject({
+      menus: { tabMenu: "row", actionMenu: "bottom", sidebar: "bottom" },
+    });
+    // Every menu back in its place: the look says nothing about them again.
+    fireEvent.click(within(within(menus).getByRole("group", { name: "Tab menu" })).getByRole("button", { name: "In the band" }));
+    fireEvent.click(within(within(menus).getByRole("group", { name: "Action menu" })).getByRole("button", { name: "Under the band" }));
+    fireEvent.click(within(within(menus).getByRole("group", { name: "Sidebar, at a desk" })).getByRole("button", { name: "At the left" }));
+    expect(page().hasAttribute("data-fc-sidebar")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Saved. Everyone sees the change the next time a page loads.");
+    expect(server.sent("/kitchen/looks/l-warm").at(-1)?.body).toMatchObject({ menus: null });
   });
 });
 

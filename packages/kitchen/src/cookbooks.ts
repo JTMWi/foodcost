@@ -104,3 +104,43 @@ export async function setRecipeCookbooks(scope: CompanyScope, ctx: ChangeContext
       await createRow(scope, ctx, "cookbook_recipes", { id: crypto.randomUUID(), cookbook_id: cookbookId, recipe_id: recipeId }, label);
   return true;
 }
+
+/**
+ * Puts these recipes on one cookbook, next to what is already there: only the links that are missing are written, so asking twice changes
+ * nothing. Returns how many recipes were added, or null when the cookbook is not here. A recipe id that is not here is refused.
+ */
+export async function addRecipesToCookbook(
+  scope: CompanyScope,
+  ctx: ChangeContext,
+  cookbookId: string,
+  recipeIds: unknown,
+): Promise<number | null> {
+  const book = await scope.selectFrom("cookbooks").select(["id", "name"]).where("id", "=", cookbookId).executeTakeFirst();
+  if (!book) return null;
+  if (!Array.isArray(recipeIds) || recipeIds.some((i) => typeof i !== "string"))
+    throw new InputError("Choose recipes from the list.", "recipeIds");
+  const want = [...new Set(recipeIds as string[])];
+  const here = new Set((await scope.selectFrom("recipes").select("id").execute()).map((r) => r.id));
+  if (want.some((i) => !here.has(i))) throw new InputError("One of those recipes isn't here any more.", "recipeIds");
+  const have = new Set(
+    (await scope.selectFrom("cookbook_recipes").select("recipe_id").where("cookbook_id", "=", cookbookId).execute()).map(
+      (l) => l.recipe_id,
+    ),
+  );
+  const label = `Cookbook ${book.name}`;
+  let added = 0;
+  for (const recipeId of want) {
+    if (have.has(recipeId)) continue;
+    await createRow(scope, ctx, "cookbook_recipes", { id: crypto.randomUUID(), cookbook_id: cookbookId, recipe_id: recipeId }, label);
+    added += 1;
+  }
+  return added;
+}
+
+/** The recipes on a cookbook, or on none when `cookbookId` is "none": for a report that follows the Recipes list's chip. Null = no filter. */
+export async function recipesOfCookbook(scope: CompanyScope, cookbookId: string): Promise<Set<string>> {
+  const links = await scope.selectFrom("cookbook_recipes").select(["cookbook_id", "recipe_id"]).execute();
+  if (cookbookId !== "none") return new Set(links.filter((l) => l.cookbook_id === cookbookId).map((l) => l.recipe_id));
+  const shelved = new Set(links.map((l) => l.recipe_id));
+  return new Set((await scope.selectFrom("recipes").select("id").execute()).map((r) => r.id).filter((id) => !shelved.has(id)));
+}
