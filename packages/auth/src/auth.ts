@@ -4,6 +4,7 @@ import { getMigrations } from "better-auth/db/migration";
 import { haveIBeenPwned, organization, twoFactor } from "better-auth/plugins";
 import { sql } from "kysely";
 import { withCompany, type Db } from "@foodcost/db";
+import { rolesOf } from "./access.ts";
 import { ac, roles } from "./roles.ts";
 import { clearFailures, lockedFor, LOCKOUT, logSecurity, recordFailure, type SecurityEvent } from "./security.ts";
 
@@ -117,14 +118,17 @@ export function authOptions(cfg: AuthConfig) {
         if (source.action !== "create-user") return;
         const { rows: users } = await sql<{ n: number }>`select count(*) as n from users`.execute(db.kysely);
         if (Number(users[0]?.n ?? 0) === 0) return refuse("set_up_first", "Set up the first account with an email address and a password.");
-        const { rows } = await sql<{ n: number }>`
-          select count(*) as n from invitations
+        const { rows } = await sql<{ role: string }>`
+          select role from invitations
           where lower(email) = ${email} and status = 'pending' and "expiresAt" > ${new Date(now()).toISOString()}`.execute(db.kysely);
-        if (Number(rows[0]?.n ?? 0) === 0)
+        if (rows.length === 0)
           return refuse(
             "not_invited",
             "Ask an admin to invite you first, using the address of this account, then open the link in the invitation.",
           );
+        // Owners and admins keep a password: it is what they type again before the changes that matter most.
+        if (rows.some((r) => rolesOf(r.role).some((x) => x === "owner" || x === "admin")))
+          return refuse("needs_password", "Owners and admins sign in with a password. Use the email and password form on the invitation.");
       },
     },
     account: {

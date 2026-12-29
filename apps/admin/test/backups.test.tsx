@@ -340,12 +340,12 @@ describe("a new place to send backups to", () => {
     await save();
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/password/i));
     expect(server.sent("/kitchen/backups/locations")).toHaveLength(1);
-    expect(server.sent("/kitchen/confirm-password")).toHaveLength(0);
+    expect(server.sent("/kitchen/confirm-password").filter((c) => c.method === "POST")).toHaveLength(0);
     // Typed: the password is checked, then the same save is sent again and goes through.
     setPasswordAsker(async () => "my password");
     await save();
     await waitFor(() => expect(server.sent("/kitchen/backups/locations")).toHaveLength(3));
-    expect(server.sent("/kitchen/confirm-password")[0]!.body).toEqual({ password: "my password" });
+    expect(server.sent("/kitchen/confirm-password").filter((c) => c.method === "POST")[0]!.body).toEqual({ password: "my password" });
     setPasswordAsker(null);
   });
 });

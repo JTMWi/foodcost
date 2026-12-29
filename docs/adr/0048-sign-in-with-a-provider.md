@@ -21,7 +21,18 @@ password, and each self-hosted server needs its own registration with the provid
 - A person who already has a password account is the same person when Google vouches for the same address (`accountLinking`, Google only).
 - A Google sign-in alone counts as the back office second step: no Foodcost 6-digit code is asked after it (John, 28 Dec). The
   library asks for that code only on password sign-in, so a person who turned it on is not asked when they use Google.
-- Later phases (see the plan): "password again" for a person with no password, Microsoft, Apple, passkeys.
+- Owners and admins keep a password (John): an invitation for the role `owner` or `admin` is refused for a provider
+  (`needs_password`) and the join page says to choose a password.
+- Phase 3, "password again" for a person with no password: `signInMethodsOf` (`packages/auth/src/sign-in-methods.ts`) says whether a
+  login has a password account (`credential`) and which providers. `GET /confirm-password` answers `method` (`password` or
+  `provider`), `provider` and `fresh`; `POST /confirm-password` with `{ provider: true }` confirms a login that has a provider and
+  no password when its session is a new one made in the last 5 minutes (`PROVIDER_FRESH_MS`; a new sign-in is a new session, so an
+  older session or a stolen cookie never counts). Otherwise the app sends the person to the provider again and back to the same
+  page, and the next try is confirmed at once. Confirmed for 10 minutes like a typed password, logged as `password_confirm.ok`
+  with `with: google`; a refusal is `password_confirm.failed` with `reason` `provider_stale` or `has_password`. A person with a password is always
+  asked for it. `hasTwoStep` (back office door) is true for a login with no password at all, which can only get in through the provider.
+  The Team screen shows how each person signs in (`signIn` on `GET /team`).
+- Later phases (see the plan): Microsoft, Apple, typing the Google secret on Server settings, passkeys.
 
 ## Costs
 

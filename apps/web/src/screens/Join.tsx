@@ -41,7 +41,9 @@ export function Join({ id, me, onDone }: { id: string; me: Me | null; onDone: ()
           ? t("join.googleNotInvited")
           : code === "email_not_verified"
             ? t("join.googleNotVerified")
-            : t("join.googleFailed"),
+            : code === "needs_password"
+              ? t("join.googleNeedsPassword")
+              : t("join.googleFailed"),
       );
     api<{ signInWith?: string[] }>("/setup").then(
       (r) => setProviders(r.signInWith ?? []),
