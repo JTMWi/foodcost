@@ -33,6 +33,8 @@ export interface AuthConfig {
   now?: () => number;
   /** Signed out after this long without using the app (SESSION_IDLE_HOURS, default 24). */
   sessionIdleHours?: number;
+  /** Sign in with a Google account (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, this server's own registration with Google). Off when left out. */
+  google?: { clientId: string; clientSecret: string };
 }
 
 /** Header the server sets to the client's real address, for sign-in throttling. */
@@ -95,8 +97,44 @@ export function authOptions(cfg: AuthConfig) {
     trustedOrigins: cfg.trustedOrigins ?? [],
     database: { db: db.kysely, type: db.kind },
 
-    user: { modelName: "users" },
-    account: { modelName: "accounts" },
+    user: {
+      modelName: "users",
+      // The same rule as an email sign-up, for a provider's sign-in (ADR 0048): a new person only through an open
+      // invitation to the address the provider vouches for. Throwing here refuses, so a mistake never lets anyone in.
+      validateUserInfo: async ({ user, source }, context) => {
+        if (source.method !== "oauth") return;
+        const email = String(user.email ?? "")
+          .trim()
+          .toLowerCase();
+        const ip = context.headers?.get(CLIENT_IP_HEADER) ?? null;
+        const refuse = async (reason: string, message: string) => {
+          await log({ kind: "sign_up.refused", email, ip, detail: { reason, with: source.oauth?.providerId ?? null } });
+          return { error: reason, errorDescription: message };
+        };
+        // A provider that does not say the address is checked proves nothing about whose it is.
+        if (user.emailVerified !== true)
+          return refuse("email_not_verified", "That account's email address is not verified by the provider.");
+        if (source.action !== "create-user") return;
+        const { rows: users } = await sql<{ n: number }>`select count(*) as n from users`.execute(db.kysely);
+        if (Number(users[0]?.n ?? 0) === 0) return refuse("set_up_first", "Set up the first account with an email address and a password.");
+        const { rows } = await sql<{ n: number }>`
+          select count(*) as n from invitations
+          where lower(email) = ${email} and status = 'pending' and "expiresAt" > ${new Date(now()).toISOString()}`.execute(db.kysely);
+        if (Number(rows[0]?.n ?? 0) === 0)
+          return refuse(
+            "not_invited",
+            "Ask an admin to invite you first, using the address of this account, then open the link in the invitation.",
+          );
+      },
+    },
+    account: {
+      modelName: "accounts",
+      // A person who already has a password account is the same person when the provider vouches for the same address.
+      ...(cfg.google ? { accountLinking: { enabled: true, trustedProviders: ["google"] } } : {}),
+    },
+    socialProviders: cfg.google
+      ? { google: { clientId: cfg.google.clientId, clientSecret: cfg.google.clientSecret, prompt: "select_account" } }
+      : {},
     verification: { modelName: "verifications" },
     session: {
       modelName: "sessions",
@@ -211,6 +249,19 @@ export function authOptions(cfg: AuthConfig) {
               detail: twoFactor ? { next: "two-factor code" } : null,
             });
           }
+          return;
+        }
+        // The way back from a provider ends in a redirect, so success is a session that was just made.
+        if (ctx.path === "/callback/:id") {
+          const made = ctx.context.newSession;
+          if (made)
+            await log({
+              kind: "sign_in.ok",
+              email: made.user.email,
+              ip,
+              userId: made.user.id,
+              detail: { with: ctx.params?.id ?? "provider" },
+            });
           return;
         }
         if (ctx.path === "/two-factor/verify-totp" || ctx.path === "/two-factor/verify-backup-code") {
