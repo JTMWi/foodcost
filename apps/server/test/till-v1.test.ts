@@ -165,6 +165,18 @@ describe("what a hub reads", () => {
     const read = await json(await both.call(`/tills/display?siteId=${ids.site}`, both.manager));
     expect(read.mayChange).toBe(true);
 
+    // The presets of contract 0.12.0 go only to a hub that says it reads them; an older one is told `standard`.
+    for (const preset of ["compact", "list", "wide_ticket"]) expect((await put(both.manager, { ...mine, preset })).status).toBe(200);
+    expect((await put(both.manager, { ...mine, preset: "list" })).status).toBe(200);
+    const sees = async (version?: string) =>
+      (await json(await hub("/site", "GET", undefined, token, version ? { "x-till-contract": version } : {}))).layout.preset;
+    expect(await sees()).toBe("standard");
+    expect(await sees("0.11.0")).toBe("standard");
+    expect(await sees("0.12.0")).toBe("list");
+    expect(await sees("1.0.0")).toBe("list");
+    expect(await sees("nonsense")).toBe("standard");
+    expect((await put(both.manager, mine)).status).toBe(200);
+
     // A person is a till manager when their login may change devices.
     expect((await both.call("/apps", both.owner, "PUT", { shifts: true })).status).toBe(200);
     const made = async (name: string, userId: string | undefined) =>

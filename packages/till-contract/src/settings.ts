@@ -42,7 +42,9 @@ export interface TillSettings {
   trainingDisplay?: "band" | "background";
   /**
    * Optional (0.6.0). How the till screen is arranged, chosen per site by a manager: one of a few presets and the order of the
-   * working tabs. Absent from an older server: the till uses `standard` and its own tab order.
+   * working tabs. Absent from an older server: the till uses `standard` and its own tab order. Presets `compact`, `list` and
+   * `wide_ticket` are new in 0.12.0: a hub that does not say it knows 0.12.0 (the `x-till-contract` header of `tillClient`) is
+   * answered `standard` instead, because an older hub refuses a preset it does not name.
    */
   layout?: TillLayout;
   /**
@@ -53,7 +55,7 @@ export interface TillSettings {
   registered?: boolean;
 }
 export interface TillLayout {
-  preset: "standard" | "ticket_left" | "large_products";
+  preset: "standard" | "ticket_left" | "large_products" | "compact" | "list" | "wide_ticket";
   tabs: ("order" | "tables" | "tickets")[];
 }
 
@@ -101,7 +103,7 @@ export const tillSettingsSchema: Schema = {
       additionalProperties: false,
       required: ["preset", "tabs"],
       properties: {
-        preset: { type: "string", enum: ["standard", "ticket_left", "large_products"] },
+        preset: { type: "string", enum: ["standard", "ticket_left", "large_products", "compact", "list", "wide_ticket"] },
         tabs: { type: "array", minItems: 1, maxItems: 3, items: { type: "string", enum: ["order", "tables", "tickets"] } },
       },
     },
