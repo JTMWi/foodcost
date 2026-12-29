@@ -20,6 +20,7 @@ import { addDays, mondayOf, today } from "../mealplan-days.ts";
 import { money, parseNumber } from "../format.ts";
 import { offerUndo } from "../undo.tsx";
 import { MealShopping } from "./MealShopping.tsx";
+import { ShoppingLists } from "./ShoppingLists.tsx";
 import en from "../locales/en/mealplan.json";
 
 const t = textsOf("web", en);
@@ -231,6 +232,7 @@ function PlanWeek({ siteId, role, currency, siteChoice }: { siteId: string; role
                   </p>
                 ) : null}
                 {shopping ? <MealShopping siteId={siteId} from={from} currency={currency} /> : null}
+                {shopping ? <ShoppingLists siteId={siteId} from={from} mayMake={mayPlan} /> : null}
                 {w.days.map((d) => (
                   <DaySection
                     key={d.day}

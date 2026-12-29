@@ -220,10 +220,13 @@ export function TextField({
   inputMode,
   required,
   name,
+  onBlur,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
+  /** Asked when the person leaves the field (a note that saves by itself). */
+  onBlur?: () => void;
   type?: "text" | "search" | "number" | "email" | "password" | "date" | "time" | "tel";
   /** Shown under the field and announced; marks the field invalid. */
   error?: string | null | undefined;
@@ -249,6 +252,10 @@ export function TextField({
       autoComplete={autoComplete}
       inputMode={inputMode}
       {...need.props}
+      onBlur={() => {
+        need.props.onBlur?.();
+        onBlur?.();
+      }}
       aria-invalid={shownError ? true : undefined}
       aria-describedby={shownError || hint ? noteId : undefined}
       {...(secret && shown ? { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } : {})}
@@ -299,10 +306,13 @@ export function TextAreaField({
   hint,
   rows = 4,
   required,
+  onBlur,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
+  /** Asked when the person leaves the field (a note that saves by itself). */
+  onBlur?: () => void;
   error?: string | null | undefined;
   hint?: string;
   rows?: number;
@@ -326,6 +336,10 @@ export function TextAreaField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         {...need.props}
+        onBlur={() => {
+          need.props.onBlur?.();
+          onBlur?.();
+        }}
         aria-invalid={shownError ? true : undefined}
         aria-describedby={shownError || hint ? noteId : undefined}
       />
