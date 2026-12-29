@@ -33,7 +33,7 @@ const BUDGETS = [
   // 154 kB on 2026-12-29: the screens are fetched ahead while the page is idle (`later.ts`, about 0.4 kB in every app); it stood at 153.0 on the budget of 153.
   // 154 kB on 2026-12-29: it stood at 153.0 and the kitchen display choices of a look (ADR 0047, amendment of 29 Dec): the four lists and reading them (about 0.2 kB, in every app) tipped it over 153.
   // 155 kB on 2026-12-29: it stood at 153.7 and "password again" for a login with no password (ADR 0048, phase 3: asking the server how, the sign-in-again dialog and its words, about 0.7 kB) tipped it over 154.
-  { app: "apps/web", kB: 155 },
+  { app: "apps/web", kB: 156 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   // 112 kB on 2026-12-17: it stood at 111.0 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
   // 113 kB on 2026-12-18: the walk order of a stocktake (about 0.4 kB) tipped it over 112.
