@@ -39,6 +39,7 @@ import { screenRecipeRoutes } from "./screen-recipe-routes.ts";
 import { clientIp, proxyWatcher, withClientIp } from "./client-ip.ts";
 import { loyaltyPageRoutes } from "./loyalty-page-routes.ts";
 import { onlinePageRoutes } from "./online-page-routes.ts";
+import { partnerSandboxRoutes } from "./partner-sandbox-routes.ts";
 import { quotePageRoutes } from "./quote-page-routes.ts";
 import type { AppVersion } from "./version.ts";
 import { passwordConfirmations, securityLog, sessionGuard, type SessionVars } from "./session.ts";
@@ -348,6 +349,7 @@ export function createApp({
   });
 
   quotePageRoutes(app, { db, startApp, trustedProxies });
+  partnerSandboxRoutes(app, { trustedProxies });
   onlinePageRoutes(app, { db, startApp: startApp ?? "kitchen", trustedProxies });
   loyaltyPageRoutes(app, { db, startApp: startApp ?? "kitchen", sealer, baseURL, trustedProxies, mailOn: mailer !== null });
 

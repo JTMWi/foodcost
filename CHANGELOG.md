@@ -6,6 +6,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 ## Next: Partners
 
 - An owner can add a partner, another program that is told, with a signed message, when an order is sent from the till, a dish is marked ready in the kitchen, a sale or refund is closed or a drawer is counted. It sits in the back office under Integrations, Partners, with its own secret (shown once, a new one can be made, the old one works for a day), a pause switch, a test message and a log of what was sent. A partner that is down is tried again for a day and never slows the till or the kitchen. Nothing about a person goes out, and a partner can change nothing here.
+- A developer of a partner program can try it before any business has added it: a description in `docs/partners/` (the headers, the four events, retries, how to check the signature, with checking code for Node and Python) and two public test routes on every server, `GET /api/partner-sandbox/samples` (one signed sample message per event) and `POST /api/partner-sandbox/echo` (says whether a message's signature fits and what is in it). They touch no business and keep nothing.
 
 ## Next: Password again without a password
 

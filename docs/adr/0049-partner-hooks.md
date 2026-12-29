@@ -18,8 +18,18 @@ Some tills call partner web apps while a sale is going on and let the partner ch
 - Only the owner side: `settings write`, behind the back office door, and the password again to add a partner, change its address, make a new secret or remove one (`apps/server/src/partner-routes.ts`, `/partners`, `APP_ONLY`; back office Integrations, Partners). The secret is answered once. Up to 20 partners.
 - No public partner programme: businesses approve partners themselves (John, 29 Dec).
 
+## Phase 2: what a partner developer is shown
+
+`docs/partners/` is the published description (README with the headers, the body, the four events, retries and how to check a signature;
+`verify.mjs` for Node and `verify.py` for Python, both tested against the server's own signing). Two public routes in
+`apps/server/src/partner-sandbox-routes.ts` touch no business and store or log nothing, with 30 asks a minute per address:
+`GET /api/partner-sandbox/samples` (one signed sample message per event, from `packages/partners/src/samples.ts`, signed with the published
+`SAMPLE_SECRET`) and `POST /api/partner-sandbox/echo` (takes a message as a partner receives it and says whether the signature fits, how old
+it is and which fields it has; it checks against the sample secret or the `x-sandbox-secret` header, so developers are told to use a
+throwaway one). `apps/server/test/partner-sandbox.test.ts` keeps the samples' fields equal to what the server really sends.
+
 ## Not built yet
 
 - Ask hooks (phase 3): contract 0.12.0, a broker route, a hub change in both tills behind an off-by-default switch. John chose to carry partner discounts and payments into both CheckOut and the certified till; the certifier questions in the plan doc are still to be sent, and John is told before the certified build changes.
-- A published description for partners and a sandbox endpoint (phase 2), live "sale started / line added" events (phase 4), partners calling in with scoped tokens (phase 5).
+- Live "sale started / line added" events (phase 4), partners calling in with scoped tokens (phase 5).
 - A partner chooses sites through the API (`siteIds`) but the screen tells about every site. `order.sent` is sent for the till's orders, not for orders booked on a phone.
