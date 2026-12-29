@@ -14,6 +14,7 @@ import {
   ToggleChips,
   useRecord,
 } from "@foodcost/ui";
+import { useDragRows } from "@foodcost/ui/drag-rows";
 import { BuiltMenuView, type BuiltMenuData } from "@foodcost/ui/menu-display";
 import { api, ApiError, errorText, may } from "../api.ts";
 import { DesignerBrief } from "./DesignerBrief.tsx";
@@ -377,6 +378,19 @@ function DishOrder({
 }) {
   const [dishes, setDishes] = useState<DishChoice[] | null>(null);
   const [adding, setAdding] = useState("");
+  const [said, setSaid] = useState("");
+  const rows = useDragRows(dishIds ?? [], onChange, (kind, id, place) => {
+    const values = { name: dishes?.find((d) => d.id === id)?.name ?? t("menus.dishGone"), place, count: (dishIds ?? []).length };
+    setSaid(
+      kind === "moved"
+        ? t("menus.placed", values)
+        : kind === "pickedUp"
+          ? t("menus.pickedUp", values)
+          : kind === "putDown"
+            ? t("menus.putDown", values)
+            : t("menus.putBack", values),
+    );
+  });
   useEffect(() => {
     api<{ dishes: DishChoice[] }>(`/kitchen/menus/${menuId}/dishes`).then(
       (a) => setDishes(a.dishes),
@@ -411,34 +425,45 @@ function DishOrder({
       </h2>
       <p className="fc-line__sub">{t("menus.dishesInOrderHint")}</p>
       {dishIds.length === 0 ? <p>{t("menus.dishesNone")}</p> : null}
-      {dishIds.map((id, i) => {
-        const name = byId.get(id)?.name ?? t("menus.dishGone");
-        return (
-          <div key={id}>
-            <Line label={`${i + 1}. ${name}`} sub={byId.get(id)?.category ?? undefined} value="" />
-            <Actions>
-              <Button variant="secondary" disabled={i === 0} onClick={() => move(i, -1)} label={t("menus.moveUpNamed", { name })}>
-                {t("menus.moveUp")}
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={i === dishIds.length - 1}
-                onClick={() => move(i, 1)}
-                label={t("menus.moveDownNamed", { name })}
-              >
-                {t("menus.moveDown")}
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => onChange(dishIds.filter((d) => d !== id))}
-                label={t("menus.removeDishNamed", { name })}
-              >
-                {t("menus.removeDish")}
-              </Button>
-            </Actions>
-          </div>
-        );
-      })}
+      <ol className="fc-arrange__list">
+        {dishIds.map((id, i) => {
+          const name = byId.get(id)?.name ?? t("menus.dishGone");
+          return (
+            <li key={id} {...rows.row(id)}>
+              <button type="button" className="fc-arrange__grip" aria-label={t("menus.gripNamed", { name })} {...rows.grip(id)}>
+                <span className="fc-arrange__dots" aria-hidden="true" />
+              </button>
+              <span className="fc-arrange__name">
+                {`${i + 1}. ${name}`}
+                {byId.get(id)?.category ? <span className="fc-line__sub">{byId.get(id)?.category}</span> : null}
+              </span>
+              <span className="fc-arrange__controls">
+                <Button variant="secondary" disabled={i === 0} onClick={() => move(i, -1)} label={t("menus.moveUpNamed", { name })}>
+                  {t("menus.moveUp")}
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={i === dishIds.length - 1}
+                  onClick={() => move(i, 1)}
+                  label={t("menus.moveDownNamed", { name })}
+                >
+                  {t("menus.moveDown")}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => onChange(dishIds.filter((d) => d !== id))}
+                  label={t("menus.removeDishNamed", { name })}
+                >
+                  {t("menus.removeDish")}
+                </Button>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="fc-arrange__said" role="status" aria-live="polite">
+        {said}
+      </p>
       {left.length ? (
         <>
           <SelectField
