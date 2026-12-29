@@ -64,7 +64,7 @@ for (const target of TARGETS) {
       await auth.api.createInvitation({ headers: owner, body: { email: "boss@example.com", role: "admin", organizationId: company!.id } });
       await auth.api.createInvitation({
         headers: owner,
-        body: { email: "mix@example.com", role: "cook,owner", organizationId: company!.id },
+        body: { email: "mix@example.com", role: ["cook", "owner"], organizationId: company!.id },
       });
       // Owners and admins keep a password, so a provider does not make their account.
       expect(await google("create-user", "boss@example.com")).toMatchObject({ error: "needs_password" });
