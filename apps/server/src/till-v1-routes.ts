@@ -33,6 +33,18 @@ import {
  * business switched that on for this hub. A change that an older till can't read becomes `/till/v2`.
  */
 type Vars = { Variables: { hub: DeviceIdentity } };
+/**
+ * The layout a hub is told. A hub that does not say it reads contract 0.12.0 or later (the `x-till-contract` header of
+ * `tillClient`) refuses a preset it does not name, and with it the whole answer about the site, so it is told `standard` for
+ * the presets added in 0.12.0 (contract 0.12.0).
+ */
+const OLD_PRESETS = ["standard", "ticket_left", "large_products"];
+export function layoutFor(layout: TillSettings["layout"] & object, header: string | undefined): TillSettings["layout"] & object {
+  const [major, minor] = (header ?? "").split(".").map((n) => Number(n));
+  const reads12 = Number.isInteger(major) && Number.isInteger(minor) && (major! > 0 || minor! >= 12);
+  return reads12 || OLD_PRESETS.includes(layout.preset) ? layout : { ...layout, preset: "standard" };
+}
+
 const BODY_MAX = 2_000_000;
 
 /** The establishment unit number as the FDM wants it: ten digits. People type it as 2.123.456.789; anything else is "not filled in". */
@@ -139,7 +151,7 @@ export function tillV1Routes(
         currency: co.currency,
         latestMenuVersion: latest?.info.number ?? null,
         trainingDisplay: display.trainingDisplay,
-        layout: display.layout,
+        layout: layoutFor(display.layout, c.req.header("x-till-contract")),
         ...(hub.config.registered === false ? { registered: false } : {}),
       };
     });

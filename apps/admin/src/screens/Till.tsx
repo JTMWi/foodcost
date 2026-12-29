@@ -117,9 +117,10 @@ export function TillScreen({ role }: { role: string }) {
 }
 
 type TabName = "order" | "tables" | "tickets";
+type LayoutPreset = "standard" | "ticket_left" | "large_products" | "compact" | "list" | "wide_ticket";
 interface DisplayChoice {
   trainingDisplay: "band" | "background";
-  layout: { preset: "standard" | "ticket_left" | "large_products"; tabs: TabName[] };
+  layout: { preset: LayoutPreset; tabs: TabName[] };
 }
 
 const tabName = (tab: TabName) => (tab === "order" ? t("till.tab.order") : tab === "tables" ? t("till.tab.tables") : t("till.tab.tickets"));
@@ -357,6 +358,9 @@ function DisplayForm({ siteId, start, canWrite }: { siteId: string; start: Displ
           { value: "standard", label: t("till.layoutStandard") },
           { value: "ticket_left", label: t("till.layoutTicketLeft") },
           { value: "large_products", label: t("till.layoutLarge") },
+          { value: "compact", label: t("till.layoutCompact") },
+          { value: "list", label: t("till.layoutList") },
+          { value: "wide_ticket", label: t("till.layoutWideTicket") },
         ]}
         disabled={!canWrite}
       />
