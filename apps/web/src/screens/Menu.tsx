@@ -25,6 +25,7 @@ import { PhotoEditor, PhotoGallery } from "./Photos.tsx";
 import { GapIcons, IngredientFold, Labels, type LabelView, type LineGaps } from "./Labels.tsx";
 import { CostTrend } from "./PriceHistory.tsx";
 import { DeleteButton, offerUndo } from "../undo.tsx";
+import { Tick, useTicks } from "../cooking.tsx";
 import { isUnit, UNITS as UNIT_SIZES } from "@foodcost/costing";
 import { money, parseNumber, qty, unitOptions, UNITS } from "../format.ts";
 import type { Ingredient } from "./Prices.tsx";
@@ -350,6 +351,7 @@ function DailyLimitPanel({ dish, onChanged }: { dish: MenuItemView; onChanged: (
 
 export function MenuDetail({ id, currency, role, go }: { id: string; currency: string; role: string; go: (path: string) => void }) {
   const [m, setM] = useState<MenuItemView | null>(null);
+  const ticks = useTicks(id);
   const [error, setError] = useState<string | null>(null);
   const [channel, setChannel] = useState<Channel | null>(null);
   useEffect(() => {
@@ -419,6 +421,13 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
             {m.servingInstructions ? <p className="fc-served">{m.servingInstructions}</p> : null}
           </>
         ) : null}
+        {m.components.length && ticks.count ? (
+          <div className="fc-chips">
+            <button type="button" className="fc-chip" onClick={ticks.clear}>
+              {t("menu.clearTicks")}
+            </button>
+          </div>
+        ) : null}
         {m.components.length ? (
           <IngredientFold title={t("menu.parts", { count: m.components.length })} gaps={m.components.map((c) => c.gaps)}>
             {(showNutrition) =>
@@ -426,7 +435,12 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
                 <Line
                   key={c.id}
                   {...(cost ? { status: c.costCents == null || c.incomplete ? ("attention" as const) : ("good" as const) } : {})}
-                  label={`${qty(c.qty)} ${c.unit === SERVING ? t("menu.servings", { count: c.qty }) : unitShort(c.unit)} ${c.name}`}
+                  label={
+                    <Tick
+                      ticks={ticks}
+                      id={c.id}
+                    >{`${qty(c.qty)} ${c.unit === SERVING ? t("menu.servings", { count: c.qty }) : unitShort(c.unit)} ${c.name}`}</Tick>
+                  }
                   {...partSub(c, !!cost, showNutrition)}
                   value={cost ? c.costCents == null ? <Missing>{t("menu.noPrice")}</Missing> : money(c.costCents, currency) : ""}
                 />
