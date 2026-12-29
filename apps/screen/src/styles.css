@@ -593,6 +593,50 @@ body {
   gap: 1rem;
   align-items: start;
 }
+/* The business's look for kitchen displays (ADR 0047): a fixed number of cards across, one row per order, bigger text. */
+.sc-tickets--cols-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+.sc-tickets--cols-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+.sc-tickets--cols-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+.sc-tickets--cols-5 {
+  grid-template-columns: repeat(5, 1fr);
+}
+.sc-tickets--cols-6 {
+  grid-template-columns: repeat(6, 1fr);
+}
+.sc-tickets--list {
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+.sc-tickets--list .sc-ticket {
+  display: flow-root;
+  border-width: 0 0 2px;
+  border-radius: 0;
+  padding: 0.6rem 0.25rem;
+}
+.sc-tickets--list .sc-ticket--new {
+  border-width: 0 0 4px;
+}
+/* In a row the dishes stand at the right and the order's name, state, times and buttons flow at the left of them. */
+.sc-tickets--list .sc-ticket > * {
+  margin-bottom: 0.4rem;
+}
+.sc-tickets--list .sc-ticket > .sc-list {
+  float: right;
+  width: 60%;
+  margin-inline-start: 1rem;
+}
+.sc-tickets--text-large {
+  font-size: 1.2em;
+}
+.sc-tickets--text-larger {
+  font-size: 1.45em;
+}
 .sc-ticket {
   border: 2px solid var(--fc-ink);
   border-radius: 0.5rem;
@@ -725,6 +769,17 @@ body {
 .sc-ticket--new {
   border-width: 4px;
   border-style: dashed;
+}
+/* What a card shows first: how long the order has waited, or its dishes before its name. */
+.sc-ticket--first-time .sc-age {
+  order: -1;
+}
+.sc-ticket--first-time h3 {
+  flex: 1;
+}
+.sc-ticket--first-dishes > .sc-list,
+.sc-ticket--first-dishes > .sc-ticket__part {
+  order: -1;
 }
 .sc-ticket h3,
 .sc-ticket h4,

@@ -68,7 +68,6 @@
   "import.timesHint": "Handenarbeid-minuten zijn werk door een persoon. Wachten is rusten, rijzen, koelen of bakken, als niemand erbij hoeft te zijn. Gissingen uit de formulering zijn ingevuld: controleer ze.",
   "import.timesStated": "De pagina zegt: {{prep}} min om voor te bereiden, {{cook}} min om te koken, {{total}} min in totaal.",
   "import.timesWaiting": "Dat laat ongeveer {{waiting}} min wachten over.",
-  "import.stepText": "Stap {{n}}: {{text}}",
   "import.handsOnMinutes": "Handenarbeid-minuten, stap {{n}}",
   "import.waitsMinutes": "Daarna wachten (minuten), stap {{n}}",
   "import.waitGuess": "Geraden uit “{{phrase}}”. Wijzig of wis het.",
@@ -87,5 +86,8 @@
   "import.checking": "Controleren…",
   "import.saveAndTest": "Bewaren en testen",
   "import.unnamed": "zonder naam",
-  "import.group": "{{name}} (groep)"
+  "import.group": "{{name}} (groep)",
+  "import.stepNumber": "Stap {{n}}",
+  "import.ingredients": "Ingrediënten",
+  "import.leftOut": "Weggelaten"
 }

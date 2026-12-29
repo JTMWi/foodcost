@@ -68,7 +68,6 @@
   "import.timesHint": "Hands-on minutes are work by a person. Waiting is resting, rising, chilling or baking, when nobody has to be there. Guesses from the wording are filled in: check them.",
   "import.timesStated": "The page says: {{prep}} min to prepare, {{cook}} min to cook, {{total}} min in all.",
   "import.timesWaiting": "That leaves about {{waiting}} min of waiting.",
-  "import.stepText": "Step {{n}}: {{text}}",
   "import.handsOnMinutes": "Hands-on minutes, step {{n}}",
   "import.waitsMinutes": "Then waits (minutes), step {{n}}",
   "import.waitGuess": "Guessed from “{{phrase}}”. Change or clear it.",
@@ -87,5 +86,8 @@
   "import.checking": "Checking…",
   "import.saveAndTest": "Save and test",
   "import.unnamed": "unnamed",
-  "import.group": "{{name}} (group)"
+  "import.group": "{{name}} (group)",
+  "import.stepNumber": "Step {{n}}",
+  "import.ingredients": "Ingredients",
+  "import.leftOut": "Left out"
 }

@@ -1,5 +1,5 @@
 {
-  "requests.backOffice": "Back office",
+  "requests.stock": "Stock",
   "requests.title": "Price requests",
   "requests.intro": "Ask several suppliers for their price on one list of ingredients. You print the page, copy its words or open a mail, and then write down what each one answered. Nothing is sent from here, and no price in the app changes.",
   "requests.failed": "That did not work. Try again.",

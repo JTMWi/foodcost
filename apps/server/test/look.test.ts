@@ -2,11 +2,33 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createAuth, LOOK_CORNERS, LOOK_DENSITIES, LOOK_FONTS, LOOK_THEMES, migrateAuth, type Auth, type AuthConfig } from "@foodcost/auth";
+import {
+  createAuth,
+  KITCHEN_COLUMNS,
+  KITCHEN_FIRSTS,
+  KITCHEN_LAYOUTS,
+  KITCHEN_TEXTS,
+  LOOK_CORNERS,
+  LOOK_DENSITIES,
+  LOOK_FONTS,
+  LOOK_THEMES,
+  migrateAuth,
+  type Auth,
+  type AuthConfig,
+} from "@foodcost/auth";
 import { connect, migrateToLatest, type Db } from "@foodcost/db";
 import { BACKED_UP_SETTINGS } from "@foodcost/backup";
 import { DENSITIES, THEMES } from "../../../packages/ui/src/tokens.ts";
-import { LOOK_CORNERS as UI_CORNERS, LOOK_FONTS as UI_FONTS, lookProperties, parseLook } from "../../../packages/ui/src/look.ts";
+import {
+  KITCHEN_COLUMNS as UI_KCOLUMNS,
+  KITCHEN_FIRSTS as UI_KFIRSTS,
+  KITCHEN_LAYOUTS as UI_KLAYOUTS,
+  KITCHEN_TEXTS as UI_KTEXTS,
+  LOOK_CORNERS as UI_CORNERS,
+  LOOK_FONTS as UI_FONTS,
+  lookProperties,
+  parseLook,
+} from "../../../packages/ui/src/look.ts";
 import { createApp } from "../src/app.ts";
 import { APP_ONLY } from "../src/api-v1.ts";
 import { appOfPath } from "../src/app-routes.ts";
@@ -80,6 +102,7 @@ const look = {
   corners: "soft",
   band: { color: "#1f3d2b", text: "#ffffff" },
   button: null,
+  kitchen: { layout: "cards", columns: 3, first: "time", text: "normal" },
 };
 
 /* The look of a business (ADR 0047): one for everyone, set in the back office, read by every app. */
@@ -89,6 +112,10 @@ describe("the look of a business", () => {
     expect([...LOOK_DENSITIES]).toEqual([...DENSITIES]);
     expect([...LOOK_FONTS]).toEqual([...UI_FONTS]);
     expect([...LOOK_CORNERS]).toEqual([...UI_CORNERS]);
+    expect([...KITCHEN_LAYOUTS]).toEqual([...UI_KLAYOUTS]);
+    expect([...KITCHEN_COLUMNS]).toEqual([...UI_KCOLUMNS]);
+    expect([...KITCHEN_FIRSTS]).toEqual([...UI_KFIRSTS]);
+    expect([...KITCHEN_TEXTS]).toEqual([...UI_KTEXTS]);
   });
 
   it("is in the backup file, read by every app in the app only, and changed only behind the back office door", () => {

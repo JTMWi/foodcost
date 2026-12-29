@@ -21,6 +21,7 @@ const fine = {
   corners: "round",
   band: { color: "#1f3d2b", text: "#ffffff" },
   button: null,
+  kitchen: { layout: "cards", columns: 3, first: "time", text: "large" },
 };
 
 describe("checking a look", () => {
@@ -33,6 +34,7 @@ describe("checking a look", () => {
       corners: null,
       band: null,
       button: null,
+      kitchen: null,
     });
     // Colours are kept in lower case, so two spellings of one colour compare equal.
     expect(cleanLook({ theme: "label", button: { color: "#FFFFFF", text: "#17191B" } }).button).toEqual({
@@ -60,6 +62,29 @@ describe("checking a look", () => {
     expect(field({ theme: "ticket", band: { color: "red", text: "#ffffff" } })).toBe("band");
     expect(field({ theme: "ticket", band: { color: "#000000" } })).toBe("bandText");
     expect(field({ theme: "ticket", button: { color: "#000000", text: "#00000" } })).toBe("buttonText");
+    expect(field({ theme: "ticket", kitchen: "list" })).toBe("kitchen");
+    expect(field({ theme: "ticket", kitchen: { layout: "tiles" } })).toBe("kitchenLayout");
+    expect(field({ theme: "ticket", kitchen: { columns: 9 } })).toBe("kitchenColumns");
+    expect(field({ theme: "ticket", kitchen: { first: "price" } })).toBe("kitchenFirst");
+    expect(field({ theme: "ticket", kitchen: { text: "huge" } })).toBe("kitchenText");
+  });
+
+  it("keeps the kitchen display's choices filled in, and the standard ones as none", () => {
+    expect(cleanLook({ theme: "ticket", kitchen: { layout: "list", text: "large" } }).kitchen).toEqual({
+      layout: "list",
+      columns: null,
+      first: "order",
+      text: "large",
+    });
+    // Columns may come as a number or as the text of one, and only as many as the list allows.
+    expect(cleanLook({ theme: "ticket", kitchen: { columns: "4" } }).kitchen).toEqual({
+      layout: "cards",
+      columns: 4,
+      first: "order",
+      text: "normal",
+    });
+    expect(cleanLook({ theme: "ticket", kitchen: {} }).kitchen).toBeNull();
+    expect(cleanLook({ theme: "ticket", kitchen: { layout: "cards", columns: null, first: "order", text: "normal" } }).kitchen).toBeNull();
   });
 
   it("refuses a colour pair that is too faint to read, and says what the contrast is", () => {

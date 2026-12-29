@@ -20,6 +20,13 @@ John wants customers' systems to look very different from each other, while ever
 - The Look page lists the library, opens one look into the form (the live one first), keeps a changed one with Save (and sends it to `/look` too when it was the live one), makes a copy, and gives a look to everyone with "Use for the business". A loaded file becomes a new look for the list, never a change to the one open.
 - The preview is now three whole sample pages, a list, a form and a detail page, built from the same `fc-*` classes as every screen, at phone or desk width (`LookSamples.tsx`; drawn at natural width and shrunk to the box, `inert`). This is the middle of the editor to come: the places a later step lets the maker drag are these pages' tab menu, action menu, filters and sidebar.
 
+## Amendment, 29 Dec 2026: the kitchen display's layout in a look
+
+- A look may say how a **kitchen display draws its orders** (`Look.kitchen`, `KitchenLook` in both packages, lists `KITCHEN_LAYOUTS`, `KITCHEN_COLUMNS`, `KITCHEN_FIRSTS`, `KITCHEN_TEXTS`, kept in step by the same server test): one card per order or one row per order (`layout`), how many cards across or as many as fit (`columns`, 2 to 6 or null), what a card shows first (`first`: the order's name, how long it has waited, or its dishes) and the text size (`text`: normal, large, larger). The four standard choices together are kept as `kitchen: null`, so a look that chose nothing changes nothing on a display, and a business without a look is untouched.
+- The display reads it from the look its `/config` already answers (`lookOf` in `apps/screen/src/modes/order-look.ts`, `kitchenLookOf` in `@foodcost/ui`) and draws it with classes on the orders' grid and on each card (`ticketsClass`, `ticketClass`; the rules are in the screen app's own style sheet). The per-screen switches of the back office (the other stations' line, the timer numbers) stay on the screen's form: they are about one screen, a look is about every display of the business. The prep display shares the orders page and so follows it too.
+- The Look page gets the fieldset "Kitchen display" and a fourth sample page, a TV with four open orders, drawn in the back office's own classes with the same four choices (the display's style sheet is not loaded there).
+- Not in this step: which details a card shows (notes, add-ons, timers) as choices, a look per screen, and the dish list in a row of the list layout keeping the "dishes first" choice (in a row the dishes already stand beside the rest).
+
 ## Consequences
 
 - One customer's system can already differ from another's in colours, font, shape and spacing without a line of code per customer.

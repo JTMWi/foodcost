@@ -3,6 +3,16 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Page buttons in the action menu
+
+- Stock (Count), Places and items and Production planning keep their buttons in the action menu under the ribbon, as the other pages do. Places and items lost its "Back to counting" button.
+- Price requests says "Stock" in the small line, like the other Stock pages.
+- Floor plan on a phone: the handles of walls and tables stay under the bottom bar when the page scrolls.
+
+## Next: Continue with Google
+
+- When the server has a Google client (`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`), the invitation page offers "Continue with Google" next to a password. It works only for the address the invitation was sent to, and only when Google has checked that address. Nothing changes where the two settings are empty.
+
 ## Next: Screens ready before they are clicked
 
 - Once a page is drawn and the browser is idle, the app fetches the scripts of its other screens one at a time, on every kind of connection, so a tap opens the screen without a wait. Only the scripts are fetched: nothing is run and no company data is asked.
@@ -33,6 +43,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 ## Next: the same band height on every page
 
 - The black band on Recipes and Menu is as tall as on every other page (it was 20 px shorter where the page has buttons under it). Shifty's Timesheets, Attendance and Email pages now show the menu they belong to (Staff, under Clock and Settings) instead of Overview. The stock app's way back to Foodcost is the shared back link.
+
+## Next: RentOut phase 5, push
+
+- RentOut can send a phone notification each morning (from 08:00) to staff who may write rentals: how many returns are due today and how many are late, and nothing else. Switch it on under Notifications on RentOut's home page; each person can switch it off.
+- RentOut now has a service worker and a web app manifest, so it can be added to the Home Screen.
 
 ## Next: RentOut phase 5, Home
 
