@@ -1,7 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { InputError, withCompany, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
-import { cleanLook, getLook, LOOK_MIN_CONTRAST, lookContrast, setLook } from "../src/index.ts";
+import {
+  cleanLook,
+  getLook,
+  listSavedLooks,
+  LOOK_MIN_CONTRAST,
+  LOOKS_MAX,
+  lookContrast,
+  removeSavedLook,
+  saveSavedLook,
+  setLook,
+} from "../src/index.ts";
 
 /* The look of a business (ADR 0047): settings only, checked before they are saved, one per business. */
 const fine = {
@@ -108,6 +118,58 @@ for (const target of TARGETS) {
       await withCompany(db, "b", async (s) => {
         await s.insertInto("company_settings", { key: "ui.look", value: '{"theme":"gone"}', updated_at: 1 }).execute();
         expect(await getLook(s)).toBeNull();
+      });
+    });
+
+    /* Looks under a name: the business's library, from which the live one is chosen. */
+    it("keeps looks under a name, one list per business, with unique names and a ceiling", async () => {
+      await withCompany(db, "a", async (s) => {
+        expect(await listSavedLooks(s)).toEqual([]);
+        const warm = await saveSavedLook(s, { name: "  Warm  bistro ", look: fine }, 10);
+        expect(warm).toEqual({ ...fine, id: warm.id, name: "Warm bistro", updatedAt: 10 });
+        const cool = await saveSavedLook(s, { name: "Cool", look: { theme: "ticket" } }, 11);
+        expect((await listSavedLooks(s)).map((l) => l.name)).toEqual(["Warm bistro", "Cool"]);
+        // A changed one keeps its place and id; its name may not be another's, capitals or not.
+        const again = await saveSavedLook(s, { id: warm.id, name: "Warm", look: { ...fine, corners: "square" } }, 12);
+        expect(again.id).toBe(warm.id);
+        expect((await listSavedLooks(s)).map((l) => [l.name, l.corners])).toEqual([
+          ["Warm", "square"],
+          ["Cool", null],
+        ]);
+        await expect(saveSavedLook(s, { id: cool.id, name: "warm", look: fine })).rejects.toMatchObject({ field: "name" });
+        await expect(saveSavedLook(s, { name: "", look: fine })).rejects.toMatchObject({ field: "name" });
+        await expect(saveSavedLook(s, { id: "gone", name: "X", look: fine })).rejects.toMatchObject({ field: "id" });
+        // The look itself is checked like the live one.
+        await expect(
+          saveSavedLook(s, { name: "Faint", look: { ...fine, band: { color: "#777777", text: "#ffffff" } } }),
+        ).rejects.toMatchObject({
+          field: "bandText",
+        });
+        // The live look is not touched by the library.
+        expect(await getLook(s)).toBeNull();
+        await removeSavedLook(s, cool.id);
+        await removeSavedLook(s, cool.id);
+        expect((await listSavedLooks(s)).map((l) => l.name)).toEqual(["Warm"]);
+      });
+      await withCompany(db, "b", async (s) => expect(await listSavedLooks(s)).toEqual([]));
+      await withCompany(db, "a", async (s) => {
+        for (let i = 1; i < LOOKS_MAX; i++) await saveSavedLook(s, { name: `Look ${i}`, look: fine });
+        await expect(saveSavedLook(s, { name: "One too many", look: fine })).rejects.toMatchObject({ field: "name" });
+        expect(await listSavedLooks(s)).toHaveLength(LOOKS_MAX);
+      });
+    });
+
+    it("leaves out a saved look that no longer passes the check", async () => {
+      await withCompany(db, "b", async (s) => {
+        const value = JSON.stringify({
+          v: 1,
+          looks: [
+            { id: "x", name: "Old", theme: "gone" },
+            { id: "y", name: "Fine", theme: "menu" },
+          ],
+        });
+        await s.insertInto("company_settings", { key: "ui.looks", value, updated_at: 1 }).execute();
+        expect((await listSavedLooks(s)).map((l) => l.id)).toEqual(["y"]);
       });
     });
   });

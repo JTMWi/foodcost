@@ -9,6 +9,10 @@ import { InputError, type CompanyScope } from "@foodcost/db";
  * The lists here must match the shared design package (`packages/ui/src/tokens.ts`, `look.ts`); a server test keeps them in step.
  */
 export const LOOK_SETTING = "ui.look";
+/** The looks a business keeps under a name (its library), as JSON `{ v: 1, looks: SavedLook[] }`; the live one is `ui.look`. */
+export const LOOKS_SETTING = "ui.looks";
+export const LOOKS_MAX = 20;
+export const LOOK_NAME_MAX = 40;
 
 /** The ready-made looks a business starts from. */
 export const LOOK_THEMES = ["ticket", "label", "menu"] as const;
@@ -41,6 +45,13 @@ export interface Look {
   band: LookPair | null;
   /** The main button and the current menu item; null = the starting look's own. */
   button: LookPair | null;
+}
+
+/** A look kept under a name, so a business can hold several and start one from another. */
+export interface SavedLook extends Look {
+  id: string;
+  name: string;
+  updatedAt: number;
 }
 
 /** WCAG 2.2 contrast ratio between two #rrggbb colours (the same rule as `contrastRatio` in `@foodcost/ui`). */
@@ -125,4 +136,80 @@ export async function setLook(scope: CompanyScope, look: Look | null, now = Date
     .insertInto("company_settings", { key: LOOK_SETTING, value, updated_at: now })
     .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value, updated_at: now }))
     .execute();
+}
+
+/** A name for a saved look: 1 to `LOOK_NAME_MAX` characters once trimmed. */
+export function cleanLookName(v: unknown): string {
+  const name = typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "";
+  if (!name) throw new InputError("Give the look a name.", "name");
+  if (name.length > LOOK_NAME_MAX) throw new InputError(`Keep the name under ${LOOK_NAME_MAX} characters.`, "name");
+  return name;
+}
+
+function savedLookOf(raw: unknown): SavedLook | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  if (typeof o.id !== "string" || !o.id || typeof o.name !== "string") return null;
+  try {
+    return { ...cleanLook(o), id: o.id, name: cleanLookName(o.name), updatedAt: typeof o.updatedAt === "number" ? o.updatedAt : 0 };
+  } catch {
+    return null;
+  }
+}
+
+/** The looks the business keeps under a name, in the order they were made. One that no longer passes the check is left out. */
+export async function listSavedLooks(scope: CompanyScope): Promise<SavedLook[]> {
+  const row = await scope.selectFrom("company_settings").select("value").where("key", "=", LOOKS_SETTING).executeTakeFirst();
+  if (!row?.value) return [];
+  try {
+    const parsed = JSON.parse(row.value) as { looks?: unknown };
+    const list = Array.isArray(parsed?.looks) ? parsed.looks : [];
+    return list.map(savedLookOf).filter((l): l is SavedLook => l !== null);
+  } catch {
+    return [];
+  }
+}
+
+async function writeSavedLooks(scope: CompanyScope, looks: SavedLook[], now: number): Promise<void> {
+  const value = JSON.stringify({ v: 1, looks });
+  await scope
+    .insertInto("company_settings", { key: LOOKS_SETTING, value, updated_at: now })
+    .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value, updated_at: now }))
+    .execute();
+}
+
+/**
+ * Keeps a look under a name: a new one (no `id`) or a changed one. Names are unique in the business, capitals or not;
+ * at most `LOOKS_MAX` looks. The look itself goes through `cleanLook`, so a saved look has passed the check like the live one.
+ */
+export async function saveSavedLook(
+  scope: CompanyScope,
+  input: { id?: string | null; name: unknown; look: unknown },
+  now = Date.now(),
+): Promise<SavedLook> {
+  const name = cleanLookName(input.name);
+  const look = cleanLook(input.look);
+  const looks = await listSavedLooks(scope);
+  const id = typeof input.id === "string" && input.id ? input.id : null;
+  const at = id ? looks.findIndex((l) => l.id === id) : -1;
+  if (id && at < 0) throw new InputError("That saved look is gone.", "id");
+  if (looks.some((l, i) => i !== at && l.name.toLowerCase() === name.toLowerCase())) {
+    throw new InputError("Another saved look has that name. Choose another.", "name");
+  }
+  if (at < 0 && looks.length >= LOOKS_MAX) throw new InputError(`A business keeps at most ${LOOKS_MAX} looks. Delete one first.`, "name");
+  const saved: SavedLook = { ...look, id: id ?? crypto.randomUUID(), name, updatedAt: now };
+  const next = at < 0 ? [...looks, saved] : looks.map((l, i) => (i === at ? saved : l));
+  await writeSavedLooks(scope, next, now);
+  return saved;
+}
+
+/** Forgets a saved look; the live look is untouched. A look that is already gone is no error. */
+export async function removeSavedLook(scope: CompanyScope, id: string, now = Date.now()): Promise<void> {
+  const looks = await listSavedLooks(scope);
+  if (!looks.some((l) => l.id === id)) return;
+  await writeSavedLooks(
+    scope,
+    looks.filter((l) => l.id !== id),
+    now,
+  );
 }

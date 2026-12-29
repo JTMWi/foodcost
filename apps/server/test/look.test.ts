@@ -131,4 +131,36 @@ describe("the look of a business", () => {
     expect((await call("/kitchen/look", owner, "PUT", { theme: "neon" })).status).toBe(400);
     expect(await (await call("/kitchen/look", cook)).json()).toEqual({ look: null });
   });
+
+  /* The library: looks under a name, settings write only, behind the door, in the backup. */
+  it("keeps looks under a name for settings writers, behind the back office door", async () => {
+    expect(BACKED_UP_SETTINGS).toContain("ui.looks");
+    expect(appOfPath("/api/kitchen/looks")).toBeNull();
+    expect(APP_ONLY.test("/looks")).toBe(true);
+    expect(behindTheDoor("GET", "/api/kitchen/looks")).toBe(true);
+    expect(behindTheDoor("PUT", "/api/kitchen/looks/abc")).toBe(true);
+    expect((await call("/kitchen/looks", cook)).status).toBe(403);
+    expect((await call("/kitchen/looks", cook, "POST", { ...look, name: "Mine" })).status).toBe(403);
+    expect(await (await call("/kitchen/looks", owner)).json()).toEqual({ looks: [] });
+    const made = await call("/kitchen/looks", owner, "POST", { ...look, name: "Warm bistro" });
+    expect(made.status).toBe(201);
+    const saved = (await made.json()).look;
+    expect(saved).toMatchObject({ ...look, name: "Warm bistro" });
+    expect(typeof saved.id).toBe("string");
+    const changed = await call(`/kitchen/looks/${saved.id}`, owner, "PUT", { ...look, name: "Warm", corners: "round" });
+    expect(changed.status).toBe(200);
+    expect((await (await call("/kitchen/looks", owner)).json()).looks).toEqual([
+      { ...saved, name: "Warm", corners: "round", updatedAt: expect.any(Number) },
+    ]);
+    const twice = await call("/kitchen/looks", owner, "POST", { ...look, name: "warm" });
+    expect(twice.status).toBe(400);
+    expect((await twice.json()).field).toBe("name");
+    expect(
+      (await call("/kitchen/looks", owner, "POST", { ...look, name: "Faint", band: { color: "#777777", text: "#ffffff" } })).status,
+    ).toBe(400);
+    // The library never changes what people see.
+    expect(await (await call("/kitchen/look", cook)).json()).toEqual({ look: null });
+    expect((await call(`/kitchen/looks/${saved.id}`, owner, "DELETE")).status).toBe(200);
+    expect(await (await call("/kitchen/looks", owner)).json()).toEqual({ looks: [] });
+  });
 });
