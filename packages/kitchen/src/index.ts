@@ -28,7 +28,7 @@ export { prepIngredientFor } from "./prep.ts";
 export { dishLabels, recipeLabels, type AllergenDetail, type LabelView, type LineAllergens } from "./labels.ts";
 export { deleteRecipe, getRecipe, saveRecipe, type LineInput, type RecipeInput, type RecipeView } from "./recipes.ts";
 export { listIngredients, listRecipes, type IngredientListItem, type RecipeListItem } from "./lists.ts";
-export { cleanDailyLimit, DAILY_LIMIT_MAX, limitReached, soldToday } from "./daily-limit.ts";
+export { cleanDailyLimit, DAILY_LIMIT_MAX, limitReached, setDailyLimit, setSoldToday, soldToday } from "./daily-limit.ts";
 export {
   CHANNELS,
   deleteMenuItem,

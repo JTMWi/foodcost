@@ -72,6 +72,7 @@ async function orderSent(scope: CompanyScope, from: TillSource, e: OrderSent, no
       note: e.note,
       lines: e.lines.map((l) => ({ id: l.lineId, menuItemId: l.productId, qty: l.quantity, note: l.note })),
       userId: null,
+      keepToLimit: false,
       // A till whose clock runs ahead can't book an order in the future.
       now: Math.min(e.at, now),
       // A round wanted later is parked; one whose time came while the till was offline is simply made now.

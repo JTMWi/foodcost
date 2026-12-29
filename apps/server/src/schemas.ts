@@ -578,6 +578,7 @@ export const BODY = {
   "POST /menu": menuItem,
   "PUT /menu/:id": menuItem,
   "PUT /menu/:id/sold-out": obj({ soldOut: flag }),
+  "PUT /menu/:id/daily-limit": obj({ dailyLimit: num, sold: num, siteId: str }),
   "PUT /menu-settings": obj({ targetPercent: num, vat: z.record(z.string(), num).nullish() }),
 
   "POST /stock/locations": obj({ name: str, siteId: str }),

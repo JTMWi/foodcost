@@ -447,7 +447,7 @@ async function costAll(scope: CompanyScope, ids: string[]) {
 export async function getMenuItem(
   scope: CompanyScope,
   id: string,
-  opts: { withCosts: boolean; withPrices: boolean; pricesIncludeTax: boolean; settings: MenuSettings },
+  opts: { withCosts: boolean; withPrices: boolean; pricesIncludeTax: boolean; settings: MenuSettings; siteId?: string | null },
 ): Promise<MenuItemView | null> {
   const m = await scope.selectFrom("menu_items").selectAll().where("id", "=", id).executeTakeFirst();
   if (!m) return null;
@@ -464,7 +464,7 @@ export async function getMenuItem(
         ?.target_food_cost_percent ?? null)
     : null;
   const target = m.target_food_cost_percent ?? groupTarget ?? opts.settings.targetPercent;
-  const soldToday = m.daily_limit == null ? null : ((await soldTodayByDish(scope)).get(m.id) ?? 0);
+  const soldToday = m.daily_limit == null ? null : ((await soldTodayByDish(scope, { siteId: opts.siteId })).get(m.id) ?? 0);
   const view: MenuItemView = {
     id: m.id,
     name: m.name,
