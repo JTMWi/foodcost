@@ -20,6 +20,13 @@ export const LOOK_DENSITIES = ["comfortable", "compact"] as const;
 /** The fonts a business may put on everything (the ones the apps ship). `system` is the device's own. */
 export const LOOK_FONTS = ["archivo", "atkinson", "newsreader", "hanken", "system"] as const;
 export const LOOK_CORNERS = ["square", "soft", "round"] as const;
+/** The kitchen display's orders (amendment of 29 Dec 2026): one card per order, or one row per order. */
+export const KITCHEN_LAYOUTS = ["cards", "list"] as const;
+/** How many cards across; null = as many as fit. */
+export const KITCHEN_COLUMNS = [2, 3, 4, 5, 6] as const;
+/** What a card shows first: the order's name (its table), how long it has waited, or its dishes. */
+export const KITCHEN_FIRSTS = ["order", "time", "dishes"] as const;
+export const KITCHEN_TEXTS = ["normal", "large", "larger"] as const;
 /** Text against its background: WCAG AA for normal text. A pair under it is refused, never saved. */
 export const LOOK_MIN_CONTRAST = 4.5;
 
@@ -27,6 +34,18 @@ export type LookTheme = (typeof LOOK_THEMES)[number];
 export type LookDensity = (typeof LOOK_DENSITIES)[number];
 export type LookFont = (typeof LOOK_FONTS)[number];
 export type LookCorners = (typeof LOOK_CORNERS)[number];
+export type KitchenLayout = (typeof KITCHEN_LAYOUTS)[number];
+export type KitchenColumns = (typeof KITCHEN_COLUMNS)[number];
+export type KitchenFirst = (typeof KITCHEN_FIRSTS)[number];
+export type KitchenText = (typeof KITCHEN_TEXTS)[number];
+
+/** How a kitchen display draws its orders; every field has the display's standard value when the business chose nothing. */
+export interface KitchenLook {
+  layout: KitchenLayout;
+  columns: KitchenColumns | null;
+  first: KitchenFirst;
+  text: KitchenText;
+}
 
 /** A background and the text on it, both #rrggbb. */
 export interface LookPair {
@@ -45,6 +64,8 @@ export interface Look {
   band: LookPair | null;
   /** The main button and the current menu item; null = the starting look's own. */
   button: LookPair | null;
+  /** How a kitchen display draws its orders; null = as the display does by itself. */
+  kitchen: KitchenLook | null;
 }
 
 /** A look kept under a name, so a business can hold several and start one from another. */
@@ -100,6 +121,30 @@ function pair(v: unknown, field: string, what: string): LookPair | null {
   return { color, text };
 }
 
+/** The kitchen display's choices, or null when none were made (an object with nothing chosen is null too). */
+function kitchen(v: unknown): KitchenLook | null {
+  if (v == null) return null;
+  if (typeof v !== "object") throw new InputError("Send the kitchen display choices as an object.", "kitchen");
+  const o = v as Record<string, unknown>;
+  const columns =
+    o.columns == null || o.columns === ""
+      ? null
+      : (KITCHEN_COLUMNS as readonly number[]).includes(Number(o.columns))
+        ? (Number(o.columns) as KitchenColumns)
+        : null;
+  if (o.columns != null && o.columns !== "" && columns === null) {
+    throw new InputError("Choose how many cards across from the list.", "kitchenColumns");
+  }
+  const out: KitchenLook = {
+    layout: oneOf(KITCHEN_LAYOUTS, o.layout ?? "cards", "kitchenLayout", "cards or a list"),
+    columns,
+    first: oneOf(KITCHEN_FIRSTS, o.first ?? "order", "kitchenFirst", "what a card shows first"),
+    text: oneOf(KITCHEN_TEXTS, o.text ?? "normal", "kitchenText", "a text size"),
+  };
+  const standard = out.layout === "cards" && out.columns === null && out.first === "order" && out.text === "normal";
+  return standard ? null : out;
+}
+
 /** What someone sent as the business's look, checked; throws `InputError` with the field that is wrong. */
 export function cleanLook(input: unknown): Look {
   if (!input || typeof input !== "object") throw new InputError("Send the look as an object.", "theme");
@@ -111,6 +156,7 @@ export function cleanLook(input: unknown): Look {
     corners: optional(LOOK_CORNERS, o.corners, "corners", "a corner shape"),
     band: pair(o.band, "band", "band"),
     button: pair(o.button, "button", "button"),
+    kitchen: kitchen(o.kitchen),
   };
 }
 

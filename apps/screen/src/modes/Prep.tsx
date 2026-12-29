@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { textsOf, dateLocale } from "@foodcost/ui";
 import { ask, Refused, type Config } from "../api.ts";
-import { lookOf, Orders } from "./Orders.tsx";
+import { Orders } from "./Orders.tsx";
+import { lookOf } from "./order-look.ts";
 import { useClock } from "./poll.ts";
 import { Tasks } from "./Tasks.tsx";
 import en from "../locales/en/prep.json";
@@ -135,7 +136,7 @@ export function Prep({ config, reload }: { config: Config; reload: () => void })
       ) : null}
       {receiving ? (
         <div className="sc-prep">
-          {part("orders", t("prep.ordersLarger"), <Orders look={lookOf(config.config)} />)}
+          {part("orders", t("prep.ordersLarger"), <Orders look={lookOf(config)} />)}
           {part("tasks", t("prep.tasksLarger"), <Tasks />)}
         </div>
       ) : (

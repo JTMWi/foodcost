@@ -103,6 +103,37 @@ describe("a kitchen display", () => {
     expect(await screen.findByText("1 × Penne")).toBeTruthy();
   });
 
+  it("draws the orders as the business's look says: a list, so many across, what first and how big", async () => {
+    const look = (kitchen: object) => ({
+      body: { ...config({ shows: "orders" }).body, look: { theme: "ticket", kitchen } },
+    });
+    fakeServer({
+      "GET /config": look({ layout: "cards", columns: 3, first: "dishes", text: "larger" }),
+      "GET /tickets": tickets([ticket("o1", "Table 4", "Penne")]),
+    });
+    const { container, unmount } = render(<App />);
+    expect(await screen.findByText("1 × Penne")).toBeTruthy();
+    expect(container.querySelector(".sc-tickets--cols-3.sc-tickets--text-larger")).not.toBeNull();
+    expect(container.querySelector(".sc-ticket--first-dishes")).not.toBeNull();
+    unmount();
+    fakeServer({
+      "GET /config": look({ layout: "list", columns: 3, first: "time" }),
+      "GET /tickets": tickets([ticket("o1", "Table 4", "Penne")]),
+    });
+    const second = render(<App />);
+    expect(await screen.findByText("1 × Penne")).toBeTruthy();
+    // A list has no columns; the standard text size adds no class.
+    expect(second.container.querySelector(".sc-tickets--list:not(.sc-tickets--cols-3):not([class*='text'])")).not.toBeNull();
+    expect(second.container.querySelector(".sc-ticket--first-time")).not.toBeNull();
+    second.unmount();
+    // Without a look, or with one that says nothing about the display, the grid is as it was.
+    fakeServer({ "GET /config": config({ shows: "orders" }), "GET /tickets": tickets([ticket("o1", "Table 4", "Penne")]) });
+    const third = render(<App />);
+    expect(await screen.findByText("1 × Penne")).toBeTruthy();
+    expect(third.container.querySelector(".sc-tickets")?.className).toBe("sc-tickets");
+    expect(third.container.querySelector(".sc-ticket")?.className).toBe("sc-ticket sc-ticket--new");
+  });
+
   it("shows a status chip, the minutes since booking (red when overdue) and the order's note in a box of its own", async () => {
     const late = { ...ticket("o2", "Table 9", "Steak", "accepted"), at: Date.now() - 30 * 60_000, note: "No mushrooms" };
     fakeServer({
