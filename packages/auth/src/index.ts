@@ -104,6 +104,7 @@ export {
   type NoticePeople,
   type Planner,
 } from "./members.ts";
+export { providerOnly, signInMethodsOf, type SignInMethods } from "./sign-in-methods.ts";
 export { BACK_OFFICE_TWO_STEP, entrantsWithoutTwoStep, getBackOfficeTwoStep, hasTwoStep, setBackOfficeTwoStep } from "./backoffice.ts";
 export {
   LOOK_CORNERS,

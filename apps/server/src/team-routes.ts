@@ -4,6 +4,7 @@ import {
   resetLinkForMember,
   resetMemberPassword,
   rolesOf,
+  signInMethodsOf,
   checkGive,
   setInvitationRoles,
   setMemberRoles,
@@ -44,6 +45,8 @@ export interface TeamMemberView {
   you: boolean;
   /** The person record joined to this login (ADR 0043), null when there is none. */
   person: { id: string; name: string } | null;
+  /** How this login can sign in: a password, a provider such as Google, or both (ADR 0048). */
+  signIn: { password: boolean; providers: string[] };
 }
 export interface InvitationView {
   id: string;
@@ -118,6 +121,10 @@ export function teamRoutes(
         ),
         shiftsOn: (await getCompanyApps(s, mail.startApp)).shifts,
       }));
+      const methods = await signInMethodsOf(
+        db,
+        members.map((x) => x.userId),
+      );
       const people: TeamMemberView[] = members
         .map((x) => ({
           id: x.id,
@@ -129,6 +136,7 @@ export function teamRoutes(
           joinedAt: new Date(x.createdAt).getTime(),
           you: x.userId === m.userId,
           person: staffByLogin.get(x.userId) ?? null,
+          signIn: methods.get(x.userId) ?? { password: false, providers: [] },
         }))
         .sort((a, b) => a.name.localeCompare(b.name));
       const pending = invitations.filter((i) => i.status === "pending" && new Date(i.expiresAt).getTime() > now);
