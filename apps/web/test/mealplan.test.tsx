@@ -129,3 +129,20 @@ describe("the meal plan", () => {
     expect(within(document.body).getAllByRole("button", { name: "Next week" }).length).toBe(1);
   });
 });
+
+describe("the button that makes production plans", () => {
+  it("sends the week once and says what was made, and cooks do not get it", async () => {
+    const server = fakeServer({ ...base(true), "POST /kitchen/mealplan/work": { body: { made: 2, planIds: ["p1", "p2"] } } });
+    render(<MealPlan role="manager" currency="EUR" />);
+    await screen.findByText("Tomato soup");
+    fireEvent.click(screen.getByRole("button", { name: "Make production plans" }));
+    await waitFor(() => expect(server.sent("/kitchen/mealplan/work")).toHaveLength(1));
+    expect(server.sent("/kitchen/mealplan/work")[0]!.body).toMatchObject({ siteId: "s1" });
+    expect(await screen.findByText(/Made 2 planned batches/)).toBeTruthy();
+  });
+
+  it("is not offered to a cook", async () => {
+    await open("cook", false);
+    expect(screen.queryByRole("button", { name: "Make production plans" })).toBeNull();
+  });
+});

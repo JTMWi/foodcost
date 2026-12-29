@@ -40,5 +40,9 @@
   "mealplan.copied_one": "Copied {{count}} dish.",
   "mealplan.copied_other": "Copied {{count}} dishes.",
   "mealplan.copiedNothing": "Everything is already there, so nothing was copied.",
-  "mealplan.noSite": "Add a site first, under Staff, Sites, then plan its meals here."
+  "mealplan.noSite": "Add a site first, under Staff, Sites, then plan its meals here.",
+  "mealplan.makePlans": "Make production plans",
+  "mealplan.made_one": "Made 1 planned batch from this week. You find it in Stock, under planned batches.",
+  "mealplan.made_other": "Made {{count}} planned batches from this week. You find them in Stock, under planned batches.",
+  "mealplan.madeNothing": "Nothing new to make: every dish of this week with a recipe, from today on, has its planned batch already."
 }
