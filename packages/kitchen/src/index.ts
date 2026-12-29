@@ -25,6 +25,7 @@ export {
 export { labelPart, loadPriceBook, packOfRow, partLine, partServings, SERVING, type KitchenBook, type PartRow } from "./pricebook.ts";
 export { mergeIngredients, mergePreview, type MergePreview } from "./merge.ts";
 export { prepIngredientFor } from "./prep.ts";
+export { recipeFacts, type RecipeFacts } from "./recipe-facts.ts";
 export { dishLabels, recipeLabels, type AllergenDetail, type LabelView, type LineAllergens } from "./labels.ts";
 export { deleteRecipe, getRecipe, saveRecipe, type LineInput, type RecipeInput, type RecipeView } from "./recipes.ts";
 export { listIngredients, listRecipes, type IngredientListItem, type RecipeListItem } from "./lists.ts";

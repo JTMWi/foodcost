@@ -30,6 +30,7 @@ COPY packages/floor/package.json packages/floor/
 COPY packages/quotes/package.json packages/quotes/
 COPY packages/rental/package.json packages/rental/
 COPY packages/requests/package.json packages/requests/
+COPY packages/mealplan/package.json packages/mealplan/
 COPY packages/online/package.json packages/online/
 COPY packages/loyalty/package.json packages/loyalty/
 COPY packages/push/package.json packages/push/
@@ -69,6 +70,7 @@ COPY --from=build /src/packages/floor/package.json packages/floor/
 COPY --from=build /src/packages/quotes/package.json packages/quotes/
 COPY --from=build /src/packages/rental/package.json packages/rental/
 COPY --from=build /src/packages/requests/package.json packages/requests/
+COPY --from=build /src/packages/mealplan/package.json packages/mealplan/
 COPY --from=build /src/packages/online/package.json packages/online/
 COPY --from=build /src/packages/loyalty/package.json packages/loyalty/
 COPY --from=build /src/packages/push/package.json packages/push/
@@ -103,6 +105,7 @@ COPY --from=build /src/packages/floor/src packages/floor/src
 COPY --from=build /src/packages/quotes/src packages/quotes/src
 COPY --from=build /src/packages/rental/src packages/rental/src
 COPY --from=build /src/packages/requests/src packages/requests/src
+COPY --from=build /src/packages/mealplan/src packages/mealplan/src
 COPY --from=build /src/packages/online/src packages/online/src
 COPY --from=build /src/packages/loyalty/src packages/loyalty/src
 COPY --from=build /src/packages/push/src packages/push/src

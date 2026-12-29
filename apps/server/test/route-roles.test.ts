@@ -56,6 +56,7 @@ beforeAll(async () => {
         accounting: true,
         quotes: true,
         requests: true,
+        mealplan: true,
         rental: true,
       })
     ).status,

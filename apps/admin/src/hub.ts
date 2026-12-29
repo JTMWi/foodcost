@@ -40,6 +40,7 @@ const AREA_PART: Record<string, (apps: Apps) => boolean> = {
   rental: (a) => a.rental === true,
   quote: (a) => a.kitchen && a.quotes === true,
   request: (a) => a.kitchen && a.requests === true,
+  mealplan: (a) => a.kitchen && a.mealplan === true,
   loyalty: (a) => a.loyalty !== false,
   online: (a) => a.kitchen && a.stock !== false && a.online === true,
   roster: (a) => a.shifts,

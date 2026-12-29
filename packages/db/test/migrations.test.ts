@@ -180,6 +180,7 @@ describe("pendingMigrations", () => {
         "0113-menu-dish-ids",
         "0114-cookbooks",
         "0115-menu-daily-limit",
+        "0116-meal-plan",
       ],
       isNew: false,
       unknown: [],
@@ -473,6 +474,9 @@ for (const target of TARGETS) {
       // 0114: no cookbook is made for a business that had recipes before; they are simply in none.
       expect(await db.selectFrom("cookbooks").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       expect(await db.selectFrom("cookbook_recipes").select("id").where("company_id", "=", "up").execute()).toEqual([]);
+      // 0115: no meal is planned for a business that existed before.
+      expect(await db.selectFrom("meal_slots").select("id").where("company_id", "=", "up").execute()).toEqual([]);
+      expect(await db.selectFrom("meal_plan_entries").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0053: a dish that existed before has no station at any site.
       expect(await db.selectFrom("menu_item_stations").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0050: no site has asked another for a batch before anyone does.

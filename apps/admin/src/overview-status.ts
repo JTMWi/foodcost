@@ -31,6 +31,7 @@ const appWords = () => ({
   floor: t("overview.app_floor"),
   quotes: t("overview.app_quotes"),
   requests: t("overview.app_requests"),
+  mealplan: t("overview.app_mealplan"),
   online: t("overview.app_online"),
 });
 const join = (parts: string[]) => parts.filter(Boolean).join(" · ");
@@ -123,10 +124,15 @@ export async function loadStatus(entries: string[], apps: Apps, now = Date.now()
         "floor",
         "quotes",
         "requests",
+        "mealplan",
         "online",
       ] as const
     )
-      .filter((a) => (a === "accounting" || a === "quotes" || a === "requests" || a === "online" ? apps[a] === true : apps[a] !== false))
+      .filter((a) =>
+        a === "accounting" || a === "quotes" || a === "requests" || a === "mealplan" || a === "online"
+          ? apps[a] === true
+          : apps[a] !== false,
+      )
       .map((a) => appWords()[a]);
     out.apps = { text: t("overview.apps", { list: on.join(", ") }), attention: false };
   }

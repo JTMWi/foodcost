@@ -178,6 +178,7 @@ export interface Apps {
   quotes?: boolean;
   /** Price requests to suppliers. Off until a business chooses it, so only `true` means on. */
   requests?: boolean;
+  mealplan?: boolean;
   /** Guest loyalty. Not said = on. */
   loyalty?: boolean;
   /** Ordering by guests through a page of the business. Off until a business chooses it, so only `true` means on. */

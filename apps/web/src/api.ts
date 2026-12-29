@@ -160,6 +160,9 @@ export const editsPrices = (role: string) =>
 export const confirmsAllergens = (role: string) =>
   mayDo(role, "allergen", "confirm", () => role === "owner" || role === "admin" || role === "manager");
 /** Makes and arranges cookbooks: owners, admins, managers and chefs; cooks only read them. */
+/** Who plans meals (`mealplan write`); the server decides, this shows the buttons. */
+export const plansMeals = (role: string) =>
+  mayDo(role, "mealplan", "write", () => role === "owner" || role === "admin" || role === "manager");
 export const organizesCookbooks = (role: string) =>
   mayDo(role, "recipe", "organize", () => role === "owner" || role === "admin" || role === "manager" || role === "chef");
 export const editsRecipes = (role: string) => mayDo(role, "recipe", "write", () => role !== "viewer");
@@ -225,6 +228,8 @@ export interface Apps {
   loyalty?: boolean;
   /** Equipment rental (RentOut); only an install made for it has it on. */
   rental?: boolean;
+  /** The meal plan, an add-on of food costing; off until chosen. */
+  mealplan?: boolean;
 }
 
 /** Owners and admins run the business: their last tab is called "Admin", everyone else's "You". */
