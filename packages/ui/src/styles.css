@@ -568,8 +568,9 @@ label.fc-button {
   order: 3;
 }
 :is(.app-main, .fc-screen):has(> .fc-header) > .fc-tab-menu a {
-  min-height: 40px;
-  padding: 8px 16px;
+  /* Text sits low in the tab so little ribbon is left under the words (John, 29 Dec). */
+  min-height: 32px;
+  padding: 9px 16px 3px;
   border-radius: var(--fc-radius-control) var(--fc-radius-control) 0 0;
   color: var(--fc-on-header);
   opacity: 0.85;
@@ -661,7 +662,7 @@ label.fc-button {
 }
 [data-fc-theme="ticket"] :is(.app-main, .fc-screen):has(> .fc-header) > .fc-tab-menu a[aria-current="page"] {
   margin-bottom: -10px;
-  padding-bottom: 18px;
+  padding-bottom: 13px;
 }
 [data-fc-theme="ticket"] .fc-chip,
 [data-fc-theme="ticket"] .fc-sidebar a,
