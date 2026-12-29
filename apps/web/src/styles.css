@@ -725,7 +725,7 @@ body {
   color: var(--fc-good);
   font-weight: 600;
 }
-.fc-tick {
+.fc-checkmark {
   display: inline-block;
   width: 0.45em;
   height: 0.9em;
@@ -913,9 +913,6 @@ body {
   flex: 1;
   min-width: 0;
 }
-.fc-tick--bar {
-  margin: 4px 0 8px;
-}
 /* Recipes list: the cookbook for the ticked recipes and its button, side by side where there is room. */
 .fc-pickbar {
   display: flex;
@@ -1022,5 +1019,18 @@ body {
   }
   .fc-mealplan__day {
     break-inside: avoid;
+  }
+}
+.fc-mealplan__shopping {
+  margin: 16px 0 24px;
+  padding: 12px 0;
+  border-top: 2px solid var(--fc-rule, currentColor);
+}
+.fc-mealplan__shopgroup {
+  margin: 12px 0;
+}
+@media print {
+  .fc-mealplan__shopactions {
+    display: none;
   }
 }

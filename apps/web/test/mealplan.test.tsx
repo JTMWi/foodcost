@@ -146,3 +146,42 @@ describe("the button that makes production plans", () => {
     expect(screen.queryByRole("button", { name: "Make production plans" })).toBeNull();
   });
 });
+
+describe("the shopping list", () => {
+  const shopping = {
+    from: FROM,
+    dishes: 1,
+    totalCents: 600,
+    left: [],
+    lines: [
+      {
+        ingredientId: "flour",
+        name: "Flour",
+        vendorName: "Mill",
+        groupName: "",
+        unit: "g",
+        demand: 2500,
+        have: 300,
+        onOrder: 0,
+        need: 2200,
+        counted: true,
+        picks: [{ packs: 3, packQty: 1000, packUnit: "g", packPriceCents: 200 }],
+        other: [],
+        recipes: ["Tomato soup"],
+      },
+    ],
+  };
+  it("shows what to buy in whole packs under its supplier, and groups it as chosen", async () => {
+    const server = fakeServer({ ...base(true), "GET /kitchen/mealplan/shopping": { body: shopping } });
+    render(<MealPlan role="manager" currency="EUR" />);
+    await screen.findByText("Tomato soup");
+    fireEvent.click(screen.getByRole("button", { name: "Shopping list" }));
+    expect(await screen.findByText("Mill")).toBeTruthy();
+    expect(screen.getByText("3 × 1,000 g")).toBeTruthy();
+    expect(screen.getByText(/Needed 2,500 g · In stock 300 g/)).toBeTruthy();
+    expect(screen.getByText("About €6.00 in packs at the price list.")).toBeTruthy();
+    expect(server.sent("/kitchen/mealplan/shopping").length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText("Group by"), { target: { value: "group" } });
+    expect(await screen.findByText("No group")).toBeTruthy();
+  });
+});

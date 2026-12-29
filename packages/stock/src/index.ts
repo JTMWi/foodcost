@@ -19,3 +19,4 @@ export * from "./kitchen-orders.ts";
 export * from "./till-events.ts";
 export * from "./prep-par.ts";
 export * from "./gift-cards.ts";
+export * from "./shopping.ts";
