@@ -2150,6 +2150,43 @@ export interface MealPlanEntriesTable {
   plan_id: string | null;
 }
 
+/** A shopping list saved from a week of the meal plan (phase 4): a note, the place bought stock is put, and open or done. Plain data, no change history. */
+export interface ShoppingListsTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  /** The Monday of the week it was made for (ISO date). */
+  from_day: string;
+  note: string | null;
+  /** Where bought stock is put (a stock location, plain data); null = the item's first place. */
+  location_id: string | null;
+  status: string;
+  created_at: number;
+  created_by: string | null;
+  done_at: number | null;
+}
+/** One thing to buy on a saved list. `bought` is what has gone into stock for it so far, in `unit`. */
+export interface ShoppingListLinesTable {
+  id: string;
+  company_id: string;
+  list_id: string;
+  ingredient_id: string;
+  name: string;
+  vendor_name: string;
+  group_name: string;
+  unit: string;
+  /** What was left to buy when the list was made or last refreshed. */
+  need: number;
+  /** The whole packs to buy, in words (for example "2 x 5 kg"); empty when no pack is known. */
+  pack_text: string;
+  /** How much one plus or minus tap changes the amount bought (one supplier pack, else 1). */
+  step: number;
+  bought: number;
+  note: string | null;
+  position: number;
+  updated_at: number;
+}
+
 /** The kitchen station that prepares a menu item at one site (at most one row per item and site). No row: no station there. */
 export interface MenuItemStationsTable {
   id: string;
@@ -2397,6 +2434,8 @@ export interface Database {
   cookbook_recipes: CookbookRecipesTable;
   meal_slots: MealSlotsTable;
   meal_plan_entries: MealPlanEntriesTable;
+  shopping_lists: ShoppingListsTable;
+  shopping_list_lines: ShoppingListLinesTable;
   kitchen_orders: KitchenOrdersTable;
   kitchen_order_lines: KitchenOrderLinesTable;
   kitchen_order_notices: KitchenOrderNoticesTable;
