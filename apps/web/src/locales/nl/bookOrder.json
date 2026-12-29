@@ -28,7 +28,6 @@
   "bookOrder.stateDone": "klaar",
   "bookOrder.openLine": "{{qty}} × {{name}}, {{state}}",
   "bookOrder.history": "Bestelgeschiedenis",
-  "bookOrder.back": "Terug naar stock",
   "bookOrder.withAddons": "{{name}} met {{addons}}",
   "bookOrder.stateOut": "niet op stock",
   "bookOrder.stateWait_one": "{{count}} minuut extra wachttijd",

@@ -26,7 +26,6 @@
   "nutrition.save": "Save",
   "nutrition.testUsda": "Test USDA",
   "nutrition.testOpenFoodFacts": "Test Open Food Facts",
-  "nutrition.backToPrices": "Back to prices",
   "nutrition.onlyOwnersAndAdminsCanChange": "Only owners and admins can change these settings.",
   "nutrition.builtInLists": "Lists built into the app",
   "nutrition.builtInListsLead": "Food tables from public institutes, kept on your own server. Each is shown with the credit its publisher asks for.",

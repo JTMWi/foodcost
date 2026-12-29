@@ -19,7 +19,6 @@
   "barcodes.stock": "Stock",
   "barcodes.scanABarcode": "Scan a barcode",
   "barcodes.barcodeServices": "Barcode services",
-  "barcodes.backToStock": "Back to stock",
   "barcodes.enterHowMuchThereIs0": "Enter how much there is, 0 or more.",
   "barcodes.enterAnAmountAbove0": "Enter a quantity above 0.",
   "barcodes.countedOfIn": "Counted {{n}} {{unit}} of {{ingredient}} in {{location}}.",

@@ -36,7 +36,6 @@
   "stockUse.recordEachDishOneWayAs": "Prep gedaan is voor recepten en Verkocht voor menu-items. Boek hetzelfde eten niet op beide manieren: de ingrediënten zouden twee keer uit de stock gaan.",
   "stockUse.saving": "Opslaan…",
   "stockUse.takeItOffStock": "Uit de stock halen",
-  "stockUse.backToCounting": "Terug naar tellen",
   "stockUse.putInStock": "In stock gezet: {{amount}} {{name}} ({{where}}).",
   "stockUse.putItIn": "Zet het erin",
   "stockUse.putItInHint": "Waar het geprepte recept bewaard wordt. Om het later te verplaatsen, gebruik je Stock verplaatsen in de Stock-app."

@@ -13,7 +13,6 @@
   "barcodes.stock": "Stock",
   "barcodes.scanABarcode": "Scanner un code-barres",
   "barcodes.barcodeServices": "Services de codes-barres",
-  "barcodes.backToStock": "Retour au stock",
   "barcodes.enterHowMuchThereIs0": "Indique la quantité présente, 0 ou plus.",
   "barcodes.enterAnAmountAbove0": "Indique une quantité supérieure à 0.",
   "barcodes.countedOfIn": "{{n}} {{unit}} de {{ingredient}} comptés dans {{location}}.",

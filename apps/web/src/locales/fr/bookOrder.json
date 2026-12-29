@@ -28,7 +28,6 @@
   "bookOrder.stateDone": "terminé",
   "bookOrder.openLine": "{{qty}} × {{name}}, {{state}}",
   "bookOrder.history": "Historique des commandes",
-  "bookOrder.back": "Retour au stock",
   "bookOrder.withAddons": "{{name}} avec {{addons}}",
   "bookOrder.stateOut": "épuisé",
   "bookOrder.stateWait_one": "{{count}} minute d'attente en plus",
