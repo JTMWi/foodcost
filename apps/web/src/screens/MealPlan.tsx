@@ -19,6 +19,7 @@ import { api, ApiError, errorText, plansMeals, setsUpStock } from "../api.ts";
 import { addDays, mondayOf, today } from "../mealplan-days.ts";
 import { money, parseNumber } from "../format.ts";
 import { offerUndo } from "../undo.tsx";
+import { MealShopping } from "./MealShopping.tsx";
 import en from "../locales/en/mealplan.json";
 
 const t = textsOf("web", en);
@@ -116,6 +117,7 @@ function PlanWeek({ siteId, role, currency, siteChoice }: { siteId: string; role
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [shopping, setShopping] = useState(false);
   const mayPlan = plansMeals(role);
   const week = useRecord<Week>(
     () => api<Week>(`/kitchen/mealplan/week?siteId=${encodeURIComponent(siteId)}&from=${from}`),
@@ -179,6 +181,9 @@ function PlanWeek({ siteId, role, currency, siteChoice }: { siteId: string; role
                 {t("mealplan.makePlans")}
               </Button>
             ) : null}
+            <Button variant="secondary" onClick={() => setShopping((on) => !on)} aria-expanded={shopping}>
+              {t("mealplan.shop.button")}
+            </Button>
             <Button variant="secondary" onClick={() => window.print()}>
               {t("mealplan.print")}
             </Button>
@@ -225,6 +230,7 @@ function PlanWeek({ siteId, role, currency, siteChoice }: { siteId: string; role
                     {t(w.costIncomplete ? "mealplan.weekCostPartial" : "mealplan.weekCost", { amount: money(w.costCents, currency) })}
                   </p>
                 ) : null}
+                {shopping ? <MealShopping siteId={siteId} from={from} currency={currency} /> : null}
                 {w.days.map((d) => (
                   <DaySection
                     key={d.day}
