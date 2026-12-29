@@ -136,11 +136,6 @@ export function Items({ company, go }: { company: Company; go: (path: string) =>
             <p className="fc-muted">{stock.items.length ? t("items.nothingMatches", { q }) : t("items.nothingIsCountedAtThisSite")}</p>
           ) : null}
         </div>
-        <Actions>
-          <Button variant="secondary" onClick={() => go("home")}>
-            {t("items.back")}
-          </Button>
-        </Actions>
       </Body>
     </>
   );

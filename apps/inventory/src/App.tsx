@@ -235,7 +235,7 @@ export function App() {
     if (section === "plans" && recipesOn())
       return (
         <Suspense fallback={null}>
-          <Plans company={company} go={go} />
+          <Plans company={company} />
         </Suspense>
       );
     if (section === "orders") return <Orders company={company} go={go} />;
@@ -243,7 +243,7 @@ export function App() {
     if (section === "numbers")
       return (
         <Suspense fallback={null}>
-          <Numbers company={company} go={go} />
+          <Numbers company={company} />
         </Suspense>
       );
     if (section === "items") return <Items company={company} go={go} />;

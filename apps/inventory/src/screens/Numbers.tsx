@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import {
   Actions,
   Body,
-  Button,
   ButtonLink,
   FilterChips,
   Figure,
@@ -42,7 +41,7 @@ const shortDay = (ms: number) =>
   new Intl.DateTimeFormat(dateLocale(), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(ms);
 
 /** What the stock is worth, where it went between two stocktakes, and what was thrown away. Managers and up. */
-export function Numbers({ company, go }: { company: Company; go: (path: string) => void }) {
+export function Numbers({ company }: { company: Company }) {
   const [tab, setTab] = useState<Tab>("value");
   const [group, setGroup] = useStockGroup("inventory");
   return (
@@ -70,11 +69,6 @@ export function Numbers({ company, go }: { company: Company; go: (path: string) 
         ) : (
           <Waste currency={company.currency} group={group} />
         )}
-        <Actions>
-          <Button variant="secondary" onClick={() => go("home")}>
-            {t("numbers.back")}
-          </Button>
-        </Actions>
       </Body>
     </>
   );
