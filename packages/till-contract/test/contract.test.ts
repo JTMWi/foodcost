@@ -374,4 +374,18 @@ describe("a till that is not a registered cash register (0.10.0)", () => {
     expect(bodies[0]).toBeUndefined();
     expect(JSON.parse(bodies[1] ?? "{}")).toEqual({ registered: false });
   });
+  it("says which contract it reads on every ask, and accepts the layout presets of 0.12.0", async () => {
+    const seen: (string | undefined)[] = [];
+    const fetcher = async (_url: string, init?: { headers?: Record<string, string> }) => {
+      seen.push(init?.headers?.["x-till-contract"]);
+      return new Response(JSON.stringify({ code: "ABC123", secret: "s", contract: CONTRACT_VERSION }), { status: 200 });
+    };
+    await tillClient("https://foodcost.example", fetcher).pair();
+    expect(seen).toEqual([CONTRACT_VERSION]);
+    for (const preset of ["compact", "list", "wide_ticket"])
+      expect(fits(tillSettingsSchema, { ...sampleTillSettings, layout: { preset, tabs: ["order", "tables", "tickets"] } })).toBe(true);
+    expect(fits(tillSettingsSchema, { ...sampleTillSettings, layout: { preset: "wild", tabs: ["order", "tables", "tickets"] } })).toBe(
+      false,
+    );
+  });
 });

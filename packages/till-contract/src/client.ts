@@ -4,6 +4,7 @@ import type { GiftCardBalance } from "./gift-card.ts";
 import type { KitchenState } from "./kitchen-state.ts";
 import type { TillSettings } from "./settings.ts";
 import type { TillStaff } from "./staff.ts";
+import { CONTRACT_VERSION } from "./index.ts";
 
 /**
  * The till's side of the routes under `/api/till/v1`, as plain calls: what a hub, a test or the simulator uses to talk to Foodcost.
@@ -58,6 +59,8 @@ export function tillClient(server: string, fetcher: Fetch = (url, init) => fetch
     const res = await fetcher(`${root}${path}`, {
       method: init.method ?? "GET",
       headers: {
+        // Tells the server which contract this till reads, so it never answers with something an older one refuses.
+        "x-till-contract": CONTRACT_VERSION,
         ...(init.token ? { authorization: `Bearer ${init.token}` } : {}),
         // The length is the bytes, not the characters: a name with an accent is longer than it looks.
         ...(text === undefined

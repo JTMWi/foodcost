@@ -25,6 +25,7 @@ nothing from the rest of the repository, and a test keeps it that way.
 | `giftCard` on a `voucher` payment of `sale.closed`, and `POST /giftcards/check` (what is left on a gift card)       | both ways                  | 0.8.0 |
 | `timedPrices` on a menu product (optional: a price that holds on certain days and hours), `timedPriceAt`            | Foodcost to till           | 0.9.0 |
 | `registered` in `TillSettings` (optional: false = not a registered cash register), `pair({ registered })`            | both ways                  | 0.10.0 |
+| layout presets `compact`, `list`, `wide_ticket` in `TillSettings`; the `x-till-contract` header of `tillClient`        | Foodcost to till           | 0.12.0 |
 | `readyAt` in `order.sent` (optional), the event `order.released`, `parkedUntil` in `KitchenState` orders (optional) | Till to Foodcost, and back | 0.5.0 |
 
 Still to come: breaks on the clock, money in and out, and the day's totals for checking against Foodcost's figures.
