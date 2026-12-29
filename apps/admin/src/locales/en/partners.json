@@ -10,6 +10,7 @@
   "partners.urlHelp": "A web address starting with https://. Addresses on a private network are refused.",
   "partners.events": "Tell it about",
   "partners.event.order.sent": "An order was sent to the kitchen",
+  "partners.event.ticket.live": "A sale was started or a line was added at the till",
   "partners.event.order.ready": "A dish was marked ready in the kitchen",
   "partners.event.sale.closed": "A sale or refund was closed",
   "partners.event.cash.counted": "A till drawer was counted",

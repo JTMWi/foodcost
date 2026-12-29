@@ -1,4 +1,4 @@
-import type { CashCounted, ClockPunch, EventBatch, OrderChanged, OrderReleased, OrderSent, SaleClosed } from "./events.ts";
+import type { CashCounted, ClockPunch, EventBatch, OrderChanged, OrderReleased, OrderSent, SaleClosed, TicketLive } from "./events.ts";
 import { sampleHookOffers } from "./hooks.ts";
 import type { KitchenState } from "./kitchen-state.ts";
 import type { MenuVersion } from "./menu-version.ts";
@@ -7,7 +7,7 @@ import type { TillStaff } from "./staff.ts";
 
 /** One sample per message. Both sides test against these; the product codes are those of the official GKS test restaurant's style. */
 export const sampleMenuVersion: MenuVersion = {
-  contract: "0.13.0",
+  contract: "0.14.0",
   siteId: "site-1",
   number: 3,
   publishedAt: 1_765_780_000_000,
@@ -89,7 +89,7 @@ export const sampleMenuVersion: MenuVersion = {
 };
 
 export const sampleTillSettings: TillSettings = {
-  contract: "0.13.0",
+  contract: "0.14.0",
   companyId: "company-1",
   companyName: "Bistro BV",
   vatNumber: "BE0123456749",
@@ -208,8 +208,29 @@ export const sampleCashCounted: CashCounted = {
   note: "Change given wrongly at table 4",
 };
 
+/** A line was added to a sale that is still open at the till. */
+export const sampleTicketLive: TicketLive = {
+  eventId: "0b0e6a52-0001-4000-8000-000000000008",
+  type: "ticket.live",
+  at: 1_765_780_900_000,
+  training: false,
+  ticketId: "0b0e6a52-0002-4000-8000-000000000008",
+  what: "line_added",
+  productId: "dish-steak",
+  quantity: 1,
+};
+
 export const sampleEventBatch: EventBatch = {
-  events: [sampleClockIn, sampleOrderSent, sampleOrderChanged, sampleOrderReleased, sampleSaleClosed, sampleClockOut, sampleCashCounted],
+  events: [
+    sampleClockIn,
+    sampleOrderSent,
+    sampleOrderChanged,
+    sampleOrderReleased,
+    sampleTicketLive,
+    sampleSaleClosed,
+    sampleClockOut,
+    sampleCashCounted,
+  ],
 };
 
 /** The second person's number is not sent: not filled in, or this till may not receive it. The first is a made-up number that passes the check. */

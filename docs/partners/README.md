@@ -30,6 +30,7 @@ partner never slows a till or a kitchen.
 | Event | Sent when | `data` |
 | --- | --- | --- |
 | `order.sent` | an order is sent to the kitchen from the till | `orderId`, `readyAt`, `lines[]` with `lineId`, `productId`, `quantity` |
+| `ticket.live` | a sale is started, or a line is added to one that is still open at the till (told best effort; no price) | `ticketId`, `what` (`started` or `line_added`), `productId`, `quantity` |
 | `order.ready` | a kitchen display marks dishes done | `orderId`, `lineId`, `doneLines`, `lines`, `allDone` |
 | `sale.closed` | a sale or refund is closed | `saleId`, `kind` (`sale` or `refund`), `refundOf`, `ticketNumber`, `businessDate`, `channel`, `totalCents`, `lines[]`, `payments[]` |
 | `cash.counted` | the till counted its drawer at close | `countId`, `businessDate`, `expectedCents`, `countedCents`, `differenceCents` |

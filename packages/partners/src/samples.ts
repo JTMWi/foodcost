@@ -29,6 +29,7 @@ const DATA: Record<PartnerEvent, Record<string, unknown>> = {
     lines: [{ productId: "product-1", code: "P1", name: "Soup", quantity: 2, totalCents: 1300, vatCode: "B" }],
     payments: [{ method: "cash", amountCents: 1300 }],
   },
+  "ticket.live": { ticketId: "ticket-sample-1", what: "line_added", productId: "product-1", quantity: 1 },
   "cash.counted": {
     countId: "count-sample-1",
     businessDate: "2026-12-29",

@@ -22,6 +22,8 @@ import {
   saleFaults,
   sampleClockIn,
   sampleEventBatch,
+  sampleTicketLive,
+  ticketLiveFaults,
   sampleKitchenState,
   sampleMenuVersion,
   sampleOrderSent,
@@ -430,5 +432,19 @@ describe("ask hooks (0.13.0)", () => {
     expect(await client.askHook("t", sampleHookAsk)).toEqual(sampleHookAnswer);
     expect(calls[0]?.url).toBe("https://foodcost.test/api/till/v1/hooks/ask");
     expect(JSON.parse(calls[0]!.body!)).toEqual(sampleHookAsk);
+  });
+});
+
+describe("live events (0.14.0)", () => {
+  it("a live word about an open ticket carries a product only when a line was added, and nothing else", () => {
+    expect(problems(eventSchemas["ticket.live"], sampleTicketLive)).toEqual([]);
+    expect(ticketLiveFaults(sampleTicketLive)).toEqual([]);
+    const started = { ...sampleTicketLive, what: "started" as const, productId: null, quantity: null };
+    expect(problems(eventSchemas["ticket.live"], started)).toEqual([]);
+    expect(ticketLiveFaults(started)).toEqual([]);
+    expect(ticketLiveFaults({ ...sampleTicketLive, productId: null })).toEqual(["A line added names its product and how many"]);
+    expect(ticketLiveFaults({ ...started, quantity: 1 })).toEqual(["A sale started names no product"]);
+    expect(fits(eventSchemas["ticket.live"], { ...sampleTicketLive, label: "Table 4" })).toBe(false);
+    expect(fits(eventSchemas["ticket.live"], { ...sampleTicketLive, what: "paid" })).toBe(false);
   });
 });

@@ -50,7 +50,7 @@ afterAll(async () => {
 
 describe("partners", () => {
   it("are added with the password, show their secret once and are told what the till sends, without anything personal", async () => {
-    const body = { name: "Loyalty app", url: "https://partner.example/hook", events: ["sale.closed", "order.sent"] };
+    const body = { name: "Loyalty app", url: "https://partner.example/hook", events: ["sale.closed", "order.sent", "ticket.live"] };
     expect((await call("/kitchen/partners", owner, "POST", body)).status).toBe(403);
     expect((await call("/kitchen/confirm-password", owner, "POST", { password: PASSWORD })).status).toBe(200);
     expect((await call("/kitchen/partners", owner, "POST", { ...body, url: "http://partner.example/hook" })).status).toBe(400);
@@ -85,14 +85,32 @@ describe("partners", () => {
       await withCompany(db, companyId, (s) => tellPartnersOfTillEvent(s, site ?? "x", { type: "clock.in", staffId: "x", at: NOW }, NOW)),
     ).toBe(0);
 
-    let sent: PartnerRequest | null = null;
-    expect(await sendDue(db, sealer, async (r) => ((sent = r), { status: 200, text: "ok" }), NOW)).toEqual({ sent: 1, failed: 0 });
+    // A live word (0.14.0): told once, never in training, and the body names only a product and a count.
+    const live = {
+      type: "ticket.live",
+      eventId: crypto.randomUUID(),
+      at: NOW,
+      training: false,
+      ticketId: "t1",
+      what: "line_added",
+      productId: "p1",
+      quantity: 2,
+    };
+    expect(await withCompany(db, companyId, (s) => tellPartnersOfTillEvent(s, site ?? "x", live, NOW))).toBe(1);
+    expect(await withCompany(db, companyId, (s) => tellPartnersOfTillEvent(s, site ?? "x", live, NOW))).toBe(0);
+    expect(await withCompany(db, companyId, (s) => tellPartnersOfTillEvent(s, site ?? "x", { ...live, training: true }, NOW))).toBe(0);
+
+    const all: PartnerRequest[] = [];
+    expect(await sendDue(db, sealer, async (r) => (all.push(r), { status: 200, text: "ok" }), NOW)).toEqual({ sent: 2, failed: 0 });
+    const sent = all.find((r) => r.body.includes("Soup")) ?? null;
+    const liveBody = all.find((r) => r.headers["x-foodcost-event"] === "ticket.live")!.body;
+    expect(JSON.parse(liveBody).data).toEqual({ ticketId: "t1", what: "line_added", productId: "p1", quantity: 2 });
     expect(verifySignature([made.secret], sent!.headers["x-foodcost-signature"]!, NOW, sent!.body, NOW)).toBe(true);
     expect(sent!.body).toContain("Soup");
     for (const secret of ["staff-secret-id", "GIFT-CODE-123", "T1"]) expect(sent!.body).not.toContain(secret);
 
     const log = await withCompany(db, companyId, async (s) => listDeliveries(s, (await listPartners(s))[0]!.id));
-    expect(log.map((d) => d.status)).toEqual(["sent"]);
+    expect(log.map((d) => d.status)).toEqual(["sent", "sent"]);
     expect((await call(`/kitchen/partners/${made.partner.id}`, owner, "PUT", { enabled: false })).status).toBe(200);
     expect((await call(`/kitchen/partners/${made.partner.id}/secret`, owner, "POST")).status).toBe(200);
     expect((await call(`/kitchen/partners/${made.partner.id}`, owner, "DELETE")).status).toBe(200);

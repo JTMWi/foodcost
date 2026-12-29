@@ -144,8 +144,9 @@ describe("the partner sandbox", () => {
       countedCents: 1,
       differenceCents: 0,
     };
+    const live = { type: "ticket.live", at: NOW, eventId: "e1", ticketId: "t1", what: "line_added", productId: "p", quantity: 1 };
     await withCompany(db, companyId, async (s) => {
-      for (const e of [sale, order, count]) await tellPartnersOfTillEvent(s, siteId, e, NOW);
+      for (const e of [sale, order, count, live]) await tellPartnersOfTillEvent(s, siteId, e, NOW);
       await tellPartnersOrderReady(
         s,
         siteId,

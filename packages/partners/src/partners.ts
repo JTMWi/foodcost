@@ -6,7 +6,7 @@ import { InputError, isPrivateIp, type CompanyScope, type Sealer } from "@foodco
  * Partners (ADR 0049, phase 1): outside programs a business chose to tell about what happens. Only tell hooks: the partner is told
  * after the fact and can change nothing here. Nothing about a person is sent, only ids, amounts and counts.
  */
-export const PARTNER_EVENTS = ["order.sent", "order.ready", "sale.closed", "cash.counted"] as const;
+export const PARTNER_EVENTS = ["order.sent", "order.ready", "sale.closed", "cash.counted", "ticket.live"] as const;
 export type PartnerEvent = (typeof PARTNER_EVENTS)[number];
 
 /** The questions a till may ask a partner (phase 3, ask hooks); the till contract's `HOOK_KINDS` are the same three words. */

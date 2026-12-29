@@ -9,6 +9,7 @@ const t = textsOf("admin", en);
 const eventWords = (): Record<string, string> => ({
   "order.sent": t("partners.event.order.sent"),
   "order.ready": t("partners.event.order.ready"),
+  "ticket.live": t("partners.event.ticket.live"),
   "sale.closed": t("partners.event.sale.closed"),
   "cash.counted": t("partners.event.cash.counted"),
 });

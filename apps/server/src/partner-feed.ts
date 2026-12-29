@@ -63,6 +63,19 @@ export async function tellPartnersOfTillEvent(scope: CompanyScope, siteId: strin
         },
         now,
       );
+    case "ticket.live":
+      // A live word while a sale is open: the till's own event id is the key, so a resend tells nobody twice. No price, label or note.
+      return queuePartnerEvent(
+        scope,
+        {
+          key: `ticket.live:${text(e.eventId, 64)}`,
+          event: "ticket.live",
+          siteId,
+          at,
+          data: { ticketId: text(e.ticketId, 64), what: text(e.what, 12), productId: text(e.productId, 64), quantity: num(e.quantity) },
+        },
+        now,
+      );
     case "cash.counted":
       return queuePartnerEvent(
         scope,

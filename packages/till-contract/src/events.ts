@@ -134,7 +134,24 @@ export interface CashCounted extends EventBase {
   note: string | null;
 }
 
-export type TillEvent = OrderSent | OrderChanged | OrderReleased | SaleClosed | ClockPunch | CashCounted;
+/**
+ * Optional (0.14.0). A live word from the till while a ticket is still open: a sale was started, or a line was added to it. It is told
+ * only to partners (Foodcost ADR 0049, phase 4) and is never a fiscal record, never reaches the kitchen and moves no stock. The till
+ * sends it on a best-effort basis: a till that cannot send it just carries on, and Foodcost keeps nothing of it. No price, no name, no
+ * table label, no note: only which product and how many.
+ */
+export interface TicketLive extends EventBase {
+  type: "ticket.live";
+  /** A UUID made by the till for the open ticket; the same ticket keeps the same id until it is closed or dropped. */
+  ticketId: string;
+  what: "started" | "line_added";
+  /** For `line_added`: a product id from the menu version. */
+  productId: string | null;
+  /** For `line_added`: 1 to 99. */
+  quantity: number | null;
+}
+
+export type TillEvent = OrderSent | OrderChanged | OrderReleased | SaleClosed | ClockPunch | CashCounted | TicketLive;
 export type TillEventType = TillEvent["type"];
 
 /** What a till posts: at most `EVENTS_MAX` events, oldest first. */
@@ -329,7 +346,23 @@ function clockPunchSchema(type: ClockPunch["type"]): Schema {
   };
 }
 
+export const ticketLiveSchema: Schema = {
+  title: "TicketLive",
+  type: "object",
+  additionalProperties: false,
+  required: ["eventId", "type", "at", "training", "ticketId", "what", "productId", "quantity"],
+  properties: {
+    ...base,
+    type: { type: "string", const: "ticket.live" },
+    ticketId: id,
+    what: { type: "string", enum: ["started", "line_added"] },
+    productId: { type: ["string", "null"], minLength: 1, maxLength: 64 },
+    quantity: { type: ["integer", "null"], minimum: 1, maximum: 99 },
+  },
+};
+
 export const eventSchemas: Record<TillEventType, Schema> = {
+  "ticket.live": ticketLiveSchema,
   "order.sent": orderSentSchema,
   "order.changed": orderChangedSchema,
   "order.released": orderReleasedSchema,
@@ -353,5 +386,13 @@ export function saleFaults(s: SaleClosed): string[] {
   if (s.lines.reduce((n, l) => n + l.totalCents, 0) !== s.totalCents) out.push("The lines do not add up to the total");
   if ((s.kind === "refund") !== (s.refundOf !== null)) out.push("A refund names the sale it gives back, and a sale names none");
   if (new Set(s.lines.map((l) => l.lineId)).size !== s.lines.length) out.push("A line id is in the sale twice");
+  return out;
+}
+
+/** What a schema can't say about a live ticket word: a line names its product and how many, a start names neither. */
+export function ticketLiveFaults(t: TicketLive): string[] {
+  const out: string[] = [];
+  if (t.what === "line_added" && (t.productId === null || t.quantity === null)) out.push("A line added names its product and how many");
+  if (t.what === "started" && (t.productId !== null || t.quantity !== null)) out.push("A sale started names no product");
   return out;
 }
