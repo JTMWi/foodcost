@@ -1,5 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from "react";
 import {
+  ACTION_MENU_PLACES,
   Actions,
   Body,
   Button,
@@ -13,8 +14,11 @@ import {
   LOOK_CORNERS,
   LOOK_FONT_NAMES,
   LOOK_FONTS,
+  MENUS_STANDARD,
   Notice,
+  SIDEBAR_PLACES,
   ScreenHeader,
+  TAB_MENU_PLACES,
   TextField,
   THEME_INFO,
   THEMES,
@@ -31,6 +35,7 @@ import {
   type KitchenLook,
   type KitchenText,
   type Look,
+  type MenuPlaces,
   type LookCorners,
   type LookFont,
   type LookPair,
@@ -40,18 +45,28 @@ import { api, ApiError, errorText } from "../api.ts";
 import { lookFile, lookFileName, readLookFile } from "../look-file.ts";
 import en from "../locales/en/look.json";
 import { LookSamples } from "./LookSamples.tsx";
+import { menusOrNull } from "./look-move.tsx";
 
 const t = textsOf("admin", en);
 
 /** Text against its background, as the server checks it (`LOOK_MIN_CONTRAST` in `@foodcost/auth`). */
 const MIN_CONTRAST = 4.5;
-const FRESH: Look = { theme: "ticket", density: "comfortable", font: null, corners: null, band: null, button: null, kitchen: null };
+const FRESH: Look = {
+  theme: "ticket",
+  density: "comfortable",
+  font: null,
+  corners: null,
+  band: null,
+  button: null,
+  kitchen: null,
+  menus: null,
+};
 /** What "own colours" starts from, so the first colour pair is readable. */
 const START_PAIR: Record<"band" | "button", LookPair> = {
   band: { color: "#2b4c3f", text: "#ffffff" },
   button: { color: "#2b4c3f", text: "#ffffff" },
 };
-const LOOK_KEYS: (keyof Look)[] = ["theme", "density", "font", "corners", "band", "button", "kitchen"];
+const LOOK_KEYS: (keyof Look)[] = ["theme", "density", "font", "corners", "band", "button", "kitchen", "menus"];
 /** Only the look's values: a saved look also carries its id and name. */
 const lookOf = (l: Look): Look => Object.fromEntries(LOOK_KEYS.map((k) => [k, l[k]])) as unknown as Look;
 const same = (a: Look | null, b: Look | null) => JSON.stringify(a && lookOf(a)) === JSON.stringify(b && lookOf(b));
@@ -419,6 +434,7 @@ export function LookScreen() {
                     ...LOOK_CORNERS.map((c) => ({ value: c, label: cornerNames()[c] })),
                   ]}
                 />
+                <MenusChoice menus={draft.menus} onChange={(menus) => change({ menus })} />
                 <KitchenChoice kitchen={draft.kitchen} onChange={(kitchen) => change({ kitchen })} />
                 <div className="fc-field">
                   <label htmlFor="look-file">{t("look.importFile")}</label>
@@ -461,12 +477,51 @@ export function LookScreen() {
                   { value: "dark", label: t("look.dark") },
                 ]}
               />
-              <LookSamples look={draft} mode={previewMode} />
+              <LookSamples look={draft} mode={previewMode} onMenus={(menus) => change({ menus })} />
             </div>
           </div>
         )}
       </Body>
     </>
+  );
+}
+
+/**
+ * Where the menus stand: the tab menu in the band or as a row under it, the action menu under the band or at the bottom of the
+ * page, the sidebar at the left of a desk window or as the bottom bar. The same choices as dragging on the sample pages.
+ */
+function MenusChoice({ menus, onChange }: { menus: MenuPlaces | null; onChange: (menus: MenuPlaces | null) => void }) {
+  const m = menus ?? MENUS_STANDARD;
+  const set = (patch: Partial<MenuPlaces>) => onChange(menusOrNull({ ...m, ...patch }));
+  const tabNames = (): Record<MenuPlaces["tabMenu"], string> => ({ band: t("look.tabMenuBand"), row: t("look.tabMenuRow") });
+  const actionNames = (): Record<MenuPlaces["actionMenu"], string> => ({
+    top: t("look.actionMenuTop"),
+    bottom: t("look.actionMenuBottom"),
+  });
+  const sideNames = (): Record<MenuPlaces["sidebar"], string> => ({ left: t("look.sidebarLeft"), bottom: t("look.sidebarBottom") });
+  return (
+    <fieldset className="bo-lookpage__kitchen">
+      <legend className="fc-h2">{t("look.menus")}</legend>
+      <p className="fc-line__sub">{t("look.menusIntro")}</p>
+      <FilterChips<MenuPlaces["tabMenu"]>
+        label={t("look.tabMenu")}
+        value={m.tabMenu}
+        onChange={(tabMenu) => set({ tabMenu })}
+        options={TAB_MENU_PLACES.map((p) => ({ value: p, label: tabNames()[p] }))}
+      />
+      <FilterChips<MenuPlaces["actionMenu"]>
+        label={t("look.actionMenu")}
+        value={m.actionMenu}
+        onChange={(actionMenu) => set({ actionMenu })}
+        options={ACTION_MENU_PLACES.map((p) => ({ value: p, label: actionNames()[p] }))}
+      />
+      <FilterChips<MenuPlaces["sidebar"]>
+        label={t("look.sidebar")}
+        value={m.sidebar}
+        onChange={(sidebar) => set({ sidebar })}
+        options={SIDEBAR_PLACES.map((p) => ({ value: p, label: sideNames()[p] }))}
+      />
+    </fieldset>
   );
 }
 

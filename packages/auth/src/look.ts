@@ -27,6 +27,14 @@ export const KITCHEN_COLUMNS = [2, 3, 4, 5, 6] as const;
 /** What a card shows first: the order's name (its table), how long it has waited, or its dishes. */
 export const KITCHEN_FIRSTS = ["order", "time", "dishes"] as const;
 export const KITCHEN_TEXTS = ["normal", "large", "larger"] as const;
+/**
+ * Where the menus stand (amendment of 29 Dec 2026, movable menus): the tab menu in the band or as a row under it, the action menu
+ * under the band (at the top) or at the bottom of the page, and the sidebar at the left of a desk window or as the bottom bar there
+ * too (on a phone the sidebar is always the bottom bar). The first value of each list is the standard place.
+ */
+export const TAB_MENU_PLACES = ["band", "row"] as const;
+export const ACTION_MENU_PLACES = ["top", "bottom"] as const;
+export const SIDEBAR_PLACES = ["left", "bottom"] as const;
 /** Text against its background: WCAG AA for normal text. A pair under it is refused, never saved. */
 export const LOOK_MIN_CONTRAST = 4.5;
 
@@ -38,6 +46,16 @@ export type KitchenLayout = (typeof KITCHEN_LAYOUTS)[number];
 export type KitchenColumns = (typeof KITCHEN_COLUMNS)[number];
 export type KitchenFirst = (typeof KITCHEN_FIRSTS)[number];
 export type KitchenText = (typeof KITCHEN_TEXTS)[number];
+export type TabMenuPlace = (typeof TAB_MENU_PLACES)[number];
+export type ActionMenuPlace = (typeof ACTION_MENU_PLACES)[number];
+export type SidebarPlace = (typeof SIDEBAR_PLACES)[number];
+
+/** Where the three menus of a page stand; every field has the standard place when the business chose nothing. */
+export interface MenuPlaces {
+  tabMenu: TabMenuPlace;
+  actionMenu: ActionMenuPlace;
+  sidebar: SidebarPlace;
+}
 
 /** How a kitchen display draws its orders; every field has the display's standard value when the business chose nothing. */
 export interface KitchenLook {
@@ -66,6 +84,8 @@ export interface Look {
   button: LookPair | null;
   /** How a kitchen display draws its orders; null = as the display does by itself. */
   kitchen: KitchenLook | null;
+  /** Where the menus stand on every page; null = the standard places. */
+  menus: MenuPlaces | null;
 }
 
 /** A look kept under a name, so a business can hold several and start one from another. */
@@ -145,6 +165,20 @@ function kitchen(v: unknown): KitchenLook | null {
   return standard ? null : out;
 }
 
+/** Where the menus stand, or null when every one is in its standard place (an object with nothing chosen is null too). */
+function menus(v: unknown): MenuPlaces | null {
+  if (v == null) return null;
+  if (typeof v !== "object") throw new InputError("Send the places of the menus as an object.", "menus");
+  const o = v as Record<string, unknown>;
+  const out: MenuPlaces = {
+    tabMenu: oneOf(TAB_MENU_PLACES, o.tabMenu ?? "band", "menusTabMenu", "a place for the tab menu"),
+    actionMenu: oneOf(ACTION_MENU_PLACES, o.actionMenu ?? "top", "menusActionMenu", "a place for the action menu"),
+    sidebar: oneOf(SIDEBAR_PLACES, o.sidebar ?? "left", "menusSidebar", "a place for the sidebar"),
+  };
+  const standard = out.tabMenu === "band" && out.actionMenu === "top" && out.sidebar === "left";
+  return standard ? null : out;
+}
+
 /** What someone sent as the business's look, checked; throws `InputError` with the field that is wrong. */
 export function cleanLook(input: unknown): Look {
   if (!input || typeof input !== "object") throw new InputError("Send the look as an object.", "theme");
@@ -157,6 +191,7 @@ export function cleanLook(input: unknown): Look {
     band: pair(o.band, "band", "band"),
     button: pair(o.button, "button", "button"),
     kitchen: kitchen(o.kitchen),
+    menus: menus(o.menus),
   };
 }
 
