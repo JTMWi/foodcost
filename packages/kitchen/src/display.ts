@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { CompanyScope, SalesChannel } from "@foodcost/db";
 import { grossFromNet, type Allergen } from "@foodcost/costing";
+import { limitReached } from "./daily-limit.ts";
 import { dishLabels } from "./labels.ts";
 import { CHANNELS } from "./menu.ts";
 import { labelPart, loadPriceBook } from "./pricebook.ts";
@@ -37,7 +38,7 @@ export interface DisplayMenu {
 /** The live menu for a menu display: not archived, not hidden, in the categories asked for (none asked: all), in that order. */
 export async function menuForDisplay(
   scope: CompanyScope,
-  opts: { channel: SalesChannel; categories: string[]; pricesIncludeTax: boolean },
+  opts: { channel: SalesChannel; categories: string[]; pricesIncludeTax: boolean; siteId?: string | null; now?: number },
 ): Promise<DisplayMenu> {
   const channel = CHANNELS.includes(opts.channel) ? opts.channel : "dine_in";
   const items = await scope
@@ -48,6 +49,8 @@ export async function menuForDisplay(
     .orderBy("name_key")
     .execute();
   const ids = items.map((m) => m.id);
+  // A dish whose daily limit is reached shows as sold out, like one marked by hand, until the next business day.
+  const atLimit = await limitReached(scope, { siteId: opts.siteId, now: opts.now });
   const prices = ids.length
     ? await scope.selectFrom("menu_item_prices").selectAll().where("menu_item_id", "in", ids).where("channel", "=", channel).execute()
     : [];
@@ -67,7 +70,7 @@ export async function menuForDisplay(
       name: m.name,
       description: m.customer_description,
       priceCents: price ? (opts.pricesIncludeTax ? price.price_cents : grossFromNet(price.price_cents, price.vat_percent)) : null,
-      soldOut: m.sold_out === 1,
+      soldOut: m.sold_out === 1 || atLimit.has(m.id),
       allergens: {
         known: labels.allergens.notChecked.length === 0,
         contains: labels.allergens.contains,

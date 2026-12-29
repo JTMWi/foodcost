@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import { dishStations, getCourses } from "@foodcost/kitchen";
+import { dishStations, getCourses, limitReached } from "@foodcost/kitchen";
 import {
   bookOrder,
   refuseWhereTillSigns,
@@ -29,11 +29,12 @@ export function kitchenOrderRoutes(app: Hono<Env>, k: Kit) {
     const siteId = c.req.query("siteId") ?? "";
     return c.json(
       await run(c, async (s) => {
-        const soldOut = new Set(
-          (await s.selectFrom("menu_items").select("id").where("sold_out", "=", 1).where("archived_at", "is", null).execute()).map(
+        const soldOut = new Set([
+          ...(await s.selectFrom("menu_items").select("id").where("sold_out", "=", 1).where("archived_at", "is", null).execute()).map(
             (d) => d.id,
           ),
-        );
+          ...(await limitReached(s, { siteId: siteId || null })),
+        ]);
         const dishes = (await dishStations(s, siteId)).map((d) => ({
           id: d.id,
           name: d.name,

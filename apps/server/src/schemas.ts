@@ -82,6 +82,7 @@ const menuItem = obj({
   servingPhotos: strings,
   hidden: flag,
   soldOut: flag,
+  dailyLimit: num,
   prices: list(obj({ channel: str, priceCents: num, vatPercent: num })),
   components: list(obj({ recipeId: str, ingredientId: str, qty: num, unit: str })),
 });
@@ -577,6 +578,7 @@ export const BODY = {
   "POST /menu": menuItem,
   "PUT /menu/:id": menuItem,
   "PUT /menu/:id/sold-out": obj({ soldOut: flag }),
+  "PUT /menu/:id/daily-limit": obj({ dailyLimit: num, sold: num, siteId: str }),
   "PUT /menu-settings": obj({ targetPercent: num, vat: z.record(z.string(), num).nullish() }),
 
   "POST /stock/locations": obj({ name: str, siteId: str }),
