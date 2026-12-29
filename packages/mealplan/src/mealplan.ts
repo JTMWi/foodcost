@@ -27,6 +27,8 @@ export interface MealEntry {
   recipeName: string | null;
   note: string | null;
   servings: number;
+  /** The planned batch this dish was turned into, or null (phase 2). */
+  planId: string | null;
 }
 export interface EntryInput {
   siteId?: unknown;
@@ -146,6 +148,7 @@ export async function entriesBetween(scope: CompanyScope, siteId: string, from: 
       "recipes.name as recipe_name",
       "meal_plan_entries.note as note",
       "meal_plan_entries.servings as servings",
+      "meal_plan_entries.plan_id as plan_id",
     ])
     .where("meal_plan_entries.site_id", "=", siteId)
     .where("meal_plan_entries.day", ">=", from)
@@ -165,6 +168,7 @@ export async function entriesBetween(scope: CompanyScope, siteId: string, from: 
     recipeName: r.recipe_name ?? null,
     note: r.note,
     servings: r.servings,
+    planId: r.plan_id,
   }));
 }
 
@@ -244,6 +248,7 @@ export async function addEntry(scope: CompanyScope, ctx: ChangeContext, input: E
       servings,
       position: await nextPosition(scope, siteId, day, slot.id),
       created_at: Date.now(),
+      plan_id: null,
     },
     labelOf(day, slot.name, recipe?.name ?? note ?? ""),
   );
@@ -333,6 +338,7 @@ async function copyDays(scope: CompanyScope, ctx: ChangeContext, siteId: string,
         servings: e.servings,
         position: await nextPosition(scope, siteId, day, e.slotId),
         created_at: Date.now(),
+        plan_id: null,
       },
       labelOf(day, slots.get(e.slotId) ?? "", e.recipeName ?? e.note ?? "a dish"),
     );
@@ -356,4 +362,45 @@ export async function copyWeek(scope: CompanyScope, ctx: ChangeContext, input: {
   const to = mondayOf(cleanDay(input.to, "to"));
   if (from === to) throw new InputError("Choose another week to copy to.", "to");
   return { added: await copyDays(scope, ctx, siteId, weekOf(from), weekOf(to)) };
+}
+
+/**
+ * What a week asks to be made (phase 2): the recipes of its dishes that were not turned into a planned batch yet, added up per recipe and day.
+ * A day that is already past is left out. Nothing is written.
+ */
+export interface WeekBatch {
+  day: string;
+  recipeId: string;
+  recipeName: string;
+  servings: number;
+  entryIds: string[];
+}
+export async function batchesToMake(
+  scope: CompanyScope,
+  siteId: unknown,
+  from: unknown,
+  today: string,
+): Promise<{ siteId: string; from: string; batches: WeekBatch[]; made: number }> {
+  const week = await getWeek(scope, siteId, from);
+  const batches = new Map<string, WeekBatch>();
+  let made = 0;
+  for (const e of week.entries) {
+    if (!e.recipeId || !e.recipeName || e.day < today) continue;
+    if (e.planId) {
+      made += 1;
+      continue;
+    }
+    const key = `${e.day}|${e.recipeId}`;
+    const b = batches.get(key) ?? { day: e.day, recipeId: e.recipeId, recipeName: e.recipeName, servings: 0, entryIds: [] };
+    b.servings += e.servings;
+    b.entryIds.push(e.id);
+    batches.set(key, b);
+  }
+  return { siteId: week.siteId, from: week.from, batches: [...batches.values()], made };
+}
+
+/** Remember which planned batch these dishes were turned into. A plain write on purpose: not part of the history, so Undo of the plan leaves the mark. */
+export async function markMade(scope: CompanyScope, entryIds: string[], planId: string): Promise<void> {
+  if (!entryIds.length) return;
+  await scope.updateTable("meal_plan_entries").set({ plan_id: planId }).where("id", "in", entryIds).execute();
 }

@@ -40,5 +40,9 @@
   "mealplan.copied_one": "{{count}} gerecht gekopieerd.",
   "mealplan.copied_other": "{{count}} gerechten gekopieerd.",
   "mealplan.copiedNothing": "Alles staat er al, dus er is niets gekopieerd.",
-  "mealplan.noSite": "Voeg eerst een vestiging toe onder Personeel, Vestigingen, en plan hier dan de maaltijden."
+  "mealplan.noSite": "Voeg eerst een vestiging toe onder Personeel, Vestigingen, en plan hier dan de maaltijden.",
+  "mealplan.makePlans": "Productieplannen maken",
+  "mealplan.made_one": "1 geplande bereiding gemaakt voor deze week. Je vindt ze bij Voorraad, onder geplande bereidingen.",
+  "mealplan.made_other": "{{count}} geplande bereidingen gemaakt voor deze week. Je vindt ze bij Voorraad, onder geplande bereidingen.",
+  "mealplan.madeNothing": "Niets nieuws te maken: elk gerecht van deze week met een recept, vanaf vandaag, heeft al zijn geplande bereiding."
 }

@@ -2180,6 +2180,8 @@ export interface MealPlanEntriesTable {
   servings: number;
   position: number;
   created_at: number;
+  /** The planned batch this entry was turned into (plain data, no foreign key), null until then. */
+  plan_id: string | null;
 }
 
 /** The kitchen station that prepares a menu item at one site (at most one row per item and site). No row: no station there. */

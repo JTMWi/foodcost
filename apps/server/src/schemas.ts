@@ -572,6 +572,7 @@ export const BODY = {
   "PUT /mealplan/entries/:id": obj({ day: str, slotId: str, note: str, servings: num }),
   "POST /mealplan/copy-day": obj({ siteId: str, from: str, to: str }),
   "POST /mealplan/copy-week": obj({ siteId: str, from: str, to: str }),
+  "POST /mealplan/work": obj({ siteId: str, from: str }),
   "POST /mealplan/slots": obj({ name: str }),
   "PUT /mealplan/slots/:id": obj({ name: str }),
   "POST /partners": obj({ name: any, url: any, events: any, siteIds: any, hooks: any }),
