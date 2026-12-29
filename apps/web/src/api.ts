@@ -198,9 +198,11 @@ export const sendsBack = (role: string) => mayDo(role, "order", "sendback", () =
 const editsPricesGuess = (role: string) => role === "owner" || role === "admin" || role === "manager";
 
 /** Where to download a cost report. Spreadsheets set to a decimal comma (as in Belgium) want semicolons. */
-export function costReportHref(of: "recipes" | "menu"): string {
+export function costReportHref(of: "recipes" | "menu", cookbook?: string): string {
   const comma = (1.5).toLocaleString().includes(",");
-  return `/api/kitchen/reports/costs?of=${of}&format=csv${comma ? "&sep=semicolon" : ""}`;
+  // A recipe report may be of one cookbook (its id, or "none" for the recipes on no cookbook).
+  const book = of === "recipes" && cookbook && cookbook !== "all" ? `&cookbook=${encodeURIComponent(cookbook)}` : "";
+  return `/api/kitchen/reports/costs?of=${of}&format=csv${book}${comma ? "&sep=semicolon" : ""}`;
 }
 
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : t("api.somethingWentWrongTryAgain"));
