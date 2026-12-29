@@ -44,7 +44,27 @@ A business may give a partner up to five questions the till may ask (`partners.h
   registered as another way of paying (`OTHER`), and the certified till does that in Training mode only until the certifier has agreed, like gift
   cards (till ADR 0012). Hooks are off until an owner adds one, and the till has its own off-by-default switch.
 
+## Phase 4: live events
+
+- Contract 0.14.0 adds the till event `ticket.live` (`TicketLive`): `what` is `started` or `line_added`, with the product and how many for a line and
+  nothing else (no price, label, note or person). It is told best effort: the till carries on if it cannot send it, a sale never waits for it and it is
+  never a fiscal record. Foodcost keeps nothing of it, moves no stock and does not show it to the kitchen; `recordTillEvent` answers `recorded` and the
+  route tells partners (`ticket.live` in `PARTNER_EVENTS`, the till's event id is the delivery key, so a resend tells nobody twice; Training is never told).
+
+## Phase 5: partners calling in
+
+- An owner makes a key for one partner at one site (`partner_tokens`, `partner_orders`, migration 0119, both `NOT_BACKED_UP`). The token is
+  `<company id>.<32 characters>`, shown once, only its SHA-256 kept. Making and revoking a key ask for the password again (`settings write`, back office door).
+- The partner calls `/api/partner/v1` with `Authorization: Bearer <key>` (`apps/server/src/partner-call-routes.ts`): `GET /menu` (the takeaway menu of that site, customer fields only),
+  `POST /orders` (a takeout order, parked until shortly before `readyAt`, labelled with the partner's name unless it sends a label) and `GET /orders/:reference`
+  (waiting, in progress, ready or cancelled; only an order that key booked). The one scope today is `orders.create`.
+- Every key has limits of its own: orders an hour (start 30, at most 600), lines in an order (20, 60) and days ahead (7, 90). The partner sends its own
+  `reference`; the same key and reference give the same order, so a resend books nothing twice. A sold-out dish, a dish off the takeaway menu or without a
+  price is refused; the daily limit of a dish and a site that signs at its till refuse as for the online page. A key stops working at once when it is revoked,
+  its partner is paused or removed, or food costing is off. The same plain 401 for every one of those and for a key that was never valid; an address that keeps
+  guessing is slowed (429). A key's asks are slowed to 120 a minute.
+
 ## Not built yet
 
-- Live "sale started / line added" events (phase 4), partners calling in with scoped tokens (phase 5).
 - A partner chooses sites through the API (`siteIds`) but the screen tells about every site. `order.sent` is sent for the till's orders, not for orders booked on a phone.
+- A key that may do more than put orders in (read stock, change a price) is not offered.

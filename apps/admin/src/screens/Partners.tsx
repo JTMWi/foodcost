@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Actions, Body, Button, Check, FilterChips, Notice, ScreenHeader, TextField, copyText, dateLocale, textsOf } from "@foodcost/ui";
 import { api, errorText } from "../api.ts";
 import en from "../locales/en/partners.json";
+import { PartnerKeys } from "./PartnerKeys.tsx";
 
 const t = textsOf("admin", en);
 
@@ -300,6 +301,7 @@ function PartnerCard({
           {t("partners.remove")}
         </Button>
       </Actions>
+      <PartnerKeys partnerId={partner.id} onError={onError} />
       {log ? (
         <>
           <h3 className="fc-h2">{t("partners.log")}</h3>

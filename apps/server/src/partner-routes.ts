@@ -4,6 +4,10 @@ import {
   addPartner,
   listDeliveries,
   listPartners,
+  listTokens,
+  makeToken,
+  revokeToken,
+  LIMITS,
   PARTNER_EVENTS,
   queuePartnerEvent,
   removePartner,
@@ -82,6 +86,29 @@ export function partnerRoutes(app: Hono<Env>, k: Kit, sealer: Sealer | null) {
     if (!allowed(c, "settings", "write")) return refuse(c);
     if (!(await run(c, (s) => retryDelivery(s, c.req.param("id"), c.req.param("deliveryId")))))
       return c.json({ error: "Only a message that failed can be sent again." }, 409);
+    return c.json({ ok: true });
+  });
+  // Keys that let a partner put orders in the kitchen (phase 5). Making one and revoking one ask for the password; the token is answered once.
+  app.get("/partners/:id/tokens", async (c) => {
+    if (!allowed(c, "settings", "write")) return refuse(c);
+    return c.json({ tokens: await run(c, (s) => listTokens(s, c.req.param("id"))), limits: LIMITS });
+  });
+  app.post("/partners/:id/tokens", async (c) => {
+    if (!allowed(c, "settings", "write")) return refuse(c);
+    const again = passwordAgain(c);
+    if (again) return again;
+    const input = await body<{ siteId?: unknown; label?: unknown; ordersPerHour?: unknown; linesMax?: unknown; aheadDays?: unknown }>(c);
+    const made = await run(c, (s) => makeToken(s, c.get("member").companyId, c.req.param("id"), input));
+    await log(c, "partner.token_made", { partner: c.req.param("id"), key: made.key.id, site: made.key.siteId });
+    return c.json(made, 201);
+  });
+  app.delete("/partners/:id/tokens/:tokenId", async (c) => {
+    if (!allowed(c, "settings", "write")) return refuse(c);
+    const again = passwordAgain(c);
+    if (again) return again;
+    if (!(await run(c, (s) => revokeToken(s, c.req.param("id"), c.req.param("tokenId")))))
+      return c.json({ error: "That key isn't here any more." }, 404);
+    await log(c, "partner.token_revoked", { partner: c.req.param("id"), key: c.req.param("tokenId") });
     return c.json({ ok: true });
   });
   // A test message with made-up figures, so the owner can see the partner answer before anything real happens.

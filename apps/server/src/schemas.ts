@@ -576,6 +576,7 @@ export const BODY = {
   "POST /mealplan/slots": obj({ name: str }),
   "PUT /mealplan/slots/:id": obj({ name: str }),
   "POST /partners": obj({ name: any, url: any, events: any, siteIds: any, hooks: any }),
+  "POST /partners/:id/tokens": obj({ siteId: any, label: any, ordersPerHour: any, linesMax: any, aheadDays: any }),
   "PUT /partners/:id": obj({ name: any, url: any, events: any, siteIds: any, hooks: any, enabled: any }),
   "POST /cookbooks": obj({ name: any }),
   "PUT /cookbooks/order": obj({ ids: strings }),

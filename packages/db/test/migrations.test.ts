@@ -183,6 +183,7 @@ describe("pendingMigrations", () => {
         "0116-meal-plan",
         "0117-meal-plan-made",
         "0118-partners",
+        "0119-partner-tokens",
       ],
       isNew: false,
       unknown: [],
@@ -482,6 +483,9 @@ for (const target of TARGETS) {
       // 0118: no partner is told anything before the owner adds one.
       expect(await db.selectFrom("partners").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       expect(await db.selectFrom("partner_deliveries").select("id").where("company_id", "=", "up").execute()).toEqual([]);
+      // 0119: no partner holds a key before the owner makes one.
+      expect(await db.selectFrom("partner_tokens").select("id").where("company_id", "=", "up").execute()).toEqual([]);
+      expect(await db.selectFrom("partner_orders").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0053: a dish that existed before has no station at any site.
       expect(await db.selectFrom("menu_item_stations").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0050: no site has asked another for a batch before anyone does.

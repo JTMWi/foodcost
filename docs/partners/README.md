@@ -59,3 +59,16 @@ Every Foodcost server has two public test routes. They touch no business, store 
   `x-sandbox-secret` header. **Use a throwaway secret there, never a business's real one.**
 
 In the back office, the Partners page also has a test message button, which sends a real signed test message to your address.
+
+## Calling in: putting an order in the kitchen
+
+A business can give you a key for one of its sites. Send it as `Authorization: Bearer <key>` to `/api/partner/v1`:
+
+| Call | What it does |
+| --- | --- |
+| `GET /menu` | the takeaway menu of the site: dish ids, names, descriptions, allergens, price in cents, `soldOut` |
+| `POST /orders` | `{ "reference": "your-own-id", "label": "Web 1", "note": "...", "readyAt": 1798000000000, "lines": [{ "menuItemId": "...", "qty": 2, "note": "..." }] }` books a takeout order. `reference` (1 to 64 characters, no spaces) is yours: sending it again answers `200` with the same order and books nothing twice. `readyAt` is optional: a moment in the future, within the days ahead your key allows. |
+| `GET /orders/<reference>` | `state` is `waiting`, `in_progress`, `ready` or `cancelled` |
+
+Each key has its own limits (orders an hour, lines in an order, days ahead); past them you get a `400` that says which. A key that is wrong or revoked gets
+`401`, and too many asks get `429` with `Retry-After`. You never see a cost, a person, a table or an order you did not book.

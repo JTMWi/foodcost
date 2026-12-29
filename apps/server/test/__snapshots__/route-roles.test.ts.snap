@@ -39,6 +39,7 @@ DELETE /my/time-off/:id: owner admin manager front_of_house rental_staff cook ki
 DELETE /orders/:id: owner admin manager front_of_house cook kitchen_help chef
 DELETE /packs/:id: owner admin manager
 DELETE /partners/:id: owner admin
+DELETE /partners/:id/tokens/:tokenId: owner admin
 DELETE /people/:id/contracts/:contractId: owner admin
 DELETE /people/:id/documents/:documentId: owner admin
 DELETE /people/:id/documents/:documentId/file: owner admin
@@ -210,6 +211,7 @@ GET /orders/parked: owner admin manager front_of_house cook kitchen_help chef
 GET /packs: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /partners: owner admin
 GET /partners/:id/deliveries: owner admin
+GET /partners/:id/tokens: owner admin
 GET /people: owner admin manager chef viewer
 GET /people/:id: owner admin manager chef viewer
 GET /people/:id/documents: owner admin
@@ -460,6 +462,7 @@ POST /partners: owner admin
 POST /partners/:id/deliveries/:deliveryId/retry: owner admin
 POST /partners/:id/secret: owner admin
 POST /partners/:id/test: owner admin
+POST /partners/:id/tokens: owner admin
 POST /people: owner admin
 POST /people/:id/contracts: owner admin
 POST /people/:id/documents: owner admin

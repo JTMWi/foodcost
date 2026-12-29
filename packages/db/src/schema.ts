@@ -2143,6 +2143,34 @@ export interface PartnerDeliveriesTable {
   sent_at: number | null;
 }
 
+/** A key to put orders in the kitchen, made for one partner at one site (ADR 0049, phase 5). Only a hash of the token is kept. */
+export interface PartnerTokensTable {
+  id: string;
+  company_id: string;
+  partner_id: string;
+  site_id: string;
+  label: string;
+  token_hash: string;
+  /** The last four characters of the token, so the owner can tell keys apart. */
+  last_chars: string;
+  /** JSON list of what the key may do; today `orders.create`. */
+  scopes: string;
+  orders_per_hour: number;
+  lines_max: number;
+  ahead_days: number;
+  created_at: number;
+  last_used_at: number | null;
+  revoked_at: number | null;
+}
+/** An order a partner booked: the kitchen order's id, the key it came through and the partner's own reference. */
+export interface PartnerOrdersTable {
+  id: string;
+  company_id: string;
+  token_id: string;
+  reference: string;
+  created_at: number;
+}
+
 /** A shelf a business made for its recipes. `name_key` is the lower-case name, unique per business. */
 export interface CookbooksTable {
   id: string;
@@ -2430,6 +2458,8 @@ export interface Database {
   cookbooks: CookbooksTable;
   partners: PartnersTable;
   partner_deliveries: PartnerDeliveriesTable;
+  partner_tokens: PartnerTokensTable;
+  partner_orders: PartnerOrdersTable;
   cookbook_recipes: CookbookRecipesTable;
   meal_slots: MealSlotsTable;
   meal_plan_entries: MealPlanEntriesTable;
