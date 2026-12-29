@@ -1,19 +1,18 @@
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import {
   Actions,
   Body,
   Button,
   DENSITIES,
   FilterChips,
-  Line,
   LOOK_CORNERS,
   LOOK_FONT_NAMES,
   LOOK_FONTS,
   Notice,
   ScreenHeader,
+  TextField,
   THEME_INFO,
   THEMES,
-  applyLook,
   contrastRatio,
   loadLookFont,
   parseLook,
@@ -28,8 +27,9 @@ import {
   type Mode,
 } from "@foodcost/ui";
 import { api, ApiError, errorText } from "../api.ts";
-import { lookFile, readLookFile } from "../look-file.ts";
+import { lookFile, lookFileName, readLookFile } from "../look-file.ts";
 import en from "../locales/en/look.json";
+import { LookSamples } from "./LookSamples.tsx";
 
 const t = textsOf("admin", en);
 
@@ -41,39 +41,84 @@ const START_PAIR: Record<"band" | "button", LookPair> = {
   band: { color: "#2b4c3f", text: "#ffffff" },
   button: { color: "#2b4c3f", text: "#ffffff" },
 };
-const same = (a: Look | null, b: Look | null) => JSON.stringify(a) === JSON.stringify(b);
+const LOOK_KEYS: (keyof Look)[] = ["theme", "density", "font", "corners", "band", "button"];
+/** Only the look's values: a saved look also carries its id and name. */
+const lookOf = (l: Look): Look => Object.fromEntries(LOOK_KEYS.map((k) => [k, l[k]])) as unknown as Look;
+const same = (a: Look | null, b: Look | null) => JSON.stringify(a && lookOf(a)) === JSON.stringify(b && lookOf(b));
 /** A list of labels is a function, so the words are read when the screen is drawn. */
 const cornerNames = (): Record<LookCorners, string> => ({ square: t("look.square"), soft: t("look.soft"), round: t("look.round") });
 
+/** A look the business keeps under a name (`SavedLook` in `@foodcost/auth`). */
+interface SavedLook extends Look {
+  id: string;
+  name: string;
+  updatedAt: number;
+}
+
 /**
- * Management > Look (ADR 0047): the business's look for everyone, with a live preview. Owners and admins (`settings write`).
- * Nothing is saved until Save; a look file can be loaded into the form and downloaded from it.
+ * Management > Look (ADR 0047): the business's looks. The library at the top is the looks kept under a name; the form edits
+ * one of them (or a new one) and the samples beside it show whole pages in it. Save keeps it in the library; "Use for the
+ * business" makes it the live look everyone gets. Owners and admins (`settings write`). A look file can be loaded into the
+ * form and downloaded from it.
  */
 export function LookScreen() {
-  const [saved, setSaved] = useState<Look | null | undefined>(undefined);
+  const [looks, setLooks] = useState<SavedLook[] | undefined>(undefined);
+  const [live, setLive] = useState<Look | null>(null);
+  /** The saved look the live one came from, when it still matches one. */
+  const [liveId, setLiveId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [name, setName] = useState("");
   const [draft, setDraft] = useState<Look>(FRESH);
   const [error, setError] = useState<string | null>(null);
   const [field, setField] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const { appearance } = useAppearance();
   const [previewMode, setPreviewMode] = useState<Mode>(appearance.mode === "dark" ? "dark" : "light");
   const leave = useLeaveWarning();
 
   useEffect(() => {
-    api<{ look: unknown }>("/kitchen/look").then(
-      (a) => {
-        const look = parseLook(a.look);
-        setSaved(look);
-        setDraft(look ?? FRESH);
+    Promise.all([api<{ looks: SavedLook[] }>("/kitchen/looks"), api<{ look: unknown }>("/kitchen/look")]).then(
+      ([a, b]) => {
+        const liveLook = parseLook(b.look);
+        const from = liveLook ? (a.looks.find((l) => same(l, liveLook)) ?? null) : null;
+        setLooks(a.looks);
+        setLive(liveLook);
+        setLiveId(from?.id ?? null);
+        // Start on the live look, else the first saved one, else a fresh one.
+        const start = from ?? a.looks[0] ?? null;
+        if (start) open(start);
+        else if (liveLook) {
+          setDraft(liveLook);
+          setName(t("look.liveName"));
+        }
       },
       (e) => setError(errorText(e)),
     );
   }, []);
 
+  function open(l: SavedLook) {
+    setEditingId(l.id);
+    setName(l.name);
+    setDraft(lookOf(l));
+    loadLookFont(l.font);
+    setDirty(false);
+    setField(null);
+  }
+  function startNew(from: Look, newName: string) {
+    setEditingId(null);
+    setName(newName);
+    setDraft(from);
+    setDirty(true);
+    setField(null);
+    leave.onChange();
+  }
   function change(patch: Partial<Look>) {
     leave.onChange();
     setNote(null);
+    setDirty(true);
     setDraft((d) => ({ ...d, ...patch }));
   }
   const pairProblem = (pair: LookPair | null): string | null => {
@@ -82,21 +127,14 @@ export function LookScreen() {
     return ratio < MIN_CONTRAST ? t("look.contrastLow", { ratio: ratio.toFixed(1), min: MIN_CONTRAST }) : null;
   };
   const faint = pairProblem(draft.band) || pairProblem(draft.button);
-  const dirty = saved !== undefined && !same(draft, saved);
 
-  async function save() {
+  async function attempt(work: () => Promise<void>) {
     setBusy(true);
     setError(null);
     setField(null);
     setNote(null);
     try {
-      const r = await api<{ look: unknown }>("/kitchen/look", { method: "PUT", body: draft });
-      const look = parseLook(r.look);
-      setSaved(look);
-      if (look) setDraft(look);
-      // The page itself follows at once; everyone else at their next load.
-      rememberLook(look);
-      setNote(t("look.saved"));
+      await work();
     } catch (e) {
       setError(errorText(e));
       if (e instanceof ApiError) setField(e.field);
@@ -104,28 +142,78 @@ export function LookScreen() {
       setBusy(false);
     }
   }
-  async function standard() {
-    setBusy(true);
-    setError(null);
-    setNote(null);
-    try {
+  /** Keeps the draft in the library under its name and answers the saved look. */
+  async function keep(as: { id: string | null; name: string }): Promise<SavedLook> {
+    const sent = { ...draft, name: as.name };
+    const r = as.id
+      ? await api<{ look: SavedLook }>(`/kitchen/looks/${as.id}`, { method: "PUT", body: sent })
+      : await api<{ look: SavedLook }>("/kitchen/looks", { method: "POST", body: sent });
+    const saved = r.look;
+    setLooks((list) => (as.id ? (list ?? []).map((l) => (l.id === as.id ? saved : l)) : [...(list ?? []), saved]));
+    setEditingId(saved.id);
+    setName(saved.name);
+    setDirty(false);
+    return saved;
+  }
+  /** Makes a look the live one for everyone. */
+  async function goLive(saved: SavedLook) {
+    const r = await api<{ look: unknown }>("/kitchen/look", { method: "PUT", body: lookOf(saved) });
+    const look = parseLook(r.look);
+    setLive(look);
+    setLiveId(saved.id);
+    // The page itself follows at once; everyone else at their next load.
+    rememberLook(look);
+  }
+
+  const save = () =>
+    attempt(async () => {
+      const wasLive = editingId !== null && editingId === liveId;
+      const saved = await keep({ id: editingId, name });
+      if (wasLive) {
+        await goLive(saved);
+        setNote(t("look.savedLive"));
+      } else setNote(t("look.savedToList"));
+    });
+  const saveCopy = () =>
+    attempt(async () => {
+      await keep({ id: null, name: t("look.copyName", { name }) });
+      setNote(t("look.savedToList"));
+    });
+  const use = () =>
+    attempt(async () => {
+      const saved = await keep({ id: editingId, name });
+      await goLive(saved);
+      setNote(t("look.saved"));
+    });
+  const standard = () =>
+    attempt(async () => {
       await api("/kitchen/look", { method: "DELETE" });
-      setSaved(null);
-      setDraft(FRESH);
+      setLive(null);
+      setLiveId(null);
       rememberLook(null);
       setNote(t("look.standardAgain"));
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(false);
-    }
-  }
+    });
+  const remove = (id: string) =>
+    attempt(async () => {
+      await api(`/kitchen/looks/${id}`, { method: "DELETE" });
+      setConfirmDelete(null);
+      const rest = (looks ?? []).filter((l) => l.id !== id);
+      setLooks(rest);
+      if (liveId === id) setLiveId(null);
+      if (editingId === id) {
+        const next = rest[0];
+        if (next) open(next);
+        else startNew(FRESH, "");
+      }
+      setNote(t("look.removed"));
+    });
+
   function download() {
-    const blob = new Blob([lookFile(draft)], { type: "application/json" });
+    const blob = new Blob([lookFile(draft, name)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `look-${draft.theme}.json`;
+    a.download = lookFileName(draft, name);
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -133,15 +221,20 @@ export function LookScreen() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    const look = readLookFile(await file.text());
+    const read = readLookFile(await file.text());
     setError(null);
-    if (!look) {
+    if (!read) {
       setError(t("look.notALookFile"));
       return;
     }
-    change(look);
+    // A loaded file is a new look for the list, never a change to the one open.
+    startNew(read.look, read.name ?? t("look.loadedName"));
+    loadLookFont(read.look.font);
     setNote(t("look.loaded"));
   }
+
+  const editing = editingId ? (looks ?? []).find((l) => l.id === editingId) : undefined;
+  const isLive = editingId !== null && editingId === liveId;
 
   return (
     <>
@@ -154,86 +247,189 @@ export function LookScreen() {
         ) : null}
         {note ? <Notice toast>{note}</Notice> : null}
         <p className="fc-line__sub">{t("look.intro")}</p>
-        {saved === undefined ? (
+        {looks === undefined ? (
           <p className="fc-muted">{t("look.loading")}</p>
         ) : (
-          <div className="bo-look">
-            <form
-              className="bo-look__form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void save();
-              }}
-            >
-              {saved === null ? <p className="fc-line__sub">{t("look.standardNow")}</p> : null}
-              <FilterChips
-                label={t("look.startingLook")}
-                value={draft.theme}
-                onChange={(theme) => change({ theme })}
-                options={THEMES.map((theme) => ({ value: theme, label: THEME_INFO[theme].name }))}
-              />
-              <p className="fc-line__sub">{THEME_INFO[draft.theme].description}</p>
-              <FilterChips
-                label={t("look.spacing")}
-                value={draft.density}
-                onChange={(density) => change({ density })}
-                options={DENSITIES.map((d) => ({ value: d, label: d === "compact" ? t("look.compact") : t("look.comfortable") }))}
-              />
-              <PairChoice
-                id="band"
-                label={t("look.band")}
-                colourLabel={t("look.bandColour")}
-                textLabel={t("look.bandText")}
-                pair={draft.band}
-                problem={field === "band" || field === "bandText" ? error : pairProblem(draft.band)}
-                onChange={(band) => change({ band })}
-              />
-              <PairChoice
-                id="button"
-                label={t("look.button")}
-                colourLabel={t("look.buttonColour")}
-                textLabel={t("look.buttonText")}
-                pair={draft.button}
-                problem={field === "button" || field === "buttonText" ? error : pairProblem(draft.button)}
-                onChange={(button) => change({ button })}
-              />
-              <FilterChips<LookFont | "own">
-                label={t("look.font")}
-                value={draft.font ?? "own"}
-                onChange={(font) => {
-                  const next = font === "own" ? null : font;
-                  loadLookFont(next);
-                  change({ font: next });
-                }}
-                options={[{ value: "own", label: t("look.looksOwn") }, ...LOOK_FONTS.map((f) => ({ value: f, label: LOOK_FONT_NAMES[f] }))]}
-              />
-              <FilterChips<LookCorners | "own">
-                label={t("look.corners")}
-                value={draft.corners ?? "own"}
-                onChange={(corners) => change({ corners: corners === "own" ? null : corners })}
-                options={[{ value: "own", label: t("look.looksOwn") }, ...LOOK_CORNERS.map((c) => ({ value: c, label: cornerNames()[c] }))]}
-              />
-              <div className="fc-field">
-                <label htmlFor="look-file">{t("look.importFile")}</label>
-                <input id="look-file" type="file" accept=".json,application/json" onChange={(e) => void load(e)} />
-                <span className="fc-field__hint">{t("look.importHint")}</span>
-              </div>
-              {dirty ? <p className="fc-line__sub">{t("look.unsaved")}</p> : null}
-              <Actions>
-                <Button type="submit" disabled={busy || !!faint}>
-                  {busy ? t("look.saving") : t("look.save")}
-                </Button>
-                <Button variant="secondary" onClick={download} disabled={busy}>
-                  {t("look.download")}
-                </Button>
-                {saved ? (
-                  <Button variant="secondary" onClick={() => void standard()} disabled={busy}>
-                    {t("look.backToStandard")}
+          <div className="bo-lookpage">
+            <div className="bo-lookpage__form">
+              <section className="bo-lookpage__library" aria-labelledby="look-library">
+                <h2 className="fc-h2" id="look-library">
+                  {t("look.library")}
+                </h2>
+                {live === null ? <p className="fc-line__sub">{t("look.standardNow")}</p> : null}
+                {live !== null && liveId === null ? <p className="fc-line__sub">{t("look.liveNotInList")}</p> : null}
+                {looks.length === 0 ? <p className="fc-line__sub">{t("look.noneSaved")}</p> : null}
+                <ul className="bo-lookpage__list">
+                  {looks.map((l) => (
+                    <li key={l.id} className="bo-lookpage__item">
+                      <button
+                        type="button"
+                        className="bo-lookpage__name"
+                        aria-pressed={l.id === editingId}
+                        disabled={busy}
+                        onClick={() => {
+                          if (l.id === editingId) return;
+                          if (dirty) {
+                            setError(t("look.saveFirst"));
+                            return;
+                          }
+                          setError(null);
+                          setNote(null);
+                          open(l);
+                        }}
+                      >
+                        <span>{l.name}</span>
+                        <span className="fc-line__sub">{THEME_INFO[l.theme].name}</span>
+                      </button>
+                      {l.id === liveId ? <span className="bo-lookpage__live">{t("look.live")}</span> : null}
+                      {confirmDelete === l.id ? (
+                        <Button variant="secondary" disabled={busy} onClick={() => void remove(l.id)}>
+                          {t("look.reallyDelete")}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          disabled={busy}
+                          onClick={() => {
+                            setConfirmDelete(l.id);
+                            window.setTimeout(() => setConfirmDelete((c) => (c === l.id ? null : c)), 4000);
+                          }}
+                        >
+                          {t("look.delete")}
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <Actions>
+                  <Button variant="secondary" disabled={busy} onClick={() => startNew(FRESH, "")}>
+                    {t("look.newLook")}
                   </Button>
-                ) : null}
-              </Actions>
-            </form>
-            <div className="bo-look__side">
+                  {dirty ? (
+                    <Button
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => {
+                        setError(null);
+                        if (editing) open(editing);
+                        else if (looks[0]) open(looks[0]);
+                        else {
+                          setDraft(FRESH);
+                          setName("");
+                          setDirty(false);
+                        }
+                      }}
+                    >
+                      {t("look.discard")}
+                    </Button>
+                  ) : null}
+                </Actions>
+              </section>
+              <form
+                {...leave}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void save();
+                }}
+              >
+                <h2 className="fc-h2">{editing ? t("look.editing", { name: editing.name }) : t("look.newOne")}</h2>
+                {isLive ? <p className="fc-line__sub">{t("look.editingLive")}</p> : null}
+                <TextField
+                  label={t("look.name")}
+                  value={name}
+                  required
+                  error={field === "name" ? error : null}
+                  onChange={(v) => {
+                    setName(v);
+                    setDirty(true);
+                    leave.onChange();
+                  }}
+                />
+                <FilterChips
+                  label={t("look.startingLook")}
+                  value={draft.theme}
+                  onChange={(theme) => change({ theme })}
+                  options={THEMES.map((theme) => ({ value: theme, label: THEME_INFO[theme].name }))}
+                />
+                <p className="fc-line__sub">{THEME_INFO[draft.theme].description}</p>
+                <FilterChips
+                  label={t("look.spacing")}
+                  value={draft.density}
+                  onChange={(density) => change({ density })}
+                  options={DENSITIES.map((d) => ({ value: d, label: d === "compact" ? t("look.compact") : t("look.comfortable") }))}
+                />
+                <PairChoice
+                  id="band"
+                  label={t("look.band")}
+                  colourLabel={t("look.bandColour")}
+                  textLabel={t("look.bandText")}
+                  pair={draft.band}
+                  problem={field === "band" || field === "bandText" ? error : pairProblem(draft.band)}
+                  onChange={(band) => change({ band })}
+                />
+                <PairChoice
+                  id="button"
+                  label={t("look.button")}
+                  colourLabel={t("look.buttonColour")}
+                  textLabel={t("look.buttonText")}
+                  pair={draft.button}
+                  problem={field === "button" || field === "buttonText" ? error : pairProblem(draft.button)}
+                  onChange={(button) => change({ button })}
+                />
+                <FilterChips<LookFont | "own">
+                  label={t("look.font")}
+                  value={draft.font ?? "own"}
+                  onChange={(font) => {
+                    const next = font === "own" ? null : font;
+                    loadLookFont(next);
+                    change({ font: next });
+                  }}
+                  options={[
+                    { value: "own", label: t("look.looksOwn") },
+                    ...LOOK_FONTS.map((f) => ({ value: f, label: LOOK_FONT_NAMES[f] })),
+                  ]}
+                />
+                <FilterChips<LookCorners | "own">
+                  label={t("look.corners")}
+                  value={draft.corners ?? "own"}
+                  onChange={(corners) => change({ corners: corners === "own" ? null : corners })}
+                  options={[
+                    { value: "own", label: t("look.looksOwn") },
+                    ...LOOK_CORNERS.map((c) => ({ value: c, label: cornerNames()[c] })),
+                  ]}
+                />
+                <div className="fc-field">
+                  <label htmlFor="look-file">{t("look.importFile")}</label>
+                  <input id="look-file" type="file" accept=".json,application/json" onChange={(e) => void load(e)} />
+                  <span className="fc-field__hint">{t("look.importHint")}</span>
+                </div>
+                {dirty ? <p className="fc-line__sub">{t("look.unsaved")}</p> : null}
+                <Actions>
+                  <Button type="submit" disabled={busy || !!faint}>
+                    {busy ? t("look.saving") : t("look.save")}
+                  </Button>
+                  {!isLive ? (
+                    <Button variant="secondary" onClick={() => void use()} disabled={busy || !!faint}>
+                      {t("look.use")}
+                    </Button>
+                  ) : null}
+                  {editing ? (
+                    <Button variant="secondary" onClick={() => void saveCopy()} disabled={busy || !!faint}>
+                      {t("look.saveCopy")}
+                    </Button>
+                  ) : null}
+                  <Button variant="secondary" onClick={download} disabled={busy}>
+                    {t("look.download")}
+                  </Button>
+                  {live ? (
+                    <Button variant="secondary" onClick={() => void standard()} disabled={busy}>
+                      {t("look.backToStandard")}
+                    </Button>
+                  ) : null}
+                </Actions>
+              </form>
+            </div>
+            <div className="bo-lookpage__side">
               <FilterChips<Mode>
                 label={t("look.previewMode")}
                 value={previewMode}
@@ -243,7 +439,7 @@ export function LookScreen() {
                   { value: "dark", label: t("look.dark") },
                 ]}
               />
-              <Preview look={draft} mode={previewMode} />
+              <LookSamples look={draft} mode={previewMode} />
             </div>
           </div>
         )}
@@ -272,7 +468,7 @@ function PairChoice({
 }) {
   const ratio = pair ? contrastRatio(pair.color, pair.text) : null;
   return (
-    <div className="bo-look__pair">
+    <div className="bo-lookpage__pair">
       <FilterChips<"own" | "mine">
         label={label}
         value={pair ? "mine" : "own"}
@@ -283,7 +479,7 @@ function PairChoice({
         ]}
       />
       {pair ? (
-        <div className="bo-look__colours">
+        <div className="bo-lookpage__colours">
           <div className="fc-field">
             <label htmlFor={`look-${id}-colour`}>{colourLabel}</label>
             <input
@@ -309,50 +505,6 @@ function PairChoice({
           </span>
         </div>
       ) : null}
-    </div>
-  );
-}
-
-/** Sample pieces of a page in the look being made: the same parts as every screen, in a box that carries the look's values. */
-function Preview({ look, mode }: { look: Look; mode: Mode }) {
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (box.current) applyLook(box.current, look, mode);
-  }, [look, mode]);
-  return (
-    <div
-      ref={box}
-      className="bo-look__preview"
-      data-fc-theme={look.theme}
-      data-fc-mode={mode}
-      data-fc-density={look.density}
-      aria-label={t("look.preview")}
-      role="img"
-    >
-      <div className="fc-header">
-        <div className="fc-header__kicker">{t("look.previewKicker")}</div>
-        <h1 className="fc-header__title">{t("look.previewTitle")}</h1>
-      </div>
-      <div className="fc-body bo-look__previewBody">
-        <div className="fc-chips">
-          <span className="fc-chip" aria-pressed="true">
-            {t("look.previewAll")}
-          </span>
-          <span className="fc-chip">{t("look.previewFood")}</span>
-          <span className="fc-chip">{t("look.previewNonfood")}</span>
-        </div>
-        <Line status="good" label={t("look.previewLine1")} value="€3.24" />
-        <Line status="good" label={t("look.previewLine2")} value="€1.36" />
-        <Line status="bad" label={t("look.previewLine3")} value="€1.18" />
-        <div className="fc-field">
-          <label>{t("look.previewField")}</label>
-          <input type="text" readOnly value={t("look.previewFieldValue")} tabIndex={-1} />
-        </div>
-        <div className="fc-actions">
-          <span className="fc-button">{t("look.previewButton")}</span>
-          <span className="fc-button fc-button--secondary">{t("look.previewSecondary")}</span>
-        </div>
-      </div>
     </div>
   );
 }
