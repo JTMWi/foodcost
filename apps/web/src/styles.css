@@ -1013,3 +1013,16 @@ body {
     break-inside: avoid;
   }
 }
+.fc-mealplan__shopping {
+  margin: 16px 0 24px;
+  padding: 12px 0;
+  border-top: 2px solid var(--fc-rule, currentColor);
+}
+.fc-mealplan__shopgroup {
+  margin: 12px 0;
+}
+@media print {
+  .fc-mealplan__shopactions {
+    display: none;
+  }
+}

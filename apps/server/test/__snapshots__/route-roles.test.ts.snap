@@ -158,6 +158,7 @@ GET /loyalty/odd-activity: owner admin
 GET /loyalty/program: owner admin manager
 GET /loyalty/wallet: owner admin
 GET /mail/settings: owner admin
+GET /mealplan/shopping: owner admin manager cook kitchen_help chef viewer
 GET /mealplan/slots: owner admin manager cook kitchen_help chef viewer
 GET /mealplan/week: owner admin manager cook kitchen_help chef viewer
 GET /mealplan/work: owner admin manager cook kitchen_help chef viewer
