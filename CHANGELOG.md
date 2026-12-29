@@ -7,6 +7,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - An owner can add a partner, another program that is told, with a signed message, when an order is sent from the till, a dish is marked ready in the kitchen, a sale or refund is closed or a drawer is counted. It sits in the back office under Integrations, Partners, with its own secret (shown once, a new one can be made, the old one works for a day), a pause switch, a test message and a log of what was sent. A partner that is down is tried again for a day and never slows the till or the kitchen. Nothing about a person goes out, and a partner can change nothing here.
 
+## Next: Page buttons in the action menu
+
+- Stock (Count), Places and items and Production planning keep their buttons in the action menu under the ribbon, as the other pages do. Places and items lost its "Back to counting" button.
+- Price requests says "Stock" in the small line, like the other Stock pages.
+- Floor plan on a phone: the handles of walls and tables stay under the bottom bar when the page scrolls.
+
 ## Next: Continue with Google
 
 - When the server has a Google client (`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`), the invitation page offers "Continue with Google" next to a password. It works only for the address the invitation was sent to, and only when Google has checked that address. Nothing changes where the two settings are empty.

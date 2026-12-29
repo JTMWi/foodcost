@@ -4,6 +4,7 @@ import { ask } from "../api.ts";
 import { useAnswer } from "./poll.ts";
 import { OrderHistory } from "./OrderHistory.tsx";
 import { minutesOf, othersOf, ownLeft, stateOf, waitingSince, type OrderStatus } from "./timer.ts";
+import { ticketClass, ticketsClass, type OrderLook } from "./order-look.ts";
 import en from "../locales/en/tickets.json";
 
 const t = textsOf("screen", en);
@@ -58,16 +59,6 @@ interface Answer {
   /** The server's clock when it answered: the timers count on it, not on the screen's own clock. */
   now?: number;
 }
-/** What the back office chose for the orders of this screen (both on unless switched off). */
-export interface OrderLook {
-  othersLine: boolean;
-  timerNumbers: boolean;
-}
-export const lookOf = (config: Record<string, unknown>): OrderLook => ({
-  othersLine: config.othersLine !== false,
-  timerNumbers: config.timerNumbers !== false,
-});
-
 const STATUSES: OrderStatus[] = ["new", "cooking", "ready"];
 const statusWords = (status: OrderStatus): string =>
   status === "new" ? t("tickets.status.new") : status === "cooking" ? t("tickets.status.cooking") : t("tickets.status.ready");
@@ -199,7 +190,7 @@ function Tickets({ look }: { look: OrderLook }) {
         </p>
       ) : null}
       {data && data.orders.length > 0 && show !== "all" && counts[show] === 0 ? <p className="sc-small">{t("tickets.noneHere")}</p> : null}
-      <div className="sc-tickets">
+      <div className={ticketsClass(look.kitchen)}>
         {data?.orders
           .filter(
             (o) => show === "all" || stateOf(waitingSince(o), o.lines, now).status === show || editing?.id === o.id || telling === o.id,
@@ -216,7 +207,10 @@ function Tickets({ look }: { look: OrderLook }) {
             const set = (d: Draft) => setEditing({ id: o.id, draft: d });
             const withChoices = waiting.filter((l) => l.addonChoices?.length && !draft?.off.includes(l.id));
             return (
-              <article key={o.id} className={`sc-ticket${fresh ? " sc-ticket--new" : ""}${draft || tell ? " sc-ticket--tools" : ""}`}>
+              <article
+                key={o.id}
+                className={`${ticketClass(look.kitchen)}${fresh ? " sc-ticket--new" : ""}${draft || tell ? " sc-ticket--tools" : ""}`}
+              >
                 <div className="sc-ticket__head">
                   <h3>{o.label}</h3>
                   {o.guests ? <span className="sc-guests">{t("tickets.guests", { count: o.guests })}</span> : null}
@@ -563,7 +557,7 @@ function Tickets({ look }: { look: OrderLook }) {
         <>
           <h2>{t("tickets.upcoming")}</h2>
           <p className="sc-small">{t("tickets.upcomingHint")}</p>
-          <div className="sc-tickets">
+          <div className={ticketsClass(look.kitchen)}>
             {data.upcoming.map((o) => (
               <article key={o.id} className="sc-ticket sc-ticket--parked">
                 <h3>{o.label}</h3>
