@@ -370,6 +370,7 @@ export const COLUMNS = {
     customer_description: true,
     hidden_from_display: true,
     sold_out: true,
+    daily_limit: true,
     course: true,
     plate_minutes: true,
     addons: true,

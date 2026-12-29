@@ -1,5 +1,5 @@
 import type { CompanyScope } from "@foodcost/db";
-import { InputError } from "@foodcost/kitchen";
+import { InputError, limitReached } from "@foodcost/kitchen";
 import {
   cashCountFaults,
   eventSchemas,
@@ -72,6 +72,7 @@ async function orderSent(scope: CompanyScope, from: TillSource, e: OrderSent, no
       note: e.note,
       lines: e.lines.map((l) => ({ id: l.lineId, menuItemId: l.productId, qty: l.quantity, note: l.note })),
       userId: null,
+      keepToLimit: false,
       // A till whose clock runs ahead can't book an order in the future.
       now: Math.min(e.at, now),
       // A round wanted later is parked; one whose time came while the till was offline is simply made now.
@@ -322,6 +323,8 @@ export async function kitchenState(scope: CompanyScope, siteId: string, now: num
     .where("archived_at", "is", null)
     .orderBy("id")
     .execute();
+  // A dish whose daily limit is reached is sold out for this site until its next business day.
+  const atLimit = await limitReached(scope, { siteId, now });
   const orders = await scope
     .selectFrom("kitchen_orders")
     .select(["id", "closed_at", "ready_at", "released_at"])
@@ -355,7 +358,7 @@ export async function kitchenState(scope: CompanyScope, siteId: string, now: num
             : "waiting";
   return {
     at: now,
-    soldOut: soldOut.map((m) => m.id),
+    soldOut: [...new Set([...soldOut.map((m) => m.id), ...atLimit])].sort(),
     orders: orders.map((o) => {
       const mine = lines.filter((l) => l.order_id === o.id && l.removed_at == null);
       const until = parkedUntil(

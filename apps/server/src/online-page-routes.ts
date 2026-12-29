@@ -72,7 +72,12 @@ export function onlinePageRoutes(app: Hono<Any>, deps: { db: Db; startApp: Start
       site: page.site,
       leadMinutes: page.leadMinutes,
       currency: company.currency,
-      menu: await menuForDisplay(s, { channel: "takeaway", categories: [], pricesIncludeTax: company.prices_include_tax === 1 }),
+      menu: await menuForDisplay(s, {
+        channel: "takeaway",
+        categories: [],
+        pricesIncludeTax: company.prices_include_tax === 1,
+        siteId: page.siteId,
+      }),
     }));
     if (!found) return miss(c);
     return c.json(found, 200, HEADERS);
@@ -99,7 +104,12 @@ export function onlinePageRoutes(app: Hono<Any>, deps: { db: Db; startApp: Start
         const guest = cleanGuest({ name: o.name, phone: o.phone, note: o.note });
         const readyAt = cleanPickup(o.readyAt, page.leadMinutes, now);
         await refuseWhereTillSigns(s, page.siteId, "This restaurant cannot take online orders right now. Please call them.");
-        const menu = await menuForDisplay(s, { channel: "takeaway", categories: [], pricesIncludeTax: company.prices_include_tax === 1 });
+        const menu = await menuForDisplay(s, {
+          channel: "takeaway",
+          categories: [],
+          pricesIncludeTax: company.prices_include_tax === 1,
+          siteId: page.siteId,
+        });
         const byId = new Map(menu.categories.flatMap((cat) => cat.items).map((i) => [i.id, i]));
         const clean = lines.map((l) => {
           const x = l && typeof l === "object" ? (l as Record<string, unknown>) : {};

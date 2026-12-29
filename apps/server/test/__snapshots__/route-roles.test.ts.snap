@@ -596,6 +596,7 @@ PUT /menu-schedules/:id: owner admin manager
 PUT /menu-schedules/:id/picture: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /menu-settings: owner admin manager
 PUT /menu/:id: owner admin manager
+PUT /menu/:id/daily-limit: owner admin manager
 PUT /menu/:id/sold-out: owner admin manager
 PUT /menus/:id: owner admin manager
 PUT /menus/:id/picture: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
