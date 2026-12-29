@@ -6,7 +6,7 @@ import { InputError, type CompanyScope } from "@foodcost/db";
  * tabs. Kept as one company setting keyed by site, like the labour budget. Nothing here changes what a till registers.
  */
 export const TRAINING_DISPLAYS = ["band", "background"] as const;
-export const LAYOUT_PRESETS = ["standard", "ticket_left", "large_products"] as const;
+export const LAYOUT_PRESETS = ["standard", "ticket_left", "large_products", "compact", "list", "wide_ticket"] as const;
 export const TILL_TABS = ["order", "tables", "tickets"] as const;
 
 export interface TillDisplay {
