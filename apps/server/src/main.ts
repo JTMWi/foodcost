@@ -198,6 +198,9 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     secret,
     baseURL,
     breachedPasswordCheck: env.BREACHED_PASSWORD_CHECK === "true",
+    ...(env.GOOGLE_CLIENT_ID?.trim() && env.GOOGLE_CLIENT_SECRET?.trim()
+      ? { google: { clientId: env.GOOGLE_CLIENT_ID.trim(), clientSecret: env.GOOGLE_CLIENT_SECRET.trim() } }
+      : {}),
     sessionIdleHours,
     productName,
     // The mail of an invitation is sent by the team route, which notes how it went (no `sendInvitation` here).

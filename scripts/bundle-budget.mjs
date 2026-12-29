@@ -31,6 +31,7 @@ const BUDGETS = [
   // 151 kB on 2026-12-27: the shared required-field code (next, #384) and the sidebar block "Other apps" (this branch) together passed 150.
   // 152 kB on 2026-12-27: the look of the business (ADR 0047): reading it, laying it on the page and the fonts it may name (about 0.6 kB, in every app) tipped it over 151.
   // 154 kB on 2026-12-29: the screens are fetched ahead while the page is idle (`later.ts`, about 0.4 kB in every app); it stood at 153.0 on the budget of 153.
+  // 154 kB on 2026-12-29: it stood at 153.0 and the kitchen display choices of a look (ADR 0047, amendment of 29 Dec): the four lists and reading them (about 0.2 kB, in every app) tipped it over 153.
   { app: "apps/web", kB: 154 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   // 112 kB on 2026-12-17: it stood at 111.0 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
@@ -52,6 +53,7 @@ const BUDGETS = [
   // 109 kB on 2026-12-27: it stood at 108.0 and the words for centilitre and decilitre in packages/ui/src/locales/en.json (about 0.1 kB, in every app) tipped it over.
   // 110 kB on 2026-12-27: the shared required-field code (next, #384) and the sidebar block "Other apps" (this branch) together passed 109.
   // 111 kB on 2026-12-29: the same preload code (`later.ts`) as in every app; it stood at 110.0.
+  // 111 kB on 2026-12-29: it stood at 110.0 and the kitchen display choices of a look (ADR 0047, amendment of 29 Dec): the four lists and reading them (about 0.2 kB, in every app) tipped it over 110.
   { app: "apps/shifts", kB: 111 },
   // The rental app (RentOut, ADR 0044), 2026-12-22: a home screen and the shared look; its screens will be fetched on first use.
   // 95 kB on 2026-12-27 (phase 1): the routes, the menu bar and the shared form fields; the screens themselves are fetched on first use.
@@ -73,7 +75,8 @@ const BUDGETS = [
   // 93 kB on 2026-12-14: it was at 92.0 and three shared words (Dine in, Takeaway, Delivery) for the price columns tipped it over; the menu views themselves are fetched on first use.
   // 94 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file (the texts themselves are fetched on first use).
   // 96 kB on 2026-12-19: the light/dark look button on a kitchen display, its saved choice and its two words (about 0.3 kB) tipped it over.
-  { app: "apps/screen", kB: 96 },
+  // 97 kB on 2026-12-29: it stood at 96.0 and the kitchen display choices of a look (ADR 0047, amendment of 29 Dec): the four lists and reading them (about 0.2 kB, in every app) tipped it over 96, together with the classes the display gives its orders.
+  { app: "apps/screen", kB: 97 },
 ];
 
 let failed = false;

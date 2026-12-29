@@ -146,6 +146,7 @@ set `TRUSTED_PROXIES` to the proxy's address (in `.env`, or in the back office u
 | `SQLITE_PATH` | no | SQLite file when `DATABASE_URL` is unset (default `data/foodcost.db`) |
 | `PORT` | no | The port inside the container. Default 3000 |
 | `FOODCOST_PORT` | no | The port on the machine that Docker maps to it (compose file, default 8081). The compose file also passes it to the server, only so the back office, Server settings, can show it; with an older compose file that screen shows the port inside the container instead |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Both set: the invitation page offers "Continue with Google" next to a password (ADR 0048). Make an OAuth client in Google Cloud Console (type: web) with the redirect address `<BASE_URL>/api/auth/callback/google`; it needs an https address. The secret is never shown or backed up |
 | `BREACHED_PASSWORD_CHECK` | no | `true` to refuse passwords found in known breaches (needs internet) |
 | `OFF_EXTRACT` | no | `on` keeps a copy of the Belgian and French Open Food Facts products in `off-extract.db` in the data folder (about 8 GB downloaded about two minutes after the start, then monthly; some hundreds of MB kept), so barcode lookups and allergen suggestions need no internet. Empty or `off`: only the live service. Can also be set in the back office, Server settings. Data: Open Food Facts contributors, ODbL |
 | `BACKUP_DIR` | no | Where backups are kept, one folder per company (default `backups` next to the SQLite file, or `data/backups` with PostgreSQL) |

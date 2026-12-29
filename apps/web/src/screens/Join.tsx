@@ -29,7 +29,25 @@ export function Join({ id, me, onDone }: { id: string; me: Me | null; onDone: ()
   const [needsCode, setNeedsCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [providers, setProviders] = useState<string[]>([]);
   const [fields, setFields] = useState<{ name?: string; password?: string; code?: string }>({});
+
+  useEffect(() => {
+    // What the sign-in library says when a provider turned the person away is in the address it sends them back to.
+    const code = /[?&]error=([a-z_]+)/.exec(window.location.href)?.[1];
+    if (code)
+      setError(
+        code === "not_invited"
+          ? t("join.googleNotInvited")
+          : code === "email_not_verified"
+            ? t("join.googleNotVerified")
+            : t("join.googleFailed"),
+      );
+    api<{ signInWith?: string[] }>("/setup").then(
+      (r) => setProviders(r.signInWith ?? []),
+      () => {},
+    );
+  }, []);
 
   useEffect(() => {
     api<InvitationInfo>(`/invitations/${encodeURIComponent(id)}`).then(setInfo, (e: Error) => setProblem(e.message));
@@ -44,6 +62,23 @@ export function Join({ id, me, onDone }: { id: string; me: Me | null; onDone: ()
     if (companyId) await api("/auth/organization/set-active", { method: "POST", body: { organizationId: companyId } });
     window.location.hash = "recipes";
     onDone();
+  }
+
+  /** Sends the person to Google; they come back to this page signed in, and joining is then the one step left. */
+  async function withGoogle() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api<{ url?: string }>("/auth/sign-in/social", {
+        method: "POST",
+        body: { provider: "google", callbackURL: `/#join/${id}`, errorCallbackURL: `/?join_error=1#join/${id}` },
+      });
+      if (!res.url) throw new Error(t("join.googleFailed"));
+      window.location.assign(res.url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("join.googleFailed"));
+      setBusy(false);
+    }
   }
 
   async function submit(e: FormEvent) {
@@ -160,6 +195,16 @@ export function Join({ id, me, onDone }: { id: string; me: Me | null; onDone: ()
         ) : (
           <form onSubmit={submit} noValidate>
             {error ? <Notice tone="error">{error}</Notice> : null}
+            {!me && !needsCode && providers.includes("google") ? (
+              <>
+                <Actions>
+                  <Button type="button" variant="secondary" disabled={busy} onClick={() => void withGoogle()}>
+                    {t("join.continueWithGoogle")}
+                  </Button>
+                </Actions>
+                <p className="fc-lead">{t("join.orWithAPassword")}</p>
+              </>
+            ) : null}
             {needsCode ? (
               <TextField
                 label={t("join.6DigitCodeFromYourAuthenticator")}

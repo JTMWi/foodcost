@@ -22,9 +22,18 @@ const warm: Saved = {
   corners: "round",
   band: { color: "#1f3d2b", text: "#ffffff" },
   button: null,
+  kitchen: null,
 };
 const cool: Saved = { ...warm, id: "l-cool", name: "Cool counter", theme: "ticket", band: null };
-const values = ({ theme, density, font, corners, band, button }: Saved): Look => ({ theme, density, font, corners, band, button });
+const values = ({ theme, density, font, corners, band, button, kitchen }: Saved): Look => ({
+  theme,
+  density,
+  font,
+  corners,
+  band,
+  button,
+  kitchen,
+});
 
 const show = (looks: Saved[], live: unknown) => {
   let n = 0;
@@ -100,6 +109,7 @@ describe("the Look page", () => {
       corners: "soft",
       band: null,
       button: null,
+      kitchen: null,
       name: "Summer terrace",
     });
     expect(server.sent("/kitchen/look").filter((c) => c.method === "PUT")).toHaveLength(0);
@@ -172,6 +182,42 @@ describe("the Look page", () => {
     expect(samples.querySelector(".bo-sample--desk")).not.toBeNull();
     // The sample carries the look being made.
     expect(samples.querySelector(".bo-sample")?.getAttribute("data-fc-theme")).toBe("menu");
+  });
+
+  it("lets the kitchen display's orders be cards or a list, so many across, what first and how big, and shows it on a sample TV", async () => {
+    const server = show([warm], values(warm));
+    await screen.findByRole("list");
+    const kds = screen.getByRole("group", { name: "Kitchen display" });
+    fireEvent.click(within(within(kds).getByRole("group", { name: "Cards across" })).getByRole("button", { name: "3" }));
+    fireEvent.click(
+      within(within(kds).getByRole("group", { name: "A card shows first" })).getByRole("button", { name: "How long it waited" }),
+    );
+    fireEvent.click(within(within(kds).getByRole("group", { name: "Text size" })).getByRole("button", { name: "Large" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Sample page" })).getByRole("button", { name: "Kitchen display" }));
+    const samples = screen.getByRole("img", { name: "Preview" });
+    expect(within(samples).getByText("Table 4")).toBeTruthy();
+    expect(within(samples).getAllByText("2 × Shakshuka")).toHaveLength(2);
+    expect(samples.querySelector(".bo-kds__orders--cols-3.bo-kds__orders--text-large")).not.toBeNull();
+    expect(samples.querySelectorAll(".bo-kds__order--first-time")).toHaveLength(4);
+    // A list has no columns to choose; the choice is dropped with it.
+    fireEvent.click(within(within(kds).getByRole("group", { name: "Orders as" })).getByRole("button", { name: "A list" }));
+    expect(within(kds).queryByRole("group", { name: "Cards across" })).toBeNull();
+    expect(samples.querySelector(".bo-kds__orders--list")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Saved. Everyone sees the change the next time a page loads.");
+    expect(server.sent("/kitchen/looks/l-warm").at(-1)?.body).toMatchObject({
+      kitchen: { layout: "list", columns: 3, first: "time", text: "large" },
+    });
+    // Back to the standard choices: the look says nothing about the display again.
+    fireEvent.click(within(within(kds).getByRole("group", { name: "Orders as" })).getByRole("button", { name: "Cards" }));
+    fireEvent.click(within(within(kds).getByRole("group", { name: "Cards across" })).getByRole("button", { name: "As many as fit" }));
+    fireEvent.click(
+      within(within(kds).getByRole("group", { name: "A card shows first" })).getByRole("button", { name: "The order's name" }),
+    );
+    fireEvent.click(within(within(kds).getByRole("group", { name: "Text size" })).getByRole("button", { name: "Normal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Saved. Everyone sees the change the next time a page loads.");
+    expect(server.sent("/kitchen/looks/l-warm").at(-1)?.body).toMatchObject({ kitchen: null });
   });
 });
 

@@ -34,5 +34,10 @@
   "join.role_kitchen_help": "Aide de cuisine (sans prix)",
   "join.role_chef": "Chef (sans prix)",
   "join.role_viewer": "Lecteur (lecture seule)",
-  "join.role_front_of_house": "Salle (sans prix)"
+  "join.role_front_of_house": "Salle (sans prix)",
+  "join.continueWithGoogle": "Continuer avec Google",
+  "join.orWithAPassword": "Ou utilisez plutôt un mot de passe :",
+  "join.googleNotInvited": "L'adresse de ce compte Google n'est pas celle à laquelle l'invitation a été envoyée. Utilisez le compte Google avec cette adresse, ou choisissez un mot de passe.",
+  "join.googleNotVerified": "Google n'a pas confirmé cette adresse e-mail. Utilisez un autre compte Google, ou choisissez un mot de passe.",
+  "join.googleFailed": "La connexion avec Google n'a pas fonctionné. Réessayez, ou choisissez un mot de passe."
 }

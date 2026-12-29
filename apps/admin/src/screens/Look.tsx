@@ -5,6 +5,11 @@ import {
   Button,
   DENSITIES,
   FilterChips,
+  KITCHEN_COLUMNS,
+  KITCHEN_FIRSTS,
+  KITCHEN_LAYOUTS,
+  KITCHEN_STANDARD,
+  KITCHEN_TEXTS,
   LOOK_CORNERS,
   LOOK_FONT_NAMES,
   LOOK_FONTS,
@@ -20,6 +25,11 @@ import {
   textsOf,
   useAppearance,
   useLeaveWarning,
+  type KitchenColumns,
+  type KitchenFirst,
+  type KitchenLayout,
+  type KitchenLook,
+  type KitchenText,
   type Look,
   type LookCorners,
   type LookFont,
@@ -35,18 +45,29 @@ const t = textsOf("admin", en);
 
 /** Text against its background, as the server checks it (`LOOK_MIN_CONTRAST` in `@foodcost/auth`). */
 const MIN_CONTRAST = 4.5;
-const FRESH: Look = { theme: "ticket", density: "comfortable", font: null, corners: null, band: null, button: null };
+const FRESH: Look = { theme: "ticket", density: "comfortable", font: null, corners: null, band: null, button: null, kitchen: null };
 /** What "own colours" starts from, so the first colour pair is readable. */
 const START_PAIR: Record<"band" | "button", LookPair> = {
   band: { color: "#2b4c3f", text: "#ffffff" },
   button: { color: "#2b4c3f", text: "#ffffff" },
 };
-const LOOK_KEYS: (keyof Look)[] = ["theme", "density", "font", "corners", "band", "button"];
+const LOOK_KEYS: (keyof Look)[] = ["theme", "density", "font", "corners", "band", "button", "kitchen"];
 /** Only the look's values: a saved look also carries its id and name. */
 const lookOf = (l: Look): Look => Object.fromEntries(LOOK_KEYS.map((k) => [k, l[k]])) as unknown as Look;
 const same = (a: Look | null, b: Look | null) => JSON.stringify(a && lookOf(a)) === JSON.stringify(b && lookOf(b));
 /** A list of labels is a function, so the words are read when the screen is drawn. */
 const cornerNames = (): Record<LookCorners, string> => ({ square: t("look.square"), soft: t("look.soft"), round: t("look.round") });
+const layoutNames = (): Record<KitchenLayout, string> => ({ cards: t("look.kdsCards"), list: t("look.kdsList") });
+const firstNames = (): Record<KitchenFirst, string> => ({
+  order: t("look.kdsOrder"),
+  time: t("look.kdsTime"),
+  dishes: t("look.kdsDishes"),
+});
+const textNames = (): Record<KitchenText, string> => ({
+  normal: t("look.kdsNormal"),
+  large: t("look.kdsLarge"),
+  larger: t("look.kdsLarger"),
+});
 
 /** A look the business keeps under a name (`SavedLook` in `@foodcost/auth`). */
 interface SavedLook extends Look {
@@ -398,6 +419,7 @@ export function LookScreen() {
                     ...LOOK_CORNERS.map((c) => ({ value: c, label: cornerNames()[c] })),
                   ]}
                 />
+                <KitchenChoice kitchen={draft.kitchen} onChange={(kitchen) => change({ kitchen })} />
                 <div className="fc-field">
                   <label htmlFor="look-file">{t("look.importFile")}</label>
                   <input id="look-file" type="file" accept=".json,application/json" onChange={(e) => void load(e)} />
@@ -506,5 +528,50 @@ function PairChoice({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * How a kitchen display draws its orders: cards or a list, how many across, what a card shows first and the text size. The
+ * standard choices are kept as none, so a look that chose nothing here changes nothing on a display.
+ */
+function KitchenChoice({ kitchen, onChange }: { kitchen: KitchenLook | null; onChange: (kitchen: KitchenLook | null) => void }) {
+  const k = kitchen ?? KITCHEN_STANDARD;
+  const set = (patch: Partial<KitchenLook>) => {
+    const next = { ...k, ...patch };
+    const standard = next.layout === "cards" && next.columns === null && next.first === "order" && next.text === "normal";
+    onChange(standard ? null : next);
+  };
+  return (
+    <fieldset className="bo-lookpage__kitchen">
+      <legend className="fc-h2">{t("look.kds")}</legend>
+      <p className="fc-line__sub">{t("look.kdsIntro")}</p>
+      <FilterChips<KitchenLayout>
+        label={t("look.kdsLayout")}
+        value={k.layout}
+        onChange={(layout) => set({ layout })}
+        options={KITCHEN_LAYOUTS.map((l) => ({ value: l, label: layoutNames()[l] }))}
+      />
+      {k.layout === "cards" ? (
+        <FilterChips<"fit" | `${KitchenColumns}`>
+          label={t("look.kdsColumns")}
+          value={k.columns ? `${k.columns}` : "fit"}
+          onChange={(v) => set({ columns: v === "fit" ? null : (Number(v) as KitchenColumns) })}
+          options={[{ value: "fit", label: t("look.kdsFit") }, ...KITCHEN_COLUMNS.map((n) => ({ value: `${n}` as const, label: `${n}` }))]}
+        />
+      ) : null}
+      <FilterChips<KitchenFirst>
+        label={t("look.kdsFirst")}
+        value={k.first}
+        onChange={(first) => set({ first })}
+        options={KITCHEN_FIRSTS.map((f) => ({ value: f, label: firstNames()[f] }))}
+      />
+      <FilterChips<KitchenText>
+        label={t("look.kdsText")}
+        value={k.text}
+        onChange={(text) => set({ text })}
+        options={KITCHEN_TEXTS.map((x) => ({ value: x, label: textNames()[x] }))}
+      />
+    </fieldset>
   );
 }
