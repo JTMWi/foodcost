@@ -71,6 +71,9 @@ interface MenuItemView {
   servingPhotos?: string[];
   hidden: boolean;
   soldOut: boolean;
+  dailyLimit?: number | null;
+  soldToday?: number | null;
+  limitReached?: boolean;
   targetPercent: number;
   components: {
     id: string;
@@ -276,6 +279,75 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
   );
 }
 
+/**
+ * The quick way to change a dish's daily limit and today's count at one site. A typed count is written as a correction of the day
+ * (what is on open orders counts too), so the figure typed is the figure shown afterwards.
+ */
+function DailyLimitPanel({ dish, onChanged }: { dish: MenuItemView; onChanged: (m: MenuItemView) => void }) {
+  const [sites, setSites] = useState<{ id: string; name: string }[]>([]);
+  const [siteId, setSiteId] = useState("");
+  const [limit, setLimit] = useState(dish.dailyLimit == null ? "" : String(dish.dailyLimit));
+  const [sold, setSold] = useState(String(dish.soldToday ?? 0));
+  const [error, setError] = useState("");
+  useEffect(() => {
+    void api<{ id: string; name: string }[]>("/kitchen/sites").then(
+      (list) => {
+        setSites(list);
+        setSiteId((now) => now || list[0]?.id || "");
+      },
+      () => setSites([]),
+    );
+  }, []);
+  const load = async (site: string) => {
+    const fresh = await api<MenuItemView>(`/kitchen/menu/${dish.id}?siteId=${encodeURIComponent(site)}`);
+    onChanged(fresh);
+    setLimit(fresh.dailyLimit == null ? "" : String(fresh.dailyLimit));
+    setSold(String(fresh.soldToday ?? 0));
+  };
+  const save = async () => {
+    setError("");
+    const wholeLimit = limit.trim() === "" ? null : Number(limit);
+    if (wholeLimit !== null && (!Number.isInteger(wholeLimit) || wholeLimit < 1 || wholeLimit > 100000))
+      return setError(t("menu.enterAWholeNumberFrom1"));
+    const wholeSold = sold.trim() === "" ? null : Number(sold);
+    if (wholeSold !== null && (!Number.isInteger(wholeSold) || wholeSold < 0)) return setError(t("menu.soldIsAWholeNumber"));
+    try {
+      const out = await api<{ batchId: string }>(`/kitchen/menu/${dish.id}/daily-limit`, {
+        method: "PUT",
+        body: { dailyLimit: wholeLimit, sold: wholeSold, siteId },
+      });
+      await load(siteId);
+      offerUndo(t("menu.dailyLimitSaved", { name: dish.name }), out.batchId, `menu/${dish.id}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  return (
+    <>
+      <h2 className="fc-h2">{t("menu.dailyLimitTitle")}</h2>
+      {sites.length > 1 ? (
+        <SelectField
+          label={t("menu.site")}
+          value={siteId}
+          onChange={(v) => {
+            setSiteId(v);
+            void load(v);
+          }}
+          options={sites.map((x) => ({ value: x.id, label: x.name }))}
+        />
+      ) : null}
+      <TextField label={t("menu.dailyLimitOptional")} inputMode="numeric" value={limit} onChange={setLimit} />
+      <TextField label={t("menu.soldTodayLabel")} inputMode="numeric" value={sold} onChange={setSold} hint={t("menu.soldTodayHint")} />
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      <Actions>
+        <Button variant="secondary" onClick={() => void save()}>
+          {t("menu.saveLimitAndCount")}
+        </Button>
+      </Actions>
+    </>
+  );
+}
+
 export function MenuDetail({ id, currency, role, go }: { id: string; currency: string; role: string; go: (path: string) => void }) {
   const [m, setM] = useState<MenuItemView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -402,6 +474,12 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
         ) : null}
         {m.soldOut ? <Notice>{t("menu.soldOutNotice")}</Notice> : null}
         {editsMenu(role) ? (
+          <DailyLimitPanel dish={m} onChanged={setM} />
+        ) : m.dailyLimit != null ? (
+          <p className="fc-line__sub">{t("menu.soldTodayOf", { sold: m.soldToday ?? 0, limit: m.dailyLimit })}</p>
+        ) : null}
+        {m.limitReached && !m.soldOut ? <Notice>{t("menu.limitReachedNotice")}</Notice> : null}
+        {editsMenu(role) ? (
           <Actions>
             <Button onClick={() => go(`menu/${id}/edit`)}>{t("menu.editDish")}</Button>
           </Actions>
@@ -478,6 +556,7 @@ function MenuEditorForm({
   const [served, setServed] = useState(m?.servingInstructions ?? "");
   const [servedPhotos, setServedPhotos] = useState<string[]>(m?.servingPhotos ?? []);
   const [hidden, setHidden] = useState(m?.hidden ?? false);
+  const [dailyLimit, setDailyLimit] = useState(m?.dailyLimit == null ? "" : String(m.dailyLimit));
   const [prices, setPrices] = useState<PriceDraft>(() => {
     const draft = Object.fromEntries(CHANNELS.map((c) => [c, { price: "", vat: String(settings.vat[c]) }])) as PriceDraft;
     for (const p of m?.prices ?? []) draft[p.channel] = { price: decimal(p.priceCents), vat: String(p.vatPercent) };
@@ -528,6 +607,9 @@ function MenuEditorForm({
     const errs: Record<string, string> = {};
     if (!name.trim()) errs.name = t("menu.giveTheDishAName");
     const wanted = target.trim() ? parseNumber(target) : null;
+    const limit = dailyLimit.trim() ? parseNumber(dailyLimit) : null;
+    if (dailyLimit.trim() && (limit == null || !Number.isInteger(limit) || limit < 1 || limit > 100000))
+      errs.dailyLimit = t("menu.enterAWholeNumberFrom1");
     if (target.trim() && (wanted == null || wanted <= 0 || wanted >= 100)) errs.targetPercent = t("menu.enterAPercentageBetween1And");
     const priceList: { channel: Channel; priceCents: number; vatPercent: number }[] = [];
     CHANNELS.forEach((c) => {
@@ -560,6 +642,7 @@ function MenuEditorForm({
       servingInstructions: served.trim() || null,
       servingPhotos: servedPhotos,
       hidden,
+      dailyLimit: limit,
       prices: priceList,
       components,
     };
@@ -617,6 +700,14 @@ function MenuEditorForm({
             value={description}
             onChange={setDescription}
             hint={t("menu.descriptionForGuestsHint")}
+          />
+          <TextField
+            label={t("menu.dailyLimitOptional")}
+            value={dailyLimit}
+            onChange={setDailyLimit}
+            inputMode="numeric"
+            error={errors.dailyLimit}
+            hint={t("menu.dailyLimitHint")}
           />
           <FilterChips
             label={t("menu.showOnMenuScreens")}

@@ -5,7 +5,9 @@ import {
   getMenuSettings,
   listMenuItems,
   saveMenuItem,
+  setDailyLimit,
   setSoldOut,
+  setSoldToday,
   setMenuSettings,
   type MenuItemInput,
   type MenuSettings,
@@ -36,6 +38,7 @@ export function menuRoutes(app: Hono<Env>, k: Kit) {
         withPrices: allowed(c, "price", "read"),
         ...co,
         settings: await getMenuSettings(s, co.country),
+        siteId: c.req.query("siteId") || null,
       }),
     );
     return m ? c.json(m) : c.json({ error: "That menu item doesn't exist." }, 404);
@@ -60,6 +63,26 @@ export function menuRoutes(app: Hono<Env>, k: Kit) {
     const input = await body<{ soldOut?: unknown }>(c);
     const ctx = changeContext(c);
     const found = await run(c, (s) => setSoldOut(s, ctx, c.req.param("id"), input.soldOut === true || input.soldOut === 1));
+    return found ? c.json({ batchId: ctx.batchId }) : c.json({ error: "That menu item doesn't exist." }, 404);
+  });
+  // The quick way to change a dish's daily limit and today's count at one site. `dailyLimit` (null = none) and `sold` are each optional.
+  // The limit is one undoable save; a typed count is written as a correcting event, so the history of the day stays.
+  app.put("/menu/:id/daily-limit", async (c) => {
+    if (!allowed(c, "menu", "write")) return refuse(c);
+    const input = await body<{ dailyLimit?: unknown; sold?: unknown; siteId?: unknown }>(c);
+    const ctx = changeContext(c);
+    const id = c.req.param("id");
+    const found = await run(c, async (s) => {
+      if (input.dailyLimit !== undefined && !(await setDailyLimit(s, ctx, id, input.dailyLimit))) return false;
+      if (input.sold != null)
+        await setSoldToday(s, {
+          menuItemId: id,
+          to: input.sold,
+          siteId: typeof input.siteId === "string" ? input.siteId : null,
+          userId: c.get("member").userId,
+        });
+      return true;
+    });
     return found ? c.json({ batchId: ctx.batchId }) : c.json({ error: "That menu item doesn't exist." }, 404);
   });
   app.delete("/menu/:id", async (c) => {

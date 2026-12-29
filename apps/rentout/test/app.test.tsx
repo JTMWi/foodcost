@@ -49,4 +49,19 @@ describe("the rental app", () => {
     render(<App />);
     expect(await screen.findByText(/Rental is switched off/)).toBeTruthy();
   });
+
+  it("offers whoever writes rentals the notifications page, and says plainly when the business has them off", async () => {
+    fakeServer({
+      "GET /me": { body: me("owner") },
+      "GET /kitchen/apps": { body: { rental: true } },
+      "GET /rental/overview": { body: { assets: 0, bookings: 0, handoversToday: 0, returnsToday: 0, overdue: 0, requests: 0 } },
+      "GET /push": { body: { available: true, businessOn: false, publicKey: null, devices: [] } },
+      "GET /push/choices": { body: { choices: { push: {} }, offered: { push: ["rentdue"] }, reminder: 0 } },
+    });
+    render(<App />);
+    const link = await screen.findByRole("link", { name: "Notifications on this phone" });
+    expect(link.getAttribute("href")).toBe("#notifications");
+    window.location.hash = "notifications";
+    expect(await screen.findByText(/Notifications are not switched on for this business/)).toBeTruthy();
+  });
 });

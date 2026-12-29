@@ -155,6 +155,7 @@ describe("the push routes", () => {
       allergen: true,
       quote: true,
       news: true,
+      rentdue: true,
     };
     // A cook is asked nothing as a planner, so that box is not offered; a manager plans the roster and gets it.
     // A task given is offered only once the business uses tasks.

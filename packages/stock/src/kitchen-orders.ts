@@ -1,5 +1,5 @@
-import type { CompanyScope } from "@foodcost/db";
-import { InputError, readAddons, stationOfDishes, type Addon } from "@foodcost/kitchen";
+import { businessDate, type CompanyScope } from "@foodcost/db";
+import { InputError, readAddons, soldToday, stationOfDishes, type Addon } from "@foodcost/kitchen";
 import { recordUsage } from "./usage.ts";
 
 /**
@@ -161,6 +161,8 @@ export async function bookOrder(
     readyAt?: unknown;
     /** A till's own id for the order (and `id` on each line): sending it again books nothing twice. */
     id?: string;
+    /** False for a till's order: it was already sold at the counter, so the daily limit cannot refuse it (the dish still shows as sold out). */
+    keepToLimit?: boolean;
   },
 ): Promise<string> {
   if (input.id && (await scope.selectFrom("kitchen_orders").select("id").where("id", "=", input.id).executeTakeFirst())) return input.id;
@@ -196,7 +198,7 @@ export async function bookOrder(
     (
       await scope
         .selectFrom("menu_items")
-        .select(["id", "name", "course", "plate_minutes", "addons"])
+        .select(["id", "name", "course", "plate_minutes", "addons", "daily_limit"])
         .where("id", "in", ids)
         .where("archived_at", "is", null)
         .execute()
@@ -206,6 +208,7 @@ export async function bookOrder(
   const stations = await stationOfDishes(scope, site.id);
   const now = input.now ?? Date.now();
   const readyAt = cleanReadyAt(input.readyAt, now);
+  await refusePastLimit(scope, site.id, asked, dishes, readyAt, now, input.keepToLimit !== false);
   await sweepNotices(scope, now);
   const id = input.id ?? crypto.randomUUID();
   await scope
@@ -249,6 +252,40 @@ export async function bookOrder(
       .execute();
   }
   return id;
+}
+
+/** Refuses an order that would take a dish past its daily limit at this site, saying how many are left. An order for another day is not counted against today. */
+async function refusePastLimit(
+  scope: CompanyScope,
+  siteId: string,
+  asked: readonly { menuItemId: string; qty: number }[],
+  dishes: ReadonlyMap<string, { name: string; daily_limit: number | null }>,
+  readyAt: number | null,
+  now: number,
+  keep: boolean,
+) {
+  if (!keep || ![...dishes.values()].some((d) => d.daily_limit != null)) return;
+  const site = await scope
+    .selectFrom("sites")
+    .select(["time_zone", "business_day_starts_minute"])
+    .where("id", "=", siteId)
+    .executeTakeFirst();
+  if (!site) return;
+  if (
+    readyAt != null &&
+    businessDate(readyAt, site.time_zone, site.business_day_starts_minute) !==
+      businessDate(now, site.time_zone, site.business_day_starts_minute)
+  )
+    return;
+  const sold = await soldToday(scope, { siteId, now });
+  const wanted = new Map<string, number>();
+  for (const l of asked) wanted.set(l.menuItemId, (wanted.get(l.menuItemId) ?? 0) + l.qty);
+  for (const [id, qty] of wanted) {
+    const d = dishes.get(id);
+    if (!d || d.daily_limit == null) continue;
+    const left = Math.max(0, d.daily_limit - (sold.get(id) ?? 0));
+    if (qty > left) throw new InputError(left === 0 ? `${d.name} is sold out for today.` : `${d.name}: only ${left} left today.`, "lines");
+  }
 }
 
 async function tickets(
