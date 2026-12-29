@@ -65,3 +65,4 @@ Phase 5, backup part (no migration): all ten `rental_*` tables are backed up as 
 
 Phase 5, Home: `bookingFigures` (and so `GET /rental/overview`) also answers `overdue` (out, end passed) and `requests` (requests that have not ended); RentOut's Home draws them when above zero. A push for returns due is not built: it needs RentOut to ship a service worker and phone sign-up, and a decision on who is told and when (asked of John).
 
+Phase 5, push for returns due (John, 28 Dec 2026): RentOut gets a service worker (shows notifications only, no fetch handler, like the other apps) and a phone sign-up page. Whoever may write rentals (`rental write`) gets one push each morning, from 08:00 on the first place's wall clock, when returns are due that day or late: how many, never a customer, an item, a price or a time. One per person and day (the key holds the day); phone only; each person can switch it off (`rentdue`). Nothing is sent where push is off for the business.

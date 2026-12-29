@@ -21,5 +21,6 @@
   "app.toClose_one": "{{count}} returned booking is waiting to be closed",
   "app.toClose_other": "{{count}} returned bookings are waiting to be closed",
   "app.damageOpen_one": "{{count}} damage note is waiting to be fixed",
-  "app.damageOpen_other": "{{count}} damage notes are waiting to be fixed"
+  "app.damageOpen_other": "{{count}} damage notes are waiting to be fixed",
+  "app.notifications": "Notifications on this phone"
 }
