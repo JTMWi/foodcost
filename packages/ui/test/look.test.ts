@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lookProperties, parseLook } from "../src/look";
+import { kitchenLookOf, lookProperties, parseLook } from "../src/look";
 
 /* The look of a business (ADR 0047) as the screens apply it: custom properties over the starting look's tokens. */
 describe("a business's look on the page", () => {
@@ -13,6 +13,7 @@ describe("a business's look on the page", () => {
       corners: null,
       band: null,
       button: null,
+      kitchen: null,
     });
     expect(
       parseLook({ theme: "label", density: "compact", font: "system", corners: "square", band: { color: "#000000", text: "#FFFFFF" } }),
@@ -23,7 +24,25 @@ describe("a business's look on the page", () => {
       corners: "square",
       band: { color: "#000000", text: "#ffffff" },
       button: null,
+      kitchen: null,
     });
+  });
+
+  it("reads the kitchen display's choices, and gives a display the standard ones where a look has none", () => {
+    expect(parseLook({ theme: "ticket", kitchen: { layout: "list", columns: 3, first: "dishes", text: "larger" } })?.kitchen).toEqual({
+      layout: "list",
+      columns: 3,
+      first: "dishes",
+      text: "larger",
+    });
+    expect(parseLook({ theme: "ticket", kitchen: { layout: "tiles", columns: 9 } })?.kitchen).toEqual({
+      layout: "cards",
+      columns: null,
+      first: "order",
+      text: "normal",
+    });
+    expect(kitchenLookOf(null)).toEqual({ layout: "cards", columns: null, first: "order", text: "normal" });
+    expect(kitchenLookOf(parseLook({ theme: "ticket" }))).toEqual({ layout: "cards", columns: null, first: "order", text: "normal" });
   });
 
   it("sets only what the business chose, and no colours in high contrast", () => {

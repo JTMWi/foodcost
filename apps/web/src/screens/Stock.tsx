@@ -191,7 +191,49 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
 
   return (
     <>
-      <ScreenHeader kicker={t("stock.countingNow", { name: view.site.name })} title={one ? one.name : t("stock.stock")} />
+      <ScreenHeader
+        kicker={t("stock.countingNow", { name: view.site.name })}
+        title={one ? one.name : t("stock.stock")}
+        actionMenu={
+          <>
+            {inventory ? (
+              <ButtonLink href="/inventory/" variant={main === "count" ? "primary" : "secondary"}>
+                {t("stock.takeStock")}
+              </ButtonLink>
+            ) : null}
+            {view.items.length && countsStock(role) ? (
+              <Button variant={main === "used" ? "primary" : "secondary"} onClick={() => go("stock/used")}>
+                {t("stock.takeStockOff")}
+              </Button>
+            ) : null}
+            {booksOrders(role) && !atTill.all ? (
+              <Button variant="secondary" onClick={() => go("stock/orders/new")}>
+                {t("stock.bookOrder")}
+              </Button>
+            ) : null}
+            {seesOrders(role) ? (
+              <Button variant="secondary" onClick={() => go("stock/orders")}>
+                {t("stock.orderHistory")}
+              </Button>
+            ) : null}
+            {countsStock(role) ? (
+              <Button variant="secondary" onClick={() => go("stock/scan")}>
+                {t("stock.scanABarcode")}
+              </Button>
+            ) : null}
+            {setup && view.locations.length ? (
+              <Button variant={main === "item" ? "primary" : "secondary"} onClick={() => go("stock/items/new")}>
+                {t("stock.keepTrackOfAnIngredient")}
+              </Button>
+            ) : null}
+            {setup ? (
+              <Button variant={main === "location" ? "primary" : "secondary"} onClick={() => go("stock/locations/new")}>
+                {t("stock.addALocation")}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
       <Body>
         {error ? (
           <Notice tone="error" toast>
@@ -303,43 +345,6 @@ export function StockCount({ role, go }: { role: string; go: (path: string) => v
             ) : null}
           </>
         )}
-        <Actions>
-          {inventory ? (
-            <ButtonLink href="/inventory/" variant={main === "count" ? "primary" : "secondary"}>
-              {t("stock.takeStock")}
-            </ButtonLink>
-          ) : null}
-          {view.items.length && countsStock(role) ? (
-            <Button variant={main === "used" ? "primary" : "secondary"} onClick={() => go("stock/used")}>
-              {t("stock.takeStockOff")}
-            </Button>
-          ) : null}
-          {booksOrders(role) && !atTill.all ? (
-            <Button variant="secondary" onClick={() => go("stock/orders/new")}>
-              {t("stock.bookOrder")}
-            </Button>
-          ) : null}
-          {seesOrders(role) ? (
-            <Button variant="secondary" onClick={() => go("stock/orders")}>
-              {t("stock.orderHistory")}
-            </Button>
-          ) : null}
-          {countsStock(role) ? (
-            <Button variant="secondary" onClick={() => go("stock/scan")}>
-              {t("stock.scanABarcode")}
-            </Button>
-          ) : null}
-          {setup && view.locations.length ? (
-            <Button variant={main === "item" ? "primary" : "secondary"} onClick={() => go("stock/items/new")}>
-              {t("stock.keepTrackOfAnIngredient")}
-            </Button>
-          ) : null}
-          {setup ? (
-            <Button variant={main === "location" ? "primary" : "secondary"} onClick={() => go("stock/locations/new")}>
-              {t("stock.addALocation")}
-            </Button>
-          ) : null}
-        </Actions>
       </Body>
     </>
   );
@@ -371,7 +376,20 @@ export function StockSetup({ go }: { go: (path: string) => void }) {
       .join(", ");
   return (
     <>
-      <ScreenHeader kicker={view.site.name} title={t("stock.placesAndItems")} />
+      <ScreenHeader
+        kicker={view.site.name}
+        title={t("stock.placesAndItems")}
+        actionMenu={
+          <>
+            <Button variant={view.locations.length ? "secondary" : "primary"} onClick={() => go("stock/locations/new")}>
+              {t("stock.addALocation")}
+            </Button>
+            <Button variant={view.locations.length && !view.items.length ? "primary" : "secondary"} onClick={() => go("stock/items/new")}>
+              {t("stock.keepTrackOfAnIngredient")}
+            </Button>
+          </>
+        }
+      />
       <Body>
         <h2 className="fc-h2">{t("stock.places")}</h2>
         {view.locations.map((l) => (
@@ -383,11 +401,6 @@ export function StockSetup({ go }: { go: (path: string) => void }) {
             value={t("stock.items", { length: view.items.filter((i) => l.id in i.levels).length })}
           />
         ))}
-        <Actions>
-          <Button variant="secondary" onClick={() => go("stock/locations/new")}>
-            {t("stock.addALocation")}
-          </Button>
-        </Actions>
         <h2 className="fc-h2">{t("stock.itemsYouCount")}</h2>
         {view.items.length === 0 ? <p>{t("stock.noIngredientsAreKeptTrackOf")}</p> : null}
         {view.items.map((i) => (
@@ -402,14 +415,6 @@ export function StockSetup({ go }: { go: (path: string) => void }) {
             }
           />
         ))}
-        <Actions>
-          <Button variant="secondary" onClick={() => go("stock/items/new")}>
-            {t("stock.keepTrackOfAnIngredient")}
-          </Button>
-          <Button variant="secondary" onClick={() => go("stock")}>
-            {t("stock.backToCounting")}
-          </Button>
-        </Actions>
       </Body>
     </>
   );

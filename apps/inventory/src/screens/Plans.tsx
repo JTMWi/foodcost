@@ -181,7 +181,11 @@ export function Plans({ company }: { company: Company }) {
 
   return (
     <>
-      <ScreenHeader kicker={t("plans.inventory")} title={t("plans.plans")} />
+      <ScreenHeader
+        kicker={t("plans.inventory")}
+        title={t("plans.plans")}
+        actionMenu={form ? undefined : <Button onClick={openNew}>{t("plans.makeAPlan")}</Button>}
+      />
       <Body>
         {error ? (
           <Notice tone="error" toast>
@@ -213,11 +217,7 @@ export function Plans({ company }: { company: Company }) {
               </Button>
             </Actions>
           </form>
-        ) : (
-          <Actions>
-            <Button onClick={openNew}>{t("plans.makeAPlan")}</Button>
-          </Actions>
-        )}
+        ) : null}
         {belowPar.length ? (
           <div className="inv-card">
             <p>

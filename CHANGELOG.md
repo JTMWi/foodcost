@@ -10,6 +10,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A person with no password at all counts as having the back office second step, because Google is the only way in for them.
 - The Team screen says how each person signs in, and the security log says when Google stood in for the password.
 
+## Next: Page buttons in the action menu
+
+- Stock (Count), Places and items and Production planning keep their buttons in the action menu under the ribbon, as the other pages do. Places and items lost its "Back to counting" button.
+- Price requests says "Stock" in the small line, like the other Stock pages.
+- Floor plan on a phone: the handles of walls and tables stay under the bottom bar when the page scrolls.
+
 ## Next: Continue with Google
 
 - When the server has a Google client (`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`), the invitation page offers "Continue with Google" next to a password. It works only for the address the invitation was sent to, and only when Google has checked that address. Nothing changes where the two settings are empty.

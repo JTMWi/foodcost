@@ -13,6 +13,26 @@ export const LOOK_FONTS = ["archivo", "atkinson", "newsreader", "hanken", "syste
 export const LOOK_CORNERS = ["square", "soft", "round"] as const;
 export type LookFont = (typeof LOOK_FONTS)[number];
 export type LookCorners = (typeof LOOK_CORNERS)[number];
+/** The kitchen display's orders (ADR 0047, amendment of 29 Dec 2026): the same lists as `packages/auth/src/look.ts`. */
+export const KITCHEN_LAYOUTS = ["cards", "list"] as const;
+export const KITCHEN_COLUMNS = [2, 3, 4, 5, 6] as const;
+export const KITCHEN_FIRSTS = ["order", "time", "dishes"] as const;
+export const KITCHEN_TEXTS = ["normal", "large", "larger"] as const;
+export type KitchenLayout = (typeof KITCHEN_LAYOUTS)[number];
+export type KitchenColumns = (typeof KITCHEN_COLUMNS)[number];
+export type KitchenFirst = (typeof KITCHEN_FIRSTS)[number];
+export type KitchenText = (typeof KITCHEN_TEXTS)[number];
+export interface KitchenLook {
+  /** One card per order, or one row per order. */
+  layout: KitchenLayout;
+  /** Cards across; null = as many as fit. */
+  columns: KitchenColumns | null;
+  /** What a card shows first: the order's name, how long it has waited, or its dishes. */
+  first: KitchenFirst;
+  text: KitchenText;
+}
+/** What a kitchen display does by itself. */
+export const KITCHEN_STANDARD: KitchenLook = { layout: "cards", columns: null, first: "order", text: "normal" };
 
 export interface LookPair {
   color: string;
@@ -25,6 +45,8 @@ export interface Look {
   corners: LookCorners | null;
   band: LookPair | null;
   button: LookPair | null;
+  /** How a kitchen display draws its orders; null = as the display does by itself. */
+  kitchen: KitchenLook | null;
 }
 
 /** The families the apps ship, by font id; `system` is the device's own. */
@@ -56,6 +78,20 @@ const pairOf = (v: unknown): LookPair | null => {
     : null;
 };
 
+const kitchenOf = (v: unknown): KitchenLook | null => {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const n = Number(o.columns);
+  return {
+    layout: pick(KITCHEN_LAYOUTS, o.layout) ?? "cards",
+    columns: (KITCHEN_COLUMNS as readonly number[]).includes(n) ? (n as KitchenColumns) : null,
+    first: pick(KITCHEN_FIRSTS, o.first) ?? "order",
+    text: pick(KITCHEN_TEXTS, o.text) ?? "normal",
+  };
+};
+/** The kitchen display's choices of a look, filled in with the standard ones where nothing was chosen. */
+export const kitchenLookOf = (look: Look | null | undefined): KitchenLook => look?.kitchen ?? KITCHEN_STANDARD;
+
 /** Reads a look as the server answered it; anything that is not one is null (the standard look). */
 export function parseLook(raw: unknown): Look | null {
   if (!raw || typeof raw !== "object") return null;
@@ -69,6 +105,7 @@ export function parseLook(raw: unknown): Look | null {
     corners: pick(LOOK_CORNERS, o.corners),
     band: pairOf(o.band),
     button: pairOf(o.button),
+    kitchen: kitchenOf(o.kitchen),
   };
 }
 
