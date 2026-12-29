@@ -51,6 +51,7 @@ export interface MenuApps {
   loyalty?: boolean;
   online?: boolean;
   rental?: boolean;
+  mealplan?: boolean;
 }
 export interface MenuWho {
   /** True when the person's roles allow `action` on `area` (`mayDo` with the role filled in). */
@@ -110,6 +111,7 @@ export function mainMenusFor({ may, apps, keeper, allergens }: MenuWho): MainMen
         web("ingredients", "menuTab.ingredients", "prices"),
         web("recipes", "menuTab.recipes", "recipes"),
         web("menu", "menuTab.menu", "menu"),
+        when(apps.mealplan === true && may("mealplan", "read"), web("mealplan", "menuTab.mealplan", "mealplan")),
         when(!!allergens && may("recipe", "read"), web("allergens", "menuTab.allergens", "recipes/allergens")),
         stockOn ? null : suppliers,
         stockOn ? null : priceRequests,

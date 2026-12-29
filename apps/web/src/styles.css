@@ -985,3 +985,31 @@ body {
   margin: 0 0 8px;
   white-space: pre-wrap;
 }
+/* Meal plan: a day is a section, a meal a block inside it; the action menu and the week buttons stay off the paper copy. */
+.fc-mealplan__weeks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.fc-mealplan__day {
+  margin: 20px 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--fc-rule, currentColor);
+}
+.fc-mealplan__meal {
+  margin: 8px 0 12px;
+}
+@media print {
+  .fc-mealplan__weeks,
+  .fc-mealplan__dish .fc-actions,
+  .fc-mealplan__day > .fc-actions,
+  .fc-header__action-menu,
+  .fc-sidebar,
+  .fc-undo {
+    display: none;
+  }
+  .fc-mealplan__day {
+    break-inside: avoid;
+  }
+}

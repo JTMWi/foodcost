@@ -567,6 +567,12 @@ export const BODY = {
   "POST /groups": obj({ name: str, ingredientIds: strings }),
   "PUT /price-alerts/threshold": obj({ percent: num }),
 
+  "POST /mealplan/entries": obj({ siteId: str, day: str, slotId: str, recipeId: str, note: str, servings: num }),
+  "PUT /mealplan/entries/:id": obj({ day: str, slotId: str, note: str, servings: num }),
+  "POST /mealplan/copy-day": obj({ siteId: str, from: str, to: str }),
+  "POST /mealplan/copy-week": obj({ siteId: str, from: str, to: str }),
+  "POST /mealplan/slots": obj({ name: str }),
+  "PUT /mealplan/slots/:id": obj({ name: str }),
   "POST /cookbooks": obj({ name: any }),
   "PUT /cookbooks/order": obj({ ids: strings }),
   "PUT /cookbooks/:id": obj({ name: any }),

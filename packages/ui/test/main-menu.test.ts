@@ -12,6 +12,7 @@ const ALL: MenuApps = {
   accounting: true,
   quotes: true,
   requests: true,
+  mealplan: true,
   online: true,
 };
 
@@ -133,6 +134,7 @@ describe("every setting of the switches", () => {
     "accounting",
     "quotes",
     "requests",
+    "mealplan",
     "online",
   ] as const;
   it("never shows a menu or tab whose part is off, and never lists an address twice", () => {
@@ -148,6 +150,7 @@ describe("every setting of the switches", () => {
       if (!apps.shifts) expect(names).not.toContain("staff");
       if (apps.accounting !== true) expect(names).not.toContain("books");
       if (!apps.shifts || !apps.tasks) expect(all.map((t) => t.id)).not.toContain("tasks");
+      if (!apps.kitchen || !apps.mealplan) expect(all.map((t) => t.id)).not.toContain("mealplan");
       if (!apps.kitchen || !apps.till) expect(all.map((t) => t.id)).not.toContain("till");
       expect(new Set(all.map((t) => t.href)).size).toBe(all.length);
       expect(new Set(names).size).toBe(names.length);

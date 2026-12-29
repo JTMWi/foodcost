@@ -24,6 +24,8 @@ DELETE /ingredients/:id: owner admin manager
 DELETE /ingredients/:id/allergen-proposal: owner admin manager
 DELETE /look: owner admin
 DELETE /looks/:id: owner admin
+DELETE /mealplan/entries/:id: owner admin manager
+DELETE /mealplan/slots/:id: owner admin manager
 DELETE /menu-logo: owner admin manager
 DELETE /menu-schedules/:id: owner admin manager
 DELETE /menu/:id: owner admin manager
@@ -156,6 +158,7 @@ GET /loyalty/odd-activity: owner admin
 GET /loyalty/program: owner admin manager
 GET /loyalty/wallet: owner admin
 GET /mail/settings: owner admin
+GET /mealplan/week: owner admin manager cook kitchen_help chef viewer
 GET /menu: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /menu-logo: owner admin manager viewer
 GET /menu-schedules/:id/picture: owner admin manager viewer
@@ -416,6 +419,10 @@ POST /loyalty/mailings: owner admin manager
 POST /loyalty/redeem: owner admin manager
 POST /loyalty/rewards: owner admin manager
 POST /mail/test: owner admin
+POST /mealplan/copy-day: owner admin manager
+POST /mealplan/copy-week: owner admin manager
+POST /mealplan/entries: owner admin manager
+POST /mealplan/slots: owner admin manager
 POST /menu: owner admin manager
 POST /menu-schedules: owner admin manager
 POST /menu-versions: owner admin manager
@@ -582,6 +589,8 @@ PUT /loyalty/program: owner admin manager
 PUT /loyalty/rewards/:id: owner admin manager
 PUT /loyalty/wallet: owner admin
 PUT /mail/settings: owner admin
+PUT /mealplan/entries/:id: owner admin manager
+PUT /mealplan/slots/:id: owner admin manager
 PUT /menu-logo: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /menu-schedules/:id: owner admin manager
 PUT /menu-schedules/:id/picture: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer

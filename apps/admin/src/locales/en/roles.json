@@ -161,5 +161,8 @@
   "roles.switch_rentalHandover": "Record a pick-up or a return, with its checklist and damage",
   "roles.switch_rentalPrice": "Set rates and fees",
   "roles.preset_handleRentals": "Can take bookings and hand items out and back",
-  "roles.preset_setRentalPrices": "Can set rates and fees"
+  "roles.preset_setRentalPrices": "Can set rates and fees",
+  "roles.switch_mealplanRead": "See the meal plan",
+  "roles.switch_mealplanWrite": "Plan meals, move and copy them",
+  "roles.preset_planMeals": "Can plan the meals of the week"
 }
