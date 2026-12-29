@@ -7,7 +7,6 @@
   "cookbooks.count_other": "{{count}} cookbooks",
   "cookbooks.loading": "Loading…",
   "cookbooks.title": "Cookbooks",
-  "cookbooks.backToRecipes": "Back to recipes",
   "cookbooks.none": "No cookbooks yet. Make one below, such as Beef or Soups, then put recipes on it from the recipe's page.",
   "cookbooks.name": "Name",
   "cookbooks.saveName": "Save name",

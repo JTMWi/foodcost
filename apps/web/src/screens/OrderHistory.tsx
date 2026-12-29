@@ -88,11 +88,7 @@ export function OrderHistoryScreen({ role, go }: { role: string; go: (path: stri
           )}
         </RecordGate>
         <Actions>
-          {stockOn() ? (
-            <Button variant="secondary" onClick={() => go("stock")}>
-              {t("orderHistory.back")}
-            </Button>
-          ) : booksOrders(role) && !atTill.all ? (
+          {!stockOn() && booksOrders(role) && !atTill.all ? (
             // Without stock this list is the tab's first screen, so the way to a new order is here.
             <Button variant="secondary" onClick={() => go("stock/orders/new")}>
               {t("orderHistory.bookAnOrder")}

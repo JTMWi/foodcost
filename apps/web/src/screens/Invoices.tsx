@@ -1196,9 +1196,6 @@ export function SupplierComparison({ currency, role, go }: { currency: string; r
           <Button variant="secondary" onClick={() => go("prices/supplier-prices")}>
             {t("invoices.supplierPriceChanges")}
           </Button>
-          <Button variant="secondary" onClick={() => go("prices")}>
-            {t("invoices.backToPrices")}
-          </Button>
         </Actions>
       </Body>
     </>

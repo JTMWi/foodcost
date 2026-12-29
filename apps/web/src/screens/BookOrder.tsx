@@ -14,7 +14,7 @@ import {
   useRecord,
 } from "@foodcost/ui";
 import { useAtTill } from "../at-till.ts";
-import { api, errorText, seesOrders, stockOn } from "../api.ts";
+import { api, errorText, seesOrders } from "../api.ts";
 import en from "../locales/en/bookOrder.json";
 
 const t = textsOf("web", en);
@@ -108,11 +108,6 @@ export function BookOrder({ role, go }: { role: string; go: (path: string) => vo
           {seesOrders(role) ? (
             <Button variant="secondary" onClick={() => go("stock/orders")}>
               {t("bookOrder.history")}
-            </Button>
-          ) : null}
-          {stockOn() ? (
-            <Button variant="secondary" onClick={() => go("stock")}>
-              {t("bookOrder.back")}
             </Button>
           ) : null}
         </Actions>
