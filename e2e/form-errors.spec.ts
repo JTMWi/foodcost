@@ -9,12 +9,14 @@ test.describe.configure({ mode: "serial", retries: 0 });
 const OWNER = { name: "Fay Forms", email: "fay@example.com", password: "forms walk owner password 1" };
 
 // The forms to send empty. A new form is a line here: where it opens, and the button that sends it.
-const FORMS: { name: string; path: string; open: RegExp; send?: RegExp }[] = [
-  { name: "new ingredient", path: "/#prices", open: /^Add an ingredient$/, send: /^Save$/ },
-  { name: "new recipe", path: "/#recipes", open: /^Add a recipe$/, send: /^Save recipe$/ },
-  { name: "new price request", path: "/admin/#requests", open: /^New price request$/, send: /^Save price request$/ },
-  { name: "new station", path: "/admin/#stations", open: /^New station$/, send: /^Add the station$/ },
-  { name: "new floor zone", path: "/admin/#floorPlan", open: /^New zone$/, send: /^Add the zone$/ },
+const FORMS: { name: string; path: string; open: RegExp; send?: RegExp; inNotice?: boolean }[] = [
+  { name: "new vendor", path: "/#prices/vendors", open: /^Add a vendor$/ },
+  { name: "new dish", path: "/#menu", open: /^Add a dish$/ },
+  { name: "new stock location", path: "/#stock", open: /^Add a location$/ },
+  { name: "new quote", path: "/admin/#quotes", open: /^New quote$/ },
+  { name: "new screen", path: "/admin/#screens", open: /^Add a screen$/ },
+  { name: "new menu", path: "/admin/#menus", open: /^Add a menu$/ },
+  { name: "new loyalty reward", path: "/admin/#loyalty", open: /^New reward$/, send: /^Add the reward$/, inNotice: true },
 ];
 
 const words = (s: string) =>
@@ -49,7 +51,7 @@ test("every field message speaks of the field's label", async ({ page }) => {
   await page.getByLabel("Business name").fill("Forms Bistro");
   await page.getByRole("button", { name: "Start" }).click();
   await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
-  await page.request.put("/api/kitchen/apps", { data: { requests: true } });
+  await page.request.put("/api/kitchen/apps", { data: { requests: true, quotes: true, loyalty: true } });
 
   const flagged: string[] = [];
   const seen: string[] = [];
@@ -61,15 +63,20 @@ test("every field message speaks of the field's label", async ({ page }) => {
       .first()
       .click({ timeout: 5000 })
       .catch(() => undefined); // some forms are already open
-    await page
-      .getByRole("button", { name: form.send })
-      .last()
-      .click({ timeout: 5000 })
-      .catch(() => seen.push(`${form.name}: send not found`));
+    // The send button is named, or else it is the last submit button on the page.
+    const send = form.send ? page.getByRole("button", { name: form.send }).last() : page.locator('button[type="submit"]:visible').last();
+    await send.click({ timeout: 5000 }).catch(() => seen.push(`${form.name}: send not found`));
     await page.waitForTimeout(400);
-    const found = await faults(page);
+    let found = await faults(page);
+    if (!found.length && form.inNotice) {
+      // This form says what is wrong in a notice, not under a field: read the notice against every label on the page.
+      found = await page.evaluate(() => {
+        const labels = [...document.querySelectorAll("label")].map((l) => l.textContent ?? "").join(" ");
+        return [...document.querySelectorAll(".fc-notice--error")].map((n) => ({ label: labels, message: (n.textContent ?? "").trim() }));
+      });
+    }
     if (!found.length) flagged.push(`${form.name}: no field turned invalid, so nothing was checked`);
-    seen.push(`${form.name}: ${found.map((f) => `"${f.label}" -> "${f.message}"`).join("; ")}`);
+    seen.push(`${form.name}: ${found.map((f) => `"${f.label.slice(0, 40)}" -> "${f.message}"`).join("; ")}`);
     for (const f of found) {
       if (!f.message) flagged.push(`${form.name}: "${f.label}" is invalid with no message`);
       else if (!words(f.label).some((w) => words(f.message).includes(w)))
