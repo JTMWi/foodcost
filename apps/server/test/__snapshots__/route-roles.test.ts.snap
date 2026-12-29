@@ -160,6 +160,7 @@ GET /loyalty/wallet: owner admin
 GET /mail/settings: owner admin
 GET /mealplan/slots: owner admin manager cook kitchen_help chef viewer
 GET /mealplan/week: owner admin manager cook kitchen_help chef viewer
+GET /mealplan/work: owner admin manager cook kitchen_help chef viewer
 GET /menu: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /menu-logo: owner admin manager viewer
 GET /menu-schedules/:id/picture: owner admin manager viewer
@@ -425,6 +426,7 @@ POST /mealplan/copy-day: owner admin manager
 POST /mealplan/copy-week: owner admin manager
 POST /mealplan/entries: owner admin manager
 POST /mealplan/slots: owner admin manager
+POST /mealplan/work: owner admin manager
 POST /menu: owner admin manager
 POST /menu-schedules: owner admin manager
 POST /menu-versions: owner admin manager

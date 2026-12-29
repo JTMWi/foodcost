@@ -181,6 +181,7 @@ describe("pendingMigrations", () => {
         "0114-cookbooks",
         "0115-menu-daily-limit",
         "0116-meal-plan",
+        "0117-meal-plan-made",
       ],
       isNew: false,
       unknown: [],

@@ -40,5 +40,9 @@
   "mealplan.copied_one": "{{count}} plat copié.",
   "mealplan.copied_other": "{{count}} plats copiés.",
   "mealplan.copiedNothing": "Tout y est déjà, rien n'a donc été copié.",
-  "mealplan.noSite": "Ajoutez d'abord un établissement sous Personnel, Établissements, puis planifiez ici ses repas."
+  "mealplan.noSite": "Ajoutez d'abord un établissement sous Personnel, Établissements, puis planifiez ici ses repas.",
+  "mealplan.makePlans": "Créer les plans de production",
+  "mealplan.made_one": "1 préparation planifiée créée pour cette semaine. Vous la trouvez dans Stock, sous les préparations planifiées.",
+  "mealplan.made_other": "{{count}} préparations planifiées créées pour cette semaine. Vous les trouvez dans Stock, sous les préparations planifiées.",
+  "mealplan.madeNothing": "Rien de nouveau à faire : chaque plat de cette semaine avec une recette, à partir d'aujourd'hui, a déjà sa préparation planifiée."
 }
