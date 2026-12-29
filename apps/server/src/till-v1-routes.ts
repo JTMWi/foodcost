@@ -14,6 +14,7 @@ import { InputError, withCompany, type CompanyScope, type Db, type Sealer } from
 import { getMenuVersion, getTillDisplay } from "@foodcost/kitchen";
 import { clockAction, nationalNumbers } from "@foodcost/roster";
 import { checkGiftCard, kitchenState, recordTillEvent, type TillEventResult } from "@foodcost/stock";
+import { tellPartnersOfTillEvent } from "./partner-feed.ts";
 import {
   CONTRACT_VERSION,
   EVENTS_MAX,
@@ -270,9 +271,14 @@ export function tillV1Routes(
     const results: TillEventResult[] = [];
     for (const raw of input.events)
       results.push(
-        await withCompany(db, hub.companyId, (s) =>
-          recordTillEvent(s, { siteId: hub.siteId, deviceId: hub.deviceId }, raw, now(), (scope, e) => clockPunch(scope, hub, e)),
-        ),
+        await withCompany(db, hub.companyId, async (s) => {
+          const result = await recordTillEvent(s, { siteId: hub.siteId, deviceId: hub.deviceId }, raw, now(), (scope, e) =>
+            clockPunch(scope, hub, e),
+          );
+          // Partners are told only of what was newly recorded, in the same transaction, so a resend tells nobody twice.
+          if (result.status === "recorded") await tellPartnersOfTillEvent(s, hub.siteId, raw, now());
+          return result;
+        }),
       );
     const answer: EventAnswer = { results };
     return c.json(answer);

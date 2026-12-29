@@ -16,7 +16,7 @@ describe("what the back office offers", () => {
       "floor: floorPlan, kitchenPlan",
       "loyalty: loyalty",
       "business: business, look, apps, notifications, texts",
-      "integrations: apiTokens, nutrition, invoiceReaders, barcodeServices",
+      "integrations: apiTokens, partners, nutrition, invoiceReaders, barcodeServices",
       "security: password, twoStep, security",
       "data: backups, changes, supplierPrices",
     ];
@@ -63,7 +63,7 @@ describe("what the back office offers", () => {
       "floor: floorPlan, kitchenPlan",
       "loyalty: loyalty",
       "business: business, look, apps, notifications, texts",
-      "integrations: apiTokens",
+      "integrations: apiTokens, partners",
       "security: password, twoStep, security",
       "data: backups",
     ]);
@@ -91,7 +91,7 @@ describe("what the back office offers", () => {
       "access: team, roles",
       "staff: people, positions, sites",
       "business: business, look, apps, notifications, texts",
-      "integrations: apiTokens",
+      "integrations: apiTokens, partners",
       "security: password, twoStep, security",
       "data: backups",
     ]);

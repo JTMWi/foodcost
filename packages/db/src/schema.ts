@@ -2107,6 +2107,38 @@ export interface KitchenOrderNoticesTable {
   seen_by: string | null;
 }
 
+/** An outside program a business told about what happens (ADR 0049). The secrets are sealed; `events` and `site_ids` are JSON lists. */
+export interface PartnersTable {
+  id: string;
+  company_id: string;
+  name: string;
+  url: string;
+  secret_sealed: string;
+  previous_secret_sealed: string | null;
+  previous_until: number | null;
+  events: string;
+  site_ids: string | null;
+  enabled: number;
+  created_at: number;
+  updated_at: number;
+}
+/** A message to a partner: waiting, sent or given up, with what the partner answered. */
+export interface PartnerDeliveriesTable {
+  id: string;
+  company_id: string;
+  partner_id: string;
+  event: string;
+  event_id: string;
+  body: string;
+  status: "queued" | "sent" | "failed";
+  attempts: number;
+  next_try_at: number;
+  last_status: number | null;
+  last_error: string | null;
+  created_at: number;
+  sent_at: number | null;
+}
+
 /** A shelf a business made for its recipes. `name_key` is the lower-case name, unique per business. */
 export interface CookbooksTable {
   id: string;
@@ -2367,6 +2399,8 @@ export interface Database {
   menu_item_components: MenuItemComponentsTable;
   menu_item_stations: MenuItemStationsTable;
   cookbooks: CookbooksTable;
+  partners: PartnersTable;
+  partner_deliveries: PartnerDeliveriesTable;
   cookbook_recipes: CookbookRecipesTable;
   kitchen_orders: KitchenOrdersTable;
   kitchen_order_lines: KitchenOrderLinesTable;

@@ -1,0 +1,25 @@
+# 0049: Partner hooks, telling other programs what happens
+
+Status: accepted, phase 1 built (29 Dec 2026). Phases 2 and later wait for John's go.
+
+## Context
+
+Some tills call partner web apps while a sale is going on and let the partner change what happens next. Ours only tells Foodcost about things after the fact. John wants partners to be able to hear from, and later answer, the till. The plan, with John's answers, is the doc "Two-way partner hooks for the till: plan" in the project.
+
+## Decision
+
+- Two kinds of hook, both through Foodcost, never from the till hub to a partner (the hub keeps no third-party network access, so the certified till's security review stays small). **Tell hooks** are one way and after the fact. **Ask hooks** (a question during a sale, answered in 3 seconds, failing open) are a later phase and need a till change.
+- Phase 1 is tell hooks only, in Foodcost, with no change to either till and none to the till contract. The events are `order.sent`, `order.ready` (a kitchen display marked dishes done), `sale.closed` (a sale or refund) and `cash.counted`. They come from what the till already sends and from the kitchen display (`apps/server/src/partner-feed.ts`, the one place that says which words leave the server). Training events are never passed on.
+- A partner gets ids, amounts, product codes and counts. Never a person's name, a table's or guest's label, a note, a staff id, a gift card code or a national number.
+- `packages/partners` (`@foodcost/partners`, on `@foodcost/db` only): `partners` (name, https address, sealed secret, events, sites, on or paused) and `partner_deliveries` (the queue and the log in one), migration 0115, both `NOT_BACKED_UP`: a restore must not bring back old secrets or resend old messages. A message is queued inside the transaction of what happened (`queuePartnerEvent`), so it is queued if and only if the thing happened, and once per thing (`key`).
+- Each message is JSON over https with `X-Foodcost-Event`, `-Event-Id`, `-Timestamp` and `-Signature` (`v1=<hex HMAC-SHA256 of "<timestamp>.<body>">`). While a secret is being changed over, the header holds a signature for the new and the old one for a day. A partner refuses a message older than 5 minutes and uses the event id to ignore repeats. `verifySignature` is the code partners are given as an example.
+- The call (`httpsPostGuarded`) refuses addresses that resolve to a private network, follows no redirect, keeps 2,000 letters of the answer and gives up after 10 seconds. An address typed as a private IP, `localhost`, `.local` or `.internal` is refused when it is saved.
+- A partner that is down never slows anything: a message is tried again after 1, 5, 15, 60, 120, 240 and 480 minutes, then marked failed (or at once after a day), and a partner failing three times in one round is left alone until the next. The owner sees the log and can send a failed message again. The log keeps 14 days.
+- Only the owner side: `settings write`, behind the back office door, and the password again to add a partner, change its address, make a new secret or remove one (`apps/server/src/partner-routes.ts`, `/partners`, `APP_ONLY`; back office Integrations, Partners). The secret is answered once. Up to 20 partners.
+- No public partner programme: businesses approve partners themselves (John, 29 Dec).
+
+## Not built yet
+
+- Ask hooks (phase 3): contract 0.12.0, a broker route, a hub change in both tills behind an off-by-default switch. John chose to carry partner discounts and payments into both CheckOut and the certified till; the certifier questions in the plan doc are still to be sent, and John is told before the certified build changes.
+- A published description for partners and a sandbox endpoint (phase 2), live "sale started / line added" events (phase 4), partners calling in with scoped tokens (phase 5).
+- A partner chooses sites through the API (`siteIds`) but the screen tells about every site. `order.sent` is sent for the till's orders, not for orders booked on a phone.

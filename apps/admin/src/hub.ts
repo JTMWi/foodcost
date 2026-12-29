@@ -124,6 +124,7 @@ export function groupsFor({ role, apps, keeper }: Who): Group[] {
       id: "integrations",
       entries: [
         away("apiTokens", "/#account/api-tokens"),
+        ...(may("settings", "write") ? [here("partners")] : []),
         ...(manages && apps.kitchen
           ? [
               away("nutrition", "/#prices/nutrition"),

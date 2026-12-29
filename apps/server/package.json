@@ -15,6 +15,7 @@
     "@foodcost/rental": "workspace:*",
     "@foodcost/requests": "workspace:*",
     "@foodcost/online": "workspace:*",
+    "@foodcost/partners": "workspace:*",
     "@foodcost/loyalty": "workspace:*",
     "@foodcost/auth": "workspace:*",
     "@foodcost/backup": "workspace:*",

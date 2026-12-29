@@ -15,6 +15,7 @@ import { startAllergenRefresh } from "./allergen-refresh.ts";
 import { startMailSender } from "./mail-service.ts";
 import { liveMailExtras, mailAtStart } from "./mail-start.ts";
 import { pushSetup } from "./push-keys.ts";
+import { startPartnerSender } from "./partner-service.ts";
 import { startPushSender } from "./push-service.ts";
 import { startTaskRepeats } from "./task-repeat-service.ts";
 import { startLoyaltyExpiry } from "./loyalty-service.ts";
@@ -314,6 +315,7 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
   });
   if (mailer) startMailSender(db, mailer, log);
   if (pusher) startPushSender(db, pusher, log, startApp);
+  startPartnerSender(db, sealer, log);
   startTaskRepeats(db, startApp, log);
   startAllergenRefresh(db, log);
   startLoyaltyExpiry(db, startApp, log);

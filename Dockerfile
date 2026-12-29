@@ -31,6 +31,7 @@ COPY packages/quotes/package.json packages/quotes/
 COPY packages/rental/package.json packages/rental/
 COPY packages/requests/package.json packages/requests/
 COPY packages/online/package.json packages/online/
+COPY packages/partners/package.json packages/partners/
 COPY packages/loyalty/package.json packages/loyalty/
 COPY packages/push/package.json packages/push/
 COPY packages/media/package.json packages/media/
@@ -70,6 +71,7 @@ COPY --from=build /src/packages/quotes/package.json packages/quotes/
 COPY --from=build /src/packages/rental/package.json packages/rental/
 COPY --from=build /src/packages/requests/package.json packages/requests/
 COPY --from=build /src/packages/online/package.json packages/online/
+COPY --from=build /src/packages/partners/package.json packages/partners/
 COPY --from=build /src/packages/loyalty/package.json packages/loyalty/
 COPY --from=build /src/packages/push/package.json packages/push/
 COPY --from=build /src/packages/media/package.json packages/media/
@@ -104,6 +106,7 @@ COPY --from=build /src/packages/quotes/src packages/quotes/src
 COPY --from=build /src/packages/rental/src packages/rental/src
 COPY --from=build /src/packages/requests/src packages/requests/src
 COPY --from=build /src/packages/online/src packages/online/src
+COPY --from=build /src/packages/partners/src packages/partners/src
 COPY --from=build /src/packages/loyalty/src packages/loyalty/src
 COPY --from=build /src/packages/push/src packages/push/src
 COPY --from=build /src/packages/media/src packages/media/src
