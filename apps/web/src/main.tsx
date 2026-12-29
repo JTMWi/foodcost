@@ -12,6 +12,7 @@ import {
   followSavedLanguage,
   startLanguage,
   type Appearance,
+  preloadScreens,
 } from "@foodcost/ui";
 import { App } from "./App.tsx";
 
@@ -54,4 +55,5 @@ void Promise.all([startLanguage("web", otherLanguages), loadInstall()]).then(([,
       </AppearanceProvider>
     </StrictMode>,
   );
+  preloadScreens();
 });

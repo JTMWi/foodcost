@@ -7,6 +7,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - When the server has a Google client (`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`), the invitation page offers "Continue with Google" next to a password. It works only for the address the invitation was sent to, and only when Google has checked that address. Nothing changes where the two settings are empty.
 
+## Next: Screens ready before they are clicked
+
+- Once a page is drawn and the browser is idle, the app fetches the scripts of its other screens one at a time, on every kind of connection, so a tap opens the screen without a wait. Only the scripts are fetched: nothing is run and no company data is asked.
+
 ## Next: One look for the black ribbon, tabs and action menu
 
 - The tab menu sits in the black ribbon as real tabs: the open tab is drawn like a tab joined to the page. The action menu (the page's main buttons) is a bar below the ribbon, on the page colour. The ribbon is the same height on every page, in the back office too.
