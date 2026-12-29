@@ -101,10 +101,11 @@ describe("GET /my/home", () => {
     // 600 hours elsewhere puts used and planned together at 600 + clocked + planned: past the warning point (80 % of 650 = 520).
     await call(`/people/${ids.ann}/student-year`, owner, "PUT", { year, hoursElsewhere: 600 });
     expect((await json(await call("/my/home"))).student).toMatchObject({ elsewhereHours: 600, warn: true, over: false });
-    await call(`/people/${ids.ann}/student-year`, owner, "PUT", { year, hoursElsewhere: 640 });
+    // 700 is past the limit of 650 whatever the date: the clocked and planned hours that fall in the year depend on today.
+    await call(`/people/${ids.ann}/student-year`, owner, "PUT", { year, hoursElsewhere: 700 });
     expect((await json(await call("/my/home"))).student).toMatchObject({ over: true, warn: false });
     // A planner may accept going past the limit: then the screen does not warn.
-    await call(`/people/${ids.ann}/student-year`, owner, "PUT", { year, hoursElsewhere: 640, ordinary: true });
+    await call(`/people/${ids.ann}/student-year`, owner, "PUT", { year, hoursElsewhere: 700, ordinary: true });
     expect((await json(await call("/my/home"))).student).toMatchObject({ over: false, warn: false });
   });
 
