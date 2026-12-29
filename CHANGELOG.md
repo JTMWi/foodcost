@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Production planning
+
+- The page title under Stock, Production is now "Production planning" (it said "Plans to make").
+
 ## Next: Ingredients looks like Recipes
 
 - Adding an ingredient, adding several and importing an invoice are buttons in the black band of the ingredient list, as on Recipes. The second row now only holds views of the list (All ingredients, Look-alikes, price changes), drawn like the sidebar's items with the open one filled. The tab menu (Ingredients, Recipes, Menu, Settings) now sits in the black band under the page title, above the buttons, and stays with the band while the page scrolls. The rows are a little tighter.

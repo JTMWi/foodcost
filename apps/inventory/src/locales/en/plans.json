@@ -1,6 +1,6 @@
 {
   "plans.inventory": "Stock",
-  "plans.plans": "Plans to make",
+  "plans.plans": "Production planning",
   "plans.loading": "Loading…",
   "plans.nothingPlanned": "Nothing is planned. Add a plan to have what the recipe needs added to the suggested orders.",
   "plans.plansNeedSignal": "Plans need signal. Nothing was changed.",
