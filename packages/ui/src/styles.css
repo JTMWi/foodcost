@@ -564,8 +564,12 @@ label.fc-button {
 :is(.app-main, .fc-screen):has(> .fc-header) > .fc-header__action-menu {
   order: 2;
 }
-:is(.app-main, .fc-screen):has(> .fc-header) > :not(.fc-header, .fc-header__action-menu, .fc-tab-menu) {
+:is(.app-main, .fc-screen):has(> .fc-header) > :not(.fc-header, .fc-header__action-menu, .fc-tab-menu, .fc-view-menu) {
   order: 3;
+}
+/* A page with views (Ingredients) has the view menu right under the ribbon and the action menu under it, which then stays on every view. */
+:is(.app-main, .fc-screen):has(> .fc-header) > .fc-view-menu {
+  order: 2;
 }
 :is(.app-main, .fc-screen):has(> .fc-header) > .fc-tab-menu a {
   /* Text sits low in the tab so little ribbon is left under the words (John, 29 Dec). */
@@ -626,8 +630,9 @@ label.fc-button {
   color: var(--fc-ink-muted);
 }
 .fc-view-menu a[aria-current="page"] {
-  background: var(--fc-header);
-  color: var(--fc-on-header);
+  /* The open view is an active button: the same black as the main button (John, 29 Dec). */
+  background: var(--fc-action);
+  color: var(--fc-on-action);
 }
 
 /* ---------- Signature: Pass ticket ---------- */

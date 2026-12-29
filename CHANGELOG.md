@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Ingredients views and actions in order
+
+- On Ingredients the view menu (All ingredients, Look-alikes, View price changes, Supplier price changes) is directly under the ribbon, and Add an ingredient, Add several and Import an invoice are under it on every view.
+- The open view is the same black as the main button.
+
 ## Next: One way back on the phone app
 
 - The "Back to prices", "Back to stock", "Back to counting" and "Back to recipes" buttons are gone from the pages that already have the tab menu above them (Nutrition settings, Price history, Supplier changes, Supplier comparison, Barcodes, Take off stock, Book an order, Order history and Cookbooks): the tab menu is the way back. Changes, API tokens and Notifications use the same small back link at the top as the other detail pages.
