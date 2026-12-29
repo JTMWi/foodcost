@@ -24,7 +24,6 @@
   "supplierStats.nothingYet": "No ingredient has a price yet. Add prices under Ingredients, or import an invoice, and the changes will show here.",
   "supplierStats.download": "Download the price changes (CSV)",
   "supplierStats.compare": "Compare suppliers on the same product",
-  "supplierStats.backToPrices": "Back to prices",
   "supplierStats.bought_one": "Bought: {{amount}} on {{count}} invoice.",
   "supplierStats.bought_other": "Bought: {{amount}} on {{count}} invoices.",
   "supplierStats.charges": "Delivery and other charges: {{amount}}.",

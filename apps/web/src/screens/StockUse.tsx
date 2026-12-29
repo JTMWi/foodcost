@@ -29,7 +29,7 @@ interface Named {
   name: string;
 }
 /** Records food made, sold or thrown away; the server takes the ingredients off stock. */
-export function StockUse({ role, go }: { role: string; go: (path: string) => void }) {
+export function StockUse({ role }: { role: string }) {
   const [kind, setKind] = useState<Kind>("made");
   const [target, setTarget] = useState<Target>("recipe");
   const [lists, setLists] = useState<{ recipe: Named[]; menu: Named[]; ingredient: Named[] }>({ recipe: [], menu: [], ingredient: [] });
@@ -200,9 +200,6 @@ export function StockUse({ role, go }: { role: string; go: (path: string) => voi
           <Actions>
             <Button type="submit" disabled={busy || !chosen}>
               {busy ? t("stockUse.saving") : t("stockUse.takeItOffStock")}
-            </Button>
-            <Button variant="secondary" onClick={() => go("stock")}>
-              {t("stockUse.backToCounting")}
             </Button>
           </Actions>
         </form>
