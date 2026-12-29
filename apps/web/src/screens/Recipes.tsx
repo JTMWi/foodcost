@@ -114,6 +114,13 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
   const [allergenList, setAllergenList] = useState(false);
   const [books, setBooks] = useState<{ id: string; name: string; recipeIds: string[] }[]>([]);
   const [book, setBook] = useState<string>("all");
+  // Recipes ticked to go onto a cookbook together, and the cookbook chosen for them.
+  const [picked, setPicked] = useState<string[]>([]);
+  const [target, setTarget] = useState("");
+  const [adding, setAdding] = useState(false);
+  const load = () => {
+    api<typeof books>("/kitchen/cookbooks").then(setBooks, () => {});
+  };
   useEffect(() => {
     api<RecipeSummary[]>("/kitchen/recipes").then(setItems, (e: Error) => setError(e.message));
     // Cookbooks only filter the list: a failed answer leaves the list whole.
@@ -132,6 +139,34 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
         : !!books.find((b) => b.id === book)?.recipeIds.includes(id);
   const shown = (items ?? []).filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase())).filter((r) => inBook(r.id));
   const hasCostReport = seesCosts(role) && !!items?.length;
+  const mayPick = organizesCookbooks(role) && books.length > 0;
+  const allShownPicked = shown.length > 0 && shown.every((r) => picked.includes(r.id));
+  const flip = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const pickAllShown = () =>
+    setPicked((p) =>
+      allShownPicked
+        ? p.filter((id) => !shown.some((r) => r.id === id))
+        : [...p, ...shown.map((r) => r.id).filter((id) => !p.includes(id))],
+    );
+  const targetBook = books.find((b) => b.id === target);
+  async function addPicked() {
+    if (!targetBook) return;
+    setAdding(true);
+    setError(null);
+    try {
+      const done = await api<{ added: number; batchId: string }>(`/kitchen/cookbooks/${targetBook.id}/recipes`, {
+        method: "POST",
+        body: { recipeIds: picked },
+      });
+      offerUndo(t("recipes.addedToCookbook", { count: done.added, name: targetBook.name }), done.batchId);
+      setPicked([]);
+      load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setAdding(false);
+    }
+  }
   return (
     <>
       <ScreenHeader
@@ -152,8 +187,8 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
                 </Button>
               ) : null}
               {hasCostReport ? (
-                <ButtonLink href={costReportHref("recipes")} download>
-                  {t("recipes.downloadRecipeCostsCsv")}
+                <ButtonLink href={costReportHref("recipes", book)} download>
+                  {book === "all" ? t("recipes.downloadRecipeCostsCsv") : t("recipes.downloadCookbookCostsCsv")}
                 </ButtonLink>
               ) : null}
             </>
@@ -179,37 +214,65 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
             ]}
           />
         ) : null}
+        {mayPick && shown.length ? (
+          <label className="fc-tick fc-tick--bar">
+            <input type="checkbox" checked={allShownPicked} onChange={pickAllShown} />
+            <span>{t("recipes.selectAllShown")}</span>
+          </label>
+        ) : null}
+        {mayPick && picked.length ? (
+          <div className="fc-pickbar">
+            <SelectField
+              label={t("recipes.addTickedTo", { count: picked.length })}
+              value={target}
+              onChange={setTarget}
+              options={[{ value: "", label: t("recipes.chooseCookbook") }, ...books.map((b) => ({ value: b.id, label: b.name }))]}
+            />
+            <Button variant="secondary" disabled={adding || !targetBook} onClick={() => void addPicked()}>
+              {t("recipes.addToCookbook", { count: picked.length })}
+            </Button>
+          </div>
+        ) : null}
         {shown.map((r) => (
-          <LinkLine
-            key={r.id}
-            href={`#recipes/${r.id}`}
-            onOpen={() => go(`recipes/${r.id}`)}
-            label={<strong>{r.name}</strong>}
-            sub={t("recipes.servings", { servings: qty(r.servings) })}
-            {...(seesCosts(role)
-              ? {
-                  status: r.incompleteLines ? ("attention" as const) : ("good" as const),
-                  statusLabel: r.incompleteLines ? t("recipes.priceIncomplete") : t("recipes.priceComplete"),
-                }
-              : {})}
-            value={
-              seesCosts(role) ? (
-                r.incompleteLines ? (
-                  <>
-                    <Missing>{t("recipes.priceMissing")}</Missing>
-                    <span className="fc-line__sub">{t("recipes.linesMissing", { count: r.incompleteLines })}</span>
-                  </>
+          <div key={r.id} className={mayPick ? "fc-pickrow" : undefined}>
+            {mayPick ? (
+              <input
+                type="checkbox"
+                checked={picked.includes(r.id)}
+                onChange={() => flip(r.id)}
+                aria-label={t("recipes.pick", { name: r.name })}
+              />
+            ) : null}
+            <LinkLine
+              href={`#recipes/${r.id}`}
+              onOpen={() => go(`recipes/${r.id}`)}
+              label={<strong>{r.name}</strong>}
+              sub={t("recipes.servings", { servings: qty(r.servings) })}
+              {...(seesCosts(role)
+                ? {
+                    status: r.incompleteLines ? ("attention" as const) : ("good" as const),
+                    statusLabel: r.incompleteLines ? t("recipes.priceIncomplete") : t("recipes.priceComplete"),
+                  }
+                : {})}
+              value={
+                seesCosts(role) ? (
+                  r.incompleteLines ? (
+                    <>
+                      <Missing>{t("recipes.priceMissing")}</Missing>
+                      <span className="fc-line__sub">{t("recipes.linesMissing", { count: r.incompleteLines })}</span>
+                    </>
+                  ) : (
+                    <>
+                      {money(r.perServingCents, currency)}
+                      <span className="fc-line__sub">{t("recipes.perServing")}</span>
+                    </>
+                  )
                 ) : (
-                  <>
-                    {money(r.perServingCents, currency)}
-                    <span className="fc-line__sub">{t("recipes.perServing")}</span>
-                  </>
+                  ""
                 )
-              ) : (
-                ""
-              )
-            }
-          />
+              }
+            />
+          </div>
         ))}
         {items && shown.length === 0 ? <p>{items.length === 0 ? t("recipes.noRecipesYet") : t("recipes.nothingMatches", { q })}</p> : null}
         {plansProduction(role) ? (

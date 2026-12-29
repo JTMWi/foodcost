@@ -21,7 +21,7 @@ import {
   type Draft,
   type MealieConfig,
 } from "@foodcost/importer";
-import { InputError, saveImage, updateIngredient } from "@foodcost/kitchen";
+import { addRecipesToCookbook, InputError, listCookbooks, saveImage, updateIngredient } from "@foodcost/kitchen";
 
 type Member = { userId: string; companyId: string; role: string; access: Access };
 type Env = { Variables: { member: Member } };
@@ -141,9 +141,27 @@ export function importRoutes(app: Hono<Env>, db: Db, sealer: Sealer | null, h: H
   });
   app.post("/import/commit", async (c) => {
     if (!imports(c)) return h.refuse(c);
-    const input = await h.body<{ drafts: CommitDraft[]; autoNutrition?: boolean }>(c);
+    const input = await h.body<{ drafts: CommitDraft[]; autoNutrition?: boolean; cookbookIds?: string[] }>(c);
+    // Cookbooks to put every imported recipe on: checked before anything is saved, so a refusal leaves nothing half done.
+    const cookbookIds = [...new Set(input.cookbookIds ?? [])];
+    if (cookbookIds.length) {
+      if (!h.allowed(c, "recipe", "organize")) return h.refuse(c);
+      const here = new Set((await run(c, (s) => listCookbooks(s))).map((b) => b.id));
+      if (cookbookIds.some((id) => !here.has(id))) throw new InputError("One of those cookbooks isn't here any more.", "cookbookIds");
+    }
     const ctx: ChangeContext = { userId: c.get("member").userId, source: "import", batchId: crypto.randomUUID() };
-    const { createdIngredients, ...out } = await run(c, (s) => commitImport(s, ctx, input.drafts));
+    const { createdIngredients, ...out } = await run(c, async (s) => {
+      const made = await commitImport(s, ctx, input.drafts);
+      // In the same save, so the import's one Undo takes the cookbook links away too.
+      for (const id of cookbookIds)
+        await addRecipesToCookbook(
+          s,
+          ctx,
+          id,
+          made.recipes.map((r) => r.id),
+        );
+      return made;
+    });
     // Nutrition guesses for the ingredients the import added: looked up after the save, written in the
     // same change batch, so one undo still takes the whole import back.
     const nutritionFilled: { ingredient: string; from: string; database: string }[] = [];

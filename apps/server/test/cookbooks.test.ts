@@ -76,4 +76,57 @@ describe("cookbooks", () => {
     expect((await call(`/kitchen/cookbooks/${stews}`, owner, "DELETE")).status).toBe(200);
     expect((await call(`/kitchen/cookbooks/${stews}`, owner, "DELETE")).status).toBe(404);
   });
+
+  it("takes several recipes at once, leaves what is there, and Undo takes only the new ones back", async () => {
+    const book = ((await (await call("/kitchen/cookbooks", owner, "POST", { name: "Pork" })).json()) as Json).id as string;
+    const make = async (name: string) =>
+      ((await (await call("/kitchen/recipes", owner, "POST", { name, servings: 2, lines: [] })).json()) as Json).id as string;
+    const [a, b, c] = [await make("Pork belly"), await make("Pork chop"), await make("Pulled pork")];
+    await call(`/kitchen/recipes/${a}/cookbooks`, owner, "PUT", { cookbookIds: [book] });
+    const done = (await (await call(`/kitchen/cookbooks/${book}/recipes`, owner, "POST", { recipeIds: [a, b, c, b] })).json()) as Json;
+    expect(done.added).toBe(2);
+    const pork = async () =>
+      (((await (await call("/kitchen/cookbooks", owner)).json()) as Json[]).find((x) => x.id === book)!.recipeIds as string[]).sort();
+    expect(await pork()).toEqual([a, b, c].sort());
+    // Asking again changes nothing.
+    expect(((await (await call(`/kitchen/cookbooks/${book}/recipes`, owner, "POST", { recipeIds: [a, b, c] })).json()) as Json).added).toBe(
+      0,
+    );
+    expect((await call(`/kitchen/history/${done.batchId}/undo`, owner, "POST")).status).toBe(200);
+    expect(await pork()).toEqual([a]);
+    // An unknown recipe or cookbook is refused.
+    expect((await call(`/kitchen/cookbooks/${book}/recipes`, owner, "POST", { recipeIds: ["nope"] })).status).toBe(400);
+    expect((await call(`/kitchen/cookbooks/nope/recipes`, owner, "POST", { recipeIds: [a] })).status).toBe(404);
+  });
+
+  it("filters the recipe cost report by a cookbook or by none", async () => {
+    const names = async (q: string) =>
+      (((await (await call(`/kitchen/reports/costs?of=recipes${q}`, owner)).json()) as Json).rows as Json[]).map((r) => r.name);
+    const books = (await (await call("/kitchen/cookbooks", owner)).json()) as Json[];
+    const pork = books.find((x) => x.name === "Pork")!.id as string;
+    expect(await names(`&cookbook=${pork}`)).toEqual(["Pork belly"]);
+    expect(await names("&cookbook=none")).not.toContain("Pork belly");
+    expect(await names("")).toContain("Pork belly");
+    expect(await names("")).toContain("Pork chop");
+  });
+
+  it("puts every imported recipe on the ticked cookbooks in the import's own batch", async () => {
+    const book = ((await (await call("/kitchen/cookbooks", owner, "POST", { name: "Imported" })).json()) as Json).id as string;
+    const draft = {
+      source: { type: "url", ref: "https://x.test/p", url: "https://x.test/p" },
+      name: "Imported tart",
+      servings: 4,
+      lines: [{ text: "100 g sugar", qty: 100, unit: "g", use: null, newName: "Sugar", from: "sugar" }],
+      steps: ["Bake."],
+    };
+    const bad = await call("/kitchen/import/commit", owner, "POST", { drafts: [draft], cookbookIds: ["nope"] });
+    expect(bad.status).toBe(400);
+    const ok = await call("/kitchen/import/commit", owner, "POST", { drafts: [draft], cookbookIds: [book] });
+    expect(ok.status).toBe(201);
+    const out = (await ok.json()) as Json;
+    const on = async () => ((await (await call("/kitchen/cookbooks", owner)).json()) as Json[]).find((x) => x.id === book)!.recipeIds;
+    expect(await on()).toEqual([out.recipes[0].id]);
+    expect((await call(`/kitchen/history/${out.batchId}/undo`, owner, "POST")).status).toBe(200);
+    expect(await on()).toEqual([]);
+  });
 });

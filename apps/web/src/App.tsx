@@ -452,7 +452,7 @@ export function App() {
     } else if (id === "allergens") {
       screen = <AllergenList role={role} go={go} />;
     } else if (id === "import") {
-      screen = <ImportScreen go={go} />;
+      screen = <ImportScreen go={go} role={role} />;
     } else if (id && (isNew || action === "edit")) {
       screen = <RecipeEditor key={id} id={isNew ? null : id} go={go} />;
     } else if (id) {

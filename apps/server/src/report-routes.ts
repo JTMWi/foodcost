@@ -29,7 +29,9 @@ export function reportRoutes(app: Hono<Env>, k: Kit) {
       return refuse(c);
     const co = of === "menu" ? await company(c) : null;
     const report = await run(c, async (s) =>
-      co ? menuReport(s, { pricesIncludeTax: co.pricesIncludeTax, settings: await getMenuSettings(s, co.country) }) : recipeReport(s),
+      co
+        ? menuReport(s, { pricesIncludeTax: co.pricesIncludeTax, settings: await getMenuSettings(s, co.country) })
+        : recipeReport(s, { cookbook: c.req.query("cookbook") || undefined }),
     );
     if (c.req.query("format") !== "csv") return c.json(report);
     const day = new Date().toISOString().slice(0, 10);

@@ -578,6 +578,7 @@ export const BODY = {
   "POST /cookbooks": obj({ name: any }),
   "PUT /cookbooks/order": obj({ ids: strings }),
   "PUT /cookbooks/:id": obj({ name: any }),
+  "POST /cookbooks/:id/recipes": obj({ recipeIds: strings }),
   "PUT /recipes/:id/cookbooks": obj({ cookbookIds: strings }),
   "POST /recipes": recipe,
   "PUT /recipes/:id": recipe,
@@ -692,6 +693,7 @@ export const BODY = {
       200,
     ),
     autoNutrition: flag,
+    cookbookIds: strings,
   }),
 
   "POST /invoices/settings/test": obj({ provider: any, model: any, key: any }),
@@ -745,9 +747,9 @@ export const BODY = {
   "PUT /language": obj({ language: str }),
   "PUT /texts": obj({ part: str, language: str, key: str, text: any }),
   "PUT /home-layout": obj({ order: strings, hidden: strings }),
-  "PUT /look": obj({ theme: str, density: str, font: str, corners: str, band: any, button: any, kitchen: any }),
-  "POST /looks": obj({ name: str, theme: str, density: str, font: str, corners: str, band: any, button: any, kitchen: any }),
-  "PUT /looks/:id": obj({ name: str, theme: str, density: str, font: str, corners: str, band: any, button: any, kitchen: any }),
+  "PUT /look": obj({ theme: str, density: str, font: str, corners: str, band: any, button: any, kitchen: any, menus: any }),
+  "POST /looks": obj({ name: str, theme: str, density: str, font: str, corners: str, band: any, button: any, kitchen: any, menus: any }),
+  "PUT /looks/:id": obj({ name: str, theme: str, density: str, font: str, corners: str, band: any, button: any, kitchen: any, menus: any }),
   "PUT /options": obj({
     historyKeepMonths: num,
     timeZone: str,

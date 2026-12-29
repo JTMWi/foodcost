@@ -1226,3 +1226,134 @@ body {
   width: 60%;
   margin-inline-start: 16px;
 }
+
+/* Moving a menu on a sample page (ADR 0047, amendment "movable menus"): a grip per menu, and while one is picked up or dragged, a
+   dashed box at each other place it can go, with the button that puts it there. */
+.bo-grip {
+  flex: none;
+  align-self: center;
+  width: 28px;
+  min-height: 32px;
+  margin: 2px 4px 2px 0;
+  padding: 0;
+  border: 1px dashed currentColor;
+  border-radius: var(--fc-radius-control);
+  background: transparent;
+  color: inherit;
+  font: 700 14px/1 var(--fc-font-body);
+  letter-spacing: -0.2em;
+  cursor: grab;
+  touch-action: none;
+}
+.bo-grip__dots {
+  display: inline-block;
+  padding-right: 0.2em;
+}
+.bo-grip--picked,
+.bo-grip:active {
+  cursor: grabbing;
+  background: var(--fc-ink);
+  color: var(--fc-paper);
+  border-style: solid;
+}
+.fc-tab-menu .bo-grip {
+  color: inherit;
+}
+.bo-sample .fc-sidebar .bo-grip {
+  align-self: flex-start;
+  margin: 8px 12px;
+}
+.bo-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 12px;
+  box-sizing: border-box;
+  border: 2px dashed var(--fc-ink);
+  background: color-mix(in srgb, var(--fc-ink) 6%, var(--fc-paper));
+  color: var(--fc-ink);
+}
+.bo-slot--over {
+  background: color-mix(in srgb, var(--fc-ink) 18%, var(--fc-paper));
+  border-style: solid;
+}
+.bo-slot__put {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--fc-radius-control);
+  background: var(--fc-ink);
+  color: var(--fc-paper);
+  font: 600 13px var(--fc-font-body);
+  cursor: pointer;
+}
+/* Where each slot stands among the page's rows (the shared sheet orders band 0, tab menu 1, action menu 2, the rest 3). */
+.fc-screen.bo-sample > .bo-slot.bo-slot--band,
+.fc-screen.bo-sample > .bo-slot.bo-slot--row {
+  order: 1;
+}
+.fc-screen.bo-sample > .bo-slot.bo-slot--band {
+  border-color: var(--fc-on-header);
+  background: color-mix(in srgb, var(--fc-on-header) 12%, var(--fc-header));
+  color: var(--fc-on-header);
+}
+.fc-screen.bo-sample > .bo-slot.bo-slot--band .bo-slot__put {
+  background: var(--fc-on-header);
+  color: var(--fc-header);
+}
+.fc-screen.bo-sample > .bo-slot.bo-slot--top {
+  order: 2;
+}
+.fc-screen.bo-sample > .bo-slot.bo-slot--bottom {
+  order: 4;
+}
+.fc-screen.bo-sample > .bo-slot.bo-slot--side-bottom {
+  order: 5;
+}
+.fc-screen.bo-sample > .bo-slot.bo-slot--side-left {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 208px;
+  z-index: 2;
+}
+/* The desk sample with the sidebar as the bottom bar: the page takes the whole width, the bar is the phone's. */
+.bo-sample--desk[data-fc-sidebar="bottom"] {
+  padding-left: 0;
+}
+.bo-sample--desk[data-fc-sidebar="bottom"] > .fc-sidebar {
+  position: static;
+  width: 100%;
+  flex-direction: row;
+  gap: 0;
+  padding: 0;
+  border-right: 0;
+  border-top: var(--fc-border) solid var(--fc-ink);
+  order: 6;
+}
+.bo-sample--desk[data-fc-sidebar="bottom"] > .fc-sidebar a {
+  flex: 1;
+  text-align: center;
+  min-height: 44px;
+  padding: 12px 0 14px;
+  font-size: 13px;
+  border-radius: 0;
+}
+.bo-sample--desk[data-fc-sidebar="bottom"] > .fc-sidebar a[aria-current="page"] {
+  background: transparent;
+  color: var(--fc-ink);
+  box-shadow: inset 0 4px 0 var(--fc-ink);
+}
+.bo-sample--desk[data-fc-theme="label"][data-fc-sidebar="bottom"] > .fc-sidebar a[aria-current="page"] {
+  color: var(--fc-paper);
+  box-shadow: inset 0 4px 0 var(--fc-header);
+}
+.bo-sample--desk[data-fc-theme="menu"][data-fc-sidebar="bottom"] > .fc-sidebar a[aria-current="page"] {
+  box-shadow: none;
+}
+.bo-sample--desk[data-fc-sidebar="bottom"] .fc-sidebar .bo-grip {
+  align-self: center;
+  margin: 0 8px;
+}

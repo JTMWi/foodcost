@@ -42,7 +42,8 @@ const BUDGETS = [
   // 118 kB on 2026-12-23: the desk sidebar items in the shared bar (every menu in the sidebar, about 0.1 kB) tipped it over 117.
   // 119 kB on 2026-12-27: the shared required-field code (next, #384) and the sidebar block "Other apps" (this branch) together passed 118.
   // 120 kB on 2026-12-27: the look of the business (ADR 0047): reading it, laying it on the page and the fonts it may name (about 0.6 kB, in every app) tipped it over 119.
-  { app: "apps/inventory", kB: 120 },
+  // 121 kB on 2026-12-29: it stood at 119.9 and the places of the menus in a look (ADR 0047, amendment "movable menus", about 0.2 kB in every app) tipped it over 120.
+  { app: "apps/inventory", kB: 121 },
   // 94 kB on 2026-12-11 with people, positions and sites; the roster will be fetched on first use when it comes.
   // 102 kB on 2026-12-13: the greeting and the clock, hours and counters on Home (the numbers themselves are fetched after the first screen).
   // 103 kB on 2026-12-14: it was at 101.96 and the switch that hides the Dimona list (about 40 bytes on Home and the roster) tipped it over.
