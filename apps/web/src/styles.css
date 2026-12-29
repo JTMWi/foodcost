@@ -916,3 +916,72 @@ body {
 .fc-tick--bar {
   margin: 4px 0 8px;
 }
+
+/* Import, "Check before saving": a recipe as a page like Mealie's edit page. */
+.fc-draft {
+  border: var(--fc-border) solid var(--fc-ink);
+  border-radius: var(--fc-radius-control);
+  padding: 0 12px 12px;
+}
+.fc-draft__head {
+  cursor: pointer;
+  padding: 12px 0;
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+.fc-draft__name {
+  font-weight: 700;
+  font-size: 18px;
+}
+.fc-draft__top {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+.fc-draft__photo {
+  grid-template-columns: 1fr;
+}
+.fc-draft__photo .fc-pickphoto__option img {
+  aspect-ratio: 4 / 3;
+}
+@media (min-width: 700px) {
+  .fc-draft__top {
+    grid-template-columns: 1fr 1fr;
+  }
+  .fc-draft__photo {
+    order: 2;
+  }
+}
+.fc-linerow {
+  padding: 6px 10px 8px;
+  margin: 0 0 6px;
+}
+.fc-linerow__fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr;
+  gap: 8px;
+  align-items: end;
+}
+@media (max-width: 520px) {
+  .fc-linerow__fields {
+    grid-template-columns: 1fr 1fr;
+  }
+  .fc-linerow__fields > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+.fc-stepcard {
+  border: var(--fc-border) solid var(--fc-ink);
+  border-radius: var(--fc-radius-control);
+  padding: 10px 12px;
+  margin: 0 0 10px;
+}
+.fc-stepcard__n {
+  font-weight: 700;
+  margin: 0 0 4px;
+}
+.fc-stepcard__text {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+}

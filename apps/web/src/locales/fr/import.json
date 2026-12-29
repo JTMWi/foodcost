@@ -68,7 +68,6 @@
   "import.timesHint": "Les minutes actives sont du travail fait par une personne. L'attente, c'est le repos, la levée, le refroidissement ou la cuisson, quand personne n'a besoin d'être là. Des estimations d'après le texte sont remplies : vérifie-les.",
   "import.timesStated": "La page indique : {{prep}} min de préparation, {{cook}} min de cuisson, {{total}} min au total.",
   "import.timesWaiting": "Cela laisse environ {{waiting}} min d'attente.",
-  "import.stepText": "Étape {{n}} : {{text}}",
   "import.handsOnMinutes": "Minutes actives, étape {{n}}",
   "import.waitsMinutes": "Puis attente (minutes), étape {{n}}",
   "import.waitGuess": "Estimé d'après « {{phrase}} ». Modifie ou efface.",
@@ -87,5 +86,8 @@
   "import.checking": "Vérification…",
   "import.saveAndTest": "Enregistrer et tester",
   "import.unnamed": "sans nom",
-  "import.group": "{{name}} (groupe)"
+  "import.group": "{{name}} (groupe)",
+  "import.stepNumber": "Étape {{n}}",
+  "import.ingredients": "Ingrédients",
+  "import.leftOut": "Exclue"
 }
