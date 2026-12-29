@@ -51,7 +51,7 @@ export function SettingsScreen({ menus, id }: { menus: MainMenu[]; id: string })
       <Body>
         {links.length ? <p>{t("menus.settingsIntro")}</p> : <p>{t("menus.settingsEmpty")}</p>}
         {/* Rows with a line between them, like every other list that opens something: not a stack of full-width buttons. */}
-        <div>
+        <div className="fc-settings-rows">
           {links.map((l) => (
             <LinkLine key={l.id} href={linkIn("web", l.href)} label={menuWords(l.label)} value={<span aria-hidden="true">›</span>} />
           ))}

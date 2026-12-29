@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Narrower Settings rows
+
+- The rows on a menu's Settings page stop at 520 px, so the arrow sits close to its words.
+
 ## Next: Ingredients views and actions in order
 
 - On Ingredients the view menu (All ingredients, Look-alikes, View price changes, Supplier price changes) is directly under the ribbon, and Add an ingredient, Add several and Import an invoice are under it on every view.
