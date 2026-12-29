@@ -1461,8 +1461,9 @@ label.fc-button {
   [data-fc-sidebar="bottom"] .fc-screen--desk .fc-toasts {
     left: 0;
   }
-/* The set-up screens of a menu: the rows stop at a width that keeps the arrow close to its words (John, 29 Dec). */
+}
 
+/* The set-up screens of a menu: the rows stop at a width that keeps the arrow close to its words (John, 29 Dec). */
 .fc-settings-rows {
   max-width: 520px;
 }
