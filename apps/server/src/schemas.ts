@@ -571,6 +571,7 @@ export const BODY = {
   "POST /cookbooks": obj({ name: any }),
   "PUT /cookbooks/order": obj({ ids: strings }),
   "PUT /cookbooks/:id": obj({ name: any }),
+  "POST /cookbooks/:id/recipes": obj({ recipeIds: strings }),
   "PUT /recipes/:id/cookbooks": obj({ cookbookIds: strings }),
   "POST /recipes": recipe,
   "PUT /recipes/:id": recipe,
@@ -685,6 +686,7 @@ export const BODY = {
       200,
     ),
     autoNutrition: flag,
+    cookbookIds: strings,
   }),
 
   "POST /invoices/settings/test": obj({ provider: any, model: any, key: any }),

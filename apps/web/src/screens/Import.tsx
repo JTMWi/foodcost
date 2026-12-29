@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf, useToast } from "@foodcost/ui";
-import { api, ApiError } from "../api.ts";
+import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, ToggleChips, textsOf, useToast } from "@foodcost/ui";
+import { api, ApiError, organizesCookbooks } from "../api.ts";
 import { imageUrl } from "./Photos.tsx";
 import { parseNumber, unitOptions } from "../format.ts";
 import en from "../locales/en/import.json";
@@ -69,7 +69,7 @@ const choiceOf = (l: DraftLine) => (l.use ? `${l.use.kind}:${l.use.id}` : "new")
 const errorText = (e: unknown) => (e instanceof Error ? e.message : t("import.somethingWentWrong"));
 
 /** Import recipes from web pages or Mealie: read, check every line, then save. */
-export function ImportScreen({ go }: { go: (path: string) => void }) {
+export function ImportScreen({ go, role = "viewer" }: { go: (path: string) => void; role?: string }) {
   const toast = useToast();
   const [step, setStep] = useState<"pick" | "check" | "done">("pick");
   const [urls, setUrls] = useState("");
@@ -92,6 +92,13 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
     nutritionMissing?: string[];
   } | null>(null);
   const [autoNutrition, setAutoNutrition] = useState<"yes" | "no">("yes");
+  // Cookbooks to put every recipe of this import on; offered only to whoever may arrange them, and only once a business has some.
+  const [books, setBooks] = useState<{ id: string; name: string }[]>([]);
+  const [onBooks, setOnBooks] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (organizesCookbooks(role)) api<{ id: string; name: string }[]>("/kitchen/cookbooks").then(setBooks, () => {});
+  }, [role]);
 
   useEffect(() => {
     api<Settings>("/kitchen/import/settings").then(setSettings, (e) => setError(errorText(e)));
@@ -230,7 +237,12 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
           };
         }),
       }));
-      setResult(await api("/kitchen/import/commit", { method: "POST", body: { drafts, autoNutrition: autoNutrition === "yes" } }));
+      setResult(
+        await api("/kitchen/import/commit", {
+          method: "POST",
+          body: { drafts, autoNutrition: autoNutrition === "yes", ...(onBooks.length ? { cookbookIds: onBooks } : {}) },
+        }),
+      );
       setStep("done");
       toast.show(t("import.savedRecipes", { count: chosen.length }));
     } catch (err) {
@@ -330,6 +342,14 @@ export function ImportScreen({ go }: { go: (path: string) => void }) {
                 { value: "yes", label: t("import.lookItUpInUsdaAnd") },
                 { value: "no", label: t("import.leaveItEmpty") },
               ]}
+            />
+          ) : null}
+          {count && books.length ? (
+            <ToggleChips
+              label={t("import.putOnCookbooks")}
+              value={onBooks}
+              onChange={setOnBooks}
+              options={books.map((b) => ({ value: b.id, label: b.name }))}
             />
           ) : null}
           {count && autoNutrition === "yes" ? <p className="fc-muted">{t("import.onlyForIngredientsThisImportAdds")}</p> : null}

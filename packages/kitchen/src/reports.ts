@@ -4,6 +4,7 @@ import { recipeLabels, type LabelView } from "./labels.ts";
 import { getMenuItem, type MenuSettings } from "./menu.ts";
 import type { IngredientListItem } from "./lists.ts";
 import { loadPriceBook } from "./pricebook.ts";
+import { recipesOfCookbook } from "./cookbooks.ts";
 
 /**
  * Cost reports: one row per recipe, or per dish and sales channel, with cost,
@@ -36,14 +37,13 @@ const ALLERGEN_COLUMNS: Report["columns"] = [
 ];
 const CHANNEL_NAMES = { dine_in: "Dine in", takeaway: "Takeaway", delivery: "Delivery" } as const;
 
-export async function recipeReport(scope: CompanyScope): Promise<Report> {
+/** `cookbook` (an id, or "none") keeps only the recipes on that cookbook, as the Recipes list's chip does. */
+export async function recipeReport(scope: CompanyScope, opts: { cookbook?: string } = {}): Promise<Report> {
   const book = await loadPriceBook(scope);
-  const recipes = await scope
-    .selectFrom("recipes")
-    .select(["id", "name", "servings"])
-    .where("archived_at", "is", null)
-    .orderBy("name")
-    .execute();
+  const on = opts.cookbook ? await recipesOfCookbook(scope, opts.cookbook) : null;
+  const recipes = (
+    await scope.selectFrom("recipes").select(["id", "name", "servings"]).where("archived_at", "is", null).orderBy("name").execute()
+  ).filter((r) => !on || on.has(r.id));
   return {
     columns: [
       ["name", "Recipe"],
