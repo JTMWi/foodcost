@@ -4,6 +4,7 @@ import type { Config } from "../api.ts";
 import { alarm, soundReady, unlockSound } from "./alarm.ts";
 import { useAnswer, useClock } from "./poll.ts";
 import { ModeToggle } from "./ModeToggle.tsx";
+import { lookOf } from "./order-look.ts";
 import en from "../locales/en/kitchen.json";
 
 const t = textsOf("screen", en);
@@ -12,10 +13,6 @@ const t = textsOf("screen", en);
 const Tasks = lazy(() => import("./Tasks.tsx").then((m) => ({ default: m.Tasks })));
 
 // So is the orders page (open orders, accept and done, the history behind a button).
-const lookOf = (config: Record<string, unknown>) => ({
-  othersLine: config.othersLine !== false,
-  timerNumbers: config.timerNumbers !== false,
-});
 const Orders = lazy(() => import("./Orders.tsx").then((m) => ({ default: m.Orders })));
 
 type Page = "orders" | "tasks";
@@ -108,7 +105,7 @@ export function Kitchen({ config }: { config: Config }) {
       ) : null}
       {shows === "both" && sound && !ready ? <p className="sc-small">{t("kitchen.tapForSound")}</p> : null}
       <Suspense fallback={<p className="sc-small">{t("kitchen.loading")}</p>}>
-        {page === "orders" ? <Orders look={lookOf(config.config)} /> : <Tasks />}
+        {page === "orders" ? <Orders look={lookOf(config)} /> : <Tasks />}
       </Suspense>
     </main>
   );

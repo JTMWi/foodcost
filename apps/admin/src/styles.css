@@ -1079,3 +1079,147 @@ body {
   padding-left: 32px;
   padding-right: 32px;
 }
+
+/* The kitchen display sample: a TV with no sidebar, the orders drawn as the look says (the display's own classes are `sc-*`). */
+.bo-sample--tv {
+  min-height: 420px;
+  padding: 20px 24px;
+  box-sizing: border-box;
+  font-size: 18px;
+}
+.bo-kds__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  font-size: 1.3em;
+}
+.bo-kds__head .fc-chips {
+  font-size: 0.7em;
+}
+.bo-kds__orders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.bo-kds__orders--cols-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+.bo-kds__orders--cols-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+.bo-kds__orders--cols-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+.bo-kds__orders--cols-5 {
+  grid-template-columns: repeat(5, 1fr);
+}
+.bo-kds__orders--cols-6 {
+  grid-template-columns: repeat(6, 1fr);
+}
+.bo-kds__orders--text-large {
+  font-size: 1.2em;
+}
+.bo-kds__orders--text-larger {
+  font-size: 1.45em;
+}
+.bo-kds__order {
+  border: 2px solid var(--fc-ink);
+  border-radius: var(--fc-radius-control);
+  padding: 12px 16px;
+  display: grid;
+  gap: 8px;
+}
+.bo-kds__order--new {
+  border-width: 4px;
+  border-style: dashed;
+}
+.bo-kds__order h3,
+.bo-kds__order p {
+  margin: 0;
+}
+.bo-kds__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.bo-kds__age {
+  border: 2px solid var(--fc-ink);
+  border-radius: 999px;
+  padding: 1px 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.bo-kds__age--late {
+  background: var(--fc-bad);
+  border-color: var(--fc-bad);
+  color: var(--fc-paper);
+}
+.bo-kds__status {
+  justify-self: start;
+  border: 2px solid var(--fc-ink);
+  border-radius: 999px;
+  padding: 1px 11px;
+  font-weight: 700;
+}
+.bo-kds__status--new {
+  border-style: dashed;
+}
+.bo-kds__status--cooking {
+  background: var(--fc-attention);
+  border-color: var(--fc-attention);
+  color: var(--fc-on-attention);
+}
+.bo-kds__status--ready {
+  background: var(--fc-good);
+  border-color: var(--fc-good);
+  color: var(--fc-paper);
+}
+.bo-kds__dishes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  font-weight: 700;
+}
+.bo-kds__buttons {
+  display: flex;
+  gap: 8px;
+}
+/* What a card shows first. */
+.bo-kds__order--first-time .bo-kds__age {
+  order: -1;
+}
+.bo-kds__order--first-time h3 {
+  flex: 1;
+}
+.bo-kds__order--first-dishes > .bo-kds__dishes {
+  order: -1;
+}
+/* One row per order: the dishes at the right, the rest at the left. */
+.bo-kds__orders--list {
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+.bo-kds__orders--list .bo-kds__order {
+  display: flow-root;
+  border-width: 0 0 2px;
+  border-radius: 0;
+  padding: 10px 4px;
+}
+.bo-kds__orders--list .bo-kds__order--new {
+  border-width: 0 0 4px;
+}
+.bo-kds__orders--list .bo-kds__order > * {
+  margin-bottom: 6px;
+}
+.bo-kds__orders--list .bo-kds__order > .bo-kds__dishes {
+  float: right;
+  width: 60%;
+  margin-inline-start: 16px;
+}

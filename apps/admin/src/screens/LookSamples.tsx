@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { applyLook, FilterChips, textsOf, type Look, type Mode } from "@foodcost/ui";
+import { applyLook, FilterChips, kitchenLookOf, textsOf, type KitchenLook, type Look, type Mode } from "@foodcost/ui";
 import en from "../locales/en/look.json";
 
 const t = textsOf("admin", en);
 
-export type SamplePage = "list" | "form" | "detail";
-export type SampleWidth = "phone" | "desk";
-export const SAMPLE_PAGES: SamplePage[] = ["list", "form", "detail"];
-/** The width each sample is drawn at before it is shrunk to fit the box: a phone, and a desk window with the sidebar at the left. */
-const NATURAL_WIDTH: Record<SampleWidth, number> = { phone: 390, desk: 1040 };
+export type SamplePage = "list" | "form" | "detail" | "kitchen";
+export type SampleWidth = "phone" | "desk" | "tv";
+export const SAMPLE_PAGES: SamplePage[] = ["list", "form", "detail", "kitchen"];
+/** The width each sample is drawn at before it is shrunk to fit the box: a phone, a desk window with the sidebar at the left, a kitchen TV. */
+const NATURAL_WIDTH: Record<SampleWidth, number> = { phone: 390, desk: 1040, tv: 1280 };
 
 /**
  * Whole sample pages in the look being made (the middle of the editor to come): a list page, a form page and a detail page,
@@ -22,15 +22,22 @@ export function LookSamples({ look, mode }: { look: Look; mode: Mode }) {
     list: t("look.sampleList"),
     form: t("look.sampleForm"),
     detail: t("look.sampleDetail"),
+    kitchen: t("look.sampleKitchenDisplay"),
   });
+  // The kitchen display is a TV: one width, no sidebar, the business's choices for its orders.
+  if (page === "kitchen") {
+    return (
+      <div className="bo-lookpage__samples">
+        <PageChips page={page} onChange={setPage} names={pageNames()} />
+        <Fitted look={look} mode={mode} width="tv">
+          <KitchenPage kitchen={kitchenLookOf(look)} />
+        </Fitted>
+      </div>
+    );
+  }
   return (
     <div className="bo-lookpage__samples">
-      <FilterChips<SamplePage>
-        label={t("look.samplePage")}
-        value={page}
-        onChange={setPage}
-        options={SAMPLE_PAGES.map((p) => ({ value: p, label: pageNames()[p] }))}
-      />
+      <PageChips page={page} onChange={setPage} names={pageNames()} />
       <FilterChips<SampleWidth>
         label={t("look.sampleWidth")}
         value={width}
@@ -44,6 +51,17 @@ export function LookSamples({ look, mode }: { look: Look; mode: Mode }) {
         {page === "list" ? <ListPage /> : page === "form" ? <FormPage /> : <DetailPage />}
       </Fitted>
     </div>
+  );
+}
+
+function PageChips({ page, onChange, names }: { page: SamplePage; onChange: (p: SamplePage) => void; names: Record<SamplePage, string> }) {
+  return (
+    <FilterChips<SamplePage>
+      label={t("look.samplePage")}
+      value={page}
+      onChange={onChange}
+      options={SAMPLE_PAGES.map((p) => ({ value: p, label: names[p] }))}
+    />
   );
 }
 
@@ -77,18 +95,26 @@ function Fitted({ look, mode, width, children }: { look: Look; mode: Mode; width
       <div
         ref={page}
         inert
-        className={width === "desk" ? "fc-screen bo-sample bo-sample--desk" : "fc-screen bo-sample"}
+        className={
+          width === "desk"
+            ? "fc-screen bo-sample bo-sample--desk"
+            : width === "tv"
+              ? "fc-screen bo-sample bo-sample--tv"
+              : "fc-screen bo-sample"
+        }
         data-fc-theme={look.theme}
         data-fc-mode={mode}
         data-fc-density={look.density}
       >
         {children}
-        <nav className="fc-sidebar">
-          <a>{t("look.sampleNavHome")}</a>
-          <a aria-current="page">{t("look.sampleNavKitchen")}</a>
-          <a>{t("look.sampleNavStock")}</a>
-          <a>{t("look.sampleNavAdmin")}</a>
-        </nav>
+        {width === "tv" ? null : (
+          <nav className="fc-sidebar">
+            <a>{t("look.sampleNavHome")}</a>
+            <a aria-current="page">{t("look.sampleNavKitchen")}</a>
+            <a>{t("look.sampleNavStock")}</a>
+            <a>{t("look.sampleNavAdmin")}</a>
+          </nav>
+        )}
       </div>
     </div>
   );
@@ -221,5 +247,79 @@ function DetailPage() {
         </div>
       </main>
     </>
+  );
+}
+
+interface SampleOrder {
+  label: string;
+  age: number;
+  late?: boolean;
+  status: "new" | "cooking" | "ready";
+  dishes: string[];
+}
+
+/**
+ * A kitchen display with four open orders, drawn the way the look says: cards or rows, how many across, what comes first and the
+ * text size. A sketch in the back office's own classes (the display's style sheet is not loaded here); the real display follows
+ * the same choices through `ticketsClass` and `ticketClass`.
+ */
+function KitchenPage({ kitchen }: { kitchen: KitchenLook }) {
+  const orders = (): SampleOrder[] => [
+    { label: t("look.kdsTable", { n: 4 }), age: 2, status: "new", dishes: [t("look.kdsDish1"), t("look.kdsDish2")] },
+    {
+      label: t("look.kdsTable", { n: 7 }),
+      age: 9,
+      status: "cooking",
+      dishes: [t("look.kdsDish3"), t("look.kdsDish1"), t("look.kdsDish4")],
+    },
+    { label: t("look.kdsTakeaway"), age: 14, late: true, status: "cooking", dishes: [t("look.kdsDish2")] },
+    { label: t("look.kdsTable", { n: 2 }), age: 5, status: "ready", dishes: [t("look.kdsDish4"), t("look.kdsDish3")] },
+  ];
+  const statusName = (s: SampleOrder["status"]) =>
+    s === "new" ? t("look.kdsNew") : s === "cooking" ? t("look.kdsCooking") : t("look.kdsReady");
+  const grid = [
+    "bo-kds__orders",
+    kitchen.layout === "list" ? "bo-kds__orders--list" : "",
+    kitchen.layout === "cards" && kitchen.columns ? `bo-kds__orders--cols-${kitchen.columns}` : "",
+    kitchen.text === "normal" ? "" : `bo-kds__orders--text-${kitchen.text}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <main className="bo-kds">
+      <header className="bo-kds__head">
+        <strong>{t("look.kdsTitle")}</strong>
+        <span className="fc-chips">
+          <span className="fc-chip" aria-pressed="true">
+            {t("look.previewAll")} 4
+          </span>
+          <span className="fc-chip">{t("look.kdsNew")} 1</span>
+          <span className="fc-chip">{t("look.kdsCooking")} 2</span>
+          <span className="fc-chip">{t("look.kdsReady")} 1</span>
+        </span>
+      </header>
+      <div className={grid}>
+        {orders().map((o) => (
+          <article
+            key={o.label}
+            className={`bo-kds__order bo-kds__order--first-${kitchen.first}${o.status === "new" ? " bo-kds__order--new" : ""}`}
+          >
+            <div className="bo-kds__top">
+              <h3>{o.label}</h3>
+              <span className={o.late ? "bo-kds__age bo-kds__age--late" : "bo-kds__age"}>{t("look.kdsMinutes", { count: o.age })}</span>
+            </div>
+            <p className={`bo-kds__status bo-kds__status--${o.status}`}>{statusName(o.status)}</p>
+            <ul className="bo-kds__dishes">
+              {o.dishes.map((d) => (
+                <li key={d}>{d}</li>
+              ))}
+            </ul>
+            <p className="bo-kds__buttons">
+              <span className="fc-button">{o.status === "new" ? t("look.kdsAccept") : t("look.kdsDone")}</span>
+            </p>
+          </article>
+        ))}
+      </div>
+    </main>
   );
 }
