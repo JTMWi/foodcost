@@ -82,6 +82,7 @@ const menuItem = obj({
   servingPhotos: strings,
   hidden: flag,
   soldOut: flag,
+  dailyLimit: num,
   prices: list(obj({ channel: str, priceCents: num, vatPercent: num })),
   components: list(obj({ recipeId: str, ingredientId: str, qty: num, unit: str })),
 });

@@ -1,5 +1,5 @@
 import type { CompanyScope } from "@foodcost/db";
-import { InputError } from "@foodcost/kitchen";
+import { InputError, limitReached } from "@foodcost/kitchen";
 import {
   cashCountFaults,
   eventSchemas,
@@ -322,6 +322,8 @@ export async function kitchenState(scope: CompanyScope, siteId: string, now: num
     .where("archived_at", "is", null)
     .orderBy("id")
     .execute();
+  // A dish whose daily limit is reached is sold out for this site until its next business day.
+  const atLimit = await limitReached(scope, { siteId, now });
   const orders = await scope
     .selectFrom("kitchen_orders")
     .select(["id", "closed_at", "ready_at", "released_at"])
@@ -355,7 +357,7 @@ export async function kitchenState(scope: CompanyScope, siteId: string, now: num
             : "waiting";
   return {
     at: now,
-    soldOut: soldOut.map((m) => m.id),
+    soldOut: [...new Set([...soldOut.map((m) => m.id), ...atLimit])].sort(),
     orders: orders.map((o) => {
       const mine = lines.filter((l) => l.order_id === o.id && l.removed_at == null);
       const until = parkedUntil(

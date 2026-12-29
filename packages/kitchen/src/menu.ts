@@ -10,6 +10,7 @@ import {
   type CostProblem,
   type MenuFigures,
 } from "@foodcost/costing";
+import { cleanDailyLimit, soldToday as soldTodayByDish } from "./daily-limit.ts";
 import { cleanName, InputError, nameKey } from "./errors.ts";
 import { getAllergenDisplay } from "./options.ts";
 import { labelPart, loadPriceBook, partLine, partServings, SERVING } from "./pricebook.ts";
@@ -88,6 +89,8 @@ export interface MenuItemInput {
   servingPhotos?: string[] | null;
   hidden?: boolean;
   soldOut?: boolean;
+  /** How many can be sold in a business day; null: no limit. Left out on an update: it stays as it is. */
+  dailyLimit?: number | null;
   /** Price as shown on the menu: VAT included when the company's prices include it. */
   prices: { channel: SalesChannel; priceCents: number; vatPercent: number }[];
   components: ComponentInput[];
@@ -207,6 +210,7 @@ export async function saveMenuItem(scope: CompanyScope, ctx: ChangeContext, inpu
       : { customer_description: input.customerDescription ? String(input.customerDescription).trim().slice(0, 300) || null : null }),
     ...(input.hidden === undefined ? {} : { hidden_from_display: input.hidden ? 1 : 0 }),
     ...(input.soldOut === undefined ? {} : { sold_out: input.soldOut ? 1 : 0 }),
+    ...(input.dailyLimit === undefined ? {} : { daily_limit: cleanDailyLimit(input.dailyLimit) }),
   };
   const serving = {
     ...(input.servingInstructions === undefined
@@ -243,6 +247,7 @@ export async function saveMenuItem(scope: CompanyScope, ctx: ChangeContext, inpu
         customer_description: null,
         hidden_from_display: 0,
         sold_out: 0,
+        daily_limit: null,
         course: null,
         plate_minutes: null,
         addons: null,
@@ -356,6 +361,12 @@ export interface MenuItemView {
   servingPhotos: string[];
   hidden: boolean;
   soldOut: boolean;
+  /** How many can be sold in a business day; null: no limit. */
+  dailyLimit: number | null;
+  /** Sold in today's business day (all sites), only worked out for a dish that has a limit. */
+  soldToday: number | null;
+  /** True while the limit is reached: menu screens and tills show the dish as sold out until the next business day. */
+  limitReached: boolean;
   /** The item's own target; null means its menu group's target, else the company default (`targetPercent`). */
   ownTargetPercent: number | null;
   targetPercent: number;
@@ -453,6 +464,7 @@ export async function getMenuItem(
         ?.target_food_cost_percent ?? null)
     : null;
   const target = m.target_food_cost_percent ?? groupTarget ?? opts.settings.targetPercent;
+  const soldToday = m.daily_limit == null ? null : ((await soldTodayByDish(scope)).get(m.id) ?? 0);
   const view: MenuItemView = {
     id: m.id,
     name: m.name,
@@ -463,6 +475,9 @@ export async function getMenuItem(
     servingPhotos: readPhotos(m.serving_photos),
     hidden: m.hidden_from_display === 1,
     soldOut: m.sold_out === 1,
+    dailyLimit: m.daily_limit,
+    soldToday,
+    limitReached: m.daily_limit != null && (soldToday ?? 0) >= m.daily_limit,
     ownTargetPercent: m.target_food_cost_percent,
     targetPercent: target,
     components: comps.map((c) => ({

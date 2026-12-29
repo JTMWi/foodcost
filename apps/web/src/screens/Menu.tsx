@@ -71,6 +71,9 @@ interface MenuItemView {
   servingPhotos?: string[];
   hidden: boolean;
   soldOut: boolean;
+  dailyLimit?: number | null;
+  soldToday?: number | null;
+  limitReached?: boolean;
   targetPercent: number;
   components: {
     id: string;
@@ -401,6 +404,10 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
           </Actions>
         ) : null}
         {m.soldOut ? <Notice>{t("menu.soldOutNotice")}</Notice> : null}
+        {m.dailyLimit != null ? (
+          <p className="fc-line__sub">{t("menu.soldTodayOf", { sold: m.soldToday ?? 0, limit: m.dailyLimit })}</p>
+        ) : null}
+        {m.limitReached && !m.soldOut ? <Notice>{t("menu.limitReachedNotice")}</Notice> : null}
         {editsMenu(role) ? (
           <Actions>
             <Button onClick={() => go(`menu/${id}/edit`)}>{t("menu.editDish")}</Button>
@@ -478,6 +485,7 @@ function MenuEditorForm({
   const [served, setServed] = useState(m?.servingInstructions ?? "");
   const [servedPhotos, setServedPhotos] = useState<string[]>(m?.servingPhotos ?? []);
   const [hidden, setHidden] = useState(m?.hidden ?? false);
+  const [dailyLimit, setDailyLimit] = useState(m?.dailyLimit == null ? "" : String(m.dailyLimit));
   const [prices, setPrices] = useState<PriceDraft>(() => {
     const draft = Object.fromEntries(CHANNELS.map((c) => [c, { price: "", vat: String(settings.vat[c]) }])) as PriceDraft;
     for (const p of m?.prices ?? []) draft[p.channel] = { price: decimal(p.priceCents), vat: String(p.vatPercent) };
@@ -528,6 +536,9 @@ function MenuEditorForm({
     const errs: Record<string, string> = {};
     if (!name.trim()) errs.name = t("menu.giveTheDishAName");
     const wanted = target.trim() ? parseNumber(target) : null;
+    const limit = dailyLimit.trim() ? parseNumber(dailyLimit) : null;
+    if (dailyLimit.trim() && (limit == null || !Number.isInteger(limit) || limit < 1 || limit > 100000))
+      errs.dailyLimit = t("menu.enterAWholeNumberFrom1");
     if (target.trim() && (wanted == null || wanted <= 0 || wanted >= 100)) errs.targetPercent = t("menu.enterAPercentageBetween1And");
     const priceList: { channel: Channel; priceCents: number; vatPercent: number }[] = [];
     CHANNELS.forEach((c) => {
@@ -560,6 +571,7 @@ function MenuEditorForm({
       servingInstructions: served.trim() || null,
       servingPhotos: servedPhotos,
       hidden,
+      dailyLimit: limit,
       prices: priceList,
       components,
     };
@@ -617,6 +629,14 @@ function MenuEditorForm({
             value={description}
             onChange={setDescription}
             hint={t("menu.descriptionForGuestsHint")}
+          />
+          <TextField
+            label={t("menu.dailyLimitOptional")}
+            value={dailyLimit}
+            onChange={setDailyLimit}
+            inputMode="numeric"
+            error={errors.dailyLimit}
+            hint={t("menu.dailyLimitHint")}
           />
           <FilterChips
             label={t("menu.showOnMenuScreens")}

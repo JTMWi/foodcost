@@ -57,7 +57,12 @@ export function screenMenuRoutes(db: Db) {
         return c.json(answer);
       }
       const menu = await withCompany(db, d.companyId, (s) =>
-        menuForDisplay(s, { channel: o.channel ?? "dine_in", categories: o.categories ?? [], pricesIncludeTax: includeTax }),
+        menuForDisplay(s, {
+          channel: o.channel ?? "dine_in",
+          categories: o.categories ?? [],
+          pricesIncludeTax: includeTax,
+          siteId: d.siteId,
+        }),
       );
       c.header("ETag", `"${menu.version}"`);
       c.header("Cache-Control", "no-cache");

@@ -1952,6 +1952,8 @@ export interface MenuItemsTable {
   hidden_from_display: Generated<number>;
   /** 1: a menu display shows it as sold out. */
   sold_out: Generated<number>;
+  /** How many can be sold in one business day; null: no limit. Reaching it shows the dish as sold out until the next day. */
+  daily_limit: number | null;
   /** The course it is served in (an id from the company's list of courses); null: none said. */
   course: string | null;
   /** Minutes from accepting the order to the plate; null: not said. */
