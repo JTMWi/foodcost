@@ -35,5 +35,10 @@
   "join.role_chef": "Chef (no prices)",
   "join.role_viewer": "Viewer (read only)",
   "join.role_front_of_house": "Front of house (no prices)",
-  "join.role_rental_staff": "Rental staff (no prices)"
+  "join.role_rental_staff": "Rental staff (no prices)",
+  "join.continueWithGoogle": "Continue with Google",
+  "join.orWithAPassword": "Or use a password instead:",
+  "join.googleNotInvited": "That Google account's address is not the one this invitation was sent to. Use the Google account with that address, or choose a password.",
+  "join.googleNotVerified": "Google has not confirmed that email address. Use another Google account, or choose a password.",
+  "join.googleFailed": "Signing in with Google did not work. Try again, or choose a password."
 }
