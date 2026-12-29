@@ -37,6 +37,8 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
  * `people` (ADR 0043): `invite` sends an invitation that also makes the person (name, email, phone, positions within one's own reach) without needing `settings write`
  * or `hr`. Owners, admins and managers have it; a business gives it to others through a role of its own.
  * `recipe organize` (John, 28 Dec): makes, renames, orders and takes away cookbooks. Owners, admins, managers and chefs have it, cooks do not.
+ * `mealplan` (John, 29 Dec): `read` sees the week planner (what is planned for which meal), `write` plans, moves, copies and takes entries away. Owners, admins and
+ * managers write; kitchen staff, chefs and viewers read. Costs on it are still behind `cost read`.
  * `roles` (read, write) is who sees and edits the roles themselves: owners write, admins read.
  * Shift planning (ADR 0017) adds three: `roster` (read everyone's shifts, plan them, publish, and override a
  * block with a reason), `task` (see and set tasks) and `clock` (clock in and out; correct someone's times).
@@ -71,6 +73,7 @@ export const statements = {
   loyalty: ["read", "write", "redeem", "adjust"],
   people: ["invite"],
   rental: ["read", "write", "handover", "price"],
+  mealplan: ["read", "write"],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -101,6 +104,7 @@ const adminRights = {
   loyalty: ["read", "write", "redeem", "adjust"],
   people: ["invite"],
   rental: ["read", "write", "handover", "price"],
+  mealplan: ["read", "write"],
 } as const;
 
 const kitchenStaff = {
@@ -110,6 +114,7 @@ const kitchenStaff = {
   clock: ["use"],
   order: ["read", "sendback", "book"],
   floor: ["read"],
+  mealplan: ["read"],
 } as const;
 
 export const roles = {
@@ -149,6 +154,7 @@ export const roles = {
     loyalty: ["read", "write", "redeem", "adjust"],
     people: ["invite"],
     rental: ["read", "write", "handover", "price"],
+    mealplan: ["read", "write"],
     invitation: ["create", "cancel"],
   }),
   // Front of house (John, 2026-12-13): serves guests. Sees the menu, recipes (for allergens), stock and today's orders, marks a dish sent
@@ -183,6 +189,7 @@ export const roles = {
     roster: ["read"],
     task: ["read"],
     floor: ["read"],
+    mealplan: ["read"],
   }),
 };
 

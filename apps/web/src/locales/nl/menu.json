@@ -113,5 +113,6 @@
   "menu.howServed": "Hoe het opgediend wordt",
   "menu.howServedField": "Hoe het opgediend wordt (optioneel)",
   "menu.howServedHint": "Voor wie het opdient: wat waar komt, het bord, de garnering. Gasten zien dit nooit.",
-  "menu.howServedPhotos": "Foto's van het afgewerkte bord"
+  "menu.howServedPhotos": "Foto's van het afgewerkte bord",
+  "menu.clearTicks": "Vinkjes wissen"
 }

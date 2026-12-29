@@ -65,6 +65,8 @@ const SWITCH_WORDS = (): Record<string, string> => ({
   "rental.write": t("roles.switch_rentalWrite"),
   "rental.handover": t("roles.switch_rentalHandover"),
   "rental.price": t("roles.switch_rentalPrice"),
+  "mealplan.read": t("roles.switch_mealplanRead"),
+  "mealplan.write": t("roles.switch_mealplanWrite"),
 });
 const PRESET_WORDS = (): Record<string, string> => ({
   admin: t("roles.preset_admin"),
@@ -95,6 +97,7 @@ const PRESET_WORDS = (): Record<string, string> => ({
   handle_quotes: t("roles.preset_handleQuotes"),
   invite_people: t("roles.preset_invitePeople"),
   handle_requests: t("roles.preset_handleRequests"),
+  plan_meals: t("roles.preset_planMeals"),
   run_loyalty: t("roles.preset_runLoyalty"),
   take_loyalty: t("roles.preset_takeLoyalty"),
   edit_floor_plan: t("roles.preset_editFloorPlan"),

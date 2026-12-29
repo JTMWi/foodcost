@@ -34,6 +34,8 @@ const FLOOR = /^\/floor(\/|$)/;
 const QUOTES = /^\/(quotes|quote-contacts)(\/|$)/;
 /** Price requests to suppliers (ADR 0039). They stand on food costing, which `APP_NEEDS` says. */
 const REQUESTS = /^\/price-requests(\/|$)/;
+/** The meal plan (John, 29 Dec). It stands on food costing, which `APP_NEEDS` says. */
+const MEALPLAN = /^\/mealplan(\/|$)/;
 /** Draft supplier orders from the answers join price requests and stock: they are there only while both are on. */
 const REQUESTS_ORDERS = /^\/price-requests\/[^/]+\/orders(\/|$)/;
 /** Guest loyalty (ADR 0040). Stands on nothing, so it is closed or open whatever else is on. */
@@ -65,6 +67,7 @@ export function appsOfPath(path: string): (keyof CompanyApps)[] {
   if (RENTAL.test(p)) return ["rental"];
   if (ONLINE.test(p)) return ["online"];
   if (QUOTES.test(p)) return ["quotes"];
+  if (MEALPLAN.test(p)) return ["mealplan"];
   if (REQUESTS_ORDERS.test(p)) return ["requests", "stock"];
   if (REQUESTS.test(p)) return ["requests"];
   if (ACCOUNTING_FROM_TILL.test(p)) return ["accounting", "till"];
@@ -98,6 +101,7 @@ const OFF: Record<keyof CompanyApps, string> = {
   online:
     "Orders from guests on the web are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
   rental: "Rental is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
+  mealplan: "The meal plan is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   requests: "Price requests are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
   inventory: "The Stock app is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   shifts: "Shift planning is switched off for this business. An owner or admin can switch it on in the back office, Apps.",

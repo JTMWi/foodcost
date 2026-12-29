@@ -20,6 +20,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A person with no password at all counts as having the back office second step, because Google is the only way in for them.
 - The Team screen says how each person signs in, and the security log says when Google stood in for the password.
 
+## Next: Meal plan
+
+- New part "Meal plan" (Apps in the back office, off until chosen, needs food costing): a week of days and meals (Lunch and Dinner to start, your own names allowed) per site, each with a recipe or a note and its servings. Move a dish, copy a day or last week, print the week. Each day shows its allergens, and the dish, day and week show their cost to people who may read costs.
+- Owners, admins and managers plan; cooks, chefs and viewers read. Preset "Plan meals" for custom roles. It is in the business backup with the menu part. Production plans and a shopping list from it come later.
+
 ## Next: Page buttons in the action menu
 
 - Stock (Count), Places and items and Production planning keep their buttons in the action menu under the ribbon, as the other pages do. Places and items lost its "Back to counting" button.

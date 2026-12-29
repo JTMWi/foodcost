@@ -36,5 +36,6 @@
   "overview.labourShare": "Last week, wages were {{share}} % of sales",
   "overview.app_quotes": "quotes",
   "overview.app_requests": "price requests",
+  "overview.app_mealplan": "meal plan",
   "overview.app_online": "online orders"
 }

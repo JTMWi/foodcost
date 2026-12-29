@@ -87,6 +87,9 @@ export const TABLE_PART: Record<BackupTable, Part | "base" | "split"> = {
   quote_lines: "menu",
   quote_versions: "menu",
   quote_answers: "menu",
+  // The meal plan (John, 29 Dec) travels with the menu part: its entries name recipes and sites.
+  meal_slots: "menu",
+  meal_plan_entries: "menu",
   // Price requests name suppliers and ingredients; they travel with the inventory part.
   price_requests: "inventory",
   price_request_lines: "inventory",

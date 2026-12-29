@@ -2159,6 +2159,29 @@ export interface CookbookRecipesTable {
   recipe_id: string;
 }
 
+/** A meal of the business (Lunch, Dinner...). `name_key` is the lower-case name, unique per business. */
+export interface MealSlotsTable {
+  id: string;
+  company_id: string;
+  name: string;
+  name_key: string;
+  position: number;
+}
+/** What is planned for one meal on one day at one site: a recipe (kept as plain data once it is gone) or a note, with its servings. */
+export interface MealPlanEntriesTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  /** ISO date. */
+  day: string;
+  slot_id: string;
+  recipe_id: string | null;
+  note: string | null;
+  servings: number;
+  position: number;
+  created_at: number;
+}
+
 /** The kitchen station that prepares a menu item at one site (at most one row per item and site). No row: no station there. */
 export interface MenuItemStationsTable {
   id: string;
@@ -2406,6 +2429,8 @@ export interface Database {
   partners: PartnersTable;
   partner_deliveries: PartnerDeliveriesTable;
   cookbook_recipes: CookbookRecipesTable;
+  meal_slots: MealSlotsTable;
+  meal_plan_entries: MealPlanEntriesTable;
   kitchen_orders: KitchenOrdersTable;
   kitchen_order_lines: KitchenOrderLinesTable;
   kitchen_order_notices: KitchenOrderNoticesTable;

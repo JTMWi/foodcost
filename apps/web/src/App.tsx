@@ -59,6 +59,7 @@ const TwoStepScreen = later(() => import("./screens/SignInSettings.tsx").then((m
 const ApiTokens = later(() => import("./screens/ApiTokens.tsx").then((m) => m.ApiTokens));
 const Welcome = later(() => import("./screens/Welcome.tsx").then((m) => m.Welcome));
 const Notifications = later(() => import("./screens/Notifications.tsx").then((m) => m.Notifications));
+const MealPlan = later(() => import("./screens/MealPlan.tsx").then((m) => m.MealPlan));
 const ManageCookbooks = later(() => import("./screens/Cookbooks.tsx").then((m) => m.ManageCookbooks));
 const AllergenList = later(() => import("./screens/AllergenList.tsx").then((m) => m.AllergenList));
 const ImportScreen = later(() => import("./screens/Import.tsx").then((m) => m.ImportScreen));
@@ -365,6 +366,8 @@ export function App() {
       ) : (
         <PriceList currency={currency} role={role} go={go} />
       );
+    } else if (section === "mealplan" && apps.kitchen && apps.mealplan === true) {
+      screen = <MealPlan role={role} currency={currency} />;
     } else if (section === "menu") {
       screen =
         id === "settings" ? (
@@ -449,7 +452,7 @@ export function App() {
     } else if (id === "allergens") {
       screen = <AllergenList role={role} go={go} />;
     } else if (id === "import") {
-      screen = <ImportScreen go={go} />;
+      screen = <ImportScreen go={go} role={role} />;
     } else if (id && (isNew || action === "edit")) {
       screen = <RecipeEditor key={id} id={isNew ? null : id} go={go} />;
     } else if (id) {

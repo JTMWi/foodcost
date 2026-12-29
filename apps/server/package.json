@@ -13,6 +13,7 @@
     "@foodcost/floor": "workspace:*",
     "@foodcost/quotes": "workspace:*",
     "@foodcost/rental": "workspace:*",
+    "@foodcost/mealplan": "workspace:*",
     "@foodcost/requests": "workspace:*",
     "@foodcost/online": "workspace:*",
     "@foodcost/partners": "workspace:*",

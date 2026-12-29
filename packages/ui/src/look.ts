@@ -33,6 +33,29 @@ export interface KitchenLook {
 }
 /** What a kitchen display does by itself. */
 export const KITCHEN_STANDARD: KitchenLook = { layout: "cards", columns: null, first: "order", text: "normal" };
+/** Where the menus stand (amendment of 29 Dec 2026): the same lists as `packages/auth/src/look.ts`, the first value the standard place. */
+export const TAB_MENU_PLACES = ["band", "row"] as const;
+export const ACTION_MENU_PLACES = ["top", "bottom"] as const;
+export const SIDEBAR_PLACES = ["left", "bottom"] as const;
+export type TabMenuPlace = (typeof TAB_MENU_PLACES)[number];
+export type ActionMenuPlace = (typeof ACTION_MENU_PLACES)[number];
+export type SidebarPlace = (typeof SIDEBAR_PLACES)[number];
+export interface MenuPlaces {
+  /** In the band under the title, or a row on the page under the band. */
+  tabMenu: TabMenuPlace;
+  /** Under the band (and the tab menu), or at the bottom of the page. */
+  actionMenu: ActionMenuPlace;
+  /** At a desk: at the left, or the bottom bar as on a phone. A phone always has the bottom bar. */
+  sidebar: SidebarPlace;
+}
+/** The standard places. */
+export const MENUS_STANDARD: MenuPlaces = { tabMenu: "band", actionMenu: "top", sidebar: "left" };
+/** The attributes the pages' style sheet reads for a menu that is not in its standard place (set by `applyLook`). */
+export const MENU_ATTRIBUTES: Record<keyof MenuPlaces, string> = {
+  tabMenu: "data-fc-tab-menu",
+  actionMenu: "data-fc-action-menu",
+  sidebar: "data-fc-sidebar",
+};
 
 export interface LookPair {
   color: string;
@@ -47,6 +70,8 @@ export interface Look {
   button: LookPair | null;
   /** How a kitchen display draws its orders; null = as the display does by itself. */
   kitchen: KitchenLook | null;
+  /** Where the menus stand; null = the standard places. */
+  menus: MenuPlaces | null;
 }
 
 /** The families the apps ship, by font id; `system` is the device's own. */
@@ -92,6 +117,18 @@ const kitchenOf = (v: unknown): KitchenLook | null => {
 /** The kitchen display's choices of a look, filled in with the standard ones where nothing was chosen. */
 export const kitchenLookOf = (look: Look | null | undefined): KitchenLook => look?.kitchen ?? KITCHEN_STANDARD;
 
+const menusOf = (v: unknown): MenuPlaces | null => {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  return {
+    tabMenu: pick(TAB_MENU_PLACES, o.tabMenu) ?? "band",
+    actionMenu: pick(ACTION_MENU_PLACES, o.actionMenu) ?? "top",
+    sidebar: pick(SIDEBAR_PLACES, o.sidebar) ?? "left",
+  };
+};
+/** Where a look puts the menus, the standard places where it chose nothing. */
+export const menuPlacesOf = (look: Look | null | undefined): MenuPlaces => look?.menus ?? MENUS_STANDARD;
+
 /** Reads a look as the server answered it; anything that is not one is null (the standard look). */
 export function parseLook(raw: unknown): Look | null {
   if (!raw || typeof raw !== "object") return null;
@@ -106,6 +143,7 @@ export function parseLook(raw: unknown): Look | null {
     band: pairOf(o.band),
     button: pairOf(o.button),
     kitchen: kitchenOf(o.kitchen),
+    menus: menusOf(o.menus),
   };
 }
 
@@ -146,12 +184,20 @@ export function lookProperties(look: Look | null, mode: Mode): Partial<Record<(t
   return out;
 }
 
-/** Lays the look on an element (the page, or a preview box) and takes off what an earlier look set. */
+/**
+ * Lays the look on an element (the page, or a preview box) and takes off what an earlier look set: the custom properties, and
+ * one attribute per menu that is not in its standard place (`MENU_ATTRIBUTES`), which the style sheet draws; no script moves a menu.
+ */
 export function applyLook(el: HTMLElement, look: Look | null, mode: Mode): void {
   const props = lookProperties(look, mode);
   for (const name of LOOK_PROPERTIES) {
     const value = props[name];
     if (value) el.style.setProperty(name, value);
     else el.style.removeProperty(name);
+  }
+  const places = menuPlacesOf(look);
+  for (const menu of Object.keys(MENU_ATTRIBUTES) as (keyof MenuPlaces)[]) {
+    if (places[menu] === MENUS_STANDARD[menu]) el.removeAttribute(MENU_ATTRIBUTES[menu]);
+    else el.setAttribute(MENU_ATTRIBUTES[menu], places[menu]);
   }
 }

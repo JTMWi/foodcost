@@ -108,5 +108,15 @@
   "recipes.manageCookbooks": "Manage cookbooks",
   "recipes.cookbooks": "Cookbook",
   "recipes.allRecipes": "All",
-  "recipes.noCookbook": "No cookbook"
+  "recipes.noCookbook": "No cookbook",
+  "recipes.selectAllShown": "Select all shown",
+  "recipes.pick": "Pick {{name}}",
+  "recipes.addTickedTo_one": "Put the {{count}} ticked recipe on",
+  "recipes.addTickedTo_other": "Put the {{count}} ticked recipes on",
+  "recipes.chooseCookbook": "Choose a cookbook",
+  "recipes.addToCookbook_one": "Add {{count}} recipe",
+  "recipes.addToCookbook_other": "Add {{count}} recipes",
+  "recipes.addedToCookbook_one": "Put {{count}} recipe on {{name}}.",
+  "recipes.addedToCookbook_other": "Put {{count}} recipes on {{name}}.",
+  "recipes.downloadCookbookCostsCsv": "Download costs of this cookbook (CSV)"
 }

@@ -71,6 +71,11 @@ export interface CompanyApps {
    * install made for it (`START_APP=rental`) and has no switch in the Apps screen of the other installs. Off closes its routes. Data stays.
    */
   rental: boolean;
+  /**
+   * The meal plan (John, 29 Dec): a week planner of what is cooked for which meal, with costs and allergens per day. Stands on food costing.
+   * Off until an owner chooses it; off closes its routes. Data stays.
+   */
+  mealplan: boolean;
 }
 /** What the install opens with, and so what a business that has not chosen uses. */
 export type StartApp = "kitchen" | "shifts" | "rental" | "stock";
@@ -95,6 +100,7 @@ export const APP_NAMES = [
   "loyalty",
   "online",
   "rental",
+  "mealplan",
 ] as const;
 /**
  * What each part stands on. A part is on only while everything it needs is on: stock counts what food costing keeps, the
@@ -117,6 +123,7 @@ export const APP_NEEDS: Record<keyof CompanyApps, readonly (keyof CompanyApps)[]
   loyalty: [],
   online: ["kitchen", "stock"],
   rental: [],
+  mealplan: ["kitchen"],
 };
 /**
  * The switches that existed before optional parts start on, so a business that never chose keeps everything it had.
@@ -140,6 +147,7 @@ export const appDefaults = (start: StartApp): CompanyApps =>
         loyalty: false,
         online: false,
         rental: false,
+        mealplan: false,
       }
     : start === "rental"
       ? {
@@ -158,6 +166,7 @@ export const appDefaults = (start: StartApp): CompanyApps =>
           loyalty: false,
           online: false,
           rental: true,
+          mealplan: false,
         }
       : start === "shifts"
         ? {
@@ -176,6 +185,7 @@ export const appDefaults = (start: StartApp): CompanyApps =>
             loyalty: false,
             online: false,
             rental: false,
+            mealplan: false,
           }
         : {
             kitchen: true,
@@ -193,6 +203,7 @@ export const appDefaults = (start: StartApp): CompanyApps =>
             loyalty: true,
             online: false,
             rental: false,
+            mealplan: false,
           };
 
 /** What was chosen, with every part whose need is off switched off (needs of needs too). */

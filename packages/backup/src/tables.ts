@@ -248,6 +248,18 @@ export const COLUMNS = {
     recorded_by: true,
     answered_at: true,
   }),
+  meal_slots: c<"meal_slots">({ id: true, name: true, name_key: true, position: true }),
+  meal_plan_entries: c<"meal_plan_entries">({
+    id: true,
+    site_id: true,
+    day: true,
+    slot_id: true,
+    recipe_id: true,
+    note: true,
+    servings: true,
+    position: true,
+    created_at: true,
+  }),
   price_requests: c<"price_requests">({
     id: true,
     year: true,

@@ -22,6 +22,7 @@ const fine = {
   band: { color: "#1f3d2b", text: "#ffffff" },
   button: null,
   kitchen: { layout: "cards", columns: 3, first: "time", text: "large" },
+  menus: { tabMenu: "row", actionMenu: "top", sidebar: "bottom" },
 };
 
 describe("checking a look", () => {
@@ -35,6 +36,7 @@ describe("checking a look", () => {
       band: null,
       button: null,
       kitchen: null,
+      menus: null,
     });
     // Colours are kept in lower case, so two spellings of one colour compare equal.
     expect(cleanLook({ theme: "label", button: { color: "#FFFFFF", text: "#17191B" } }).button).toEqual({
@@ -67,6 +69,10 @@ describe("checking a look", () => {
     expect(field({ theme: "ticket", kitchen: { columns: 9 } })).toBe("kitchenColumns");
     expect(field({ theme: "ticket", kitchen: { first: "price" } })).toBe("kitchenFirst");
     expect(field({ theme: "ticket", kitchen: { text: "huge" } })).toBe("kitchenText");
+    expect(field({ theme: "ticket", menus: "row" })).toBe("menus");
+    expect(field({ theme: "ticket", menus: { tabMenu: "ceiling" } })).toBe("menusTabMenu");
+    expect(field({ theme: "ticket", menus: { actionMenu: "left" } })).toBe("menusActionMenu");
+    expect(field({ theme: "ticket", menus: { sidebar: "top" } })).toBe("menusSidebar");
   });
 
   it("keeps the kitchen display's choices filled in, and the standard ones as none", () => {
@@ -85,6 +91,16 @@ describe("checking a look", () => {
     });
     expect(cleanLook({ theme: "ticket", kitchen: {} }).kitchen).toBeNull();
     expect(cleanLook({ theme: "ticket", kitchen: { layout: "cards", columns: null, first: "order", text: "normal" } }).kitchen).toBeNull();
+  });
+
+  it("keeps where the menus stand filled in, and the standard places as none", () => {
+    expect(cleanLook({ theme: "ticket", menus: { actionMenu: "bottom" } }).menus).toEqual({
+      tabMenu: "band",
+      actionMenu: "bottom",
+      sidebar: "left",
+    });
+    expect(cleanLook({ theme: "ticket", menus: {} }).menus).toBeNull();
+    expect(cleanLook({ theme: "ticket", menus: { tabMenu: "band", actionMenu: "top", sidebar: "left" } }).menus).toBeNull();
   });
 
   it("refuses a colour pair that is too faint to read, and says what the contrast is", () => {

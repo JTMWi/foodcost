@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  ACTION_MENU_PLACES,
   createAuth,
   KITCHEN_COLUMNS,
   KITCHEN_FIRSTS,
@@ -12,6 +13,8 @@ import {
   LOOK_DENSITIES,
   LOOK_FONTS,
   LOOK_THEMES,
+  SIDEBAR_PLACES,
+  TAB_MENU_PLACES,
   migrateAuth,
   type Auth,
   type AuthConfig,
@@ -20,12 +23,15 @@ import { connect, migrateToLatest, type Db } from "@foodcost/db";
 import { BACKED_UP_SETTINGS } from "@foodcost/backup";
 import { DENSITIES, THEMES } from "../../../packages/ui/src/tokens.ts";
 import {
+  ACTION_MENU_PLACES as UI_ACTION_PLACES,
   KITCHEN_COLUMNS as UI_KCOLUMNS,
   KITCHEN_FIRSTS as UI_KFIRSTS,
   KITCHEN_LAYOUTS as UI_KLAYOUTS,
   KITCHEN_TEXTS as UI_KTEXTS,
   LOOK_CORNERS as UI_CORNERS,
   LOOK_FONTS as UI_FONTS,
+  SIDEBAR_PLACES as UI_SIDEBAR_PLACES,
+  TAB_MENU_PLACES as UI_TAB_PLACES,
   lookProperties,
   parseLook,
 } from "../../../packages/ui/src/look.ts";
@@ -103,6 +109,7 @@ const look = {
   band: { color: "#1f3d2b", text: "#ffffff" },
   button: null,
   kitchen: { layout: "cards", columns: 3, first: "time", text: "normal" },
+  menus: { tabMenu: "row", actionMenu: "bottom", sidebar: "left" },
 };
 
 /* The look of a business (ADR 0047): one for everyone, set in the back office, read by every app. */
@@ -116,6 +123,9 @@ describe("the look of a business", () => {
     expect([...KITCHEN_COLUMNS]).toEqual([...UI_KCOLUMNS]);
     expect([...KITCHEN_FIRSTS]).toEqual([...UI_KFIRSTS]);
     expect([...KITCHEN_TEXTS]).toEqual([...UI_KTEXTS]);
+    expect([...TAB_MENU_PLACES]).toEqual([...UI_TAB_PLACES]);
+    expect([...ACTION_MENU_PLACES]).toEqual([...UI_ACTION_PLACES]);
+    expect([...SIDEBAR_PLACES]).toEqual([...UI_SIDEBAR_PLACES]);
   });
 
   it("is in the backup file, read by every app in the app only, and changed only behind the back office door", () => {

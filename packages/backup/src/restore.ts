@@ -286,6 +286,7 @@ const FKS: Partial<Record<BackupTable, Record<string, BackupTable>>> = {
   quote_lines: { quote_id: "quotes", menu_item_id: "menu_items" },
   quote_versions: { quote_id: "quotes" },
   quote_answers: { quote_id: "quotes", version_id: "quote_versions" },
+  meal_plan_entries: { site_id: "sites", slot_id: "meal_slots", recipe_id: "recipes" },
   price_requests: { site_id: "sites" },
   price_request_lines: { request_id: "price_requests", ingredient_id: "ingredients" },
   price_request_suppliers: { request_id: "price_requests", vendor_id: "vendors" },
@@ -342,6 +343,7 @@ const REQUIRED: Partial<Record<BackupTable, string[]>> = {
   quote_lines: ["quote_id"],
   quote_versions: ["quote_id"],
   quote_answers: ["quote_id", "version_id"],
+  meal_plan_entries: ["site_id", "slot_id"],
   price_requests: ["site_id"],
   price_request_lines: ["request_id"],
   price_request_suppliers: ["request_id", "vendor_id"],
@@ -380,6 +382,8 @@ const SAME_BUSINESS_ONLY: BackupTable[] = [
   "quote_lines",
   "quote_versions",
   "quote_answers",
+  "meal_slots",
+  "meal_plan_entries",
   "price_requests",
   "price_request_lines",
   "price_request_suppliers",
@@ -963,6 +967,8 @@ export interface RestoreResult {
   quotes?: number;
   /** Price requests to suppliers that were gone and are back (with their lines and suppliers). */
   requests?: number;
+  /** Meals and planned dishes of the meal plan that were gone and are back. */
+  meals?: number;
   /** Kept papers of suppliers that were gone and are back. */
   papers?: number;
   /** Posted and draft entries of the books that came back (the books were empty here). */
@@ -1479,6 +1485,25 @@ export async function applyBackup(
       continue;
     await q.insertInto("price_request_answers", r).execute();
   }
+  // The meal plan: only into its own business, only what is gone. A dish whose recipe is gone keeps its servings and names no recipe; one with no note
+  // and no recipe is not worth keeping. Plain statements, not in the change history.
+  const mealNames = new Set(p.cur.meal_slots.map((r) => String(r.name_key)));
+  for (const r of p.bak.meal_slots) {
+    // A meal that is gone but whose name a new meal took here stays gone (names are unique); its dishes then have no meal and are left out.
+    if (present.get("meal_slots")!.has(String(r.id)) || mealNames.has(String(r.name_key))) continue;
+    mealNames.add(String(r.name_key));
+    await q.insertInto("meal_slots", r).execute();
+    present.get("meal_slots")!.add(String(r.id));
+    result.meals = (result.meals ?? 0) + 1;
+  }
+  for (const r of p.bak.meal_plan_entries) {
+    if (present.get("meal_plan_entries")!.has(String(r.id)) || !has("sites", r.site_id) || !has("meal_slots", r.slot_id)) continue;
+    const recipe = has("recipes", r.recipe_id);
+    if (!recipe && !r.note) continue;
+    await q.insertInto("meal_plan_entries", { ...r, recipe_id: recipe }).execute();
+    present.get("meal_plan_entries")!.add(String(r.id));
+    result.meals = (result.meals ?? 0) + 1;
+  }
   // The books: only into the business they came from and only while its books hold nothing but the starting chart. A posted
   // entry can never be written again, so there is no merging: either the books are empty here and come back whole, or they stay as
   // they are. Written with plain statements, not in the change history (Undo leaves them; the safety copy holds them).
@@ -1572,6 +1597,7 @@ export async function applyBackup(
     !result.papers &&
     !result.quotes &&
     !result.requests &&
+    !result.meals &&
     !result.books &&
     !result.guests &&
     !rentalRows &&

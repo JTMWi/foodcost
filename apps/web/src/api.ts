@@ -160,6 +160,9 @@ export const editsPrices = (role: string) =>
 export const confirmsAllergens = (role: string) =>
   mayDo(role, "allergen", "confirm", () => role === "owner" || role === "admin" || role === "manager");
 /** Makes and arranges cookbooks: owners, admins, managers and chefs; cooks only read them. */
+/** Who plans meals (`mealplan write`); the server decides, this shows the buttons. */
+export const plansMeals = (role: string) =>
+  mayDo(role, "mealplan", "write", () => role === "owner" || role === "admin" || role === "manager");
 export const organizesCookbooks = (role: string) =>
   mayDo(role, "recipe", "organize", () => role === "owner" || role === "admin" || role === "manager" || role === "chef");
 export const editsRecipes = (role: string) => mayDo(role, "recipe", "write", () => role !== "viewer");
@@ -198,9 +201,11 @@ export const sendsBack = (role: string) => mayDo(role, "order", "sendback", () =
 const editsPricesGuess = (role: string) => role === "owner" || role === "admin" || role === "manager";
 
 /** Where to download a cost report. Spreadsheets set to a decimal comma (as in Belgium) want semicolons. */
-export function costReportHref(of: "recipes" | "menu"): string {
+export function costReportHref(of: "recipes" | "menu", cookbook?: string): string {
   const comma = (1.5).toLocaleString().includes(",");
-  return `/api/kitchen/reports/costs?of=${of}&format=csv${comma ? "&sep=semicolon" : ""}`;
+  // A recipe report may be of one cookbook (its id, or "none" for the recipes on no cookbook).
+  const book = of === "recipes" && cookbook && cookbook !== "all" ? `&cookbook=${encodeURIComponent(cookbook)}` : "";
+  return `/api/kitchen/reports/costs?of=${of}&format=csv${book}${comma ? "&sep=semicolon" : ""}`;
 }
 
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : t("api.somethingWentWrongTryAgain"));
@@ -223,6 +228,8 @@ export interface Apps {
   loyalty?: boolean;
   /** Equipment rental (RentOut); only an install made for it has it on. */
   rental?: boolean;
+  /** The meal plan, an add-on of food costing; off until chosen. */
+  mealplan?: boolean;
 }
 
 /** Owners and admins run the business: their last tab is called "Admin", everyone else's "You". */
