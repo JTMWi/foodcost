@@ -21,6 +21,7 @@ export * from "./toast";
 export * from "./access";
 export * from "./greeting";
 export * from "./home-blocks";
+export * from "./drag-rows";
 export * from "./main-menu";
 export * from "./main-menu-words";
 export * from "./main-menu-nav";
