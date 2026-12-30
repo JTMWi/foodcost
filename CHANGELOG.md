@@ -3,6 +3,16 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Partners
+
+- An owner can add a partner, another program that is told, with a signed message, when an order is sent from the till, a dish is marked ready in the kitchen, a sale or refund is closed or a drawer is counted. It sits in the back office under Integrations, Partners, with its own secret (shown once, a new one can be made, the old one works for a day), a pause switch, a test message and a log of what was sent. A partner that is down is tried again for a day and never slows the till or the kitchen. Nothing about a person goes out, and a partner can change nothing here.
+- A developer of a partner program can try it before any business has added it: a description in `docs/partners/` (the headers, the four events, retries, how to check the signature, with checking code for Node and Python) and two public test routes on every server, `GET /api/partner-sandbox/samples` (one signed sample message per event) and `POST /api/partner-sandbox/echo` (says whether a message's signature fits and what is in it). They touch no business and keep nothing.
+- A partner can also be asked something while a sale is going on, if the owner gives it questions on the Partners page (up to five): look something up (a guest's name), propose a discount, or accept a payment (such as a hotel room). The till asks Foodcost, Foodcost asks the partner within three seconds, and a partner that is late, down or wrong is simply skipped. The partner can never change a registered ticket. Adding or changing questions asks for the password again. Needs till contract 0.13.0.
+
+- A partner can now be told live while a sale is still open at the till (a sale started, a line added), best effort and with no price, name or note; a till that cannot send it just carries on. Needs till contract 0.14.0.
+
+- An owner can give a partner a key for one site, so the partner can read that site's takeaway menu and put takeout orders in the kitchen (`/api/partner/v1`). Each key has its own limits (orders an hour, lines in an order, days ahead), is shown once, can be revoked at once, and a resent order never books twice. Making and revoking keys ask for the password again.
+
 ## Next: One way back on the phone app
 
 - The "Back to prices", "Back to stock", "Back to counting" and "Back to recipes" buttons are gone from the pages that already have the tab menu above them (Nutrition settings, Price history, Supplier changes, Supplier comparison, Barcodes, Take off stock, Book an order, Order history and Cookbooks): the tab menu is the way back. Changes, API tokens and Notifications use the same small back link at the top as the other detail pages.

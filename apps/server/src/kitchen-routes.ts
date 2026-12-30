@@ -42,6 +42,7 @@ import { loyaltyMailingRoutes } from "./loyalty-mailing-routes.ts";
 import { quoteWorkRoutes } from "./quote-work-routes.ts";
 import { quoteInvoiceRoutes } from "./quote-invoice-routes.ts";
 import { onlineRoutes } from "./online-routes.ts";
+import { partnerRoutes } from "./partner-routes.ts";
 import { priceRequestRoutes } from "./price-request-routes.ts";
 import { priceRequestOrderRoutes } from "./price-request-order-routes.ts";
 import { priceRequestReadRoutes } from "./price-request-read-routes.ts";
@@ -279,6 +280,7 @@ export function kitchenRoutes(
   mealPlanWorkRoutes(app, kit);
   mealPlanShoppingRoutes(app, kit);
   mealPlanListRoutes(app, kit);
+  partnerRoutes(app, kit, opts.sealer ?? null);
 
   menuRoutes(app, kit);
   stationRoutes(app, kit);

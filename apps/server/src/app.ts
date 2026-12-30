@@ -39,6 +39,9 @@ import { screenRecipeRoutes } from "./screen-recipe-routes.ts";
 import { clientIp, proxyWatcher, withClientIp } from "./client-ip.ts";
 import { loyaltyPageRoutes } from "./loyalty-page-routes.ts";
 import { onlinePageRoutes } from "./online-page-routes.ts";
+import type { PartnerPost } from "@foodcost/partners";
+import { partnerCallRoutes } from "./partner-call-routes.ts";
+import { partnerSandboxRoutes } from "./partner-sandbox-routes.ts";
 import { quotePageRoutes } from "./quote-page-routes.ts";
 import type { AppVersion } from "./version.ts";
 import { passwordConfirmations, securityLog, sessionGuard, type SessionVars } from "./session.ts";
@@ -74,6 +77,8 @@ export interface AppDeps {
   serverSettings?: ServerSettings;
   /** Seals secrets kept in the database (FOODCOST_SEAL_KEY); without it, an import token can't be saved. */
   sealer?: Sealer | null;
+  /** How a partner is called when a till asks one (ask hooks); left out, the guarded call over https. Tests hand in their own. */
+  partnerPost?: PartnerPost;
   /** Where backups are kept and when the nightly one runs; left out, backups are off. */
   backups?: BackupSettings | null;
   /** Reverse proxies whose X-Forwarded-For is believed (TRUSTED_PROXIES); left out, only the connection's address counts. */
@@ -135,6 +140,7 @@ export function createApp({
   mailer = null,
   pusher = null,
   sealer = null,
+  partnerPost,
   backups = null,
   trustedProxies = null,
   version = { version: "0.0.0", build: null },
@@ -348,6 +354,8 @@ export function createApp({
   });
 
   quotePageRoutes(app, { db, startApp, trustedProxies });
+  partnerSandboxRoutes(app, { trustedProxies });
+  partnerCallRoutes(app, { db, startApp: startApp ?? "kitchen", trustedProxies });
   onlinePageRoutes(app, { db, startApp: startApp ?? "kitchen", trustedProxies });
   loyaltyPageRoutes(app, { db, startApp: startApp ?? "kitchen", sealer, baseURL, trustedProxies, mailOn: mailer !== null });
 
@@ -431,7 +439,15 @@ export function createApp({
   );
 
   // The hub of our own till (ADR 0011): a code to enrol, then a device token as a Bearer token. Not a person's session.
-  app.route("/api/till/v1", tillV1Routes(db, { ip: (c) => clientIp(c, trustedProxies), startApp: startApp ?? "kitchen", sealer }));
+  app.route(
+    "/api/till/v1",
+    tillV1Routes(db, {
+      ip: (c) => clientIp(c, trustedProxies),
+      startApp: startApp ?? "kitchen",
+      sealer,
+      ...(partnerPost ? { partnerPost } : {}),
+    }),
+  );
 
   // Kitchen screens, tills and terminals: Authorization: Bearer fcd_...
   app.use("/api/device/*", async (c, next) => {

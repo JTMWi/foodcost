@@ -87,6 +87,8 @@
   "app.quotesHint": "Offers for groups, events and catering: make, send and record the answer.",
   "app.group_online": "Online orders",
   "app.online": "Online orders",
+  "app.partners": "Partners",
+  "app.partnersHint": "Other programs you tell about orders, dishes ready and sales, each with its own secret and a log.",
   "app.onlineHint": "Each site's ordering page for guests: switch it on, set the notice, and see what came in.",
   "app.group_requests": "Price requests",
   "app.requests": "Price requests",

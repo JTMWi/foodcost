@@ -14,10 +14,18 @@ import { InputError, withCompany, type CompanyScope, type Db, type Sealer } from
 import { getMenuVersion, getTillDisplay } from "@foodcost/kitchen";
 import { clockAction, nationalNumbers } from "@foodcost/roster";
 import { checkGiftCard, kitchenState, recordTillEvent, type TillEventResult } from "@foodcost/stock";
+import { askPartner, httpsPostGuarded, listPartners, type PartnerPost } from "@foodcost/partners";
+import { tellPartnersOfTillEvent } from "./partner-feed.ts";
 import {
   CONTRACT_VERSION,
   EVENTS_MAX,
+  fits,
+  hookAskSchema,
+  unavailableAnswer,
   type ClockPunch,
+  type HookAnswer,
+  type HookAsk,
+  type HookOffer,
   type EventAnswer,
   type TillSettings,
   type TillStaff,
@@ -44,6 +52,12 @@ export function layoutFor(layout: TillSettings["layout"] & object, header: strin
   return reads12 || OLD_PRESETS.includes(layout.preset) ? layout : { ...layout, preset: "standard" };
 }
 
+/** Ask hooks are told only to a hub that says it reads contract 0.13.0 or later: an older one refuses a settings answer with a field it does not know. */
+export const readsHooks = (header: string | undefined): boolean => {
+  const [major, minor] = (header ?? "").split(".").map((n) => Number(n));
+  return Number.isInteger(major) && Number.isInteger(minor) && (major! > 0 || minor! >= 13);
+};
+
 const BODY_MAX = 2_000_000;
 
 /** The establishment unit number as the FDM wants it: ten digits. People type it as 2.123.456.789; anything else is "not filled in". */
@@ -54,7 +68,14 @@ export function establishmentUnit(typed: string | null): string | null {
 
 export function tillV1Routes(
   db: Db,
-  opts: { ip: (c: Context) => string | null; startApp: StartApp; sealer?: Sealer | null; now?: () => number },
+  opts: {
+    ip: (c: Context) => string | null;
+    startApp: StartApp;
+    sealer?: Sealer | null;
+    now?: () => number;
+    /** The call to a partner; tests hand in their own. */
+    partnerPost?: PartnerPost;
+  },
 ) {
   const app = new Hono<Vars>();
   const now = opts.now ?? Date.now;
@@ -130,6 +151,13 @@ export function tillV1Routes(
         .executeTakeFirstOrThrow();
       const latest = await getMenuVersion(s, site.id, "latest");
       const display = await getTillDisplay(s, site.id);
+      // The questions this till may ask a partner (contract 0.13.0): from partners that are on and hear about this site.
+      const hooks: HookOffer[] = readsHooks(c.req.header("x-till-contract"))
+        ? (await listPartners(s))
+            .filter((p) => p.enabled && (p.siteIds === null || p.siteIds.includes(site.id)))
+            .flatMap((p) => p.hooks.map((h) => ({ id: h.id, kind: h.kind, label: h.label, mustAnswer: h.mustAnswer })))
+            .slice(0, 20)
+        : [];
       return {
         contract: CONTRACT_VERSION,
         companyId: co.id,
@@ -152,6 +180,7 @@ export function tillV1Routes(
         trainingDisplay: display.trainingDisplay,
         layout: layoutFor(display.layout, c.req.header("x-till-contract")),
         ...(hub.config.registered === false ? { registered: false } : {}),
+        ...(hooks.length > 0 ? { hooks } : {}),
       };
     });
     return c.json(settings);
@@ -237,6 +266,48 @@ export function tillV1Routes(
   });
 
   /**
+   * An ask hook (contract 0.13.0, ADR 0049 phase 3): the hub asks, Foodcost asks the partner within three seconds and answers in the
+   * contract's shape. The answer is always 200: a partner that is late, down, unsigned or wrong is `unavailable`, which the hub treats as
+   * "carry on without" (or, for a hook the owner marked must-answer, "offer another way"). The query (a card or room number) goes to the
+   * partner and is kept nowhere here. A partner that is paused or a hook that was removed also answers `unavailable`.
+   */
+  app.post("/hooks/ask", async (c) => {
+    const hub = c.get("hub");
+    if (over(`hook:${hub.deviceId}`, 120)) return tooMany(c);
+    const length = Number(c.req.header("content-length"));
+    if (!Number.isFinite(length)) return c.json({ error: "Say how long the body is (Content-Length)." }, 411);
+    if (length > 64_000) return c.json({ error: "That question is too large." }, 413);
+    const input = (await c.req.json().catch(() => null)) as unknown;
+    if (!fits(hookAskSchema, input)) return c.json({ error: "That question does not follow the till contract." }, 400);
+    const a = input as HookAsk;
+    if (!opts.sealer) return c.json(unavailableAnswer(a.hookId));
+    const got = await askPartner(
+      db,
+      opts.sealer,
+      opts.partnerPost ?? httpsPostGuarded,
+      {
+        companyId: hub.companyId,
+        siteId: hub.siteId,
+        hookId: a.hookId,
+        query: a.query,
+        lines: a.lines,
+        totalCents: a.totalCents,
+        training: a.training,
+      },
+      now(),
+    );
+    const answer: HookAnswer = {
+      hookId: a.hookId,
+      status: got.status,
+      text: got.text,
+      discounts: got.discounts,
+      accepted: got.accepted,
+      reference: got.reference,
+    };
+    return c.json(answer);
+  });
+
+  /**
    * Clocking in or out on the till is the timesheet's clock-in too (John, 15 Dec 2026): the same `clockAction` as a phone or the
    * kiosk, at the till's own moment. With shift planning off there is no timesheet, and the event is refused with that reason.
    */
@@ -282,9 +353,14 @@ export function tillV1Routes(
     const results: TillEventResult[] = [];
     for (const raw of input.events)
       results.push(
-        await withCompany(db, hub.companyId, (s) =>
-          recordTillEvent(s, { siteId: hub.siteId, deviceId: hub.deviceId }, raw, now(), (scope, e) => clockPunch(scope, hub, e)),
-        ),
+        await withCompany(db, hub.companyId, async (s) => {
+          const result = await recordTillEvent(s, { siteId: hub.siteId, deviceId: hub.deviceId }, raw, now(), (scope, e) =>
+            clockPunch(scope, hub, e),
+          );
+          // Partners are told only of what was newly recorded, in the same transaction, so a resend tells nobody twice.
+          if (result.status === "recorded") await tellPartnersOfTillEvent(s, hub.siteId, raw, now());
+          return result;
+        }),
       );
     const answer: EventAnswer = { results };
     return c.json(answer);

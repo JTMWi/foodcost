@@ -1115,6 +1115,13 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   calendar_feeds: "a calendar address is a secret that was handed out; after a restore people make a new one",
   push_subscriptions:
     "the address of a phone is a secret its browser handed out for this server's key; after a restore people switch notifications on again",
+  partners:
+    "a partner's address and signing secret belong to this server; after a restore the owner sets partners up again, so no old secret comes back",
+  partner_tokens:
+    "a key to put orders in the kitchen belongs to this server and only its hash is kept; after a restore the owner makes new keys, so no old key comes back",
+  partner_orders:
+    "the record of orders a partner booked belongs to this server; the orders themselves are kitchen orders, which no backup holds",
+  partner_deliveries: "messages to partners waiting to go out or already sent belong to the server; a restore must not send old ones again",
   push_outbox: "a notification waiting to go out or already sent belongs to the server; a restore must not send old ones again",
   task_repeats:
     "a repeat rule is a setting of the running business, and a restore into another business has no site or task of the same ids to point it at; the tasks it already made are in the backup with the tasks part",

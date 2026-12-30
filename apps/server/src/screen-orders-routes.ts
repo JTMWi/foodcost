@@ -17,6 +17,7 @@ import {
   servingOfLine,
 } from "@foodcost/stock";
 
+import { tellPartnersOrderReady } from "./partner-feed.ts";
 import type { ScreenKit, Vars } from "./screen-routes.ts";
 import { KITCHEN_SCREENS, showsOf } from "./screen-task-routes.ts";
 
@@ -122,8 +123,8 @@ export function screenOrdersRoutes(db: Db) {
       if (no) return c.json({ error: no }, 403);
       const input = (await c.req.json().catch(() => ({}))) as { lineId?: unknown };
       if (input.lineId != null && typeof input.lineId !== "string") throw new InputError("The dish is not valid.", "lineId");
-      const order = await withCompany(db, d.companyId, async (s) =>
-        finishLines(s, {
+      const order = await withCompany(db, d.companyId, async (s) => {
+        const ticket = await finishLines(s, {
           orderId: c.req.param("id") ?? "",
           siteId: d.siteId,
           stations: (await mine(s, d)).map((x) => x.id),
@@ -131,8 +132,10 @@ export function screenOrdersRoutes(db: Db) {
           userId: null,
           deviceId: d.deviceId,
           now: kit.now(),
-        }),
-      );
+        });
+        await tellPartnersOrderReady(s, d.siteId, ticket, (input.lineId as string | null | undefined) ?? null, kit.now());
+        return ticket;
+      });
       return c.json({ order });
     });
 

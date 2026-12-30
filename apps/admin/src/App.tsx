@@ -48,6 +48,7 @@ const ScreensScreen = later(() => import("./screens/Screens.tsx").then((m) => m.
 const BooksScreen = later(() => import("./screens/Books.tsx").then((m) => m.BooksScreen));
 const QuotesScreen = later(() => import("./screens/Quotes.tsx").then((m) => m.QuotesScreen));
 const LoyaltyScreen = later(() => import("./screens/Loyalty.tsx").then((m) => m.LoyaltyScreen));
+const PartnersScreen = later(() => import("./screens/Partners.tsx").then((m) => m.PartnersScreen));
 const OnlineScreen = later(() => import("./screens/Online.tsx").then((m) => m.OnlineScreen));
 const RequestsScreen = later(() => import("./screens/Requests.tsx").then((m) => m.RequestsScreen));
 const FloorPlanScreen = later(() => import("./screens/FloorPlan.tsx").then((m) => m.FloorPlanScreen));
@@ -105,6 +106,7 @@ const words = () => ({
     quotes: [t("app.quotes"), t("app.quotesHint")],
     requests: [t("app.requests"), t("app.requestsHint")],
     online: [t("app.online"), t("app.onlineHint")],
+    partners: [t("app.partners"), t("app.partnersHint")],
     loyalty: [t("app.loyalty"), t("app.loyaltyHint")],
     floorPlan: [t("app.floorPlan"), t("app.floorPlanHint")],
     kitchenPlan: [t("app.kitchenPlan"), t("app.kitchenPlanHint")],
@@ -265,6 +267,7 @@ export function App() {
     else if (section === "quotes") screen = <QuotesScreen role={company.role} go={go} />;
     else if (section === "requests") screen = <RequestsScreen />;
     else if (section === "online") screen = <OnlineScreen />;
+    else if (section === "partners") screen = <PartnersScreen />;
     else if (section === "loyalty") screen = <LoyaltyScreen role={company.role} go={go} />;
     else if (section === "floorPlan") screen = <FloorPlanScreen role={company.role} />;
     else if (section === "kitchenPlan") screen = <KitchenPlanScreen role={company.role} />;

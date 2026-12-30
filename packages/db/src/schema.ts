@@ -2109,6 +2109,68 @@ export interface KitchenOrderNoticesTable {
   seen_by: string | null;
 }
 
+/** An outside program a business told about what happens (ADR 0049). The secrets are sealed; `events` and `site_ids` are JSON lists. */
+export interface PartnersTable {
+  id: string;
+  company_id: string;
+  name: string;
+  url: string;
+  secret_sealed: string;
+  previous_secret_sealed: string | null;
+  previous_until: number | null;
+  events: string;
+  site_ids: string | null;
+  /** JSON list of the questions a till may ask this partner (ask hooks): `{ id, kind, label, mustAnswer }`; null = none. */
+  hooks: string | null;
+  enabled: number;
+  created_at: number;
+  updated_at: number;
+}
+/** A message to a partner: waiting, sent or given up, with what the partner answered. */
+export interface PartnerDeliveriesTable {
+  id: string;
+  company_id: string;
+  partner_id: string;
+  event: string;
+  event_id: string;
+  body: string;
+  status: "queued" | "sent" | "failed";
+  attempts: number;
+  next_try_at: number;
+  last_status: number | null;
+  last_error: string | null;
+  created_at: number;
+  sent_at: number | null;
+}
+
+/** A key to put orders in the kitchen, made for one partner at one site (ADR 0049, phase 5). Only a hash of the token is kept. */
+export interface PartnerTokensTable {
+  id: string;
+  company_id: string;
+  partner_id: string;
+  site_id: string;
+  label: string;
+  token_hash: string;
+  /** The last four characters of the token, so the owner can tell keys apart. */
+  last_chars: string;
+  /** JSON list of what the key may do; today `orders.create`. */
+  scopes: string;
+  orders_per_hour: number;
+  lines_max: number;
+  ahead_days: number;
+  created_at: number;
+  last_used_at: number | null;
+  revoked_at: number | null;
+}
+/** An order a partner booked: the kitchen order's id, the key it came through and the partner's own reference. */
+export interface PartnerOrdersTable {
+  id: string;
+  company_id: string;
+  token_id: string;
+  reference: string;
+  created_at: number;
+}
+
 /** A shelf a business made for its recipes. `name_key` is the lower-case name, unique per business. */
 export interface CookbooksTable {
   id: string;
@@ -2431,6 +2493,10 @@ export interface Database {
   menu_item_components: MenuItemComponentsTable;
   menu_item_stations: MenuItemStationsTable;
   cookbooks: CookbooksTable;
+  partners: PartnersTable;
+  partner_deliveries: PartnerDeliveriesTable;
+  partner_tokens: PartnerTokensTable;
+  partner_orders: PartnerOrdersTable;
   cookbook_recipes: CookbookRecipesTable;
   meal_slots: MealSlotsTable;
   meal_plan_entries: MealPlanEntriesTable;
