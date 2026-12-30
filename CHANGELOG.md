@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Tidier buttons on the Floor plan
+
+- On the Floor plan the shapes on the left are one height ("Straight wall" is one line now) and the buttons beside the plan are one width and height with even gaps. "Draw from photos" sits with them.
+
 ## Next: Solid title area in the Prep label look
 
 - In the Prep label look the title area that stays at the top has the paper colour, so the page no longer shows through it while it scrolls.

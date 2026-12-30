@@ -997,17 +997,17 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                   reshape={(pts, said) => (wall ? reshape({ kind: "walls", id: wall.id }, pts, said) : Promise.resolve())}
                 />
                 {canWrite ? <PlanWidth siteId={site.id} widthM={widthM} change={change} /> : null}
+                {canWrite ? (
+                  <PhotoDraft
+                    siteId={site.id}
+                    room="dining"
+                    hasDrawing={plan.walls.length > 0 || plan.items.some((i) => i.kind === "door" || i.kind === "window")}
+                    onKept={(m) => void change(async () => m)}
+                  />
+                ) : null}
               </div>
             </div>
 
-            {canWrite ? (
-              <PhotoDraft
-                siteId={site.id}
-                room="dining"
-                hasDrawing={plan.walls.length > 0 || plan.items.some((i) => i.kind === "door" || i.kind === "window")}
-                onKept={(m) => void change(async () => m)}
-              />
-            ) : null}
             <Zones
               siteId={site.id}
               zones={plan.zones}

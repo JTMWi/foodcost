@@ -23,7 +23,7 @@
   "floor.edge_left": "Move the left wall of the room",
   "floor.palette": "Add to the room",
   "floor.paletteAdd": "Add {{name}}",
-  "floor.paletteWall": "Draw a straight wall",
+  "floor.paletteWall": "Straight wall",
   "floor.pointAdded": "A point is added to the wall. Drag it into place.",
   "floor.colour": "Colour",
   "floor.colourDefault": "Back to the usual colour",
