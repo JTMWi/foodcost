@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { withCompany, type ChangeContext, type Db } from "@foodcost/db";
+import { businessDate, withCompany, type ChangeContext, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
 import { levelsAgree } from "./agree.ts";
 import { createIngredient, createVendor } from "@foodcost/kitchen";
@@ -120,7 +120,8 @@ for (const target of TARGETS) {
       expect(food.sites[0]!.locations[0]!.items.map((i) => i.name)).toEqual(["Oat milk"]);
       expect(non.sites[0]!.locations[0]!.items.map((i) => i.name)).toEqual(["Dish soap"]);
 
-      const day = new Date().toISOString().slice(0, 10);
+      // The site's own business day (it starts at 05:00 in Brussels), not the UTC date.
+      const day = businessDate(Date.now(), "Europe/Brussels", 300);
       const waste = (group?: "food" | "nonfood") => a((s) => wasteReport(s, { from: day, to: day, group: group ?? null }));
       expect((await waste()).reasons[0]!.items.map((i) => i.name).sort()).toEqual(["Dish soap", "Oat milk"]);
       expect((await waste("food")).reasons[0]!.items.map((i) => i.name)).toEqual(["Oat milk"]);
