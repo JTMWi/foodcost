@@ -14,7 +14,7 @@ const ingredient = (id: string, name: string, priceCents: number | null) => ({
 afterEach(cleanup);
 
 describe("Ingredients tabs", () => {
-  it("header holds the title, the count and the actions", async () => {
+  it("header holds the title and the count", async () => {
     fakeServer({
       "GET /kitchen/ingredients": { body: [ingredient("a", "Flour", 250), ingredient("b", "Salt", null)] },
       "GET /kitchen/price-alerts": { body: { ingredients: [], recipes: [], menuItems: [] } },
@@ -25,16 +25,34 @@ describe("Ingredients tabs", () => {
     const header = container.querySelector("header")!;
     expect(within(header).getByRole("heading", { name: "Ingredients" })).toBeTruthy();
     expect(within(header).getByText("2 ingredients, 1 without a price")).toBeTruthy();
-    // Like Recipes: the actions are buttons in the band, the main one filled.
-    expect(screen.getByRole("button", { name: "Add an ingredient" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Add several" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Import an invoice" })).toBeTruthy();
+    // The actions are under the view menu, not in the list's own header.
+    expect(screen.queryByRole("button", { name: "Add an ingredient" })).toBeNull();
     // Nothing is left under the list.
     expect(container.querySelector(".fc-actions")).toBeNull();
   });
 
+  it("keeps the action menu under the views on each view, and not on the forms for adding", () => {
+    const go = vi.fn();
+    const { container, rerender } = render(<IngredientViews role="owner" id={undefined} go={go} />);
+    const order = () => Array.from(container.children).map((el) => el.className);
+    for (const id of [undefined, "similar", "changes", "supplier-prices"]) {
+      rerender(<IngredientViews role="owner" id={id} go={go} />);
+      // The view menu first, the action menu right under it.
+      expect(order()).toEqual(["fc-view-menu", "fc-header__action-menu"]);
+      expect(screen.getByRole("button", { name: "Add an ingredient" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Add several" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Import an invoice" })).toBeTruthy();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Add several" }));
+    expect(go).toHaveBeenCalledWith("prices/several");
+    for (const id of ["new", "several", "invoices", "abc"]) {
+      rerender(<IngredientViews role="owner" id={id} go={go} />);
+      expect(screen.queryByRole("button", { name: "Add an ingredient" })).toBeNull();
+    }
+  });
+
   it("has a tab for each screen, marks the open one, and leaves out what a role may not use", () => {
-    const { rerender } = render(<IngredientViews role="owner" id="several" />);
+    const { rerender } = render(<IngredientViews role="owner" id="several" go={vi.fn()} />);
     const nav = screen.getByRole("navigation", { name: "Ingredient screens" });
     const names = within(nav)
       .getAllByRole("link")
@@ -46,10 +64,10 @@ describe("Ingredients tabs", () => {
       ["Supplier price changes", "#prices/supplier-prices", null],
     ]);
     // An ingredient's own page is part of the list.
-    rerender(<IngredientViews role="owner" id="abc" />);
+    rerender(<IngredientViews role="owner" id="abc" go={vi.fn()} />);
     expect(screen.getByRole("link", { name: "All ingredients" }).getAttribute("aria-current")).toBe("page");
     // A cook has the list only, so there is no row.
-    rerender(<IngredientViews role="cook" id={undefined} />);
+    rerender(<IngredientViews role="cook" id={undefined} go={vi.fn()} />);
     expect(screen.queryByRole("navigation", { name: "Ingredient screens" })).toBeNull();
   });
 

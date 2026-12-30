@@ -349,7 +349,7 @@ body {
 }
 .bo-panel {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   align-content: start;
   min-width: 0;
 }
@@ -1356,4 +1356,21 @@ body {
 .bo-sample--desk[data-fc-sidebar="bottom"] .fc-sidebar .bo-grip {
   align-self: center;
   margin: 0 8px;
+}
+
+/* The buttons beside and under the floor plan are one size: the shapes 44 px high in a column, the panel's buttons one width,
+   44 px high, with the same gap (John, 30 Dec). */
+.bo-palette__item {
+  min-height: 44px;
+}
+.bo-panel .fc-actions,
+.fc-screen--desk .bo-panel .fc-actions {
+  flex-direction: column;
+  align-items: stretch;
+  max-width: 240px;
+  gap: 8px;
+}
+.bo-panel .fc-button {
+  min-height: 44px;
+  width: 100%;
 }

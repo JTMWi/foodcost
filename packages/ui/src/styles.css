@@ -564,8 +564,12 @@ label.fc-button {
 :is(.app-main, .fc-screen):has(> .fc-header) > .fc-header__action-menu {
   order: 2;
 }
-:is(.app-main, .fc-screen):has(> .fc-header) > :not(.fc-header, .fc-header__action-menu, .fc-tab-menu) {
+:is(.app-main, .fc-screen):has(> .fc-header) > :not(.fc-header, .fc-header__action-menu, .fc-tab-menu, .fc-view-menu) {
   order: 3;
+}
+/* A page with views (Ingredients) has the view menu right under the ribbon and the action menu under it, which then stays on every view. */
+:is(.app-main, .fc-screen):has(> .fc-header) > .fc-view-menu {
+  order: 2;
 }
 :is(.app-main, .fc-screen):has(> .fc-header) > .fc-tab-menu a {
   /* Text sits low in the tab so little ribbon is left under the words (John, 29 Dec). */
@@ -626,8 +630,9 @@ label.fc-button {
   color: var(--fc-ink-muted);
 }
 .fc-view-menu a[aria-current="page"] {
-  background: var(--fc-header);
-  color: var(--fc-on-header);
+  /* The open view is an active button: the same black as the main button (John, 29 Dec). */
+  background: var(--fc-action);
+  color: var(--fc-on-action);
 }
 
 /* ---------- Signature: Pass ticket ---------- */
@@ -672,7 +677,8 @@ label.fc-button {
 
 /* ---------- Signature: Prep label ---------- */
 [data-fc-theme="label"] .fc-header {
-  background: transparent;
+  /* Paper, not see-through: the header stays at the top while the page scrolls, and what scrolls under it must not show (John, 30 Dec). */
+  background: var(--fc-paper);
   padding: calc(22px * var(--fc-space)) 16px 4px;
   color: var(--fc-ink);
 }
@@ -1456,4 +1462,9 @@ label.fc-button {
   [data-fc-sidebar="bottom"] .fc-screen--desk .fc-toasts {
     left: 0;
   }
+}
+
+/* The set-up screens of a menu: the rows stop at a width that keeps the arrow close to its words (John, 29 Dec). */
+.fc-settings-rows {
+  max-width: 520px;
 }

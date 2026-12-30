@@ -370,7 +370,7 @@ describe("the floor plan screen", () => {
       "PATCH /kitchen/floor/walls/w1": { body: { ok: true } },
     });
     const { container } = render(<FloorPlanScreen role="owner" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Draw a straight wall" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Straight wall" }));
     await waitFor(() => expect(server.sent("/kitchen/floor/walls")).toHaveLength(1));
     expect(server.sent("/kitchen/floor/walls")[0]!.body).toEqual({
       siteId: "s1",
@@ -381,7 +381,7 @@ describe("the floor plan screen", () => {
       ],
     });
     // The wall is picked by clicking it on the plan.
-    await screen.findByRole("button", { name: "Draw a straight wall" });
+    await screen.findByRole("button", { name: "Straight wall" });
     fireEvent.click(container.querySelector(".bo-floor__wall-hit")!);
     fireEvent.keyDown(await screen.findByRole("button", { name: "Point 1 of the wall" }), { key: "ArrowDown" });
     await waitFor(() => expect(server.sent("/kitchen/floor/walls/w1")).toHaveLength(1));

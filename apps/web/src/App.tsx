@@ -471,7 +471,7 @@ export function App() {
         ) : null}
         <div className="app-main">
           {here ? <TabMenu app="web" menu={here.menu} tab={here.tab} /> : null}
-          {ownsIngredientTabs ? <IngredientViews role={role} id={id} /> : null}
+          {ownsIngredientTabs ? <IngredientViews role={role} id={id} go={go} /> : null}
           <WarmApps app="web" menus={menus} />
           <Suspense fallback={<Loading />}>{screen}</Suspense>
         </div>

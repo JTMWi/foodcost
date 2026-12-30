@@ -7,8 +7,8 @@
 const ROWS = [
   { selector: ".fc-header", name: "--fc-stick-band" },
   { selector: ".fc-tab-menu", name: "--fc-stick-tab-menu" },
-  { selector: ".fc-header__action-menu", name: "--fc-stick-action-menu" },
   { selector: ".fc-view-menu", name: "--fc-stick-view-menu" },
+  { selector: ".fc-header__action-menu", name: "--fc-stick-action-menu" },
 ] as const;
 
 /** The sidebar as a bottom bar (a phone, or a look that keeps it there at a desk): its height, so a page's action menu at the bottom stands above it. */

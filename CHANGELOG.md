@@ -3,6 +3,22 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Tidier buttons on the Floor plan
+
+- On the Floor plan the shapes on the left are one height ("Straight wall" is one line now) and the buttons beside the plan are one width and height with even gaps. "Draw from photos" sits with them.
+
+## Next: Solid title area in the Prep label look
+
+- In the Prep label look the title area that stays at the top has the paper colour, so the page no longer shows through it while it scrolls.
+
+## Next: Narrower Settings rows
+
+- The rows on a menu's Settings page stop at 520 px, so the arrow sits close to its words.
+
+## Next: Ingredients views and actions in order
+
+- On Ingredients the view menu (All ingredients, Look-alikes, View price changes, Supplier price changes) is directly under the ribbon, and Add an ingredient, Add several and Import an invoice are under it on every view.
+- The open view is the same black as the main button.
 ## Next: Partners
 
 - An owner can add a partner, another program that is told, with a signed message, when an order is sent from the till, a dish is marked ready in the kitchen, a sale or refund is closed or a drawer is counted. It sits in the back office under Integrations, Partners, with its own secret (shown once, a new one can be made, the old one works for a day), a pause switch, a test message and a log of what was sent. A partner that is down is tried again for a day and never slows the till or the kitchen. Nothing about a person goes out, and a partner can change nothing here.

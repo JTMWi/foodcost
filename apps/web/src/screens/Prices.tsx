@@ -86,9 +86,9 @@ const NUTRITION_FIELDS = (): { key: keyof Nutrition & string; label: string; hin
   },
 ];
 
-/** The views of the ingredient list, as a row of tabs under the main tabs. It stays on all the ingredient screens; the open one is a filled pill.
- * Adding and importing are buttons in the band of the list, like Recipes. */
-export function IngredientViews({ role, id }: { role: string; id: string | undefined }) {
+/** The views of the ingredient list, as a row of tabs right under the ribbon. It stays on all the ingredient screens; the open one is a filled pill.
+ * Adding and importing are the action menu under it, kept on every view of the list (John, 29 Dec). */
+export function IngredientViews({ role, id, go }: { role: string; id: string | undefined; go: (path: string) => void }) {
   const tabs = [
     { key: "", label: t("prices.allIngredients"), ok: true },
     { key: "similar", label: t("prices.lookAlikes"), ok: editsPrices(role) },
@@ -98,14 +98,29 @@ export function IngredientViews({ role, id }: { role: string; id: string | undef
   if (tabs.length < 2) return null;
   // An ingredient's own page is part of the list.
   const open = tabs.some((x) => x.key === (id ?? "")) ? (id ?? "") : "";
+  // The buttons belong to the four views, not to an ingredient's own page or the forms for adding.
+  const showActions = editsPrices(role) && tabs.some((x) => x.key === (id ?? ""));
   return (
-    <nav className="fc-view-menu" aria-label={t("prices.tabsLabel")}>
-      {tabs.map((x) => (
-        <a key={x.key} href={x.key ? `#prices/${x.key}` : "#prices"} aria-current={x.key === open ? "page" : undefined}>
-          {x.label}
-        </a>
-      ))}
-    </nav>
+    <>
+      <nav className="fc-view-menu" aria-label={t("prices.tabsLabel")}>
+        {tabs.map((x) => (
+          <a key={x.key} href={x.key ? `#prices/${x.key}` : "#prices"} aria-current={x.key === open ? "page" : undefined}>
+            {x.label}
+          </a>
+        ))}
+      </nav>
+      {showActions ? (
+        <div className="fc-header__action-menu">
+          <Button onClick={() => go("prices/new")}>{t("prices.addAnIngredient")}</Button>
+          <Button variant="secondary" onClick={() => go("prices/several")}>
+            {t("prices.addSeveral")}
+          </Button>
+          <Button variant="secondary" onClick={() => go("prices/invoices")}>
+            {t("prices.importAnInvoice")}
+          </Button>
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -150,19 +165,6 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
             : t("prices.loading")
         }
         title={t("prices.prices")}
-        actionMenu={
-          editsPrices(role) ? (
-            <>
-              <Button onClick={() => go("prices/new")}>{t("prices.addAnIngredient")}</Button>
-              <Button variant="secondary" onClick={() => go("prices/several")}>
-                {t("prices.addSeveral")}
-              </Button>
-              <Button variant="secondary" onClick={() => go("prices/invoices")}>
-                {t("prices.importAnInvoice")}
-              </Button>
-            </>
-          ) : undefined
-        }
       />
       <Body>
         {error ? (
