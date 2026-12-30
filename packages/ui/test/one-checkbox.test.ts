@@ -30,12 +30,13 @@ describe("checkboxes", () => {
     const found: string[] = [];
     for (const top of ["apps", "packages"])
       for (const app of readdirSync(join(ROOT, top))) {
-        let files: string[] = [];
-        try {
-          files = sources(join(ROOT, top, app, "src"));
-        } catch {
-          continue;
-        }
+        const files = (() => {
+          try {
+            return sources(join(ROOT, top, app, "src"));
+          } catch {
+            return [];
+          }
+        })();
         for (const f of files) if (/type="checkbox"/.test(readFileSync(f, "utf8"))) found.push(f.slice(ROOT.length + 1));
       }
     expect(found.filter((f) => !(f in ALLOWED)).sort()).toEqual([]);
