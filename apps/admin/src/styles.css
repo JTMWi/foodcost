@@ -3,21 +3,8 @@ body {
   margin: 0;
 }
 /* The back office takes the whole window: only owners, admins and managers come here, mostly at a desk. */
-.fc-screen {
+body .fc-screen {
   max-width: none;
-}
-.fc-lead {
-  margin-top: 0;
-}
-.fc-h2 {
-  font: 700 15px var(--fc-font-display, inherit);
-  letter-spacing: 0.02em;
-  margin: 20px 0 8px;
-}
-.fc-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
 }
 .bo-main {
   flex: 1;

@@ -379,7 +379,7 @@ function Form({
         ) : null}
         <h3>{t("requests.suppliers")}</h3>
         {vendors.map((v) => (
-          <label key={v.id} className="fc-line__sub" style={{ display: "block" }}>
+          <label key={v.id} className="fc-line__sub fc-block">
             <input
               type="checkbox"
               checked={ticked.includes(v.id)}

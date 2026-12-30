@@ -2,57 +2,8 @@
 body {
   margin: 0;
 }
-.fc-lead {
-  margin-top: 0;
-}
-.fc-h2 {
-  font: 700 15px var(--fc-font-display, inherit);
-  letter-spacing: 0.02em;
-  margin: 20px 0 8px;
-}
-.fc-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.fc-row > * {
-  min-width: 0;
-}
-.fc-block {
-  display: block;
-}
-.fc-muted {
-  opacity: 0.7;
-  font-size: 14px;
-}
-.fc-details {
-  margin: 16px 0;
-}
-.fc-details > summary {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  font-weight: 700;
-  cursor: pointer;
-}
 
 /* Barcode field and camera (from @foodcost/ui/scanner). */
-.fc-scan {
-  margin-bottom: 12px;
-}
-.fc-camera {
-  margin: 12px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.fc-camera__video {
-  width: 100%;
-  max-height: 50vh;
-  object-fit: cover;
-  border-radius: var(--fc-radius-control);
-  background: #000;
-}
 
 /* Waiting counts: a strip at the top, never a modal. */
 .inv-sync {
