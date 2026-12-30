@@ -1500,7 +1500,7 @@ export async function applyBackup(
     if (present.get("meal_plan_entries")!.has(String(r.id)) || !has("sites", r.site_id) || !has("meal_slots", r.slot_id)) continue;
     const recipe = has("recipes", r.recipe_id);
     if (!recipe && !r.note) continue;
-    await q.insertInto("meal_plan_entries", { ...r, recipe_id: recipe }).execute();
+    await q.insertInto("meal_plan_entries", { ...r, recipe_id: recipe, plan_id: null }).execute();
     present.get("meal_plan_entries")!.add(String(r.id));
     result.meals = (result.meals ?? 0) + 1;
   }

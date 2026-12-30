@@ -259,6 +259,8 @@ export const COLUMNS = {
     servings: true,
     position: true,
     created_at: true,
+    // Which planned batch an entry was turned into: those plans are not in the same file as a rule, so a restored entry starts unmade.
+    plan_id: false,
   }),
   price_requests: c<"price_requests">({
     id: true,

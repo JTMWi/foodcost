@@ -5,6 +5,7 @@ import {
   Body,
   Button,
   ButtonLink,
+  Check,
   Figure,
   FilterChips,
   Line,
@@ -214,12 +215,7 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
             ]}
           />
         ) : null}
-        {mayPick && shown.length ? (
-          <label className="fc-tick fc-tick--bar">
-            <input type="checkbox" checked={allShownPicked} onChange={pickAllShown} />
-            <span>{t("recipes.selectAllShown")}</span>
-          </label>
-        ) : null}
+        {mayPick && shown.length ? <Check label={t("recipes.selectAllShown")} checked={allShownPicked} onChange={pickAllShown} /> : null}
         {mayPick && picked.length ? (
           <div className="fc-pickbar">
             <SelectField
