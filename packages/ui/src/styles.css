@@ -677,7 +677,8 @@ label.fc-button {
 
 /* ---------- Signature: Prep label ---------- */
 [data-fc-theme="label"] .fc-header {
-  background: transparent;
+  /* Paper, not see-through: the header stays at the top while the page scrolls, and what scrolls under it must not show (John, 30 Dec). */
+  background: var(--fc-paper);
   padding: calc(22px * var(--fc-space)) 16px 4px;
   color: var(--fc-ink);
 }
