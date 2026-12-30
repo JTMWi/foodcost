@@ -6,6 +6,11 @@ import {
   eventSchemas,
   fits,
   giftCardBalanceSchema,
+  hookAnswerSchema,
+  hookAskSchema,
+  sampleHookAnswer,
+  sampleHookAsk,
+  unavailableAnswer,
   timedPriceAt,
   sampleGiftCardBalance,
   kitchenStateSchema,
@@ -17,6 +22,8 @@ import {
   saleFaults,
   sampleClockIn,
   sampleEventBatch,
+  sampleTicketLive,
+  ticketLiveFaults,
   sampleKitchenState,
   sampleMenuVersion,
   sampleOrderSent,
@@ -352,6 +359,8 @@ describe("the package stands alone", () => {
     };
     look(menuVersionSchema, "MenuVersion");
     look(tillSettingsSchema, "TillSettings");
+    look(hookAskSchema, "HookAsk");
+    look(hookAnswerSchema, "HookAnswer");
     for (const [type, schema] of Object.entries(eventSchemas)) look(schema, type);
   });
 });
@@ -387,5 +396,55 @@ describe("a till that is not a registered cash register (0.10.0)", () => {
     expect(fits(tillSettingsSchema, { ...sampleTillSettings, layout: { preset: "wild", tabs: ["order", "tables", "tickets"] } })).toBe(
       false,
     );
+  });
+});
+
+describe("ask hooks (0.13.0)", () => {
+  it("the samples fit, and a field nobody named is refused", () => {
+    expect(problems(hookAskSchema, sampleHookAsk)).toEqual([]);
+    expect(problems(hookAnswerSchema, sampleHookAnswer)).toEqual([]);
+    expect(problems(hookAnswerSchema, unavailableAnswer("h"))).toEqual([]);
+    expect(fits(hookAskSchema, { ...sampleHookAsk, customerName: "Noor" })).toBe(false);
+    expect(fits(hookAnswerSchema, { ...sampleHookAnswer, price: 1 })).toBe(false);
+  });
+
+  it("a discount is a whole percentage from 1 to 100", () => {
+    for (const percent of [0, 101, 12.5])
+      expect(fits(hookAnswerSchema, { ...sampleHookAnswer, discounts: [{ code: "P1", percent }] })).toBe(false);
+    expect(fits(hookAnswerSchema, { ...sampleHookAnswer, discounts: [{ code: "P1", percent: 100 }] })).toBe(true);
+  });
+
+  it("the site's settings may list hooks, and an older server's answer without them still fits", () => {
+    expect(problems(tillSettingsSchema, sampleTillSettings)).toEqual([]);
+    const { hooks: _hooks, ...older } = sampleTillSettings;
+    expect(problems(tillSettingsSchema, older)).toEqual([]);
+    expect(fits(tillSettingsSchema, { ...sampleTillSettings, hooks: [{ id: "h", kind: "refund", label: "x", mustAnswer: false }] })).toBe(
+      false,
+    );
+  });
+
+  it("the client sends the ask in the body to /hooks/ask", async () => {
+    const calls: { url: string; body?: string }[] = [];
+    const client = tillClient("https://foodcost.test", async (url, init = {}) => {
+      calls.push({ url, ...(init.body === undefined ? {} : { body: init.body }) });
+      return new Response(JSON.stringify(sampleHookAnswer));
+    });
+    expect(await client.askHook("t", sampleHookAsk)).toEqual(sampleHookAnswer);
+    expect(calls[0]?.url).toBe("https://foodcost.test/api/till/v1/hooks/ask");
+    expect(JSON.parse(calls[0]!.body!)).toEqual(sampleHookAsk);
+  });
+});
+
+describe("live events (0.14.0)", () => {
+  it("a live word about an open ticket carries a product only when a line was added, and nothing else", () => {
+    expect(problems(eventSchemas["ticket.live"], sampleTicketLive)).toEqual([]);
+    expect(ticketLiveFaults(sampleTicketLive)).toEqual([]);
+    const started = { ...sampleTicketLive, what: "started" as const, productId: null, quantity: null };
+    expect(problems(eventSchemas["ticket.live"], started)).toEqual([]);
+    expect(ticketLiveFaults(started)).toEqual([]);
+    expect(ticketLiveFaults({ ...sampleTicketLive, productId: null })).toEqual(["A line added names its product and how many"]);
+    expect(ticketLiveFaults({ ...started, quantity: 1 })).toEqual(["A sale started names no product"]);
+    expect(fits(eventSchemas["ticket.live"], { ...sampleTicketLive, label: "Table 4" })).toBe(false);
+    expect(fits(eventSchemas["ticket.live"], { ...sampleTicketLive, what: "paid" })).toBe(false);
   });
 });

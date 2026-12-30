@@ -64,6 +64,8 @@ See also [0044](0044-rentout.md): RentOut, equipment rental as a product of its 
 
 See also [0046](0046-stock-alone.md): stock alone, an install without recipes and food costing (install mode `stock`).
 
+See also [0049](0049-partner-hooks.md): partner hooks, telling other programs what happens (signed messages, queue and log; ask hooks later).
+
 See also [0047](0047-look-per-business.md): a look per business (setting `ui.look`, fixed lists and a contrast check, `rememberLook`, Management, Look).
 
 See also [0048](0048-sign-in-with-a-provider.md): sign in with Google through an invitation (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `user.validateUserInfo`).

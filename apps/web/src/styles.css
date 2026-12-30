@@ -1034,3 +1034,34 @@ body {
     display: none;
   }
 }
+
+.fc-mealplan__lists {
+  margin: 16px 0 24px;
+  padding: 12px 0;
+  border-top: 2px solid var(--fc-rule, currentColor);
+}
+.fc-mealplan__listrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.fc-mealplan__listrow > .fc-line {
+  flex: 1 1 220px;
+}
+.fc-mealplan__tripline {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--fc-rule, currentColor);
+}
+.fc-mealplan__bought {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+@media print {
+  .fc-mealplan__lists {
+    display: none;
+  }
+}

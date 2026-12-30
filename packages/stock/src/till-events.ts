@@ -5,6 +5,7 @@ import {
   eventSchemas,
   problems,
   saleFaults,
+  ticketLiveFaults,
   type CashCounted,
   type ClockPunch,
   type KitchenState,
@@ -281,6 +282,11 @@ export async function recordTillEvent(
   if (wrong.length) return refused(eventId, `${wrong[0]!.path} ${wrong[0]!.message}.`);
   const e = raw as TillEvent;
   if (e.training) return { eventId: e.eventId, status: "ignored", reason: null };
+  // A live word about an open ticket (0.14.0): nothing is kept and no stock moves; only partners are told, by the caller, once.
+  if (e.type === "ticket.live") {
+    const faults = ticketLiveFaults(e);
+    return faults.length ? refused(e.eventId, `${faults[0]}.`) : { eventId: e.eventId, status: "recorded", reason: null };
+  }
   if (isClock(e)) return clock ? clock(scope, e) : refused(e.eventId, "Clocking in on the till is not counted on this server.");
   if (e.type === "order.sent") return orderSent(scope, from, e, now);
   // An event that is not an order is recorded under its own id: the same id again is the same event.
