@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { departmentName, Actions, Button, Notice, SelectField, TextField, textsOf, dateLocale } from "@foodcost/ui";
+import { Check, departmentName, Actions, Button, Notice, SelectField, TextField, textsOf, dateLocale } from "@foodcost/ui";
 import { api, ApiError, errorText } from "../api.ts";
 import { parseNumber, qty } from "../format.ts";
 import { PutAwayField, readPlaces, type Places } from "../put-away.tsx";
@@ -496,9 +496,7 @@ export function PlanToMake({
             : null}
           {people.length ? (
             <>
-              <label className="fc-check">
-                <input type="checkbox" checked={makeTasks} onChange={(e) => setMakeTasks(e.target.checked)} /> {t("plan.makeTasks")}
-              </label>
+              <Check label={t("plan.makeTasks")} checked={makeTasks} onChange={setMakeTasks} />
               {makeTasks ? (
                 <fieldset>
                   <legend>{t("plan.tasksTitle")}</legend>
@@ -513,19 +511,14 @@ export function PlanToMake({
                         return (
                           <li key={i}>
                             {text}{" "}
-                            <label className="fc-check">
-                              <input
-                                type="checkbox"
-                                checked={resting || splitAfter.includes(n)}
-                                disabled={resting}
-                                onChange={(e) =>
-                                  setSplitAfter((cur) =>
-                                    e.target.checked ? [...cur, n].sort((x, y) => x - y) : cur.filter((x) => x !== n),
-                                  )
-                                }
-                              />{" "}
-                              {t(resting ? "plan.splitRest" : "plan.splitAfter", { n })}
-                            </label>
+                            <Check
+                              label={t(resting ? "plan.splitRest" : "plan.splitAfter", { n })}
+                              checked={resting || splitAfter.includes(n)}
+                              disabled={resting}
+                              onChange={(on) =>
+                                setSplitAfter((cur) => (on ? [...cur, n].sort((x, y) => x - y) : cur.filter((x) => x !== n)))
+                              }
+                            />
                           </li>
                         );
                       })}

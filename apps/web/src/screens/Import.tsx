@@ -1,5 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, ToggleChips, textsOf, useToast } from "@foodcost/ui";
+import {
+  Check,
+  Actions,
+  Body,
+  Button,
+  Line,
+  Notice,
+  ScreenHeader,
+  SelectField,
+  TextField,
+  ToggleChips,
+  textsOf,
+  useToast,
+} from "@foodcost/ui";
 import { api, ApiError, organizesCookbooks } from "../api.ts";
 import { imageUrl } from "./Photos.tsx";
 import { parseNumber, unitOptions } from "../format.ts";
@@ -388,17 +401,12 @@ export function ImportScreen({ go, role = "viewer" }: { go: (path: string) => vo
                 <ul className="fc-checklist">
                   {shown.slice(0, 200).map((m) => (
                     <li key={m.slug}>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={picked.includes(m.slug)}
-                          onChange={(e) => setPicked((p) => (e.target.checked ? [...p, m.slug] : p.filter((s) => s !== m.slug)))}
-                        />
-                        <span>
-                          {m.name}
-                          {m.imported ? <span className="fc-block fc-muted">{t("import.importedBefore")}</span> : null}
-                        </span>
-                      </label>
+                      <Check
+                        label={m.name}
+                        hint={m.imported ? t("import.importedBefore") : undefined}
+                        checked={picked.includes(m.slug)}
+                        onChange={(on) => setPicked((p) => (on ? [...p, m.slug] : p.filter((s) => s !== m.slug)))}
+                      />
                     </li>
                   ))}
                 </ul>

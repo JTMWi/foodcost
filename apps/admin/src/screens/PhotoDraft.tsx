@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import { Actions, Button, Notice, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { Check, Actions, Button, Notice, SelectField, TextField, textsOf } from "@foodcost/ui";
 import type { FloorAnchor, FloorDraft, FloorReading } from "@foodcost/api-contract";
 import en from "../locales/en/photoDraft.json";
 import { asPoints, floor, said } from "./floor-shared.ts";
@@ -223,18 +223,8 @@ export function PhotoDraft({
           </form>
 
           <form className="bo-screen" onSubmit={(e) => void keep(e)}>
-            {hasDrawing ? (
-              <label className="fc-check">
-                <input type="checkbox" checked={replace} onChange={(e: ChangeEvent<HTMLInputElement>) => setReplace(e.target.checked)} />{" "}
-                {t("photoDraft.replace")}
-              </label>
-            ) : null}
-            {thingsCount > 0 ? (
-              <label className="fc-check">
-                <input type="checkbox" checked={things} onChange={(e: ChangeEvent<HTMLInputElement>) => setThings(e.target.checked)} />{" "}
-                {t("photoDraft.addThings")}
-              </label>
-            ) : null}
+            {hasDrawing ? <Check label={t("photoDraft.replace")} checked={replace} onChange={setReplace} /> : null}
+            {thingsCount > 0 ? <Check label={t("photoDraft.addThings")} checked={things} onChange={setThings} /> : null}
             <Actions>
               <Button type="submit" disabled={busy}>
                 {busy ? t("photoDraft.keeping") : t("photoDraft.keep")}

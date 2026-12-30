@@ -232,12 +232,7 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
         {shown.map((r) => (
           <div key={r.id} className={mayPick ? "fc-pickrow" : undefined}>
             {mayPick ? (
-              <input
-                type="checkbox"
-                checked={picked.includes(r.id)}
-                onChange={() => flip(r.id)}
-                aria-label={t("recipes.pick", { name: r.name })}
-              />
+              <Check bare label={t("recipes.pick", { name: r.name })} checked={picked.includes(r.id)} onChange={() => flip(r.id)} />
             ) : null}
             <LinkLine
               href={`#recipes/${r.id}`}

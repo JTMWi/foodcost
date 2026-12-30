@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import {
+  Check,
   Actions,
   Body,
   Button,
@@ -486,9 +487,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
           {preview.earlier ? (
             <Notice tone="error">
               {t("invoices.alreadyApplied", { date: new Date(preview.earlier.appliedAt).toLocaleDateString(dateLocale()) })}{" "}
-              <label className="fc-check">
-                <input type="checkbox" checked={again} onChange={(e) => setAgain(e.target.checked)} /> {t("invoices.differentDelivery")}
-              </label>
+              <Check label={t("invoices.differentDelivery")} checked={again} onChange={setAgain} />
             </Notice>
           ) : null}
           {preview.duplicates.length ? (
@@ -501,9 +500,7 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
           ) : null}
           {vendorSelect}
           {preview.lines.some((l) => l.invoiceListPriceCents) ? (
-            <label className="fc-check">
-              <input type="checkbox" checked={showList} onChange={(e) => setShowList(e.target.checked)} /> {t("invoices.showListPrices")}
-            </label>
+            <Check label={t("invoices.showListPrices")} checked={showList} onChange={setShowList} />
           ) : null}
           <div className="fc-invoice__tools">
             <div role="group" aria-label={t("invoices.rowSize")} className="fc-segment">
@@ -513,15 +510,17 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                 </button>
               ))}
             </div>
-            <label className="fc-check">
-              <input type="checkbox" checked={allPrices} onChange={(e) => tickAll({ updatePrice: e.target.checked })} />{" "}
-              {allPrices ? t("invoices.pricesDeselectAll") : t("invoices.pricesSelectAll")}
-            </label>
+            <Check
+              label={allPrices ? t("invoices.pricesDeselectAll") : t("invoices.pricesSelectAll")}
+              checked={allPrices}
+              onChange={(v) => tickAll({ updatePrice: v })}
+            />
             {mayStock ? (
-              <label className="fc-check">
-                <input type="checkbox" checked={allStock} onChange={(e) => tickAll({ addStock: e.target.checked })} />{" "}
-                {allStock ? t("invoices.stockDeselectAll") : t("invoices.stockSelectAll")}
-              </label>
+              <Check
+                label={allStock ? t("invoices.stockDeselectAll") : t("invoices.stockSelectAll")}
+                checked={allStock}
+                onChange={(v) => tickAll({ addStock: v })}
+              />
             ) : null}
           </div>
           <ol className={`fc-invoice${rowSize === "compact" ? " fc-invoice--compact" : ""}`}>
@@ -557,15 +556,9 @@ export function InvoiceImport({ currency, role, go }: { currency: string; role: 
                     </span>
                   </div>
                   <div className="fc-invoice__picks">
-                    <label className="fc-check">
-                      <input type="checkbox" checked={c.updatePrice} onChange={(e) => setChoice(i, { updatePrice: e.target.checked })} />{" "}
-                      {t("invoices.updatePrice")}
-                    </label>
+                    <Check label={t("invoices.updatePrice")} checked={c.updatePrice} onChange={(v) => setChoice(i, { updatePrice: v })} />
                     {mayStock ? (
-                      <label className="fc-check">
-                        <input type="checkbox" checked={c.addStock} onChange={(e) => setChoice(i, { addStock: e.target.checked })} />{" "}
-                        {t("invoices.addToStock")}
-                      </label>
+                      <Check label={t("invoices.addToStock")} checked={c.addStock} onChange={(v) => setChoice(i, { addStock: v })} />
                     ) : null}
                   </div>
                   {!on ? null : rowSize === "compact" ? (

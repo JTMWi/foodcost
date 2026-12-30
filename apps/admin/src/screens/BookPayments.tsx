@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Actions, Button, Line, Notice, RecordGate, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
+import { Check, Actions, Button, Line, Notice, RecordGate, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
 import { api, confirmPassword } from "../api.ts";
 import en from "../locales/en/bookPayments.json";
 
@@ -172,11 +172,11 @@ export function PaymentFile() {
             {bills.length === 0 ? <p>{t("bookPayments.noOpen")}</p> : null}
             {bills.map((b) => (
               <label key={b.id} className="fc-line">
-                <input
-                  type="checkbox"
+                <Check
+                  bare
+                  label={t("bookPayments.pickBill", { number: b.number, name: b.vendorName })}
                   checked={ticked.includes(b.id)}
-                  aria-label={t("bookPayments.pickBill", { number: b.number, name: b.vendorName })}
-                  onChange={(e) => setTicked(e.target.checked ? [...ticked, b.id] : ticked.filter((x) => x !== b.id))}
+                  onChange={(on) => setTicked(on ? [...ticked, b.id] : ticked.filter((x) => x !== b.id))}
                 />
                 <Line
                   label={`${b.vendorName} · ${b.number}`}

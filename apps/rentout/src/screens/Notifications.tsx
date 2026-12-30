@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, Notice, ScreenHeader, textsOf } from "@foodcost/ui";
+import { Check, Actions, Body, Button, Notice, ScreenHeader, textsOf } from "@foodcost/ui";
 import { deviceNames, pushEndpoint, pushSupport, switchPushOff, switchPushOn, type PushSupport } from "@foodcost/ui/push";
 import { api, ApiError } from "../api.ts";
 import en from "../locales/en/notifications.json";
@@ -148,10 +148,7 @@ export function Notifications() {
       )}
       {said ? <Notice tone="info">{said}</Notice> : null}
       {here && choices?.offered.push.includes("rentdue") ? (
-        <label>
-          <input type="checkbox" checked={choices.choices.push.rentdue !== false} onChange={(e) => void choose(e.target.checked)} />{" "}
-          <span>{t("notifications.returnsDue")}</span>
-        </label>
+        <Check label={t("notifications.returnsDue")} checked={choices.choices.push.rentdue !== false} onChange={(v) => void choose(v)} />
       ) : null}
     </Body>
   );
