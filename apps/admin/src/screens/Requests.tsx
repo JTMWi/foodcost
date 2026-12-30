@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import {
+  EmptyState,
   Check,
   Actions,
   Body,
@@ -125,7 +126,7 @@ export function RequestsScreen({ role = "owner" }: { role?: string }) {
             <RecordGate record={list}>
               {(rows) => (
                 <>
-                  {rows!.length === 0 ? <p>{t("requests.empty")}</p> : null}
+                  {rows!.length === 0 ? <EmptyState>{t("requests.empty")}</EmptyState> : null}
                   {rows!.map((r) => (
                     <button key={r.id} type="button" className="fc-chip" onClick={() => setOpen(r.id)}>
                       <Line

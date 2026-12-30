@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ChangeEvent } from "react";
-import { Actions, Button, FilterChips, Line, Notice, TextField, textsOf } from "@foodcost/ui";
+import { EmptyState, Actions, Button, FilterChips, Line, Notice, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError, errorText } from "../api.ts";
 import en from "../locales/en/slides.json";
 
@@ -80,8 +80,8 @@ export function Slides({ screenId }: { screenId: string }) {
           {error}
         </Notice>
       ) : null}
-      {slides === null ? <p>{t("slides.loading")}</p> : null}
-      {slides?.length === 0 ? <p>{t("slides.none")}</p> : null}
+      {slides === null ? <EmptyState>{t("slides.loading")}</EmptyState> : null}
+      {slides?.length === 0 ? <EmptyState>{t("slides.none")}</EmptyState> : null}
       {slides?.map((s, i) => (
         <SlideRow
           key={s.id}

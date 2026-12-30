@@ -12,6 +12,7 @@ import {
   type PointerEvent,
 } from "react";
 import {
+  EmptyState,
   Actions,
   Button,
   FilterChips,
@@ -852,7 +853,7 @@ function Editor(props: {
       ) : (
         <Notice tone="error">{t("pictureMenu.noPicture")}</Notice>
       )}
-      {dishes.length === 0 ? <p>{t("pictureMenu.noDishes")}</p> : null}
+      {dishes.length === 0 ? <EmptyState>{t("pictureMenu.noDishes")}</EmptyState> : null}
       <ToggleChips label={t("pictureMenu.addKinds")} value={kinds} onChange={setKinds} options={CHANNELS()} />
       <p className="fc-line__sub">{t("pictureMenu.addKindsHint")}</p>
       <Actions>

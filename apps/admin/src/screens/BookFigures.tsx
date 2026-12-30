@@ -1,4 +1,4 @@
-import { Line, RecordGate, textsOf, useRecord } from "@foodcost/ui";
+import { EmptyState, Line, RecordGate, textsOf, useRecord } from "@foodcost/ui";
 import { api } from "../api.ts";
 import en from "../locales/en/bookFigures.json";
 
@@ -30,7 +30,7 @@ export function Figures({ yearId, tillOn }: { yearId: string; tillOn: boolean })
       <RecordGate record={books}>
         {(r) => (
           <>
-            {r!.months.length === 0 ? <p>{t("bookFigures.none")}</p> : null}
+            {r!.months.length === 0 ? <EmptyState>{t("bookFigures.none")}</EmptyState> : null}
             {r!.months.map((m) => (
               <Line
                 key={m.month}
@@ -63,7 +63,7 @@ function TillAgainstBooks({ yearId }: { yearId: string }) {
         <>
           <h2>{t("bookFigures.tillTitle")}</h2>
           <p className="fc-line__sub">{t("bookFigures.tillHint")}</p>
-          {r!.months.length === 0 ? <p>{t("bookFigures.tillNone")}</p> : null}
+          {r!.months.length === 0 ? <EmptyState>{t("bookFigures.tillNone")}</EmptyState> : null}
           {r!.months.map((m) => (
             <Line
               key={m.month}

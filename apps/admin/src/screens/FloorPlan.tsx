@@ -8,7 +8,20 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from "react";
-import { Actions, Body, Button, Line, Notice, RecordGate, ScreenHeader, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
+import {
+  EmptyState,
+  Actions,
+  Body,
+  Button,
+  Line,
+  Notice,
+  RecordGate,
+  ScreenHeader,
+  SelectField,
+  TextField,
+  textsOf,
+  useRecord,
+} from "@foodcost/ui";
 import { api, may } from "../api.ts";
 import en from "../locales/en/floor.json";
 
@@ -588,7 +601,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
               </Notice>
             ) : null}
             {canWrite ? null : <p className="fc-line__sub">{t("floor.readOnly")}</p>}
-            {plan.tables.length === 0 ? <p>{t("floor.empty")}</p> : null}
+            {plan.tables.length === 0 ? <EmptyState>{t("floor.empty")}</EmptyState> : null}
             {canWrite && plan.walls.length === 0 && plan.tables.length === 0 && plan.items.length === 0 ? (
               <AutoRoom siteId={site.id} change={change} pick={(id) => pick({ wall: id })} />
             ) : null}

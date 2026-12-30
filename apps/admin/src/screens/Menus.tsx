@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
+  EmptyState,
   Actions,
   Body,
   Button,
@@ -145,7 +146,7 @@ export function MenusScreen({ role, open }: { role: string; open?: string | unde
             return (
               <>
                 <p className="fc-line__sub">{t("menus.intro")}</p>
-                {data.menus.length === 0 ? <p>{t("menus.none")}</p> : null}
+                {data.menus.length === 0 ? <EmptyState>{t("menus.none")}</EmptyState> : null}
                 {data.menus.map((m) => (
                   <div key={m.id}>
                     <Line
@@ -285,7 +286,7 @@ function AddedFonts({ fonts, canWrite, onDone }: { fonts: Font[]; canWrite: bool
     <section aria-label={t("menus.fontsTitle")}>
       <h3>{t("menus.fontsTitle")}</h3>
       <p className="fc-line__sub">{t("menus.fontsIntro", { count: fonts.length - added.length })}</p>
-      {added.length === 0 ? <p>{t("menus.fontsNone")}</p> : null}
+      {added.length === 0 ? <EmptyState>{t("menus.fontsNone")}</EmptyState> : null}
       {added.map((f) => (
         <div key={f.id}>
           <Line
@@ -424,7 +425,7 @@ function DishOrder({
         {t("menus.dishesInOrder")}
       </h2>
       <p className="fc-line__sub">{t("menus.dishesInOrderHint")}</p>
-      {dishIds.length === 0 ? <p>{t("menus.dishesNone")}</p> : null}
+      {dishIds.length === 0 ? <EmptyState>{t("menus.dishesNone")}</EmptyState> : null}
       <ol className="fc-arrange__list">
         {dishIds.map((id, i) => {
           const name = byId.get(id)?.name ?? t("menus.dishGone");

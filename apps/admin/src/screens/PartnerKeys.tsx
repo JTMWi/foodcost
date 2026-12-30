@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Button, FilterChips, TextField, copyText, dateLocale, textsOf } from "@foodcost/ui";
+import { EmptyState, Actions, Button, FilterChips, TextField, copyText, dateLocale, textsOf } from "@foodcost/ui";
 import { api, errorText } from "../api.ts";
 import en from "../locales/en/partners.json";
 
@@ -108,7 +108,7 @@ export function PartnerKeys({ partnerId, onError }: { partnerId: string; onError
           </Actions>
         </>
       ) : null}
-      {list && list.tokens.filter((k) => !k.revoked).length === 0 ? <p>{t("partners.noKeys")}</p> : null}
+      {list && list.tokens.filter((k) => !k.revoked).length === 0 ? <EmptyState>{t("partners.noKeys")}</EmptyState> : null}
       <ul>
         {(list?.tokens ?? [])
           .filter((k) => !k.revoked)

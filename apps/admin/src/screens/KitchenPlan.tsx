@@ -1,6 +1,18 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { ItemArt } from "./item-art.tsx";
-import { Actions, Body, Button, Notice, RecordGate, ScreenHeader, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
+import {
+  EmptyState,
+  Actions,
+  Body,
+  Button,
+  Notice,
+  RecordGate,
+  ScreenHeader,
+  SelectField,
+  TextField,
+  textsOf,
+  useRecord,
+} from "@foodcost/ui";
 import { api, may } from "../api.ts";
 import en from "../locales/en/kitchenPlan.json";
 import {
@@ -228,7 +240,7 @@ function SiteKitchen({ site, canWrite }: { site: Site; canWrite: boolean }) {
               </Notice>
             ) : null}
             {canWrite ? null : <p className="fc-line__sub">{t("kitchenPlan.readOnly")}</p>}
-            {plan.marks.length === 0 && plan.items.length === 0 ? <p>{t("kitchenPlan.empty")}</p> : null}
+            {plan.marks.length === 0 && plan.items.length === 0 ? <EmptyState>{t("kitchenPlan.empty")}</EmptyState> : null}
             <div ref={room} className="bo-floor" role="group" aria-label={t("kitchenPlan.plan", { site: site.name })}>
               <svg className="bo-floor__svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
                 {plan.walls.map((w) => (

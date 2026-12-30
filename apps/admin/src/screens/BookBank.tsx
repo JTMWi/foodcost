@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import { Actions, Button, Line, Notice, RecordGate, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
+import { EmptyState, Actions, Button, Line, Notice, RecordGate, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
 import { api } from "../api.ts";
 import en from "../locales/en/bookBank.json";
 
@@ -169,7 +169,7 @@ export function Bank({ canWrite }: { canWrite: boolean }) {
       <RecordGate record={lines}>
         {(r) => (
           <>
-            {r!.lines.length === 0 ? <p>{t("bookBank.none")}</p> : null}
+            {r!.lines.length === 0 ? <EmptyState>{t("bookBank.none")}</EmptyState> : null}
             {r!.lines.map((l) => (
               <div key={l.id}>
                 <Line
@@ -263,7 +263,7 @@ export function Cash({ canWrite, tillOn = false }: { canWrite: boolean; tillOn?:
         {(b) => (
           <>
             <Line label={t("bookBank.cashOpening")} sub="" value={euros(b!.openingCents)} />
-            {b!.rows.length === 0 ? <p>{t("bookBank.cashEmpty")}</p> : null}
+            {b!.rows.length === 0 ? <EmptyState>{t("bookBank.cashEmpty")}</EmptyState> : null}
             {b!.rows.map((r) => (
               <Line
                 key={`${r.entryId}-${r.inCents}-${r.outCents}`}

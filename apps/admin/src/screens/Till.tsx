@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import {
+  EmptyState,
   Actions,
   Body,
   Button,
@@ -466,7 +467,7 @@ function Hubs({ sites, canWrite, seesNumbers }: { sites: Site[]; canWrite: boole
           const chosen = free.some((s) => s.id === siteId) ? siteId : (free[0]?.id ?? "");
           return (
             <>
-              {hubs.length === 0 ? <p>{t("till.noHubs")}</p> : null}
+              {hubs.length === 0 ? <EmptyState>{t("till.noHubs")}</EmptyState> : null}
               {hubs.map((h) => (
                 <div key={h.id} className="bo-screen">
                   <Line
@@ -907,7 +908,7 @@ function DishForm({ start, onSaved }: { start: Products; onSaved: () => void }) 
     }
     onSaved();
   }
-  if (start.dishes.length === 0) return <p>{t("till.noDishes")}</p>;
+  if (start.dishes.length === 0) return <EmptyState>{t("till.noDishes")}</EmptyState>;
   const options = [
     { value: "", label: t("till.noMenuGroup") },
     ...start.menuGroups.map((x) => ({ value: x.id, label: `${x.code} ${x.name}` })),

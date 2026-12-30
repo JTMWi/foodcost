@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Actions, Button, Line, Notice, RecordGate, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
+import { EmptyState, Actions, Button, Line, Notice, RecordGate, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
 import { api } from "../api.ts";
 import en from "../locales/en/bookSales.json";
 import { InvoiceView } from "./BookInvoice.tsx";
@@ -90,7 +90,7 @@ export function Takings({ rates, tillOn, canWrite }: { rates: Rate[]; tillOn: bo
       <RecordGate record={days}>
         {(r) => (
           <>
-            {r!.days.length === 0 ? <p>{t("bookSales.noDays")}</p> : null}
+            {r!.days.length === 0 ? <EmptyState>{t("bookSales.noDays")}</EmptyState> : null}
             {r!.days.map((d) => (
               <Line
                 key={d.entryId}
@@ -213,7 +213,7 @@ function SalesList({ canWrite, onChanged }: { canWrite: boolean; onChanged: () =
       <RecordGate record={sales}>
         {(r) => (
           <>
-            {r!.sales.length === 0 ? <p>{t("bookSales.noInvoices")}</p> : null}
+            {r!.sales.length === 0 ? <EmptyState>{t("bookSales.noInvoices")}</EmptyState> : null}
             {r!.sales.map((s) => (
               <div key={s.id} className="bo-screen">
                 <Line
@@ -370,7 +370,7 @@ function CustomerList({ canWrite, onChanged }: { canWrite: boolean; onChanged: (
       <RecordGate record={record}>
         {(r) => (
           <>
-            {r!.customers.length === 0 ? <p>{t("bookSales.noCustomers")}</p> : null}
+            {r!.customers.length === 0 ? <EmptyState>{t("bookSales.noCustomers")}</EmptyState> : null}
             {r!.customers.map((x) => (
               <Line key={x.id} label={x.name} sub={x.vatNumber ?? ""} value={x.paymentDays == null ? "" : String(x.paymentDays)} />
             ))}

@@ -1,5 +1,18 @@
 import { useState, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, RecordGate, ScreenHeader, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
+import {
+  EmptyState,
+  Actions,
+  Body,
+  Button,
+  Line,
+  Notice,
+  RecordGate,
+  ScreenHeader,
+  SelectField,
+  TextField,
+  textsOf,
+  useRecord,
+} from "@foodcost/ui";
 import { api, may } from "../api.ts";
 import en from "../locales/en/stations.json";
 
@@ -158,7 +171,7 @@ function SiteStations({ siteId, canWrite }: { siteId: string; canWrite: boolean 
               </Notice>
             ) : null}
             {canWrite ? null : <p className="fc-line__sub">{t("stations.readOnly")}</p>}
-            {stations.length === 0 ? <p>{t("stations.none")}</p> : null}
+            {stations.length === 0 ? <EmptyState>{t("stations.none")}</EmptyState> : null}
             {stations.map((s) => (
               <div key={s.id} className="bo-screen">
                 <Line label={s.name} sub={t("stations.dishes", { count: s.dishes })} value="" />
@@ -260,7 +273,7 @@ function SiteStations({ siteId, canWrite }: { siteId: string; canWrite: boolean 
                 <h2>{t("stations.dishesTitle")}</h2>
                 <p className="fc-line__sub">{t("stations.dishesHint")}</p>
                 <p className="fc-line__sub">{t("stations.serviceHint")}</p>
-                {dishes.length === 0 ? <p>{t("stations.noDishes")}</p> : null}
+                {dishes.length === 0 ? <EmptyState>{t("stations.noDishes")}</EmptyState> : null}
                 {categories.map((category) => {
                   const title = category || t("stations.noCategory");
                   return (

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
+  EmptyState,
   Actions,
   Body,
   Button,
@@ -180,7 +181,7 @@ export function ScreensScreen({ role }: { role: string }) {
                   />
                 ) : (
                   <>
-                    {data.screens.length === 0 ? <p>{t("screens.none")}</p> : null}
+                    {data.screens.length === 0 ? <EmptyState>{t("screens.none")}</EmptyState> : null}
                     {data.screens.map((s) => {
                       const helping = helpingUntil(s, Date.now());
                       const here = data.stations.filter((x) => x.siteId === s.siteId);

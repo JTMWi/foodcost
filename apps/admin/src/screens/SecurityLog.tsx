@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, ButtonLink, Line, Notice, ScreenHeader, textsOf, dateLocale } from "@foodcost/ui";
+import { EmptyState, Actions, Body, Button, BackLink, Line, Notice, ScreenHeader, textsOf, dateLocale } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import en from "../locales/en/securityLog.json";
 
@@ -82,9 +82,7 @@ export function SecurityLog() {
 
   return (
     <Body>
-      <ButtonLink href="#home" variant="secondary">
-        {t("securityLog.backToYou")}
-      </ButtonLink>
+      <BackLink href="#home" label={t("securityLog.backToYou")} />
       <ScreenHeader kicker={t("securityLog.account")} title={t("securityLog.securityLog")} />
       <p className="fc-lead">{t("securityLog.keptFor180DaysWrongPasswords")}</p>
       {error && (
@@ -92,8 +90,8 @@ export function SecurityLog() {
           {error}
         </Notice>
       )}
-      {events === null && !error ? <p>{t("securityLog.loading")}</p> : null}
-      {events?.length === 0 ? <p>{t("securityLog.nothingLoggedYet")}</p> : null}
+      {events === null && !error ? <EmptyState>{t("securityLog.loading")}</EmptyState> : null}
+      {events?.length === 0 ? <EmptyState>{t("securityLog.nothingLoggedYet")}</EmptyState> : null}
       {events?.map((e) => (
         <Line
           key={e.id}
