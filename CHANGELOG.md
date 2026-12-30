@@ -3,6 +3,13 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: One name, one job in the style files
+
+- The small shared styles (headings, the grey helper text, the two-column row, the folding block, the barcode camera and the page that fills the window) are written once in the shared style file, not once per app. RentOut now gets the same headings and helper text as the other apps.
+- Two notes in the phone app that wanted a little space above them no longer pick up the warning badge's padding and smaller text by accident.
+- A test now fails when one plain class name is written in two style files.
+- Three fixed inline styles (on Price requests and the theme preview page) became classes.
+
 ## Next: Tidier buttons on the Floor plan
 
 - On the Floor plan the shapes on the left are one height ("Straight wall" is one line now) and the buttons beside the plan are one width and height with even gaps. "Draw from photos" sits with them.

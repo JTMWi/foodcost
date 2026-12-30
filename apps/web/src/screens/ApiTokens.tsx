@@ -166,7 +166,7 @@ export function ApiTokens() {
           }
         />
       ))}
-      <p className="fc-muted fc-gap">{t("apiTokens.forDevelopersTheApiIsDescribed")}</p>
+      <p className="fc-muted fc-space-above">{t("apiTokens.forDevelopersTheApiIsDescribed")}</p>
       <a className="fc-tap" href="/api/v1/openapi.json">
         {t("apiTokens.apiV1OpenapiJson")}
       </a>

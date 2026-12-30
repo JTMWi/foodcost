@@ -111,9 +111,7 @@ function PricesScreen() {
               ) : (
                 <>
                   {money(p.price)}
-                  <span className={p.up ? "fc-delta--bad" : "fc-line__sub"} style={{ display: "block" }}>
-                    {p.unit}
-                  </span>
+                  <span className={p.up ? "fc-delta--bad fc-block" : "fc-line__sub fc-block"}>{p.unit}</span>
                 </>
               )
             }
@@ -236,7 +234,7 @@ function LookScreen() {
     <>
       <ScreenHeader kicker="Account" title="Appearance" />
       <Body>
-        <p style={{ marginTop: 0 }}>Choose how Foodcost looks on this device. Everything works the same in every theme.</p>
+        <p className="fc-lead">Choose how Foodcost looks on this device. Everything works the same in every theme.</p>
         <h2 className="pv-h2">Theme</h2>
         <FilterChips
           label="Theme"

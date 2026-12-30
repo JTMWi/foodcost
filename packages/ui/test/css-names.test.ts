@@ -55,7 +55,31 @@ export function turnedAndShared(sheets: string[]): string[] {
     .map(([selector]) => selector);
 }
 
+/**
+ * Plain class names (a selector that is only one class) that two style files both declare. Several rules for one name inside a single
+ * file are fine; the same name in the shared sheet and an app's sheet, or in two apps' sheets, is two owners. An app that must change a
+ * shared class writes the rule inside its own page (`.bo-main .fc-screen`), so the shared rule stays the only one for the plain name.
+ */
+export function declaredInMoreThanOneFile(files: { file: string; css: string }[]): string[] {
+  const where = new Map<string, Set<string>>();
+  for (const { file, css } of files)
+    for (const { selector } of topRules(css))
+      if (/^\.[\w-]+$/.test(selector)) where.set(selector, (where.get(selector) ?? new Set()).add(file));
+  return [...where].filter(([, f]) => f.size > 1).map(([selector, f]) => `${selector} (${[...f].join(", ")})`);
+}
+
 describe("class names in the style sheets", () => {
+  it("finds a plain class name declared in two files", () => {
+    const one = { file: "a.css", css: ".fc-h2 { margin: 0; } .fc-h2 { color: red; } .fc-ok { gap: 1px; }" };
+    const two = { file: "b.css", css: ".fc-h2 { margin: 1px; } .bo-main .fc-ok { gap: 2px; }" };
+    expect(declaredInMoreThanOneFile([one, two])).toEqual([".fc-h2 (a.css, b.css)"]);
+  });
+
+  for (const { app, files } of SHEETS)
+    it(`${app}: no plain class name is declared in two files`, () => {
+      expect(declaredInMoreThanOneFile(files.map((file) => ({ file, css: readFileSync(join(ROOT, file), "utf8") })))).toEqual([]);
+    });
+
   it("finds a name that is both a turned glyph and something else", () => {
     const old = `.fc-tick { display: inline-block; width: 0.45em; transform: rotate(40deg); }
       .fc-tick { display: flex; gap: 10px; }

@@ -370,7 +370,7 @@ export function ImportScreen({ go, role = "viewer" }: { go: (path: string) => vo
               {error}
             </Notice>
           ) : null}
-          <div className="fc-field fc-gap">
+          <div className="fc-field fc-space-above">
             <label htmlFor="urls">{t("import.webAddressesOfRecipePagesOne")}</label>
             <textarea
               id="urls"
