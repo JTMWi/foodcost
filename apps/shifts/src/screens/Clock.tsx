@@ -1,5 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, Line, LinkLine, Notice, ScreenHeader, SelectField, TextField, textsOf, type Status } from "@foodcost/ui";
+import {
+  Check,
+  Actions,
+  Body,
+  Button,
+  Line,
+  LinkLine,
+  Notice,
+  ScreenHeader,
+  SelectField,
+  TextField,
+  textsOf,
+  type Status,
+} from "@foodcost/ui";
 import { api, problemOf, type Position, type Site } from "../api.ts";
 import { addDays, dateName, dayName } from "../days.ts";
 import { duration, timeOfDay, type BoardRow } from "../clocking.ts";
@@ -317,10 +330,7 @@ export function ClockPerson({ day, staffId, go }: { day: string; staffId: string
           onChange={(v) => setAdd({ ...add, time: v })}
           error={field === "time" ? error : null}
         />
-        <label className="fc-check">
-          <input type="checkbox" checked={add.next} onChange={(e) => setAdd({ ...add, next: e.target.checked })} />
-          <span>{t("clock.nextDay")}</span>
-        </label>
+        <Check label={t("clock.nextDay")} checked={add.next} onChange={(v) => setAdd({ ...add, next: v })} />
         <TextField
           label={`${t("clock.reason")} (${t("clock.addTitle")})`}
           hint={t("clock.reasonHint")}

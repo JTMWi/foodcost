@@ -433,20 +433,27 @@ export function Notice({ children, tone = "info", toast = false }: { children: R
   );
 }
 
-/** A yes-or-no on a form, with room for a line that says what it means. The one checkbox of every app. */
+/**
+ * A yes-or-no on a form, with room for a line that says what it means. The one checkbox of every app.
+ * `bare` is the box alone, for a row of a list or a "select all" whose words are somewhere else: the label is then read aloud, not drawn.
+ */
 export function Check({
   label,
   hint,
   checked,
   disabled,
+  bare,
   onChange,
 }: {
   label: string;
   hint?: string;
   checked: boolean;
   disabled?: boolean;
+  bare?: boolean;
   onChange: (v: boolean) => void;
 }) {
+  if (bare)
+    return <input type="checkbox" aria-label={label} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />;
   return (
     <label className="fc-check">
       <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />

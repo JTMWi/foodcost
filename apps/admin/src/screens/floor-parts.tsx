@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Button, Notice, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { Check, Actions, Button, Notice, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { ColourField, SizeSlider } from "./floor-settings.tsx";
 import en from "../locales/en/floor.json";
 import {
@@ -332,9 +332,7 @@ export function ZoneEditor({
         <legend>{t("floor.zoneTablesLegend")}</legend>
         {tables.length === 0 ? <p className="fc-line__sub">{t("floor.zoneNoTables")}</p> : null}
         {tables.map((x) => (
-          <label key={x.id} className="fc-check">
-            <input type="checkbox" checked={ticked.includes(x.id)} onChange={(e) => toggle(x.id, e.target.checked)} /> {x.name}
-          </label>
+          <Check key={x.id} label={x.name} checked={ticked.includes(x.id)} onChange={(v) => toggle(x.id, v)} />
         ))}
       </fieldset>
       <Actions>

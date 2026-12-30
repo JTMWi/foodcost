@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: One checkbox everywhere
+
+- The tick boxes on Invoices, Import, Plan to make, Backups, Price requests, Photo draft, Floor plan zones, Clock corrections, Loyalty sign-up and the notification choices (phone app and RentOut) are the shared checkbox: the same box, tap size and spacing. The boxes in the lists of recipes, dishes and bills are its box-only form.
+- A test lists the few places that still draw their own box, each with its reason.
+
 ## Next: One name, one job in the style files
 
 - The small shared styles (headings, the grey helper text, the two-column row, the folding block, the barcode camera and the page that fills the window) are written once in the shared style file, not once per app. RentOut now gets the same headings and helper text as the other apps.

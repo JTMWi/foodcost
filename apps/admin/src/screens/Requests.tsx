@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import {
+  Check,
   Actions,
   Body,
   Button,
@@ -379,17 +380,13 @@ function Form({
         ) : null}
         <h3>{t("requests.suppliers")}</h3>
         {vendors.map((v) => (
-          <label key={v.id} className="fc-line__sub fc-block">
-            <input
-              type="checkbox"
-              checked={ticked.includes(v.id)}
-              disabled={!draft}
-              onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                setTicked((cur) => (e.target.checked ? [...cur, v.id] : cur.filter((x) => x !== v.id)))
-              }
-            />{" "}
-            {v.name}
-          </label>
+          <Check
+            key={v.id}
+            label={v.name}
+            checked={ticked.includes(v.id)}
+            disabled={!draft}
+            onChange={(on) => setTicked((cur) => (on ? [...cur, v.id] : cur.filter((x) => x !== v.id)))}
+          />
         ))}
         {canWrite && live ? (
           <Actions>
@@ -1068,10 +1065,7 @@ function Compare({ r, canWrite, canOrder, canPrice }: { r: Full; canWrite: boole
                     {usage.leftOut.length ? (
                       <p className="fc-line__sub">{t("requests.useLeftOut", { names: usage.leftOut.join(", ") })}</p>
                     ) : null}
-                    <label>
-                      <input type="checkbox" checked={setSupplier} onChange={(e) => setSetSupplier(e.target.checked)} />{" "}
-                      {t("requests.useSetSupplier")}
-                    </label>
+                    <Check label={t("requests.useSetSupplier")} checked={setSupplier} onChange={setSetSupplier} />
                     <Actions>
                       <Button onClick={() => void applyUse()}>{t("requests.useApply")}</Button>
                       <Button variant="secondary" onClick={() => setUsage(null)}>

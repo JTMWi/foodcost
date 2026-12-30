@@ -1,5 +1,18 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import { Actions, Body, Button, ButtonLink, Line, Notice, ScreenHeader, SelectField, TextField, textsOf, dateLocale } from "@foodcost/ui";
+import {
+  Check,
+  Actions,
+  Body,
+  Button,
+  ButtonLink,
+  Line,
+  Notice,
+  ScreenHeader,
+  SelectField,
+  TextField,
+  textsOf,
+  dateLocale,
+} from "@foodcost/ui";
 import { api, ApiError, downloadWithPassword } from "../api.ts";
 import { shortDate } from "../format.ts";
 import { togglePart, type Part, type PartInfo } from "./backup-parts.ts";
@@ -374,14 +387,12 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
                   <legend>{t("backups.whichParts")}</legend>
                   <p className="fc-muted">{t("backups.partsHint")}</p>
                   {o.parts.map((p) => (
-                    <label key={p.id} className="fc-check">
-                      <input
-                        type="checkbox"
-                        checked={parts.includes(p.id)}
-                        onChange={(e) => setParts(togglePart(o.parts!, parts, p.id, e.target.checked))}
-                      />{" "}
-                      {PART()[p.id] ?? p.id}
-                    </label>
+                    <Check
+                      key={p.id}
+                      label={PART()[p.id] ?? p.id}
+                      checked={parts.includes(p.id)}
+                      onChange={(on) => setParts(togglePart(o.parts!, parts, p.id, on))}
+                    />
                   ))}
                 </fieldset>
                 <p className="fc-muted">{t("backups.partsAlways")}</p>
@@ -766,15 +777,13 @@ function RestoreReview({ cmp: opened, onDone }: { cmp: Comparison; onDone: () =>
               <legend>{t("backups.whichPartsToRestore")}</legend>
               <p className="fc-muted">{t("backups.restorePartsHint")}</p>
               {choose.map((p) => (
-                <label key={p.id} className="fc-check">
-                  <input
-                    type="checkbox"
-                    checked={parts.includes(p.id)}
-                    disabled={!!busy}
-                    onChange={(e) => setParts(togglePart(choose, parts, p.id, e.target.checked))}
-                  />{" "}
-                  {PART()[p.id] ?? p.id}
-                </label>
+                <Check
+                  key={p.id}
+                  label={PART()[p.id] ?? p.id}
+                  checked={parts.includes(p.id)}
+                  disabled={!!busy}
+                  onChange={(on) => setParts(togglePart(choose, parts, p.id, on))}
+                />
               ))}
             </fieldset>
             {partsChanged ? (
@@ -1021,9 +1030,7 @@ export function BackupLocationForm({ id, go }: { id: string | null; go: (path: s
               autoComplete="new-password"
               hint={l?.hasSecret ? t("backups.oneIsSavedTypeANew") : t("backups.storedEncryptedOnThisServerNever")}
             />
-            <label className="fc-check">
-              <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> {t("backups.copyEveryNewBackupHere")}
-            </label>
+            <Check label={t("backups.copyEveryNewBackupHere")} checked={auto} onChange={setAuto} />
             <TextField
               label={t("backups.nightlyBackupsToKeepThere")}
               type="number"
@@ -1032,9 +1039,7 @@ export function BackupLocationForm({ id, go }: { id: string | null; go: (path: s
               onChange={setKeep}
               hint={t("backups.0KeepsThemAllBackupsMade")}
             />
-            <label className="fc-check">
-              <input type="checkbox" checked={priv} onChange={(e) => setPriv(e.target.checked)} /> {t("backups.thisServerIsOnMyOwn")}
-            </label>
+            <Check label={t("backups.thisServerIsOnMyOwn")} checked={priv} onChange={setPriv} />
             <Actions>
               <Button type="submit" disabled={!!busy}>
                 {busy === "save" ? t("backups.saving") : t("backups.save")}

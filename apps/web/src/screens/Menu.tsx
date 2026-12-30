@@ -229,12 +229,7 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
         {shown.map((m) => (
           <div key={m.id} className={mayPick ? "fc-pickrow" : undefined}>
             {mayPick ? (
-              <input
-                type="checkbox"
-                checked={picked.includes(m.id)}
-                onChange={() => flip(m.id)}
-                aria-label={t("menu.pick", { name: m.name })}
-              />
+              <Check bare label={t("menu.pick", { name: m.name })} checked={picked.includes(m.id)} onChange={() => flip(m.id)} />
             ) : null}
             <LinkLine
               href={`#menu/${m.id}`}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Actions, BackLink, Body, Button, ScreenHeader, textsOf } from "@foodcost/ui";
+import { Check, Actions, BackLink, Body, Button, ScreenHeader, textsOf } from "@foodcost/ui";
 import { deviceNames, pushEndpoint, pushSupport, switchPushOff, switchPushOn, type PushSupport } from "@foodcost/ui/push";
 import { api, ApiError } from "../api.ts";
 import en from "../locales/en/notifications.json";
@@ -191,14 +191,7 @@ export function Notifications() {
           <ul className="fc-checklist">
             {offered.map((kind) => (
               <li key={kind}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={choices?.choices.push[kind] !== false}
-                    onChange={(e) => void choose(kind, e.target.checked)}
-                  />
-                  <span>{labels[kind]}</span>
-                </label>
+                <Check label={labels[kind]} checked={choices?.choices.push[kind] !== false} onChange={(v) => void choose(kind, v)} />
               </li>
             ))}
           </ul>

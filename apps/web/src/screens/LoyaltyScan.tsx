@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, TextField, textsOf, useAttemptId } from "@foodcost/ui";
+import { Check, Actions, Body, Button, Line, Notice, ScreenHeader, TextField, textsOf, useAttemptId } from "@foodcost/ui";
 import { BarcodeInput } from "./Scanner.tsx";
 import { api, errorText } from "../api.ts";
 import { parseNumber } from "../format.ts";
@@ -183,10 +183,7 @@ export function LoyaltyScan() {
               value={join.birthDate}
               onChange={(v) => setJoin({ ...join, birthDate: v })}
             />
-            <label className="fc-check">
-              <input type="checkbox" checked={join.agreed} onChange={(e) => setJoin({ ...join, agreed: e.target.checked })} />
-              {t("loyaltyScan.agree")}
-            </label>
+            <Check label={t("loyaltyScan.agree")} checked={join.agreed} onChange={(v) => setJoin({ ...join, agreed: v })} />
             <Actions>
               <Button type="submit" disabled={!join.agreed}>
                 {t("loyaltyScan.join")}
