@@ -3,6 +3,7 @@ export * from "./built-in-names";
 export * from "./contrast";
 export * from "./theme";
 export * from "./look";
+export * from "./templates";
 export * from "./later";
 export * from "./components";
 export * from "./ids";

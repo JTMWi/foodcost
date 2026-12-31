@@ -1361,3 +1361,168 @@ body .fc-screen {
   min-height: 44px;
   width: 100%;
 }
+
+/* The Templates gallery (Management, Templates): one card per template with its sample page drawn in the business's look. */
+.bo-templates {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+.bo-templates__card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bo-templates__card .fc-h2 {
+  margin: 0;
+}
+.bo-templates__card .fc-actions {
+  margin-top: 6px;
+}
+.bo-templates__new {
+  max-width: 520px;
+  margin-top: 12px;
+}
+/* The sample pages of the gallery that the Look page does not have: the back office overview, a menu on a TV, a guest's page, a till. */
+.bo-sample__cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bo-menutv {
+  padding: 8px 12px;
+}
+.bo-menutv__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 16px 20px;
+  margin: -28px -36px 20px;
+  font-size: 28px;
+  background: var(--fc-header);
+  color: var(--fc-on-header);
+}
+.bo-menutv__head span {
+  font-size: 18px;
+  opacity: 0.85;
+}
+.bo-menutv__columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+}
+.bo-menutv__column h2 {
+  font-family: var(--fc-font-display, var(--fc-font-body));
+  font-size: 26px;
+  margin: 0 0 8px;
+}
+.bo-menutv .fc-line {
+  font-size: 20px;
+}
+.bo-guest__line {
+  align-items: center;
+}
+.bo-guest__add {
+  flex: none;
+  margin-left: 10px;
+  min-height: 36px;
+  padding: 4px 14px;
+}
+.bo-guest__bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.bo-till {
+  display: grid;
+  gap: 16px;
+  min-height: 420px;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "products ticket"
+    "pay ticket";
+}
+.bo-till--top {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "ticket"
+    "products"
+    "pay";
+}
+.bo-till--focus {
+  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "ticket products"
+    "ticket pay";
+}
+.bo-till__ticket {
+  grid-area: ticket;
+  padding: 14px 16px;
+  border: var(--fc-border) solid var(--fc-ink);
+  border-radius: var(--fc-radius-control);
+  background: var(--fc-field);
+}
+.bo-till__ticket h3 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+.bo-till--top .bo-till__ticket {
+  display: grid;
+  grid-template-columns: auto repeat(3, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: 0 20px;
+}
+.bo-till--top .bo-till__ticket h3 {
+  margin: 0;
+}
+.bo-till__products {
+  grid-area: products;
+  min-width: 0;
+}
+.bo-till__grid {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.bo-till--focus .bo-till__grid {
+  grid-template-columns: 1fr;
+}
+.bo-till__product {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 72px;
+  padding: 8px;
+  border: var(--fc-border) solid var(--fc-ink);
+  border-radius: var(--fc-radius-control);
+  background: var(--fc-field);
+  font-weight: 600;
+}
+.bo-till--focus .bo-till__product {
+  min-height: 48px;
+  justify-content: flex-start;
+}
+.bo-till__pay {
+  grid-area: pay;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.bo-till__pay .fc-button {
+  flex: 1;
+  min-height: 64px;
+  font-size: 20px;
+}
