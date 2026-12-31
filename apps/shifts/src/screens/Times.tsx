@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { EmptyState, Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, problemOf, type PeopleList } from "../api.ts";
 import { Check } from "../form.tsx";
 import { dateName, today, weekdayName } from "../days.ts";
@@ -184,7 +184,7 @@ export function TimesForm({ staffId, go }: { staffId: string | null; go: (path: 
           </Notice>
         ) : null}
         <p className="fc-lead">{mine ? t("times.lead") : t("times.leadPlanner")}</p>
-        {data.availability.length === 0 ? <p className="fc-muted">{t("times.nothingYet")}</p> : null}
+        {data.availability.length === 0 ? <EmptyState>{t("times.nothingYet")}</EmptyState> : null}
         {data.availability.map((a) => {
           const entry = entryText(a);
           return (
@@ -260,7 +260,7 @@ export function TimesForm({ staffId, go }: { staffId: string | null; go: (path: 
 
         <h2 className="fc-h2">{t("times.daysOff")}</h2>
         <p className="fc-muted">{mine ? t("times.daysOffLead") : t("times.daysOffLeadPlanner")}</p>
-        {upcoming.length === 0 ? <p className="fc-muted">{t("times.noDaysOff")}</p> : null}
+        {upcoming.length === 0 ? <EmptyState>{t("times.noDaysOff")}</EmptyState> : null}
         {upcoming.map((r) => {
           const days = r.from === r.to ? dateName(r.from) : t("times.fromTo", { from: dateName(r.from), to: dateName(r.to) });
           return (

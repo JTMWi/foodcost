@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
+  EmptyState,
   Actions,
   Body,
   Button,
@@ -494,7 +495,7 @@ export function ShiftForm({
                 error={at("staffId")}
               />
             )}
-            {id === null && staffIds.length === 0 ? <p className="fc-muted">{t("shift.nobodyChosen")}</p> : null}
+            {id === null && staffIds.length === 0 ? <EmptyState>{t("shift.nobodyChosen")}</EmptyState> : null}
             {id === null && (at("staffId") ?? at("staffIds")) ? <Notice tone="error">{at("staffId") ?? at("staffIds")}</Notice> : null}
             {warnings.map((w) => (
               <Notice key={w}>{w}</Notice>

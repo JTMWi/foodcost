@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import {
+  EmptyState,
   Actions,
   Body,
   Button,
@@ -140,7 +141,7 @@ export function PeopleList({ company, go }: { company: Company; go: (path: strin
           <p>{t("people.loading")}</p>
         ) : (
           <>
-            {people.length === 0 ? <p>{edits ? t("people.nobodyYetAddThePeopleWho") : t("people.nobodyYet")}</p> : null}
+            {people.length === 0 ? <EmptyState>{edits ? t("people.nobodyYetAddThePeopleWho") : t("people.nobodyYet")}</EmptyState> : null}
             {people.map((p) => {
               const jobs = p.positionIds.map((id) => nameOf.get(id) ?? "").filter(Boolean);
               const base = p.archived ? t("people.archived") : jobs.length > 0 ? jobs.join(", ") : t("people.noPositionYet");
@@ -371,7 +372,7 @@ export function PersonForm({
             {person?.contracts ? (
               <>
                 <h2 className="fc-h2">{t("people.contracts")}</h2>
-                {person.contracts.length === 0 ? <p>{t("people.noContractYetAddOneTo")}</p> : null}
+                {person.contracts.length === 0 ? <EmptyState>{t("people.noContractYetAddOneTo")}</EmptyState> : null}
                 {person.contracts.map((c) => (
                   <LinkLine
                     key={c.id}

@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import { departmentName, Actions, Body, Button, LinkLine, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import {
+  EmptyState,
+  departmentName,
+  Actions,
+  Body,
+  Button,
+  LinkLine,
+  Notice,
+  ScreenHeader,
+  SelectField,
+  TextField,
+  textsOf,
+} from "@foodcost/ui";
 import { api, problemOf, plansRoster, type PeopleList, type Person } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { addDays, dateName, dayName, today } from "../days.ts";
@@ -138,7 +150,7 @@ export function TasksDay({ company, day, go }: { company: Company; day: string; 
                 }}
               />
             ) : null}
-            {shown.length === 0 ? <p className="fc-muted">{t("tasks.noTasks")}</p> : null}
+            {shown.length === 0 ? <EmptyState>{t("tasks.noTasks")}</EmptyState> : null}
             {mine.length > 0 ? <h2 className="fc-h2">{t("tasks.yours")}</h2> : null}
             {mine.map(line)}
             {others.length > 0 ? <h2 className="fc-h2">{t("tasks.everyoneElse")}</h2> : null}
