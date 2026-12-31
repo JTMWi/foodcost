@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: One empty-list line in the back office
+
+- When a list in the back office has nothing in it (no bills, no menus, no tills, no backups yet and so on), the sentence is the shared empty-list line, with the same spacing on every page.
+- The security log's way back is the shared back link.
+- A test keeps the back office from writing such lines by hand again.
+
 ## Next: One checkbox everywhere
 
 - The tick boxes on Invoices, Import, Plan to make, Backups, Price requests, Photo draft, Floor plan zones, Clock corrections, Loyalty sign-up and the notification choices (phone app and RentOut) are the shared checkbox: the same box, tap size and spacing. The boxes in the lists of recipes, dishes and bills are its box-only form.

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import {
+  EmptyState,
   Actions,
   Body,
   Button,
@@ -124,7 +125,7 @@ export function QuotesScreen({ role, go }: { role: string; go: (path: string) =>
             <RecordGate record={list}>
               {(rows) => (
                 <>
-                  {rows!.length === 0 ? <p>{t("quotes.empty")}</p> : null}
+                  {rows!.length === 0 ? <EmptyState>{t("quotes.empty")}</EmptyState> : null}
                   {rows!.map((q) => (
                     <button key={q.id} type="button" className="fc-chip" onClick={() => setOpen(q.id)}>
                       <Line

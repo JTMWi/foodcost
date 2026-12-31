@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Actions, Button, FilterChips, Line, Notice, SelectField, TextField, textsOf, ToggleChips } from "@foodcost/ui";
+import { EmptyState, Actions, Button, FilterChips, Line, Notice, SelectField, TextField, textsOf, ToggleChips } from "@foodcost/ui";
 import { api, ApiError, errorText } from "../api.ts";
 import type { Menu } from "./Menus.tsx";
 import { FileDrop } from "./PictureMenu.tsx";
@@ -87,7 +87,7 @@ export function Schedules({
     <section aria-label={t("menus.schedulesTitle")}>
       <h3>{t("menus.schedulesTitle")}</h3>
       <p className="fc-line__sub">{t("menus.schedulesIntro")}</p>
-      {schedules.length === 0 ? <p>{t("menus.schedulesNone")}</p> : null}
+      {schedules.length === 0 ? <EmptyState>{t("menus.schedulesNone")}</EmptyState> : null}
       {schedules.map((s) => (
         <div key={s.id}>
           <Line label={s.name} value={t("menus.scheduleLines", { count: s.entries.length })} />

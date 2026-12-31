@@ -1,5 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import {
+  EmptyState,
   Check,
   Actions,
   Body,
@@ -482,7 +483,7 @@ export function BackupScreen({ go }: { go: (path: string) => void }) {
                 </div>
               ))
             ) : (
-              <p className="fc-muted">{t("backups.noBackupsHereYet")}</p>
+              <EmptyState>{t("backups.noBackupsHereYet")}</EmptyState>
             )}
 
             <h2 className="fc-h2">{t("backups.restoreFromAFile")}</h2>
@@ -1091,7 +1092,7 @@ export function BackupLocationForm({ id, go }: { id: string | null; go: (path: s
                   </div>
                 ))
               ) : (
-                <p className="fc-muted">{t("backups.noBackupsThereYet")}</p>
+                <EmptyState>{t("backups.noBackupsThereYet")}</EmptyState>
               )
             ) : (
               <Actions>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Body, Button, FilterChips, Notice, ScreenHeader, TextField, copyText, dateLocale, textsOf } from "@foodcost/ui";
+import { EmptyState, Body, Button, FilterChips, Notice, ScreenHeader, TextField, copyText, dateLocale, textsOf } from "@foodcost/ui";
 import { api, errorText } from "../api.ts";
 import en from "../locales/en/online.json";
 
@@ -40,7 +40,7 @@ export function OnlineScreen() {
         ) : null}
         {saved ? <Notice toast>{saved}</Notice> : null}
         <p className="fc-line__sub">{t("online.intro")}</p>
-        {pages && pages.length === 0 ? <p>{t("online.empty")}</p> : null}
+        {pages && pages.length === 0 ? <EmptyState>{t("online.empty")}</EmptyState> : null}
         {(pages ?? []).map((p) => (
           <SitePage key={p.siteId} page={p} onChange={replaceOne} onError={setError} onSaved={setSaved} />
         ))}

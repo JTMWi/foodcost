@@ -1,5 +1,18 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, Check, FilterChips, Notice, ScreenHeader, TextField, copyText, dateLocale, textsOf } from "@foodcost/ui";
+import {
+  EmptyState,
+  Actions,
+  Body,
+  Button,
+  Check,
+  FilterChips,
+  Notice,
+  ScreenHeader,
+  TextField,
+  copyText,
+  dateLocale,
+  textsOf,
+} from "@foodcost/ui";
 import { api, errorText } from "../api.ts";
 import en from "../locales/en/partners.json";
 import { PartnerKeys } from "./PartnerKeys.tsx";
@@ -165,7 +178,7 @@ export function PartnersScreen() {
             </Actions>
           </section>
         ) : null}
-        {data && data.partners.length === 0 ? <p>{t("partners.empty")}</p> : null}
+        {data && data.partners.length === 0 ? <EmptyState>{t("partners.empty")}</EmptyState> : null}
         {(data?.partners ?? []).map((p) => (
           <PartnerCard key={p.id} partner={p} onChanged={load} onError={setError} onSaved={setSaved} onSecret={setSecret} />
         ))}
@@ -305,7 +318,7 @@ function PartnerCard({
       {log ? (
         <>
           <h3 className="fc-h2">{t("partners.log")}</h3>
-          {log.length === 0 ? <p>{t("partners.noLog")}</p> : null}
+          {log.length === 0 ? <EmptyState>{t("partners.noLog")}</EmptyState> : null}
           <ul>
             {log.map((d) => (
               <li key={d.id}>

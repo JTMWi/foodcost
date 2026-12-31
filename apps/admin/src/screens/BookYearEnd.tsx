@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Actions, Button, Line, Notice, RecordGate, textsOf, useRecord } from "@foodcost/ui";
+import { EmptyState, Actions, Button, Line, Notice, RecordGate, textsOf, useRecord } from "@foodcost/ui";
 import { api, confirmPassword } from "../api.ts";
 import en from "../locales/en/bookYearEnd.json";
 
@@ -75,7 +75,7 @@ export function YearEndTab({ yearId, canClose, onClosed }: { yearId: string; can
           <p className="fc-line__sub">{t("bookYearEnd.hint")}</p>
           {message ? <Notice tone="info">{message}</Notice> : null}
           {error ? <Notice tone="error">{error}</Notice> : null}
-          {r!.year.closed ? <p>{t("bookYearEnd.alreadyClosed")}</p> : null}
+          {r!.year.closed ? <EmptyState>{t("bookYearEnd.alreadyClosed")}</EmptyState> : null}
           {r!.items.map((i) => (
             <Notice key={i.key} tone={i.level === "block" ? "error" : "info"}>
               {words(i)}

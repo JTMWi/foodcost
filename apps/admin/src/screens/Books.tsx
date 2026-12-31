@@ -1,5 +1,18 @@
 import { useState, type FormEvent } from "react";
-import { Actions, Body, Button, Line, Notice, RecordGate, ScreenHeader, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
+import {
+  EmptyState,
+  Actions,
+  Body,
+  Button,
+  Line,
+  Notice,
+  RecordGate,
+  ScreenHeader,
+  SelectField,
+  TextField,
+  textsOf,
+  useRecord,
+} from "@foodcost/ui";
 import { api, may } from "../api.ts";
 import en from "../locales/en/books.json";
 import { Bank, Cash } from "./BookBank.tsx";
@@ -245,7 +258,7 @@ function Entries({ yearId, canWrite, onChanged }: { yearId: string; canWrite: bo
               {failed}
             </Notice>
           ) : null}
-          {r!.entries.length === 0 ? <p>{t("books.noEntries")}</p> : null}
+          {r!.entries.length === 0 ? <EmptyState>{t("books.noEntries")}</EmptyState> : null}
           {r!.entries.map((e) => (
             <div key={e.id} className="bo-screen">
               <Line
@@ -411,7 +424,7 @@ function Accounts({ canWrite, onChanged }: { canWrite: boolean; onChanged: () =>
       {(r) => (
         <>
           {message ? <Notice tone="info">{message}</Notice> : null}
-          {r!.accounts.length === 0 ? <p>{t("books.noAccounts")}</p> : null}
+          {r!.accounts.length === 0 ? <EmptyState>{t("books.noAccounts")}</EmptyState> : null}
           {r!.accounts.map((a) => (
             <Line
               key={a.id}
@@ -564,7 +577,7 @@ function Bills({ canWrite, rates, onChanged }: { canWrite: boolean; rates: { cod
       <RecordGate record={bills}>
         {(r) => (
           <>
-            {r!.bills.length === 0 ? <p>{t("books.noBills")}</p> : null}
+            {r!.bills.length === 0 ? <EmptyState>{t("books.noBills")}</EmptyState> : null}
             {r!.bills.map((b) => (
               <div key={b.id} className="bo-screen">
                 <Line

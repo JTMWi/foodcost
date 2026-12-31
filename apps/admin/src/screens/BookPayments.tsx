@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Check, Actions, Button, Line, Notice, RecordGate, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
+import { EmptyState, Check, Actions, Button, Line, Notice, RecordGate, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
 import { api, confirmPassword } from "../api.ts";
 import en from "../locales/en/bookPayments.json";
 
@@ -28,7 +28,7 @@ export function SupplierDetails({ canWrite }: { canWrite: boolean }) {
     <RecordGate record={list}>
       {(r) => {
         const suppliers = r!.suppliers;
-        if (suppliers.length === 0) return <p>{t("bookPayments.noSuppliers")}</p>;
+        if (suppliers.length === 0) return <EmptyState>{t("bookPayments.noSuppliers")}</EmptyState>;
         const id = suppliers.some((s) => s.id === chosen) ? chosen : suppliers[0]!.id;
         const current = suppliers.find((s) => s.id === id)!;
         return (
@@ -169,7 +169,7 @@ export function PaymentFile() {
             <p className="fc-line__sub">{t("bookPayments.fileHint")}</p>
             {message ? <Notice tone="info">{message}</Notice> : null}
             {error ? <Notice tone="error">{error}</Notice> : null}
-            {bills.length === 0 ? <p>{t("bookPayments.noOpen")}</p> : null}
+            {bills.length === 0 ? <EmptyState>{t("bookPayments.noOpen")}</EmptyState> : null}
             {bills.map((b) => (
               <label key={b.id} className="fc-line">
                 <Check

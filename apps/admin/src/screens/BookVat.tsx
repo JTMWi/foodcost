@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Actions, Button, Line, Notice, RecordGate, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
+import { EmptyState, Actions, Button, Line, Notice, RecordGate, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
 import { api } from "../api.ts";
 import en from "../locales/en/bookVat.json";
 
@@ -175,7 +175,7 @@ export function Vat({ canWrite }: { canWrite: boolean }) {
         {(p) => (
           <>
             <h2>{t("bookVat.pastTitle")}</h2>
-            {p!.returns.length === 0 ? <p>{t("bookVat.pastNone")}</p> : null}
+            {p!.returns.length === 0 ? <EmptyState>{t("bookVat.pastNone")}</EmptyState> : null}
             {p!.returns.map((f) => (
               <Line
                 key={f.id}
