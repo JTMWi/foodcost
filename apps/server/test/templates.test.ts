@@ -138,12 +138,15 @@ describe("the template of a kind of screen", () => {
     expect((await (await call("/kitchen/template?kind=backOffice", cook)).json()).template).toEqual(template);
     // Another kind is untouched.
     expect(await (await call("/kitchen/template?kind=staff", cook)).json()).toEqual({ template: null });
+    // /me carries the live ones of the kinds with pages, so a page follows them with the request it already makes.
+    expect((await (await call("/me", cook)).json()).activeCompany.templates).toEqual({ backOffice: template, staff: null });
     // What the apps read from it: the pages, and the sidebar's fold.
     const read = parseTemplate(template);
     expect(read?.sidebar).toBe("folded");
     expect(read?.pages.list?.sidePanel).toEqual(["figuresStrip"]);
     expect((await call("/kitchen/template?kind=backOffice", owner, "DELETE")).status).toBe(200);
     expect(await (await call("/kitchen/template?kind=backOffice", cook)).json()).toEqual({ template: null });
+    expect((await (await call("/me", cook)).json()).activeCompany.templates).toEqual({ backOffice: null, staff: null });
   });
 
   it("is changed by nobody without settings write, and never saved against its rules", async () => {

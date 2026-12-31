@@ -78,14 +78,14 @@ export function ArrangedPage({ page, arrangement, editing }: { page: TemplatePag
           </ActionMenu>
         </>
       )}
-      <SlotView slot="filters" page={page} blocks={arrangement.filters} editing={editing} className="bo-arr__filters" />
-      <div className={panel ? "bo-arr__main bo-arr__main--panel" : "bo-arr__main"}>
+      <SlotView slot="filters" page={page} blocks={arrangement.filters} editing={editing} className="fc-arr__filters" />
+      <div className={panel ? "fc-arr__main fc-arr__main--panel" : "fc-arr__main"}>
         <SlotView slot="body" page={page} blocks={arrangement.body} editing={editing} className="fc-body" as="main" />
         {panel ? (
-          <SlotView slot="sidePanel" page={page} blocks={arrangement.sidePanel} editing={editing} className="bo-arr__panel" as="aside" />
+          <SlotView slot="sidePanel" page={page} blocks={arrangement.sidePanel} editing={editing} className="fc-arr__panel" as="aside" />
         ) : null}
       </div>
-      <SlotView slot="foot" page={page} blocks={arrangement.foot} editing={editing} className="bo-arr__foot" as="footer" />
+      <SlotView slot="foot" page={page} blocks={arrangement.foot} editing={editing} className="fc-arr__foot" as="footer" />
     </>
   );
 }
@@ -114,7 +114,7 @@ function SlotView({
   return (
     <Tag className={className} data-block-slot={editing ? slot : undefined}>
       {blocks.map((b) => (
-        <div key={b} className="bo-arr__block" data-block={b}>
+        <div key={b} className="fc-arr__block" data-block={b}>
           {moving ? (
             <Grip
               label={t("templateEditor.move", { block: names[b] })}

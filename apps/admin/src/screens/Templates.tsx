@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import {
   Actions,
   BackLink,
-  Body,
+  Arranged,
   Button,
   EmptyState,
   FilterChips,
@@ -96,7 +96,11 @@ export function TemplatesScreen({ kind, go }: { kind?: string; go: (hash: string
         kicker={chosen ? t("templates.title") : t("templates.backOffice")}
         title={chosen ? words[chosen][0] : t("templates.title")}
       />
-      <Body>
+      <Arranged
+        kind="backOffice"
+        page="list"
+        parts={chosen === null ? [{ block: "helpLine", node: <p className="fc-line__sub">{t("templates.intro")}</p> }] : []}
+      >
         {error ? (
           <Notice tone="error" toast>
             {error}
@@ -104,7 +108,6 @@ export function TemplatesScreen({ kind, go }: { kind?: string; go: (hash: string
         ) : null}
         {chosen === null ? (
           <>
-            <p className="fc-line__sub">{t("templates.intro")}</p>
             <ul className="bo-cards">
               {TEMPLATE_KINDS.map((k) => (
                 <li key={k}>
@@ -123,7 +126,7 @@ export function TemplatesScreen({ kind, go }: { kind?: string; go: (hash: string
         ) : (
           <KindPage kind={chosen} look={live ?? STANDARD_LOOK} isLive={live !== null} looks={looks} mode={mode} go={go} />
         )}
-      </Body>
+      </Arranged>
     </>
   );
 }

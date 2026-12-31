@@ -1,0 +1,62 @@
+import { useSyncExternalStore } from "react";
+import { TEMPLATE_KINDS } from "./templates";
+import { SIDEBAR_FOLD_ATTRIBUTE, applyTemplate, parseTemplate, type BlockName, type Template, type TemplateKind } from "./template";
+
+/*
+ * The live templates, kept outside React so that an app remembers them before anything is drawn (the store of `Arranged`,
+ * in a file of its own so that an app's first script carries the store and not the page part).
+ * The real pages follow the business's template (ADR 0050, third step). A screen hands `Arranged` its pieces by the block's
+ * name (the search box, the filter row, the figures, the help line, a second row of buttons) and its own content as children;
+ * the part draws them in the slots and the order the live template of its kind says. Without a live template a page draws
+ * its pieces in its own order in the body, as it always did; with one, a piece the template does not name is left out
+ * (the maker took it off in the editor), and the content is always drawn.
+ */
+
+export type PartName = Exclude<BlockName, "content">;
+
+/** The live templates as /me answers them (`activeCompany.templates`): one per kind, null where the standard one holds. */
+export type LiveTemplates = Partial<Record<TemplateKind, Template | null>>;
+
+let live: LiveTemplates = {};
+const listeners = new Set<() => void>();
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+function tell(next: LiveTemplates, follows?: TemplateKind): void {
+  const changed = JSON.stringify(next) !== JSON.stringify(live);
+  live = next;
+  // The sidebar's fold of the kind this app draws, on the page's root, so the shared styles see it before React draws.
+  if (follows && typeof document !== "undefined") applyTemplate(document.documentElement, live[follows] ?? null);
+  if (changed) for (const l of listeners) l();
+}
+
+/**
+ * Remembers what /me answered. `follows` is the kind this app's own pages are (the back office: `backOffice`; the phone,
+ * Stock and shift apps: `staff`): that kind's sidebar fold is applied to the page.
+ */
+export function rememberTemplates(raw: unknown, follows?: TemplateKind): void {
+  const next: LiveTemplates = {};
+  if (raw && typeof raw === "object") {
+    for (const k of TEMPLATE_KINDS) if (k in raw) next[k] = parseTemplate((raw as Record<string, unknown>)[k]);
+  }
+  tell(next, follows);
+}
+
+/** One kind changed on this page (the editor's "Use for the business", or back to the standard one). */
+export function rememberTemplate(kind: TemplateKind, template: Template | null, follows?: TemplateKind): void {
+  tell({ ...live, [kind]: template }, follows);
+}
+
+export const liveTemplate = (kind: TemplateKind): Template | null => live[kind] ?? null;
+
+export function useLiveTemplate(kind: TemplateKind): Template | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => live[kind] ?? null,
+    () => live[kind] ?? null,
+  );
+}
+
+/** The fold attribute's name, for an app that reads it back (tests). */
+export const SIDEBAR_FOLD = SIDEBAR_FOLD_ATTRIBUTE;

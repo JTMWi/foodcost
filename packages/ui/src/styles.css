@@ -1191,8 +1191,26 @@ label.fc-button {
   .fc-screen--desk .fc-body form,
   .fc-screen--desk .fc-body .fc-field,
   .fc-screen--desk .fc-body > .fc-notice,
-  .fc-screen--desk .fc-body > p {
+  .fc-screen--desk .fc-body > p,
+  .fc-screen--desk .fc-body > .fc-arr__block > p {
     max-width: 720px;
+  }
+  /* The slots of a template at a desk (ADR 0050): the filters and the foot at the page's margin, the side panel beside the body. */
+  .fc-screen--desk .fc-arr__filters,
+  .fc-screen--desk .fc-arr__foot {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  .fc-screen--desk .fc-arr__main--panel {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .fc-screen--desk .fc-arr__panel {
+    flex: 0 0 280px;
+    margin: 16px 32px 16px 0;
+    padding: 16px;
+    border: var(--fc-border) solid var(--fc-rule);
+    border-radius: var(--fc-radius-control);
   }
   .fc-screen--desk .fc-actions {
     display: flex;
@@ -1625,4 +1643,26 @@ label.fc-button {
   [data-fc-sidebar-fold="auto"] .fc-screen--desk > .fc-sidebar:is(:hover, :focus-within) a {
     font-size: 15px;
   }
+}
+
+/* The slots of a template on a real page (ADR 0050, `Arranged`): under the action menu, the body, a side panel and the foot. */
+.fc-arr__filters {
+  padding: 8px 16px 0;
+}
+.fc-arr__main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.fc-arr__panel {
+  padding: 0 16px 16px;
+  display: grid;
+  gap: 12px;
+}
+.fc-arr__foot {
+  padding: 8px 16px 16px;
+  border-top: 1px solid var(--fc-rule);
+}
+.fc-arr__block {
+  position: relative;
 }

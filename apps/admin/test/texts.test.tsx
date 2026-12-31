@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { rememberTemplates, standardTemplate } from "@foodcost/ui";
 import { TextsScreen } from "../src/screens/Texts.tsx";
 import { whereIs } from "../src/texts-source.ts";
 import { fakeServer } from "./server.ts";
@@ -46,4 +47,29 @@ describe("the Texts screen", () => {
     render(<TextsScreen role="viewer" />);
     expect(await screen.findByText("You can read the texts. An owner or an admin changes them.")).toBeTruthy();
   });
+});
+
+describe("the Texts screen under a template", () => {
+  it("moves its search box under the action menu and leaves out the filter row when the business's template says so", async () => {
+    fakeServer({ "GET /kitchen/texts": { body: { overrides: {} } } });
+    const standard = standardTemplate("backOffice");
+    rememberTemplates({
+      backOffice: {
+        ...standard,
+        pages: { ...standard.pages, list: { filters: ["search"], body: ["content", "helpLine"], sidePanel: [], foot: [] } },
+      },
+    });
+    try {
+      const { container } = render(<TextsScreen role="owner" />);
+      const find = await screen.findByLabelText("Find a text or its name", {}, { timeout: 15000 });
+      expect(find.closest(".fc-arr__filters")).toBeTruthy();
+      expect(screen.queryByRole("group", { name: "Language" })).toBeNull();
+      // The help line now stands after the list, inside the body.
+      const body = container.querySelector("main.fc-body")!;
+      const texts = [...body.children].map((c) => c.textContent?.slice(0, 20));
+      expect(texts.at(-1)).toContain("Every word the apps");
+    } finally {
+      rememberTemplates({});
+    }
+  }, 40000);
 });

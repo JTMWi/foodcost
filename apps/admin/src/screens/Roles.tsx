@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField, ToggleChips, textsOf } from "@foodcost/ui";
+import { Actions, Arranged, Body, Button, Notice, ScreenHeader, SelectField, TextField, ToggleChips, textsOf } from "@foodcost/ui";
 import { api, ApiError, type Apps } from "../api.ts";
 import { areaShown, presetShown, roleShown } from "../hub.ts";
 import en from "../locales/en/roles.json";
@@ -467,14 +467,13 @@ export function RolesScreen({ company, canWrite }: { company: string; canWrite: 
   return (
     <>
       <ScreenHeader kicker={company} title={t("roles.title")} />
-      <Body>
+      <Arranged kind="backOffice" page="list" parts={[{ block: "helpLine", node: <p className="fc-line__sub">{t("roles.intro")}</p> }]}>
         {error ? (
           <Notice tone="error" toast>
             {error}
           </Notice>
         ) : null}
         {note ? <Notice toast>{note}</Notice> : null}
-        <p className="fc-line__sub">{t("roles.intro")}</p>
         <SelectField
           label={t("roles.pick")}
           value={open && open !== "new" ? open : ""}
@@ -511,7 +510,7 @@ export function RolesScreen({ company, canWrite }: { company: string; canWrite: 
         ) : null}
 
         {open === "new" ? panel : null}
-      </Body>
+      </Arranged>
     </>
   );
 }

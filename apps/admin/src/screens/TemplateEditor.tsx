@@ -13,12 +13,12 @@ import {
   ScreenHeader,
   TEMPLATE_PAGES,
   TextField,
-  applyTemplate,
   hasTemplatePages,
   isTemplateKind,
   isTemplatePage,
   parseLook,
   parseTemplate,
+  rememberTemplate,
   standardTemplate,
   templateProblems,
   textsOf,
@@ -220,7 +220,7 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
     const r = await api<{ template: unknown }>("/kitchen/template", { method: "PUT", body: templateOf(template) });
     const now = parseTemplate(r.template);
     setLive(now);
-    if (kind === "backOffice") applyTemplate(document.documentElement, now);
+    if (kind) rememberTemplate(kind, now, "backOffice");
   }
   const save = () =>
     attempt(async () => {
@@ -246,7 +246,7 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
     attempt(async () => {
       await api(`/kitchen/template?kind=${kind}`, { method: "DELETE" });
       setLive(null);
-      if (kind === "backOffice") applyTemplate(document.documentElement, null);
+      if (kind) rememberTemplate(kind, null, "backOffice");
       setNote(t("templateEditor.standardAgain"));
     });
   const remove = () =>

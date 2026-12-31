@@ -1527,48 +1527,27 @@ body .fc-screen {
   font-size: 20px;
 }
 
-/* The template editor (plan "Framework for making templates", second step): a sample page drawn from the template's arrangement. */
-.bo-arr__filters {
-  padding: 8px 16px 0;
-}
-.bo-sample--desk .bo-arr__filters {
+/* The template editor (plan "Framework for making templates", second step): a sample page drawn from the template's arrangement.
+   The slots' base rules are the shared `.fc-arr__*` (a real page follows them too); the shrunk desk sample repeats the desk rules here,
+   because the shared ones are inside a media query of the window. */
+.bo-sample--desk .fc-arr__filters,
+.bo-sample--desk .fc-arr__foot {
   padding-left: 32px;
   padding-right: 32px;
 }
-.bo-arr__main {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-}
-.bo-sample--desk .bo-arr__main--panel {
+.bo-sample--desk .fc-arr__main--panel {
   flex-direction: row;
   align-items: flex-start;
 }
-.bo-arr__panel {
-  padding: 16px;
-  display: grid;
-  gap: 12px;
-}
-.bo-sample--desk .bo-arr__panel {
+.bo-sample--desk .fc-arr__panel {
   flex: 0 0 280px;
   margin: 16px 32px 16px 0;
   padding: 16px;
   border: var(--fc-border) solid var(--fc-rule);
   border-radius: var(--fc-radius-control);
 }
-.bo-arr__foot {
-  padding: 8px 16px 16px;
-  border-top: 1px solid var(--fc-rule);
-}
-.bo-sample--desk .bo-arr__foot {
-  padding-left: 32px;
-  padding-right: 32px;
-}
-.bo-arr__block {
-  position: relative;
-}
 /* The grip stands just outside the block's left edge, over the page's margin. */
-.bo-arr__block > .bo-grip {
+.fc-arr__block > .bo-grip {
   position: absolute;
   left: -4px;
   top: 0;

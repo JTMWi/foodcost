@@ -2,7 +2,7 @@ import { useEffect, useState, type ChangeEvent } from "react";
 import {
   ACTION_MENU_PLACES,
   Actions,
-  Body,
+  Arranged,
   Button,
   DENSITIES,
   FilterChips,
@@ -267,14 +267,13 @@ export function LookScreen({ open: openId, page }: { open?: string; page?: Sampl
   return (
     <>
       <ScreenHeader kicker={t("look.backOffice")} title={t("look.title")} />
-      <Body>
+      <Arranged kind="backOffice" page="list" parts={[{ block: "helpLine", node: <p className="fc-line__sub">{t("look.intro")}</p> }]}>
         {error ? (
           <Notice tone="error" toast>
             {error}
           </Notice>
         ) : null}
         {note ? <Notice toast>{note}</Notice> : null}
-        <p className="fc-line__sub">{t("look.intro")}</p>
         {looks === undefined ? (
           <p className="fc-muted">{t("look.loading")}</p>
         ) : (
@@ -473,7 +472,7 @@ export function LookScreen({ open: openId, page }: { open?: string; page?: Sampl
             </div>
           </div>
         )}
-      </Body>
+      </Arranged>
     </>
   );
 }
