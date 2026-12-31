@@ -140,8 +140,10 @@ export function Slot({
   menu: MenuName;
   place: MenuPlaces[MenuName];
   kind: string;
-  sample: { places: MenuPlaces; moving: Moving };
+  /** None on a page drawn as a picture (the Templates gallery): then nothing can be moved and no slot shows. */
+  sample?: { places: MenuPlaces; moving: Moving };
 }) {
+  if (!sample) return null;
   const { moving } = sample;
   if (moving.menu !== menu || sample.places[menu] === place) return null;
   const key = slotKey(menu, place);

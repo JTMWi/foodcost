@@ -15,9 +15,21 @@ import { MenuGrip, menusOrNull, movingWords, Slot, slotOf, type MenuName, type M
 
 const t = textsOf("admin", en);
 
-export type SamplePage = "list" | "form" | "detail" | "kitchen";
+import { SAMPLE_PAGES, type SamplePage } from "./sample-pages.ts";
+
+export type { SamplePage };
 export type SampleWidth = "phone" | "desk" | "tv";
-export const SAMPLE_PAGES: SamplePage[] = ["list", "form", "detail", "kitchen"];
+/** The standard look: what a business follows until it saves one, and what a new look starts from. */
+export const STANDARD_LOOK: Look = {
+  theme: "ticket",
+  density: "comfortable",
+  font: null,
+  corners: null,
+  band: null,
+  button: null,
+  kitchen: null,
+  menus: null,
+};
 /** The width each sample is drawn at before it is shrunk to fit the box: a phone, a desk window with the sidebar at the left, a kitchen TV. */
 const NATURAL_WIDTH: Record<SampleWidth, number> = { phone: 390, desk: 1040, tv: 1280 };
 
@@ -34,8 +46,19 @@ interface Sample {
  * can be used (the TV is `inert`; the pages have only grips to move their menus, `onMenus`), and the box is shrunk to fit its
  * column so a desk page shows whole.
  */
-export function LookSamples({ look, mode, onMenus }: { look: Look; mode: Mode; onMenus: (menus: MenuPlaces | null) => void }) {
-  const [page, setPage] = useState<SamplePage>("list");
+export function LookSamples({
+  look,
+  mode,
+  onMenus,
+  startPage,
+}: {
+  look: Look;
+  mode: Mode;
+  onMenus: (menus: MenuPlaces | null) => void;
+  /** The sample page open first (the Templates gallery opens the one a template is drawn on). */
+  startPage?: SamplePage;
+}) {
+  const [page, setPage] = useState<SamplePage>(startPage ?? "list");
   const [width, setWidth] = useState<SampleWidth>("phone");
   const [menu, setMenu] = useState<MenuName | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -111,19 +134,25 @@ function PageChips({ page, onChange, names }: { page: SamplePage; onChange: (p: 
   );
 }
 
-/** Draws the page at its natural width and shrinks it to the box; the box takes the shrunk height so nothing below jumps. */
-function Fitted({
+/**
+ * Draws the page at its natural width and shrinks it to the box; the box takes the shrunk height so nothing below jumps.
+ * With a `sample` the page has grips to move its menus; without one (the Templates gallery) it is a picture.
+ */
+export function Fitted({
   look,
   mode,
   width,
   sample,
+  noSidebar,
   children,
 }: {
   look: Look;
   mode: Mode;
   width: SampleWidth;
-  /** The pages with grips; the TV has none. */
+  /** The pages with grips; the TV and the gallery's pictures have none. */
   sample?: Sample;
+  /** The page's own sidebar: left out for a screen that has none (a TV, a till, a guest's phone). */
+  noSidebar?: boolean;
   children: React.ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -166,7 +195,7 @@ function Fitted({
         data-fc-density={look.density}
       >
         {children}
-        {width === "tv" ? null : (
+        {width === "tv" || noSidebar ? null : (
           <nav className="fc-sidebar">
             {/* On a phone the sidebar is always the bottom bar: only the desk sample lets it move. */}
             {sample && width === "desk" ? <MenuGrip menu="sidebar" moving={sample.moving} /> : null}
@@ -188,12 +217,12 @@ function Fitted({
 }
 
 /** The tab menu with its grip, and the slots for its other place and for the action menu's place under the band. */
-function Tabs({ sample }: { sample: Sample }) {
+function Tabs({ sample }: { sample?: Sample }) {
   return (
     <>
       <Slot menu="tabMenu" place="band" kind="band" sample={sample} />
       <nav className="fc-tab-menu">
-        <MenuGrip menu="tabMenu" moving={sample.moving} />
+        {sample ? <MenuGrip menu="tabMenu" moving={sample.moving} /> : null}
         <a aria-current="page">{t("look.sampleTabIngredients")}</a>
         <a>{t("look.sampleTabRecipes")}</a>
         <a>{t("look.sampleTabMenu")}</a>
@@ -205,16 +234,16 @@ function Tabs({ sample }: { sample: Sample }) {
 }
 
 /** The page's action menu with its grip, and the slot for its place at the bottom (after the page's body). */
-function ActionMenu({ sample, children }: { sample: Sample; children: React.ReactNode }) {
+function ActionMenu({ sample, children }: { sample?: Sample; children: React.ReactNode }) {
   return (
     <div className="fc-header__action-menu">
-      <MenuGrip menu="actionMenu" moving={sample.moving} />
+      {sample ? <MenuGrip menu="actionMenu" moving={sample.moving} /> : null}
       {children}
     </div>
   );
 }
 
-function Field({ label, value, hint }: { label: string; value: string; hint?: string }) {
+export function Field({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="fc-field">
       <label>{label}</label>
@@ -224,7 +253,7 @@ function Field({ label, value, hint }: { label: string; value: string; hint?: st
   );
 }
 
-function Row({ label, sub, value, status }: { label: string; sub?: string; value: string; status?: "good" | "bad" | "attention" }) {
+export function Row({ label, sub, value, status }: { label: string; sub?: string; value: string; status?: "good" | "bad" | "attention" }) {
   return (
     <div className="fc-line">
       {status ? <span className={`fc-mark fc-mark--${status}`} aria-hidden="true" /> : null}
@@ -239,7 +268,7 @@ function Row({ label, sub, value, status }: { label: string; sub?: string; value
 }
 
 /** A list page: title, tab menu, the main button in the action menu, search, filter chips and rows. */
-function ListPage({ sample }: { sample: Sample }) {
+export function ListPage({ sample }: { sample?: Sample }) {
   return (
     <>
       <header className="fc-header fc-header--action-menu">
@@ -271,7 +300,7 @@ function ListPage({ sample }: { sample: Sample }) {
 }
 
 /** A form page: the way back, fields, a tick box and the buttons, Delete last. */
-function FormPage() {
+export function FormPage() {
   return (
     <>
       <header className="fc-header">
@@ -301,7 +330,7 @@ function FormPage() {
 }
 
 /** A detail page: a figure, the lines that make it, a total and an empty state with the button that fills it. */
-function DetailPage({ sample }: { sample: Sample }) {
+export function DetailPage({ sample }: { sample?: Sample }) {
   return (
     <>
       <header className="fc-header fc-header--action-menu">
@@ -349,7 +378,7 @@ interface SampleOrder {
  * text size. A sketch in the back office's own classes (the display's style sheet is not loaded here); the real display follows
  * the same choices through `ticketsClass` and `ticketClass`.
  */
-function KitchenPage({ kitchen }: { kitchen: KitchenLook }) {
+export function KitchenPage({ kitchen }: { kitchen: KitchenLook }) {
   const orders = (): SampleOrder[] => [
     { label: t("look.kdsTable", { n: 4 }), age: 2, status: "new", dishes: [t("look.kdsDish1"), t("look.kdsDish2")] },
     {
