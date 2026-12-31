@@ -4,6 +4,7 @@ export * from "./contrast";
 export * from "./theme";
 export * from "./look";
 export * from "./templates";
+export * from "./template";
 export * from "./later";
 export * from "./components";
 export * from "./ids";

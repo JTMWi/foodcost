@@ -179,3 +179,28 @@ describe("the back office", () => {
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Backups" })).toBeNull());
   });
 });
+
+describe("the template editor", () => {
+  it("opens for whoever sees the Templates entry, and not for a role without it", async () => {
+    fakeServer({
+      "GET /me": { body: me("owner", ["backoffice.enter", "settings.write"]) },
+      "GET /kitchen/backoffice": { body: { ok: true } },
+      "GET /kitchen/apps": { body: apps },
+      "GET /kitchen/templates": { body: { templates: [] } },
+      "GET /kitchen/look": { body: { look: null } },
+      "GET /kitchen/template": { body: { template: null } },
+    });
+    window.location.hash = "#template/standard-backOffice/list";
+    show();
+    expect(await screen.findByRole("heading", { name: "Standard template" })).toBeTruthy();
+    cleanup();
+    fakeServer({
+      "GET /me": { body: me("manager", ["backoffice.enter", "staff.read"]) },
+      "GET /kitchen/backoffice": { body: { ok: true } },
+      "GET /kitchen/apps": { body: apps },
+    });
+    show();
+    expect(await screen.findByRole("heading", { name: "Back office" })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Standard template" })).toBeNull());
+  });
+});

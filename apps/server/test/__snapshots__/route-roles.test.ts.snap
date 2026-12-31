@@ -70,6 +70,8 @@ DELETE /tasks/media/:id: owner admin manager
 DELETE /tasks/repeats/:id: owner admin manager
 DELETE /team/invitations/:id: owner admin
 DELETE /team/members/:id: owner admin
+DELETE /template: owner admin
+DELETE /templates/:id: owner admin
 DELETE /tills/:id: owner admin manager
 DELETE /time-off/:id: owner admin manager chef
 DELETE /vendor-papers/:id: owner admin manager
@@ -322,6 +324,8 @@ GET /tasks/recipes/:id/plan: owner admin manager
 GET /tasks/repeats: owner admin manager
 GET /team: owner admin
 GET /team/invite-options: owner admin manager
+GET /template: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /templates: owner admin
 GET /texts: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /tills: owner admin manager viewer
 GET /tills/display: owner admin manager viewer
@@ -571,6 +575,7 @@ POST /team/invitations/:id/resend: owner admin
 POST /team/members/:id/person: owner admin
 POST /team/members/:id/reset-link: owner admin
 POST /team/members/:id/reset-password: owner admin
+POST /templates: owner admin
 POST /tills: owner admin manager
 POST /tills/gift-cards: owner admin manager
 POST /tills/gift-cards/:id/void: owner admin manager
@@ -683,6 +688,8 @@ PUT /tasks/departments: owner admin manager
 PUT /tasks/library/:id: owner admin manager
 PUT /tasks/library/:id/media: owner admin manager
 PUT /tasks/repeats/:id: owner admin manager
+PUT /template: owner admin
+PUT /templates/:id: owner admin
 PUT /texts: owner admin
 PUT /tills/:id/national-numbers: owner admin
 PUT /tills/display: owner admin manager

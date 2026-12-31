@@ -840,6 +840,8 @@ export function Sidebar({ items, current, onNavigate }: { items: NavItem[]; curr
             href={i.href}
             data-desk={i.desk}
             data-group={i.group}
+            // The first letter, drawn by the style sheet when a desk sidebar is folded to a rail (a template's choice).
+            data-initial={i.label.trim().charAt(0).toUpperCase()}
             aria-current={i.id === current || (inMore && i.id === "more") ? "page" : undefined}
             onClick={(e) => {
               if (onNavigate) {

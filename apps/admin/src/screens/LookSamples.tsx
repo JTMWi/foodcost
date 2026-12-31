@@ -9,6 +9,7 @@ import {
   type Look,
   type MenuPlaces,
   type Mode,
+  type SidebarFold,
 } from "@foodcost/ui";
 import en from "../locales/en/look.json";
 import { MenuGrip, menusOrNull, movingWords, Slot, slotOf, type MenuName, type Moving } from "./look-move.tsx";
@@ -18,7 +19,7 @@ const t = textsOf("admin", en);
 import { SAMPLE_PAGES, type SamplePage } from "./sample-pages.ts";
 
 export type { SamplePage };
-export type SampleWidth = "phone" | "desk" | "tv";
+export type SampleWidth = "phone" | "tablet" | "desk" | "tv";
 /** The standard look: what a business follows until it saves one, and what a new look starts from. */
 export const STANDARD_LOOK: Look = {
   theme: "ticket",
@@ -31,10 +32,10 @@ export const STANDARD_LOOK: Look = {
   menus: null,
 };
 /** The width each sample is drawn at before it is shrunk to fit the box: a phone, a desk window with the sidebar at the left, a kitchen TV. */
-const NATURAL_WIDTH: Record<SampleWidth, number> = { phone: 390, desk: 1040, tv: 1280 };
+const NATURAL_WIDTH: Record<SampleWidth, number> = { phone: 390, tablet: 820, desk: 1040, tv: 1280 };
 
 /** What a sample page is drawn with: where the menus stand, the width, and the move in progress. */
-interface Sample {
+export interface Sample {
   places: MenuPlaces;
   width: SampleWidth;
   moving: Moving;
@@ -144,6 +145,8 @@ export function Fitted({
   width,
   sample,
   noSidebar,
+  fold,
+  live,
   children,
 }: {
   look: Look;
@@ -153,6 +156,10 @@ export function Fitted({
   sample?: Sample;
   /** The page's own sidebar: left out for a screen that has none (a TV, a till, a guest's phone). */
   noSidebar?: boolean;
+  /** How the sidebar folds at a desk, from the template being edited; left out = open. */
+  fold?: SidebarFold;
+  /** A page that can be used (the template editor's grips) without the menus' own grips. */
+  live?: boolean;
   children: React.ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -179,10 +186,10 @@ export function Fitted({
     return () => watch?.disconnect();
   }, [width, look, mode, children]);
   return (
-    <div ref={box} className="bo-lookpage__fit" role={sample ? "group" : "img"} aria-label={t("look.preview")}>
+    <div ref={box} className="bo-lookpage__fit" role={sample || live ? "group" : "img"} aria-label={t("look.preview")}>
       <div
         ref={page}
-        inert={sample ? undefined : true}
+        inert={sample || live ? undefined : true}
         className={
           width === "desk"
             ? "fc-screen bo-sample bo-sample--desk"
@@ -193,6 +200,7 @@ export function Fitted({
         data-fc-theme={look.theme}
         data-fc-mode={mode}
         data-fc-density={look.density}
+        data-fc-sidebar-fold={fold && fold !== "open" ? fold : undefined}
       >
         {children}
         {width === "tv" || noSidebar ? null : (
@@ -217,7 +225,7 @@ export function Fitted({
 }
 
 /** The tab menu with its grip, and the slots for its other place and for the action menu's place under the band. */
-function Tabs({ sample }: { sample?: Sample }) {
+export function Tabs({ sample }: { sample?: Sample }) {
   return (
     <>
       <Slot menu="tabMenu" place="band" kind="band" sample={sample} />
@@ -234,7 +242,7 @@ function Tabs({ sample }: { sample?: Sample }) {
 }
 
 /** The page's action menu with its grip, and the slot for its place at the bottom (after the page's body). */
-function ActionMenu({ sample, children }: { sample?: Sample; children: React.ReactNode }) {
+export function ActionMenu({ sample, children }: { sample?: Sample; children: React.ReactNode }) {
   return (
     <div className="fc-header__action-menu">
       {sample ? <MenuGrip menu="actionMenu" moving={sample.moving} /> : null}

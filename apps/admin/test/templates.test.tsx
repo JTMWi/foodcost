@@ -35,12 +35,28 @@ const values = ({ theme, density, font, corners, band, button, kitchen, menus }:
   menus,
 });
 
-const show = (kind: string | undefined, looks: Saved[], live: unknown) => {
+/** A template the business saved: the standard staff arrangement with the help line under the action menu of the list page. */
+const tidy = {
+  id: "t-tidy",
+  name: "Tidy lists",
+  updatedAt: 2,
+  kind: "staff",
+  sidebar: "open",
+  pages: {
+    list: { filters: ["helpLine"], body: ["search", "filterRow", "content"], sidePanel: [], foot: [] },
+    form: { filters: [], body: ["content"], sidePanel: [], foot: [] },
+    detail: { filters: [], body: ["figuresStrip", "content"], sidePanel: [], foot: [] },
+  },
+};
+
+const show = (kind: string | undefined, looks: Saved[], live: unknown, templates: object[] = []) => {
   const go = vi.fn();
   const server = fakeServer({
     "GET /kitchen/looks": { body: { looks } },
     "GET /kitchen/look": { body: { look: live } },
+    "GET /kitchen/templates": { body: { templates } },
     "POST /kitchen/looks": (call) => ({ status: 201, body: { look: { ...(call.body as object), id: "new-1", updatedAt: 9 } } }),
+    "POST /kitchen/templates": (call) => ({ status: 201, body: { template: { ...(call.body as object), id: "new-2", updatedAt: 9 } } }),
   });
   render(
     <AppearanceProvider>
@@ -61,8 +77,8 @@ describe("the Templates gallery", () => {
     ]);
   });
 
-  it("draws the staff templates as live pages in the business's look and opens one on the Look page", async () => {
-    const { go } = show("staff", [warm], values(warm));
+  it("draws the staff templates from their arrangement in the business's look and opens them in the editor", async () => {
+    const { go } = show("staff", [warm], values(warm), [tidy]);
     await screen.findByText("Drawn in the look of this business. Sample data only.");
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "List",
@@ -72,18 +88,36 @@ describe("the Templates gallery", () => {
       "Your templates",
     ]);
     const pictures = screen.getAllByRole("img", { name: "Preview" });
-    // The four standard templates and the one saved look, every one in the live look.
+    // The three pages of the template file, the kitchen display, and the saved template: every one in the live look.
     expect(pictures).toHaveLength(5);
     expect(pictures.every((p) => p.querySelector(".bo-sample")?.getAttribute("data-fc-theme") === "menu")).toBe(true);
     expect(within(pictures[0]!).getByText("Add an ingredient")).toBeTruthy();
     expect(within(pictures[1]!).getByText("Counted in stock")).toBeTruthy();
     expect(within(pictures[3]!).getByText("Table 4")).toBeTruthy();
-    // A template opens on the Look page on its own sample page; a saved look opens under its id.
-    fireEvent.click(screen.getAllByRole("button", { name: "Open in the editor" })[3]!);
+    // The saved template is drawn from its own data: its help line stands under the action menu.
+    expect(screen.getByText("Tidy lists")).toBeTruthy();
+    expect(within(pictures[4]!).getByText("Prices are per pack as bought. Tap a row to change it.")).toBeTruthy();
+    expect(within(pictures[0]!).queryByText("Prices are per pack as bought. Tap a row to change it.")).toBeNull();
+    // A page of the template file opens in the editor on that page; the kitchen display still opens on the Look page.
+    const open = screen.getAllByRole("button", { name: "Open in the editor" });
+    fireEvent.click(open[2]!);
+    expect(go).toHaveBeenLastCalledWith("template/standard-staff/detail");
+    fireEvent.click(open[3]!);
     expect(go).toHaveBeenLastCalledWith("look/live/kitchen");
-    expect(screen.getByText("Warm bistro")).toBeTruthy();
-    fireEvent.click(screen.getAllByRole("button", { name: "Open in the editor" })[4]!);
-    expect(go).toHaveBeenLastCalledWith("look/l-warm/list");
+    fireEvent.click(open[4]!);
+    expect(go).toHaveBeenLastCalledWith("template/t-tidy/list");
+  });
+
+  it("draws the back office template at desk width with the saved template's folded sidebar", async () => {
+    const { go } = show("backOffice", [], null, [{ ...tidy, id: "t-rail", name: "Rail", kind: "backOffice", sidebar: "folded" }]);
+    await screen.findByText("Your templates");
+    const pictures = screen.getAllByRole("img", { name: "Preview" });
+    expect(pictures).toHaveLength(2);
+    expect(pictures[0]!.querySelector(".bo-sample--desk")).not.toBeNull();
+    expect(pictures[0]!.querySelector(".bo-sample")?.getAttribute("data-fc-sidebar-fold")).toBeNull();
+    expect(pictures[1]!.querySelector(".bo-sample")?.getAttribute("data-fc-sidebar-fold")).toBe("folded");
+    fireEvent.click(screen.getAllByRole("button", { name: "Open in the editor" })[0]!);
+    expect(go).toHaveBeenLastCalledWith("template/standard-backOffice/list");
   });
 
   it("shows the till arrangements and the customer pages in the standard look when the business has none", async () => {
@@ -113,8 +147,8 @@ describe("the Templates gallery", () => {
     expect(customer[1]!.querySelector(".fc-sidebar")).toBeNull();
   });
 
-  it("creates a new template as a copy of a saved look and opens it in the editor", async () => {
-    const { server, go } = show("backOffice", [warm], values(warm));
+  it("creates a new template of the till kind as a copy of a saved look and opens it on the Look page", async () => {
+    const { server, go } = show("till", [warm], values(warm));
     await screen.findByText("Your templates");
     fireEvent.click(screen.getByRole("button", { name: "Create new template" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Summer terrace" } });
@@ -129,23 +163,37 @@ describe("the Templates gallery", () => {
     ).toEqual({ ...values(warm), name: "Summer terrace" });
   });
 
-  it("creates a blank template from the standard look", async () => {
-    const { server, go } = show("staff", [], null);
+  it("creates a new back office template from the standard arrangement, or as a copy, and opens it in the editor", async () => {
+    const { server, go } = show("backOffice", [], null, [{ ...tidy, id: "t-rail", name: "Rail", kind: "backOffice", sidebar: "folded" }]);
     await screen.findByText("Your templates");
     fireEvent.click(screen.getByRole("button", { name: "Create new template" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Plain" } });
     fireEvent.click(screen.getByRole("button", { name: "Create and open" }));
-    await vi.waitFor(() => expect(go).toHaveBeenCalledWith("look/new-1/list"));
-    expect(server.sent("/kitchen/looks").at(-1)?.body).toEqual({
-      theme: "ticket",
-      density: "comfortable",
-      font: null,
-      corners: null,
-      band: null,
-      button: null,
-      kitchen: null,
-      menus: null,
+    await vi.waitFor(() => expect(go).toHaveBeenCalledWith("template/new-2/list"));
+    expect(server.sent("/kitchen/templates").at(-1)?.body).toEqual({
+      kind: "backOffice",
+      sidebar: "open",
+      pages: {
+        list: { filters: [], body: ["search", "filterRow", "content"], sidePanel: [], foot: [] },
+        form: { filters: [], body: ["content"], sidePanel: [], foot: [] },
+        detail: { filters: [], body: ["figuresStrip", "content"], sidePanel: [], foot: [] },
+      },
       name: "Plain",
+    });
+    cleanup();
+    vi.unstubAllGlobals();
+    const again = show("backOffice", [], null, [{ ...tidy, id: "t-rail", name: "Rail", kind: "backOffice", sidebar: "folded" }]);
+    await screen.findByText("Your templates");
+    fireEvent.click(screen.getByRole("button", { name: "Create new template" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Rail two" } });
+    fireEvent.click(within(screen.getByRole("group", { name: "Start from" })).getByRole("button", { name: "A copy of Rail" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create and open" }));
+    await vi.waitFor(() => expect(again.go).toHaveBeenCalledWith("template/new-2/list"));
+    expect(again.server.sent("/kitchen/templates").at(-1)?.body).toEqual({
+      kind: "backOffice",
+      sidebar: "folded",
+      pages: tidy.pages,
+      name: "Rail two",
     });
   });
 });
