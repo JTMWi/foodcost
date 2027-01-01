@@ -181,6 +181,8 @@ export interface Apps {
   /** Price requests to suppliers. Off until a business chooses it, so only `true` means on. */
   requests?: boolean;
   mealplan?: boolean;
+  /** Food safety records, an add-on of stock. Not said = on. */
+  foodsafety?: boolean;
   /** Guest loyalty. Not said = on. */
   loyalty?: boolean;
   /** Ordering by guests through a page of the business. Off until a business chooses it, so only `true` means on. */

@@ -57,6 +57,8 @@ const QUOTES = /^\/(quotes|quote-contacts)(\/|$)/;
 const REQUESTS = /^\/price-requests(\/|$)/;
 /** The meal plan (John, 29 Dec). It stands on food costing, which `APP_NEEDS` says. */
 const MEALPLAN = /^\/mealplan(\/|$)/;
+/** Food safety records (John, 1 Jan 2027): temperature checks first. It stands on stock, which `APP_NEEDS` says. */
+const FOODSAFETY = /^\/food-safety(\/|$)/;
 /** Draft supplier orders from the answers join price requests and stock: they are there only while both are on. */
 const REQUESTS_ORDERS = /^\/price-requests\/[^/]+\/orders(\/|$)/;
 /** Guest loyalty (ADR 0040). Stands on nothing, so it is closed or open whatever else is on. */
@@ -90,6 +92,7 @@ export function appsOfPath(path: string): (keyof CompanyApps)[] {
   if (ONLINE.test(p)) return ["online"];
   if (QUOTES.test(p)) return ["quotes"];
   if (MEALPLAN.test(p)) return ["mealplan"];
+  if (FOODSAFETY.test(p)) return ["foodsafety"];
   if (REQUESTS_ORDERS.test(p)) return ["requests", "stock"];
   if (REQUESTS.test(p)) return ["requests"];
   if (ACCOUNTING_FROM_TILL.test(p)) return ["accounting", "till"];
@@ -123,6 +126,7 @@ const OFF: Record<keyof CompanyApps, string> = {
   online:
     "Orders from guests on the web are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
   rental: "Rental is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
+  foodsafety: "Food safety is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   mealplan: "The meal plan is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   templates:
     "The template editor is switched off for this business. An owner or admin can switch it on in the back office, Apps, with its licence code where one is needed.",
@@ -161,7 +165,10 @@ export function appRoutes(app: Hono<Env>, k: Kit, startApp: StartApp, licence: L
       const off = needs.find((n) => !apps[n]);
       // A part that is off because what it stands on is off says so: that is the switch to look at.
       if (off) {
-        const cause = needsOf(off, startApp).find((n) => !apps[n]) ?? off;
+        // Down to the bottom: a part that stands on stock, which stands on food costing, names food costing when that is the one off.
+        let cause: keyof CompanyApps = off;
+        for (let next = needsOf(cause, startApp).find((n) => !apps[n]); next; next = needsOf(cause, startApp).find((n) => !apps[n]))
+          cause = next;
         return c.json({ error: OFF[cause], appOff: cause }, 403);
       }
     }

@@ -574,6 +574,13 @@ export const BODY = {
   "POST /groups": obj({ name: str, ingredientIds: strings }),
   "PUT /price-alerts/threshold": obj({ percent: num }),
 
+  "POST /food-safety/points": obj({ siteId: str, name: str, kind: str, minC: any, maxC: any, checksPerDay: num }),
+  "PUT /food-safety/points/:id": obj({ name: str, kind: str, minC: any, maxC: any, checksPerDay: num }),
+  "POST /food-safety/points/:id/archive": obj({ archived: any }),
+  "POST /food-safety/readings": obj({ id: str, pointId: str, celsius: any, at: num, note: str }),
+  "PUT /food-safety/readings/:id": obj({ celsius: any, at: num, note: str }),
+  "POST /food-safety/issues/:id/close": obj({ action: str }),
+  "PUT /food-safety/settings": obj({ mode: str, keepMonths: any }),
   "POST /mealplan/entries": obj({ siteId: str, day: str, slotId: str, recipeId: str, note: str, servings: num }),
   "PUT /mealplan/entries/:id": obj({ day: str, slotId: str, note: str, servings: num }),
   "POST /mealplan/copy-day": obj({ siteId: str, from: str, to: str }),

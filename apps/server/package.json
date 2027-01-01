@@ -20,6 +20,7 @@
     "@foodcost/loyalty": "workspace:*",
     "@foodcost/mail": "workspace:*",
     "@foodcost/mealplan": "workspace:*",
+    "@foodcost/foodsafety": "workspace:*",
     "@foodcost/media": "workspace:*",
     "@foodcost/online": "workspace:*",
     "@foodcost/partners": "workspace:*",

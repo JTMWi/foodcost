@@ -262,6 +262,7 @@ beforeAll(async () => {
         quotes: true,
         requests: true,
         mealplan: true,
+        foodsafety: true,
         online: true,
         rental: true,
         templates: true,

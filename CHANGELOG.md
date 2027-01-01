@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Food safety, temperature checks (first part)
+
+- A new optional part, "Food safety" (back office, Apps; an add-on of Stock, on until switched off). Places to check (a fridge, a freezer, hot food) with limits and how often they are checked, readings typed by a person, corrections that keep the first figure, and an issue that wants a word about what was done when a reading is outside its limits. Only the server side is in: the screens come next.
+- A business records "only what is wrong" (the start) or every reading, and chooses how many months readings are kept. New rights: see, record and correct, set up.
+
 ## Next: A template can carry a style sheet
 
 - A template (Back office, Staff screens) can carry one checked style sheet: rules on the published class names only, with allow-listed properties, no `url()` and no `@import`; it is put on the page through the browser's own style sheet objects, so the page's security rules stay as they were. Not shown in high contrast. The editor's section for writing it comes in the next update; the server already takes and checks it.

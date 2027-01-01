@@ -135,5 +135,10 @@
   "roles.preset_handleOrders": "Kan de bestellingen van vandaag zien en er een als door een gast teruggestuurd markeren",
   "roles.preset_frontOfHouse": "Zaal",
   "roles.built_frontOfHouse": "Zaal",
-  "roles.partsOff": "De schakelaars van delen die voor deze zaak uitstaan, worden niet getoond. Een rol houdt ze, en ze verschijnen weer als het deel aanstaat (Apps)."
+  "roles.partsOff": "De schakelaars van delen die voor deze zaak uitstaan, worden niet getoond. Een rol houdt ze, en ze verschijnen weer als het deel aanstaat (Apps).",
+  "roles.switch_foodsafetyRead": "Controlepunten, controles en metingen voedselveiligheid bekijken",
+  "roles.switch_foodsafetyWrite": "Metingen invullen en verbeteren, afwijkingen afsluiten",
+  "roles.switch_foodsafetySetup": "Controlepunten, grenzen en de manier van bewaren instellen",
+  "roles.preset_checkTemperatures": "Kan temperatuurcontroles invullen",
+  "roles.preset_setUpFoodSafety": "Kan voedselveiligheidscontroles instellen"
 }

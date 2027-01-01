@@ -32,5 +32,6 @@
   "overview.app_shifts": "planification des services",
   "overview.app_tasks": "tâches",
   "overview.labourNone": "Pas encore de ventes la semaine dernière, donc pas de part",
-  "overview.labourShare": "La semaine dernière, les salaires représentaient {{share}} % des ventes"
+  "overview.labourShare": "La semaine dernière, les salaires représentaient {{share}} % des ventes",
+  "overview.app_foodsafety": "sécurité alimentaire"
 }

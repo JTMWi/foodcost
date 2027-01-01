@@ -85,6 +85,11 @@ export interface CompanyApps {
    * closes only the editing. Data stays.
    */
   templates: boolean;
+  /**
+   * Food safety (John, 1 Jan 2027): the records a food business keeps for the FAVV, starting with temperature checks. An add-on of Stock.
+   * On until switched off; off closes its routes. Data stays.
+   */
+  foodsafety: boolean;
 }
 /** What the install opens with, and so what a business that has not chosen uses. */
 export type StartApp = "kitchen" | "shifts" | "rental" | "stock";
@@ -111,6 +116,7 @@ export const APP_NAMES = [
   "rental",
   "mealplan",
   "templates",
+  "foodsafety",
 ] as const;
 /**
  * What each part stands on. A part is on only while everything it needs is on: stock counts what food costing keeps, the
@@ -135,6 +141,7 @@ export const APP_NEEDS: Record<keyof CompanyApps, readonly (keyof CompanyApps)[]
   rental: [],
   mealplan: ["kitchen"],
   templates: [],
+  foodsafety: ["stock"],
 };
 /**
  * The switches that existed before optional parts start on, so a business that never chose keeps everything it had.
@@ -160,6 +167,7 @@ export const appDefaults = (start: StartApp): CompanyApps =>
         rental: false,
         mealplan: false,
         templates: false,
+        foodsafety: true,
       }
     : start === "rental"
       ? {
@@ -180,6 +188,7 @@ export const appDefaults = (start: StartApp): CompanyApps =>
           rental: true,
           mealplan: false,
           templates: false,
+          foodsafety: false,
         }
       : start === "shifts"
         ? {
@@ -200,6 +209,7 @@ export const appDefaults = (start: StartApp): CompanyApps =>
             rental: false,
             mealplan: false,
             templates: false,
+            foodsafety: false,
           }
         : {
             kitchen: true,
@@ -219,6 +229,7 @@ export const appDefaults = (start: StartApp): CompanyApps =>
             rental: false,
             mealplan: false,
             templates: false,
+            foodsafety: true,
           };
 
 /** What was chosen, with every part whose need is off switched off (needs of needs too). */

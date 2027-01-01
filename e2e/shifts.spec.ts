@@ -59,6 +59,7 @@ test("food costing is closed behind the screens too", async () => {
     quotes: false,
     requests: false,
     mealplan: false,
+    foodsafety: false,
     online: false,
     loyalty: false,
     templates: false,

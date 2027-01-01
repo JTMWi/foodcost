@@ -67,6 +67,7 @@ import { priceRoutes } from "./price-routes.ts";
 import { recipeRoutes } from "./recipe-routes.ts";
 import { cookbookRoutes } from "./cookbook-routes.ts";
 import { mealPlanRoutes } from "./mealplan-routes.ts";
+import { foodSafetyRoutes } from "./food-safety-routes.ts";
 import { mealPlanWorkRoutes } from "./mealplan-work-routes.ts";
 import { mealPlanListRoutes } from "./mealplan-list-routes.ts";
 import { mealPlanShoppingRoutes } from "./mealplan-shopping-routes.ts";
@@ -281,6 +282,7 @@ export function kitchenRoutes(
   recipeRoutes(app, kit);
   cookbookRoutes(app, kit);
   mealPlanRoutes(app, kit);
+  foodSafetyRoutes(app, kit);
   mealPlanWorkRoutes(app, kit);
   mealPlanShoppingRoutes(app, kit);
   mealPlanListRoutes(app, kit);

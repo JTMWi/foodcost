@@ -37,5 +37,6 @@
   "overview.app_quotes": "quotes",
   "overview.app_requests": "price requests",
   "overview.app_mealplan": "meal plan",
-  "overview.app_online": "online orders"
+  "overview.app_online": "online orders",
+  "overview.app_foodsafety": "food safety"
 }
