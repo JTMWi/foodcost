@@ -52,5 +52,18 @@
   "bookOrder.kindDineIn": "Dine in",
   "bookOrder.kindTakeout": "Takeout",
   "bookOrder.guests": "Number of guests (optional)",
-  "bookOrder.atTill": "Orders are taken at the till here, where they are signed. Book them there."
+  "bookOrder.atTill": "Orders are taken at the till here, where they are signed. Book them there.",
+  "bookOrder.board": "Wait time screen",
+  "bookOrder.boardAuto": "As the kind decides (takeout is shown)",
+  "bookOrder.boardOn": "Show this order",
+  "bookOrder.boardOff": "Keep this order off",
+  "bookOrder.boardName": "First name for the screen (optional)",
+  "bookOrder.boardNameHint": "Only the first word is shown. Without a name the guest waits under a number.",
+  "bookOrder.onBoard": "On the wait time screen",
+  "bookOrder.boardNumber": "No. {{number}}",
+  "bookOrder.board_received": "Order received",
+  "bookOrder.board_preparing": "Being prepared",
+  "bookOrder.board_ready": "Ready for pickup",
+  "bookOrder.handedOver": "Handed over",
+  "bookOrder.handedOverNamed": "Handed over: {{who}}"
 }

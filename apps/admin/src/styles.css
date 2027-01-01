@@ -1361,3 +1361,337 @@ body .fc-screen {
   min-height: 44px;
   width: 100%;
 }
+
+/* The Templates gallery (Management, Templates): one card per template with its sample page drawn in the business's look. */
+.bo-templates {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+.bo-templates__card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bo-templates__card .fc-h2 {
+  margin: 0;
+}
+.bo-templates__card .fc-actions {
+  margin-top: 6px;
+}
+.bo-templates__new {
+  max-width: 520px;
+  margin-top: 12px;
+}
+/* The sample pages of the gallery that the Look page does not have: the back office overview, a menu on a TV, a guest's page, a till. */
+.bo-sample__cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bo-menutv {
+  padding: 8px 12px;
+}
+.bo-menutv__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 16px 20px;
+  margin: -28px -36px 20px;
+  font-size: 28px;
+  background: var(--fc-header);
+  color: var(--fc-on-header);
+}
+.bo-menutv__head span {
+  font-size: 18px;
+  opacity: 0.85;
+}
+.bo-menutv__columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+}
+.bo-menutv__column h2 {
+  font-family: var(--fc-font-display, var(--fc-font-body));
+  font-size: 26px;
+  margin: 0 0 8px;
+}
+.bo-menutv .fc-line {
+  font-size: 20px;
+}
+.bo-guest__line {
+  align-items: center;
+}
+.bo-guest__add {
+  flex: none;
+  margin-left: 10px;
+  min-height: 36px;
+  padding: 4px 14px;
+}
+.bo-guest__bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.bo-till {
+  gap: 16px;
+  min-height: 520px;
+  padding: 16px;
+}
+.bo-till__ticket {
+  padding: 14px 16px;
+  border: var(--fc-border) solid var(--fc-ink);
+  border-radius: var(--fc-radius-control);
+  background: var(--fc-field);
+}
+.bo-till__ticket h3 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+.bo-till__products {
+  min-width: 0;
+}
+.bo-till__grid {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.bo-till__product {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 72px;
+  padding: 8px;
+  border: var(--fc-border) solid var(--fc-ink);
+  border-radius: var(--fc-radius-control);
+  background: var(--fc-field);
+  font-weight: 600;
+}
+.bo-till__pay {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.bo-till__pay .fc-button {
+  flex: 1;
+  min-height: 64px;
+  font-size: 20px;
+}
+
+/* The template editor (plan "Framework for making templates", second step): a sample page drawn from the template's arrangement.
+   The slots' base rules are the shared `.fc-arr__*` (a real page follows them too); the shrunk desk sample repeats the desk rules here,
+   because the shared ones are inside a media query of the window. */
+.bo-sample--desk .fc-arr__filters,
+.bo-sample--desk .fc-arr__foot {
+  padding-left: 32px;
+  padding-right: 32px;
+}
+.bo-sample--desk .fc-arr__main--panel {
+  flex-direction: row;
+  align-items: flex-start;
+}
+.bo-sample--desk .fc-arr__panel {
+  flex: 0 0 280px;
+  margin: 16px 32px 16px 0;
+  padding: 16px;
+  border: var(--fc-border) solid var(--fc-rule);
+  border-radius: var(--fc-radius-control);
+}
+/* The grip stands just outside the block's left edge, over the page's margin. */
+.fc-arr__block > .bo-grip {
+  position: absolute;
+  left: -4px;
+  top: 0;
+  z-index: 2;
+  transform: translateX(-100%);
+}
+.bo-arr__figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+  margin: 8px 0 12px;
+}
+.bo-slot--block {
+  margin: 8px 0;
+  min-height: 56px;
+}
+.bo-slot--no {
+  border-style: dotted;
+  color: var(--fc-ink-muted);
+  background: transparent;
+}
+/* The desk sample's sidebar folded to a rail, as the page does from 1100 px (the same rules as the shared sheet, for the shrunk page). */
+.bo-sample--desk[data-fc-sidebar-fold] {
+  padding-left: 64px;
+}
+.bo-sample--desk[data-fc-sidebar-fold] > .fc-sidebar {
+  width: 64px;
+  padding: 14px 8px;
+  overflow: hidden;
+}
+.bo-sample--desk[data-fc-sidebar-fold] > .fc-sidebar a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 4px 4px;
+  font-size: 0;
+  white-space: nowrap;
+}
+.bo-sample--desk[data-fc-sidebar-fold] > .fc-sidebar a::before {
+  content: attr(data-initial);
+  flex: none;
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fc-ink) 8%, var(--fc-paper));
+  font-size: 15px;
+  font-weight: 700;
+}
+.bo-sample--desk[data-fc-sidebar-fold] > .fc-sidebar a[aria-current="page"]::before {
+  background: var(--fc-on-header);
+  color: var(--fc-header);
+}
+.bo-editor__slot {
+  margin-bottom: 12px;
+}
+.bo-editor__slotName {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.bo-editor__blocks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.bo-editor__block {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--fc-rule);
+}
+.bo-editor__tools {
+  display: flex;
+  gap: 4px;
+}
+.bo-editor__problems {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* The template's style sheet (seventh step): the text as code, and the folded reference lists under it. */
+.bo-editor__css {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 180px;
+  padding: 10px 12px;
+  border: 1px solid var(--fc-border);
+  border-radius: var(--fc-radius);
+  background: var(--fc-surface);
+  color: var(--fc-ink);
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  tab-size: 2;
+  resize: vertical;
+}
+.bo-editor__ref ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+}
+.bo-editor__ref li + li {
+  margin-top: 4px;
+}
+.bo-editor__props {
+  margin: 0;
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* Regions on the coarse grid in the editor (ADR 0050, fourth step, second part): the sample page draws the grid as the real page does
+   (`.fc-arr--placed`, shared sheet); here each region has a grip at its top left and a handle at its bottom right, an empty region is a
+   dashed box with its name, and while one is picked up the columns show through. The shrunk desk sample repeats the desk paddings. */
+.bo-regions > .bo-region {
+  position: relative;
+  min-height: 44px;
+}
+.bo-regions > .bo-region--empty {
+  outline: 1px dashed var(--fc-ink-muted);
+  outline-offset: -1px;
+}
+.bo-regions > .bo-region--empty::after {
+  content: attr(data-name);
+  display: block;
+  padding: 10px 44px;
+  color: var(--fc-ink-muted);
+  font-size: 13px;
+}
+.bo-regions > .bo-region > .bo-grip {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  z-index: 3;
+  margin: 0;
+  background: var(--fc-paper);
+}
+.bo-region__corner {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  z-index: 3;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px dashed currentColor;
+  border-radius: var(--fc-radius-control);
+  background: var(--fc-paper);
+  color: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.bo-region__corner:focus-visible {
+  border-style: solid;
+  background: var(--fc-ink);
+  color: var(--fc-paper);
+}
+.bo-regions--active {
+  background-image: linear-gradient(to right, var(--fc-rule) 1px, transparent 1px);
+  background-size: calc(100% / var(--fc-arr-cols, 1)) 100%;
+}
+.bo-sample--desk .fc-arr {
+  padding: 0 32px;
+}
+.bo-sample--desk .fc-arr > .fc-arr__filters,
+.bo-sample--desk .fc-arr > .fc-arr__foot,
+.bo-sample--desk .fc-arr > .fc-body {
+  padding-left: 0;
+  padding-right: 0;
+  max-width: none;
+}
+.bo-sample--desk .fc-arr > .fc-arr__panel {
+  flex: none;
+  margin: 16px 0;
+  padding: 16px;
+  border: var(--fc-border) solid var(--fc-rule);
+  border-radius: var(--fc-radius-control);
+}

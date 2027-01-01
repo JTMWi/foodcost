@@ -1,5 +1,19 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { EmptyState, Actions, Body, Button, FilterChips, Line, LinkLine, Notice, ScreenHeader, SelectField, textsOf } from "@foodcost/ui";
+import {
+  Actions,
+  EmptyState,
+  Arranged,
+  Body,
+  Button,
+  FilterChips,
+  Line,
+  LinkLine,
+  Notice,
+  ScreenHeader,
+  SelectField,
+  textsOf,
+  type PagePart,
+} from "@foodcost/ui";
 import {
   api,
   plansRoster,
@@ -380,6 +394,84 @@ export function Roster({
   const spanIsEmpty =
     keptKind(view) && shifts !== null && shifts.filter((s) => s.day >= from && s.day <= to).every((s) => s.state === "removed");
 
+  // The site, the view and the filters go to the page part by name: the business's template says where they stand.
+  const tools: PagePart[] =
+    base.sites.length > 0
+      ? [
+          {
+            block: "filterRow",
+            node: (
+              <div className="sh-tools sh-noprint">
+                {base.sites.length > 1 ? (
+                  <SelectField
+                    label={t("roster.site")}
+                    value={siteId}
+                    onChange={(id) => {
+                      setSiteId(id);
+                      saveSite(id);
+                      setLoaded(null);
+                    }}
+                    options={base.sites.map((s) => ({ value: s.id, label: s.name }))}
+                  />
+                ) : null}
+                <FilterChips<View>
+                  label={t("roster.view")}
+                  value={view}
+                  onChange={(v) => go(`roster/${v}/${anchorOf(view, day, now)}`)}
+                  options={(["day", "week", "month", "quarter"] as const).map((v) => ({ value: v, label: views[v] }))}
+                />
+                <details className="sh-filters">
+                  <summary>{filtering(filters) ? t("roster.filtersOn") : t("roster.filters")}</summary>
+                  <SelectField
+                    label={t("roster.position")}
+                    value={filters.positionId}
+                    onChange={(positionId) => filter({ positionId })}
+                    options={[
+                      { value: "", label: t("roster.allPositions") },
+                      ...base.positions.map((p) => ({ value: p.id, label: p.name })),
+                    ]}
+                  />
+                  <SelectField
+                    label={t("roster.person")}
+                    value={filters.who}
+                    onChange={(id) => filter({ who: id })}
+                    options={[
+                      { value: "", label: t("roster.everyone") },
+                      { value: "open", label: t("roster.openShifts") },
+                      ...(team.length > 0 ? [{ value: "team", label: t("roster.myTeam") }] : []),
+                      ...base.people.map((p) => ({ value: p.id, label: p.name })),
+                    ]}
+                  />
+                  {hasKinds ? (
+                    <SelectField<Filters["kind"]>
+                      label={t("roster.contract")}
+                      value={filters.kind}
+                      onChange={(kind) => filter({ kind })}
+                      options={[{ value: "", label: t("roster.allContracts") }, ...KINDS.map((k) => ({ value: k, label: kinds[k] }))]}
+                    />
+                  ) : null}
+                  <SelectField<Filters["repeat"]>
+                    label={t("roster.repeating")}
+                    value={filters.repeat}
+                    onChange={(repeat) => filter({ repeat })}
+                    options={[
+                      { value: "", label: t("roster.both") },
+                      { value: "once", label: t("roster.oneOff") },
+                      { value: "repeat", label: t("roster.repeatingShifts") },
+                    ]}
+                  />
+                  {filtering(filters) ? (
+                    <Button variant="secondary" onClick={() => filter(NO_FILTERS)}>
+                      {t("roster.clearFilters")}
+                    </Button>
+                  ) : null}
+                </details>
+              </div>
+            ),
+          },
+        ]
+      : [];
+
   return (
     <>
       <ScreenHeader
@@ -414,7 +506,7 @@ export function Roster({
             }
           : {})}
       />
-      <Body>
+      <Arranged kind="staff" page="list" parts={tools}>
         {error ? (
           <Notice tone="error" toast>
             {error}
@@ -436,70 +528,6 @@ export function Roster({
           <p>{t("roster.addASiteFirst")}</p>
         ) : (
           <>
-            <div className="sh-tools sh-noprint">
-              {base.sites.length > 1 ? (
-                <SelectField
-                  label={t("roster.site")}
-                  value={siteId}
-                  onChange={(id) => {
-                    setSiteId(id);
-                    saveSite(id);
-                    setLoaded(null);
-                  }}
-                  options={base.sites.map((s) => ({ value: s.id, label: s.name }))}
-                />
-              ) : null}
-              <FilterChips<View>
-                label={t("roster.view")}
-                value={view}
-                onChange={(v) => go(`roster/${v}/${anchorOf(view, day, now)}`)}
-                options={(["day", "week", "month", "quarter"] as const).map((v) => ({ value: v, label: views[v] }))}
-              />
-              <details className="sh-filters">
-                <summary>{filtering(filters) ? t("roster.filtersOn") : t("roster.filters")}</summary>
-                <SelectField
-                  label={t("roster.position")}
-                  value={filters.positionId}
-                  onChange={(positionId) => filter({ positionId })}
-                  options={[{ value: "", label: t("roster.allPositions") }, ...base.positions.map((p) => ({ value: p.id, label: p.name }))]}
-                />
-                <SelectField
-                  label={t("roster.person")}
-                  value={filters.who}
-                  onChange={(id) => filter({ who: id })}
-                  options={[
-                    { value: "", label: t("roster.everyone") },
-                    { value: "open", label: t("roster.openShifts") },
-                    ...(team.length > 0 ? [{ value: "team", label: t("roster.myTeam") }] : []),
-                    ...base.people.map((p) => ({ value: p.id, label: p.name })),
-                  ]}
-                />
-                {hasKinds ? (
-                  <SelectField<Filters["kind"]>
-                    label={t("roster.contract")}
-                    value={filters.kind}
-                    onChange={(kind) => filter({ kind })}
-                    options={[{ value: "", label: t("roster.allContracts") }, ...KINDS.map((k) => ({ value: k, label: kinds[k] }))]}
-                  />
-                ) : null}
-                <SelectField<Filters["repeat"]>
-                  label={t("roster.repeating")}
-                  value={filters.repeat}
-                  onChange={(repeat) => filter({ repeat })}
-                  options={[
-                    { value: "", label: t("roster.both") },
-                    { value: "once", label: t("roster.oneOff") },
-                    { value: "repeat", label: t("roster.repeatingShifts") },
-                  ]}
-                />
-                {filtering(filters) ? (
-                  <Button variant="secondary" onClick={() => filter(NO_FILTERS)}>
-                    {t("roster.clearFilters")}
-                  </Button>
-                ) : null}
-              </details>
-            </div>
-
             <h2 className="fc-h2">{heading}</h2>
             {pending.total > 0 ? (
               <div className="sh-noprint">
@@ -734,7 +762,7 @@ export function Roster({
             </div>
           </>
         )}
-      </Body>
+      </Arranged>
     </>
   );
 }

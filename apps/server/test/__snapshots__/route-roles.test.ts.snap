@@ -70,6 +70,8 @@ DELETE /tasks/media/:id: owner admin manager
 DELETE /tasks/repeats/:id: owner admin manager
 DELETE /team/invitations/:id: owner admin
 DELETE /team/members/:id: owner admin
+DELETE /template: owner admin
+DELETE /templates/:id: owner admin
 DELETE /tills/:id: owner admin manager
 DELETE /time-off/:id: owner admin manager chef
 DELETE /vendor-papers/:id: owner admin manager
@@ -78,6 +80,7 @@ GET /absences/candidates/:shiftId: owner admin manager chef
 GET /announcements: owner admin manager chef
 GET /api-tokens: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /apps: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /apps/licence: owner admin
 GET /attendance: owner admin manager
 GET /availability: owner admin manager chef viewer
 GET /backoffice: owner admin manager
@@ -206,6 +209,7 @@ GET /online/pages: owner admin manager front_of_house rental_staff cook kitchen_
 GET /open-on: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /options: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /orders/at-till: owner admin manager front_of_house cook kitchen_help chef
+GET /orders/board: owner admin manager front_of_house cook kitchen_help chef
 GET /orders/history: owner admin manager front_of_house cook kitchen_help chef
 GET /orders/menu: owner admin manager front_of_house cook kitchen_help chef
 GET /orders/notices: owner admin manager front_of_house cook kitchen_help chef
@@ -322,6 +326,8 @@ GET /tasks/recipes/:id/plan: owner admin manager
 GET /tasks/repeats: owner admin manager
 GET /team: owner admin
 GET /team/invite-options: owner admin manager
+GET /template: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /templates: owner admin
 GET /texts: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /tills: owner admin manager viewer
 GET /tills/display: owner admin manager viewer
@@ -352,6 +358,7 @@ PATCH /vendors/:id: owner admin manager
 POST /absences: owner admin manager chef
 POST /announcements: owner admin manager chef
 POST /api-tokens: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+POST /apps/licence: owner admin
 POST /availability: owner admin manager chef
 POST /backups: owner admin
 POST /backups/files/:name/compare: owner admin
@@ -458,6 +465,7 @@ POST /my/time-off: owner admin manager front_of_house rental_staff cook kitchen_
 POST /nutrition/test: owner admin manager
 POST /online/pages/:siteId/replace: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 POST /orders: owner admin manager front_of_house cook kitchen_help chef
+POST /orders/:id/handed-over: owner admin manager front_of_house cook kitchen_help chef
 POST /orders/:id/park-again: owner admin manager front_of_house cook kitchen_help chef
 POST /orders/:id/release: owner admin manager front_of_house cook kitchen_help chef
 POST /orders/:id/sent-back: owner admin manager front_of_house cook kitchen_help chef
@@ -571,6 +579,7 @@ POST /team/invitations/:id/resend: owner admin
 POST /team/members/:id/person: owner admin
 POST /team/members/:id/reset-link: owner admin
 POST /team/members/:id/reset-password: owner admin
+POST /templates: owner admin
 POST /tills: owner admin manager
 POST /tills/gift-cards: owner admin manager
 POST /tills/gift-cards/:id/void: owner admin manager
@@ -630,6 +639,7 @@ PUT /nutrition/settings: owner admin
 PUT /online/pages/:siteId: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /open-on: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /options: owner admin
+PUT /orders/:id/board: owner admin manager front_of_house cook kitchen_help chef
 PUT /orders/:id/ready-at: owner admin manager front_of_house cook kitchen_help chef
 PUT /partners/:id: owner admin
 PUT /people/:id: owner admin
@@ -683,6 +693,8 @@ PUT /tasks/departments: owner admin manager
 PUT /tasks/library/:id: owner admin manager
 PUT /tasks/library/:id/media: owner admin manager
 PUT /tasks/repeats/:id: owner admin manager
+PUT /template: owner admin
+PUT /templates/:id: owner admin
 PUT /texts: owner admin
 PUT /tills/:id/national-numbers: owner admin
 PUT /tills/display: owner admin manager

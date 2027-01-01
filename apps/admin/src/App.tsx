@@ -18,6 +18,7 @@ import {
   LanguageChoice,
   rememberAccess,
   rememberLook,
+  rememberTemplates,
   Screen,
   ScreenHeader,
   setNumberFormat,
@@ -30,6 +31,7 @@ import { api, ApiError, entersBackOffice, TWO_STEP_SETUP, type Apps, type Me } f
 import { groupsFor, type Group } from "./hub.ts";
 import type { Status } from "./overview-status.ts";
 import { PasswordPrompt } from "./screens/PasswordPrompt.tsx";
+import { isSamplePage } from "./screens/sample-pages.ts";
 import en from "./locales/en/app.json";
 
 const t = textsOf("admin", en);
@@ -56,6 +58,8 @@ const KitchenPlanScreen = later(() => import("./screens/KitchenPlan.tsx").then((
 const StationsScreen = later(() => import("./screens/Stations.tsx").then((m) => m.StationsScreen));
 const TillScreen = later(() => import("./screens/Till.tsx").then((m) => m.TillScreen));
 const LookScreen = later(() => import("./screens/Look.tsx").then((m) => m.LookScreen));
+const TemplatesScreen = later(() => import("./screens/Templates.tsx").then((m) => m.TemplatesScreen));
+const TemplateEditor = later(() => import("./screens/TemplateEditor.tsx").then((m) => m.TemplateEditor));
 const NotificationsScreen = later(() => import("./screens/Notifications.tsx").then((m) => m.NotificationsScreen));
 const TextsScreen = later(() => import("./screens/Texts.tsx").then((m) => m.TextsScreen));
 const TwoStepScreen = later(() => import("./screens/TwoStep.tsx").then((m) => m.TwoStepScreen));
@@ -115,6 +119,7 @@ const words = () => ({
     business: [t("app.business"), t("app.businessHint")],
     apps: [t("app.apps"), t("app.appsHint")],
     look: [t("app.look"), t("app.lookHint")],
+    templates: [t("app.templates"), t("app.templatesHint")],
     notifications: [t("app.notifications"), t("app.notificationsHint")],
     texts: [t("app.texts"), t("app.textsHint")],
     apiTokens: [t("app.apiTokens"), t("app.apiTokensHint")],
@@ -139,6 +144,7 @@ function startedState(): State {
   setNumberFormat(company.numberFormat);
   rememberAccess(company.role, company.permissions, company.roles, company.plan);
   rememberLook(company.look);
+  rememberTemplates(company.templates, "backOffice");
   return known;
 }
 
@@ -154,6 +160,7 @@ export function App() {
       setNumberFormat(company.numberFormat);
       rememberAccess(company.role, company.permissions, company.roles, company.plan);
       rememberLook(company.look);
+      rememberTemplates(company.templates, "backOffice");
       if (!entersBackOffice(company.role)) return setState({ kind: "denied" });
       // The server decides who enters; the screens only follow.
       await api("/kitchen/backoffice");
@@ -242,11 +249,13 @@ export function App() {
     }
     const { company, apps, keeper } = state;
     const groups = groupsFor({ role: company.role, apps, keeper });
-    const [section = "home", id] = path.split("/");
+    const [section = "home", id, more] = path.split("/");
     const menus = menusForRole(company.role, apps as MenuApps, { keeper });
     const allowed = (entry: string) => section === "home" || groups.some((g) => g.entries.some((e) => !e.away && e.id === entry));
+    // The template editor is a page of the Templates entry: whoever sees that entry opens it.
+    const opens = (s: string) => allowed(s === "template" ? "templates" : s);
     let screen;
-    if (section === "home" || !allowed(section)) {
+    if (section === "home" || !opens(section)) {
       screen = <Home company={company.name} groups={groups} apps={apps} />;
     } else if (section === "team") screen = <TeamScreen company={company.name} person={id} />;
     else if (section === "invite") screen = <InviteScreen company={company.name} person={id} />;
@@ -276,7 +285,11 @@ export function App() {
     else if (section === "till") screen = <TillScreen role={company.role} />;
     else if (section === "apps") screen = <AppsScreen onChanged={() => void load()} />;
     else if (section === "notifications") screen = <NotificationsScreen />;
-    else if (section === "look") screen = <LookScreen />;
+    else if (section === "look") {
+      // The Templates gallery opens a saved look here by its id ("live" = whichever the page opens by itself) on a sample page.
+      screen = <LookScreen open={id && id !== "live" ? id : undefined} page={isSamplePage(more) ? more : undefined} />;
+    } else if (section === "templates") screen = <TemplatesScreen kind={id} go={go} editorOn={apps.templates === true} />;
+    else if (section === "template" && id) screen = <TemplateEditor id={id} page={more} go={go} />;
     else if (section === "texts") screen = <TextsScreen role={company.role} />;
     else if (section === "twoStep") screen = <TwoStepScreen />;
     else if (section === "security") screen = <SecurityLog />;

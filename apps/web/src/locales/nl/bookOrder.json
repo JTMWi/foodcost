@@ -38,5 +38,18 @@
   "bookOrder.kindNone": "Niet vermeld",
   "bookOrder.kindDineIn": "Ter plaatse",
   "bookOrder.kindTakeout": "Meenemen",
-  "bookOrder.guests": "Aantal gasten (optioneel)"
+  "bookOrder.guests": "Aantal gasten (optioneel)",
+  "bookOrder.board": "Wachttijdscherm",
+  "bookOrder.boardAuto": "Zoals het soort beslist (meenemen wordt getoond)",
+  "bookOrder.boardOn": "Deze bestelling tonen",
+  "bookOrder.boardOff": "Deze bestelling er niet op zetten",
+  "bookOrder.boardName": "Voornaam voor het scherm (optioneel)",
+  "bookOrder.boardNameHint": "Alleen het eerste woord wordt getoond. Zonder naam wacht de gast onder een nummer.",
+  "bookOrder.onBoard": "Op het wachttijdscherm",
+  "bookOrder.boardNumber": "Nr. {{number}}",
+  "bookOrder.board_received": "Bestelling ontvangen",
+  "bookOrder.board_preparing": "Wordt bereid",
+  "bookOrder.board_ready": "Klaar om af te halen",
+  "bookOrder.handedOver": "Overhandigd",
+  "bookOrder.handedOverNamed": "Overhandigd: {{who}}"
 }

@@ -2,7 +2,15 @@ import { randomBytes } from "node:crypto";
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { serve } from "@hono/node-server";
-import { createAuth, defaultProductName, migrateAuth, pruneSecurityEvents, type AuthConfig, type StartApp } from "@foodcost/auth";
+import {
+  createAuth,
+  defaultProductName,
+  licencePublicKey,
+  migrateAuth,
+  pruneSecurityEvents,
+  type AuthConfig,
+  type StartApp,
+} from "@foodcost/auth";
 import { parseBackupTime, startNightlyBackups, writeUpgradeCopy } from "@foodcost/backup";
 import { configFromEnv, connect, isolationWarning, scrubHistory, sealerFromKey, withCompany } from "@foodcost/db";
 import { sweepInvoices } from "@foodcost/importer";
@@ -290,6 +298,14 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     console.error((e as Error).message);
     process.exit(1);
   }
+  // The public key that checks licence codes of the template editor (ADR 0050, fifth step); empty = no code is asked.
+  let templatesLicenceKey;
+  try {
+    templatesLicenceKey = licencePublicKey(env.TEMPLATES_LICENCE_PUBLIC_KEY);
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(1);
+  }
   const app = createApp({
     db,
     auth: createAuth(authConfig),
@@ -308,6 +324,7 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
     ...(hasAdmin ? { adminRoot } : {}),
     ...(hasScreen ? { screenRoot } : {}),
     startApp,
+    templatesLicenceKey,
     productName,
     mailer,
     pusher,

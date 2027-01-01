@@ -69,3 +69,5 @@ See also [0049](0049-partner-hooks.md): partner hooks, telling other programs wh
 See also [0047](0047-look-per-business.md): a look per business (setting `ui.look`, fixed lists and a contrast check, `rememberLook`, Management, Look).
 
 See also [0048](0048-sign-in-with-a-provider.md): sign in with Google through an invitation (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `user.validateUserInfo`).
+
+See also [0050](0050-templates.md): templates, the arrangement a kind of screen follows (settings `ui.template.<kind>` and `ui.templates`, slots and blocks, the editor, the foldout sidebar).

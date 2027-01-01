@@ -38,6 +38,8 @@ import {
   tillStaffSchema,
   type MenuVersion,
   type Schema,
+  regionFaults,
+  TILL_REGION_MIN,
 } from "../src/index.ts";
 
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -446,5 +448,38 @@ describe("live events (0.14.0)", () => {
     expect(ticketLiveFaults({ ...started, quantity: 1 })).toEqual(["A sale started names no product"]);
     expect(fits(eventSchemas["ticket.live"], { ...sampleTicketLive, label: "Table 4" })).toBe(false);
     expect(fits(eventSchemas["ticket.live"], { ...sampleTicketLive, what: "paid" })).toBe(false);
+  });
+});
+
+describe("the order screen's regions (0.15.0)", () => {
+  it("the settings may carry the regions per width, whole cells of a coarse grid, and nothing else", () => {
+    expect(problems(tillSettingsSchema, sampleTillSettings)).toEqual([]);
+    const { regions: _gone, ...layout } = sampleTillSettings.layout!;
+    expect(problems(tillSettingsSchema, { ...sampleTillSettings, layout })).toEqual([]);
+    const desk = sampleTillSettings.layout!.regions!.desk!;
+    const withDesk = (patch: object) => ({ ...sampleTillSettings, layout: { ...layout, regions: { desk: { ...desk, ...patch } } } });
+    expect(fits(tillSettingsSchema, withDesk({ pay: { ...desk.pay, col: 13 } }))).toBe(false);
+    expect(fits(tillSettingsSchema, withDesk({ pay: { ...desk.pay, col: 1.5 } }))).toBe(false);
+    expect(fits(tillSettingsSchema, withDesk({ drawer: desk.pay }))).toBe(false);
+    expect(fits(tillSettingsSchema, { ...sampleTillSettings, layout: { ...layout, regions: { tv: desk } } })).toBe(false);
+    expect(fits(tillSettingsSchema, { ...sampleTillSettings, layout: { ...layout, regions: { desk: { products: desk.products } } } })).toBe(
+      false,
+    );
+  });
+
+  it("names what breaks the rules a till may count on: outside the grid, under the minimum, overlapping", () => {
+    const desk = sampleTillSettings.layout!.regions!.desk!;
+    expect(regionFaults("desk", desk)).toEqual([]);
+    expect(regionFaults("desk", { ...desk, pay: { ...desk.pay, span: 1 } })).toEqual(["pay: under 2 by 1 cells"]);
+    expect(regionFaults("desk", { ...desk, pay: { ...desk.pay, col: 12 } })).toEqual(["pay: not whole cells inside the grid of 12 by 6"]);
+    expect(regionFaults("desk", { ...desk, pay: { ...desk.pay, row: 5 } })).toEqual(["ticket and pay overlap"]);
+    expect(
+      regionFaults("phone", {
+        ticket: { col: 1, span: 1, row: 1, rows: 1 },
+        products: { col: 1, span: 1, row: 2, rows: 4 },
+        pay: { col: 1, span: 1, row: 6, rows: 1 },
+      }),
+    ).toEqual([]);
+    expect(TILL_REGION_MIN.desk.ticket).toEqual({ span: 3, rows: 2 });
   });
 });

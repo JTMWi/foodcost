@@ -3,6 +3,29 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Handed over on the phone
+
+- On the phone app's Book an order, a list "On the wait time screen" shows the orders a guest still waits for (a number or first name and the state), each with a "Handed over" button that takes the order off the wait time screen. The route is `GET /orders/board` (`order read`).
+
+## Next: A template can carry a style sheet
+
+- A template (Back office, Staff screens) can carry one checked style sheet: rules on the published class names only, with allow-listed properties, no `url()` and no `@import`; it is put on the page through the browser's own style sheet objects, so the page's security rules stay as they were. Not shown in high contrast.
+- The template editor has a section "Style sheet" for writing it: checked as you type, each problem named with its line under Checks, shown on the sample page, with a .css file to load or download and, under the text, the list of names and properties a sheet may use.
+
+## Next: Wait time screen
+
+- A new screen type, the "Wait time screen" (back office, Screens), for guests who wait for their order: three columns, order received, being prepared and ready for pickup. It shows a first name or a number and nothing else (no dish, table or price). Only orders put on it show: a takeout order is put on it by itself, any other when it is booked (phone app, Book an order, "Wait time screen"), and an online order shows under the guest's first name. An order leaves it when someone marks it handed over, or after a set time once ready. A sound can play when an order turns ready.
+
+## Next: The till's order screen in the Templates gallery
+
+- Under Management, Templates, the kind "Till and CheckOut" now opens in the template editor: the order screen's three regions (the product grid, the ticket and the pay buttons) can be moved and resized per width, with the ticket and the pay buttons keeping a minimum size. The three ready-made arrangements are templates to start from.
+- The template a business uses reaches its own till through the till contract (0.15.0, `layout.regions`), only to a till that reads that version. The till does not draw it yet: that comes with the till's own look.
+- On the Till page, under Display, a line says which arrangement is in use.
+
+## Next: Back office entry in the back office
+
+- The sidebar's "Back office" entry is now also there on the back office's own pages (Overview, Floors and screens, Accounting, Management and the rest), and leads to the Overview.
+
 ## Next: One empty-list line in the back office
 
 - When a list in the back office has nothing in it (no bills, no menus, no tills, no backups yet and so on), the sentence is the shared empty-list line, with the same spacing on every page.

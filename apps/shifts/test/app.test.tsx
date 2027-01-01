@@ -1,5 +1,5 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
-import { setInstall } from "@foodcost/ui";
+import { liveTemplate, rememberTemplates, setInstall, SIDEBAR_FOLD, standardTemplate } from "@foodcost/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App.tsx";
 import { today } from "../src/days.ts";
@@ -48,6 +48,27 @@ describe("the shift planning app", () => {
     expect(nav.getByRole("link", { name: "More" }).getAttribute("href")).toBe("/#more");
     // Everyone gets the same sidebar on a monitor (the class the wide layout hangs on).
     expect(document.querySelector(".fc-screen")?.className).toBe("fc-screen fc-screen--desk");
+  });
+
+  it("remembers the business's staff template from /me and applies its sidebar fold to the page", async () => {
+    fakeServer({
+      "GET /me": {
+        body: {
+          ...me("owner"),
+          activeCompany: { ...me("owner").activeCompany, templates: { staff: { ...standardTemplate("staff"), sidebar: "folded" } } },
+        },
+      },
+      "GET /kitchen/apps": { body: { kitchen: true, inventory: true, shifts: true, tasks: true } },
+      ...lists,
+    });
+    try {
+      render(<App />);
+      expect(await screen.findByRole("heading", { name: "Overview" })).toBeTruthy();
+      expect(liveTemplate("staff")?.sidebar).toBe("folded");
+      expect(document.documentElement.getAttribute(SIDEBAR_FOLD)).toBe("folded");
+    } finally {
+      rememberTemplates({}, "staff");
+    }
   });
 
   it("carries the install's own name where only shifts are planned, and offers no food costing", async () => {

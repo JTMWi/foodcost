@@ -2,7 +2,7 @@ import { useEffect, useState, type ChangeEvent } from "react";
 import {
   ACTION_MENU_PLACES,
   Actions,
-  Body,
+  Arranged,
   Button,
   DENSITIES,
   FilterChips,
@@ -44,23 +44,13 @@ import {
 import { api, ApiError, errorText } from "../api.ts";
 import { lookFile, lookFileName, readLookFile } from "../look-file.ts";
 import en from "../locales/en/look.json";
-import { LookSamples } from "./LookSamples.tsx";
+import { LookSamples, STANDARD_LOOK, type SamplePage } from "./LookSamples.tsx";
 import { menusOrNull } from "./look-move.tsx";
 
 const t = textsOf("admin", en);
 
 /** Text against its background, as the server checks it (`LOOK_MIN_CONTRAST` in `@foodcost/auth`). */
 const MIN_CONTRAST = 4.5;
-const FRESH: Look = {
-  theme: "ticket",
-  density: "comfortable",
-  font: null,
-  corners: null,
-  band: null,
-  button: null,
-  kitchen: null,
-  menus: null,
-};
 /** What "own colours" starts from, so the first colour pair is readable. */
 const START_PAIR: Record<"band" | "button", LookPair> = {
   band: { color: "#2b4c3f", text: "#ffffff" },
@@ -95,16 +85,16 @@ interface SavedLook extends Look {
  * Management > Look (ADR 0047): the business's looks. The library at the top is the looks kept under a name; the form edits
  * one of them (or a new one) and the samples beside it show whole pages in it. Save keeps it in the library; "Use for the
  * business" makes it the live look everyone gets. Owners and admins (`settings write`). A look file can be loaded into the
- * form and downloaded from it.
+ * form and downloaded from it. The Templates gallery opens a saved look here by its id (`open`) on one of the sample pages (`page`).
  */
-export function LookScreen() {
+export function LookScreen({ open: openId, page }: { open?: string; page?: SamplePage }) {
   const [looks, setLooks] = useState<SavedLook[] | undefined>(undefined);
   const [live, setLive] = useState<Look | null>(null);
   /** The saved look the live one came from, when it still matches one. */
   const [liveId, setLiveId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const [draft, setDraft] = useState<Look>(FRESH);
+  const [draft, setDraft] = useState<Look>(STANDARD_LOOK);
   const [error, setError] = useState<string | null>(null);
   const [field, setField] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -123,8 +113,9 @@ export function LookScreen() {
         setLooks(a.looks);
         setLive(liveLook);
         setLiveId(from?.id ?? null);
-        // Start on the live look, else the first saved one, else a fresh one.
-        const start = from ?? a.looks[0] ?? null;
+        // Start on the look asked for, else the live look, else the first saved one, else a fresh one.
+        const asked = openId ? a.looks.find((l) => l.id === openId) : undefined;
+        const start = asked ?? from ?? a.looks[0] ?? null;
         if (start) open(start);
         else if (liveLook) {
           setDraft(liveLook);
@@ -133,7 +124,8 @@ export function LookScreen() {
       },
       (e) => setError(errorText(e)),
     );
-  }, []);
+    // Opened again when the gallery sends another look here.
+  }, [openId]);
 
   function open(l: SavedLook) {
     setEditingId(l.id);
@@ -239,7 +231,7 @@ export function LookScreen() {
       if (editingId === id) {
         const next = rest[0];
         if (next) open(next);
-        else startNew(FRESH, "");
+        else startNew(STANDARD_LOOK, "");
       }
       setNote(t("look.removed"));
     });
@@ -275,14 +267,13 @@ export function LookScreen() {
   return (
     <>
       <ScreenHeader kicker={t("look.backOffice")} title={t("look.title")} />
-      <Body>
+      <Arranged kind="backOffice" page="list" parts={[{ block: "helpLine", node: <p className="fc-line__sub">{t("look.intro")}</p> }]}>
         {error ? (
           <Notice tone="error" toast>
             {error}
           </Notice>
         ) : null}
         {note ? <Notice toast>{note}</Notice> : null}
-        <p className="fc-line__sub">{t("look.intro")}</p>
         {looks === undefined ? (
           <p className="fc-muted">{t("look.loading")}</p>
         ) : (
@@ -338,7 +329,7 @@ export function LookScreen() {
                   ))}
                 </ul>
                 <Actions>
-                  <Button variant="secondary" disabled={busy} onClick={() => startNew(FRESH, "")}>
+                  <Button variant="secondary" disabled={busy} onClick={() => startNew(STANDARD_LOOK, "")}>
                     {t("look.newLook")}
                   </Button>
                   {dirty ? (
@@ -350,7 +341,7 @@ export function LookScreen() {
                         if (editing) open(editing);
                         else if (looks[0]) open(looks[0]);
                         else {
-                          setDraft(FRESH);
+                          setDraft(STANDARD_LOOK);
                           setName("");
                           setDirty(false);
                         }
@@ -477,11 +468,11 @@ export function LookScreen() {
                   { value: "dark", label: t("look.dark") },
                 ]}
               />
-              <LookSamples look={draft} mode={previewMode} onMenus={(menus) => change({ menus })} />
+              <LookSamples look={draft} mode={previewMode} onMenus={(menus) => change({ menus })} startPage={page} />
             </div>
           </div>
         )}
-      </Body>
+      </Arranged>
     </>
   );
 }

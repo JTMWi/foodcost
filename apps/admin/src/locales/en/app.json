@@ -52,6 +52,8 @@
   "app.passwordHint": "Your own sign-in: change the password, turn on two-step sign-in.",
   "app.look": "Look",
   "app.lookHint": "The colours, font and spacing every page of every app shows to everyone in the business.",
+  "app.templates": "Templates",
+  "app.templatesHint": "The arrangement each kind of screen follows: back office, staff, customers, till. Pick one or make your own.",
   "app.notifications": "Notifications",
   "app.notificationsHint": "Let people get a notification on their phone, also when the app is closed.",
   "app.twoStep": "Two-step sign-in",

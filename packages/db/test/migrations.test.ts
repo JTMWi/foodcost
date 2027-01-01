@@ -185,6 +185,7 @@ describe("pendingMigrations", () => {
         "0118-shopping-lists",
         "0119-partners",
         "0120-partner-tokens",
+        "0121-wait-board",
       ],
       isNew: false,
       unknown: [],
@@ -490,6 +491,7 @@ for (const target of TARGETS) {
       // 0120: no partner holds a key before the owner makes one.
       expect(await db.selectFrom("partner_tokens").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       expect(await db.selectFrom("partner_orders").select("id").where("company_id", "=", "up").execute()).toEqual([]);
+      // 0121: an order booked before the wait time screen is on no board.
       // 0053: a dish that existed before has no station at any site.
       expect(await db.selectFrom("menu_item_stations").select("id").where("company_id", "=", "up").execute()).toEqual([]);
       // 0050: no site has asked another for a batch before anyone does.

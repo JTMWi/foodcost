@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Body, Button, FilterChips, Notice, ScreenHeader, TextField, languageName, mayDo, textsOf } from "@foodcost/ui";
+import { Arranged, Button, FilterChips, Notice, ScreenHeader, TextField, languageName, mayDo, textsOf, type PagePart } from "@foodcost/ui";
 import { api, errorText } from "../api.ts";
 import { loadCatalogues, values, type Catalogues } from "../texts-source.ts";
 import en from "../locales/en/texts.json";
@@ -92,16 +92,13 @@ export function TextsScreen({ role }: { role: string }) {
     Object.entries(langs).flatMap(([l, keys]) => Object.entries(keys).map(([key, text]) => ({ part: p, language: l, key, text }))),
   );
 
-  return (
-    <>
-      <ScreenHeader kicker={t("texts.backOffice")} title={t("texts.title")} />
-      <Body>
-        <p>{t("texts.intro")}</p>
-        {!may && <Notice>{t("texts.readOnly")}</Notice>}
-        {error && <Notice tone="error">{error}</Notice>}
-        {!cat ? (
-          <p>{t("texts.loading")}</p>
-        ) : (
+  // The page's pieces, by the block's name, so the business's template may place them (ADR 0050).
+  const pieces: PagePart[] = [{ block: "helpLine", node: <p>{t("texts.intro")}</p> }];
+  if (cat) {
+    pieces.push(
+      {
+        block: "filterRow",
+        node: (
           <>
             <FilterChips
               label={t("texts.app")}
@@ -134,15 +131,35 @@ export function TextsScreen({ role }: { role: string }) {
                 setLimit(PAGE);
               }}
             />
-            <TextField
-              label={t("texts.find")}
-              type="search"
-              value={q}
-              onChange={(v) => {
-                setQ(v);
-                setLimit(PAGE);
-              }}
-            />
+          </>
+        ),
+      },
+      {
+        block: "search",
+        node: (
+          <TextField
+            label={t("texts.find")}
+            type="search"
+            value={q}
+            onChange={(v) => {
+              setQ(v);
+              setLimit(PAGE);
+            }}
+          />
+        ),
+      },
+    );
+  }
+  return (
+    <>
+      <ScreenHeader kicker={t("texts.backOffice")} title={t("texts.title")} />
+      <Arranged kind="backOffice" page="list" parts={pieces}>
+        {!may && <Notice>{t("texts.readOnly")}</Notice>}
+        {error && <Notice tone="error">{error}</Notice>}
+        {!cat ? (
+          <p>{t("texts.loading")}</p>
+        ) : (
+          <>
             <p>{t("texts.count", { shown: Math.min(limit, rows.length), total: rows.length })}</p>
             {!cat[part]?.[language] && <p>{t("texts.noLanguages")}</p>}
             <ul className="bo-texts">
@@ -207,7 +224,7 @@ export function TextsScreen({ role }: { role: string }) {
             )}
           </>
         )}
-      </Body>
+      </Arranged>
     </>
   );
 }

@@ -67,19 +67,32 @@ export interface Moving {
   drop: (key: string | null) => void;
 }
 
-/** The grip of a menu on a sample page. */
-export function MenuGrip({ menu, moving }: { menu: MenuName; moving: Moving }) {
+/** What a grip does: picked up (or dragged), where the pointer is, and let go at a point of the screen. */
+export interface GripMoves {
+  picked: boolean;
+  pick: () => void;
+  /** The pointer moved while dragging: the owner looks under it. */
+  dragOver: (x: number, y: number) => void;
+  /** Let go while dragging (`null` = cancelled: only put down where it was). */
+  dragEnd: (point: { x: number; y: number } | null) => void;
+}
+
+/**
+ * A grip on a sample page: dragged with a mouse or a finger it follows the pointer, and the owner says what is under it;
+ * tapped, clicked or pressed with Enter or Space it picks the thing up (or puts it down). The menus of the Look page and the
+ * blocks of the template editor share it.
+ */
+export function Grip({ label, grip, moves }: { label: string; grip: string; moves: GripMoves }) {
   const down = useRef<{ x: number; y: number; dragging: boolean } | null>(null);
   // The click that a browser sends after a drag is not a pick-up.
   const swallow = useRef(false);
-  const picked = moving.menu === menu;
   return (
     <button
       type="button"
-      className={picked ? "bo-grip bo-grip--picked" : "bo-grip"}
-      aria-label={moveWords()[menu]}
-      aria-pressed={picked}
-      data-grip={menu}
+      className={moves.picked ? "bo-grip bo-grip--picked" : "bo-grip"}
+      aria-label={label}
+      aria-pressed={moves.picked}
+      data-grip={grip}
       onPointerDown={(e) => {
         if (e.button !== 0 || !e.isPrimary) return;
         down.current = { x: e.clientX, y: e.clientY, dragging: false };
@@ -96,34 +109,51 @@ export function MenuGrip({ menu, moving }: { menu: MenuName; moving: Moving }) {
         if (!d.dragging) {
           if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < SLOP) return;
           d.dragging = true;
-          moving.pick(menu);
+          if (!moves.picked) moves.pick();
         }
-        moving.overSlot(slotAt(e.clientX, e.clientY));
+        moves.dragOver(e.clientX, e.clientY);
       }}
       onPointerUp={(e) => {
         const d = down.current;
         down.current = null;
         if (!d?.dragging) return;
         swallow.current = true;
-        moving.drop(slotAt(e.clientX, e.clientY));
+        moves.dragEnd({ x: e.clientX, y: e.clientY });
       }}
       onPointerCancel={() => {
         const d = down.current;
         down.current = null;
-        if (d?.dragging) moving.drop(null);
+        if (d?.dragging) moves.dragEnd(null);
       }}
       onClick={() => {
         if (swallow.current) {
           swallow.current = false;
           return;
         }
-        moving.pick(picked ? null : menu);
+        moves.pick();
       }}
     >
       <span className="bo-grip__dots" aria-hidden="true">
         ⋮⋮
       </span>
     </button>
+  );
+}
+
+/** The grip of a menu on a sample page. */
+export function MenuGrip({ menu, moving }: { menu: MenuName; moving: Moving }) {
+  const picked = moving.menu === menu;
+  return (
+    <Grip
+      label={moveWords()[menu]}
+      grip={menu}
+      moves={{
+        picked,
+        pick: () => moving.pick(picked ? null : menu),
+        dragOver: (x, y) => moving.overSlot(slotAt(x, y)),
+        dragEnd: (p) => moving.drop(p ? slotAt(p.x, p.y) : null),
+      }}
+    />
   );
 }
 
@@ -140,8 +170,10 @@ export function Slot({
   menu: MenuName;
   place: MenuPlaces[MenuName];
   kind: string;
-  sample: { places: MenuPlaces; moving: Moving };
+  /** None on a page drawn as a picture (the Templates gallery): then nothing can be moved and no slot shows. */
+  sample?: { places: MenuPlaces; moving: Moving };
 }) {
+  if (!sample) return null;
   const { moving } = sample;
   if (moving.menu !== menu || sample.places[menu] === place) return null;
   const key = slotKey(menu, place);

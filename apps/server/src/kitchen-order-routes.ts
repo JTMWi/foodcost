@@ -11,6 +11,9 @@ import {
   parkAgain,
   parkedOrders,
   releaseOrder,
+  handOver,
+  boardOrders,
+  setBoard,
 } from "@foodcost/stock";
 import { type Env, type Kit } from "./route-kit.ts";
 
@@ -69,6 +72,12 @@ export function kitchenOrderRoutes(app: Hono<Env>, k: Kit) {
     const siteId = c.req.query("siteId") ?? "";
     return c.json({ orders: await run(c, (s) => parkedOrders(s, { siteId })), now: Date.now() });
   });
+  // The orders on the wait time screen that nobody gave to the guest yet (a number or a first name and a state, no dishes), oldest first.
+  app.get("/orders/board", async (c) => {
+    if (!allowed(c, "order", "read")) return refuse(c);
+    const siteId = c.req.query("siteId") ?? "";
+    return c.json({ orders: await run(c, (s) => boardOrders(s, { siteId, readyMinutes: 120 })) });
+  });
   app.post("/orders", async (c) => {
     if (!allowed(c, "order", "book")) return refuse(c);
     const input = await body<{
@@ -79,6 +88,8 @@ export function kitchenOrderRoutes(app: Hono<Env>, k: Kit) {
       guests?: unknown;
       lines?: unknown;
       readyAt?: unknown;
+      board?: unknown;
+      boardName?: unknown;
     }>(c);
     const id = await run(c, async (s) => {
       await refuseWhereTillSigns(s, input.siteId);
@@ -90,10 +101,25 @@ export function kitchenOrderRoutes(app: Hono<Env>, k: Kit) {
         guests: input.guests,
         lines: input.lines,
         readyAt: input.readyAt,
+        board: input.board,
+        boardName: input.boardName,
         userId: c.get("member").userId,
       });
     });
     return c.json({ id }, 201);
+  });
+  // The wait time screen: an order is put on it or taken off (and given a first name), and someone gives a finished order to the guest.
+  app.put("/orders/:id/board", async (c) => {
+    if (!allowed(c, "order", "book")) return refuse(c);
+    const siteId = c.req.query("siteId") ?? "";
+    const input = await body<{ board?: unknown; name?: unknown }>(c);
+    return c.json(await run(c, (s) => setBoard(s, { orderId: c.req.param("id"), siteId, board: input.board, name: input.name })));
+  });
+  app.post("/orders/:id/handed-over", async (c) => {
+    if (!allowed(c, "order", "book")) return refuse(c);
+    const siteId = c.req.query("siteId") ?? "";
+    await run(c, (s) => handOver(s, { orderId: c.req.param("id"), siteId }));
+    return c.json({ ok: true });
   });
   // A server lets a parked order go now; a released one that nobody started can wait again; its time can move; it can be taken off.
   app.post("/orders/:id/release", async (c) => {

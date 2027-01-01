@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import {
   EmptyState,
   Actions,
+  Arranged,
   Body,
   Button,
   ButtonLink,
@@ -131,7 +132,7 @@ export function PeopleList({ company, go }: { company: Company; go: (path: strin
           </>
         }
       />
-      <Body>
+      <Arranged kind="staff" page="list">
         {error ? (
           <Notice tone="error" toast>
             {error}
@@ -171,7 +172,7 @@ export function PeopleList({ company, go }: { company: Company; go: (path: strin
             ) : null}
           </>
         )}
-      </Body>
+      </Arranged>
     </>
   );
 }

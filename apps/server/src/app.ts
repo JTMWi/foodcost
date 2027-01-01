@@ -1,3 +1,4 @@
+import type { KeyObject } from "node:crypto";
 import type { Mailer } from "@foodcost/mail";
 import type { Pusher } from "@foodcost/push";
 import { Hono, type Context } from "hono";
@@ -10,6 +11,7 @@ import {
   defaultProductName,
   getCompanyApps,
   getLook,
+  getTemplate,
   invitationInfo,
   loadAccess,
   mayCreateCompany,
@@ -34,6 +36,7 @@ import { staticFiles } from "./static.ts";
 import { screenRoutes } from "./screen-routes.ts";
 import { tillV1Routes } from "./till-v1-routes.ts";
 import { screenMenuRoutes } from "./screen-menu-routes.ts";
+import { screenBoardRoutes } from "./screen-board-routes.ts";
 import { screenOrdersRoutes } from "./screen-orders-routes.ts";
 import { screenRecipeRoutes } from "./screen-recipe-routes.ts";
 import { clientIp, proxyWatcher, withClientIp } from "./client-ip.ts";
@@ -73,6 +76,8 @@ export interface AppDeps {
   pusher?: Pusher | null;
   /** What the install is for (START_APP): the app the front page opens, and the apps a business uses when it has not chosen. */
   startApp?: StartApp;
+  /** The public key that checks licence codes of the template editor (TEMPLATES_LICENCE_PUBLIC_KEY, ADR 0050); null or missing = no code asked. */
+  templatesLicenceKey?: KeyObject | null;
   /** The server's own settings and where its settings file is (the server settings screen). */
   serverSettings?: ServerSettings;
   /** Seals secrets kept in the database (FOODCOST_SEAL_KEY); without it, an import token can't be saved. */
@@ -136,6 +141,7 @@ export function createApp({
   screenRoot,
   serverSettings,
   startApp = "kitchen",
+  templatesLicenceKey = null,
   productName = defaultProductName(startApp),
   mailer = null,
   pusher = null,
@@ -398,7 +404,12 @@ export function createApp({
               plan: access!.plan,
               currency: (active as { currency?: string }).currency ?? "EUR",
               // How prices are written, as the business chose ("" = follow the app's language), and the business's look (ADR 0047).
-              ...(await withCompany(db, active.id, async (s) => ({ numberFormat: await getNumberFormat(s), look: await getLook(s) }))),
+              ...(await withCompany(db, active.id, async (s) => ({
+                numberFormat: await getNumberFormat(s),
+                look: await getLook(s),
+                // The live templates of the kinds with pages (ADR 0050): the pages follow them, null = the standard one.
+                templates: { backOffice: await getTemplate(s, "backOffice"), staff: await getTemplate(s, "staff") },
+              }))),
             }
           : null,
     });
@@ -413,6 +424,7 @@ export function createApp({
       baseURL,
       historyKeepMonths,
       startApp,
+      templatesLicenceKey,
       productName,
       mailer,
       pusher,
@@ -433,6 +445,7 @@ export function createApp({
       extras: (a, k) => {
         screenMenuRoutes(db)(a, k);
         screenOrdersRoutes(db)(a, k);
+        screenBoardRoutes(db)(a, k);
         screenRecipeRoutes(db)(a, k);
       },
     }),

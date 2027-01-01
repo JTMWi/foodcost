@@ -63,6 +63,7 @@ describe("an install for food costing", () => {
       requests: false,
       mealplan: false,
       online: false,
+      templates: false,
       loyalty: true,
       till: true,
     });
@@ -94,6 +95,7 @@ describe("an install for food costing", () => {
       requests: false,
       mealplan: false,
       online: false,
+      templates: false,
       loyalty: true,
       till: true,
     });
@@ -116,6 +118,7 @@ describe("an install for food costing", () => {
       requests: false,
       mealplan: false,
       online: false,
+      templates: false,
       loyalty: true,
       till: false,
     });
@@ -148,6 +151,7 @@ describe("an install for food costing", () => {
       requests: false,
       mealplan: false,
       online: false,
+      templates: false,
       loyalty: true,
       till: true,
     });
@@ -187,6 +191,7 @@ describe("an install for shift planning alone", () => {
       requests: false,
       mealplan: false,
       online: false,
+      templates: false,
       loyalty: false,
       till: false,
     });

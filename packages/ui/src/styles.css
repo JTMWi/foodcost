@@ -1191,8 +1191,26 @@ label.fc-button {
   .fc-screen--desk .fc-body form,
   .fc-screen--desk .fc-body .fc-field,
   .fc-screen--desk .fc-body > .fc-notice,
-  .fc-screen--desk .fc-body > p {
+  .fc-screen--desk .fc-body > p,
+  .fc-screen--desk .fc-body > .fc-arr__block > p {
     max-width: 720px;
+  }
+  /* The slots of a template at a desk (ADR 0050): the filters and the foot at the page's margin, the side panel beside the body. */
+  .fc-screen--desk .fc-arr__filters,
+  .fc-screen--desk .fc-arr__foot {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  .fc-screen--desk .fc-arr__main--panel {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .fc-screen--desk .fc-arr__panel {
+    flex: 0 0 280px;
+    margin: 16px 32px 16px 0;
+    padding: 16px;
+    border: var(--fc-border) solid var(--fc-rule);
+    border-radius: var(--fc-radius-control);
   }
   .fc-screen--desk .fc-actions {
     display: flex;
@@ -1530,4 +1548,184 @@ label.fc-button {
   object-fit: cover;
   border-radius: var(--fc-radius-control);
   background: #000;
+}
+
+/* The sidebar folded to a rail (plan "Framework for making templates", the template's `sidebar`: `folded`, or `auto` in a window under
+   1400 px). The rail shows each menu's first letter (`data-initial`, set by `Sidebar`) and opens to the full sidebar while the pointer
+   or the focus is on it, over the page. A phone keeps the bottom bar: the rules live inside the desk width. The two blocks are the same
+   rules for the two attribute values, because a media query cannot be chosen by an attribute. */
+@media (min-width: 1100px) {
+  [data-fc-sidebar-fold="folded"] .fc-screen--desk {
+    padding-left: 64px;
+  }
+  [data-fc-sidebar-fold="folded"] .fc-screen--desk > .fc-sidebar {
+    width: 64px;
+    padding: 14px 8px;
+    overflow: hidden;
+    z-index: 6;
+    transition: width 0.15s ease-out;
+  }
+  [data-fc-sidebar-fold="folded"] .fc-screen--desk > .fc-sidebar a:not([data-desk="never"]) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 6px 4px 4px;
+    font-size: 0;
+    white-space: nowrap;
+  }
+  [data-fc-sidebar-fold="folded"] .fc-screen--desk > .fc-sidebar a::before {
+    content: attr(data-initial);
+    flex: none;
+    display: inline-flex;
+    width: 36px;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--fc-ink) 8%, var(--fc-paper));
+    font-size: 15px;
+    font-weight: 700;
+  }
+  [data-fc-sidebar-fold="folded"] .fc-screen--desk > .fc-sidebar a[aria-current="page"]::before {
+    background: var(--fc-on-header);
+    color: var(--fc-header);
+  }
+  [data-fc-sidebar-fold="folded"] .fc-screen--desk > .fc-sidebar:is(:hover, :focus-within) {
+    width: 208px;
+    padding-right: 12px;
+    box-shadow: 4px 0 16px rgb(0 0 0 / 0.12);
+  }
+  [data-fc-sidebar-fold="folded"] .fc-screen--desk > .fc-sidebar:is(:hover, :focus-within) a {
+    font-size: 15px;
+  }
+}
+@media (min-width: 1100px) and (max-width: 1399px) {
+  [data-fc-sidebar-fold="auto"] .fc-screen--desk {
+    padding-left: 64px;
+  }
+  [data-fc-sidebar-fold="auto"] .fc-screen--desk > .fc-sidebar {
+    width: 64px;
+    padding: 14px 8px;
+    overflow: hidden;
+    z-index: 6;
+    transition: width 0.15s ease-out;
+  }
+  [data-fc-sidebar-fold="auto"] .fc-screen--desk > .fc-sidebar a:not([data-desk="never"]) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 6px 4px 4px;
+    font-size: 0;
+    white-space: nowrap;
+  }
+  [data-fc-sidebar-fold="auto"] .fc-screen--desk > .fc-sidebar a::before {
+    content: attr(data-initial);
+    flex: none;
+    display: inline-flex;
+    width: 36px;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--fc-ink) 8%, var(--fc-paper));
+    font-size: 15px;
+    font-weight: 700;
+  }
+  [data-fc-sidebar-fold="auto"] .fc-screen--desk > .fc-sidebar a[aria-current="page"]::before {
+    background: var(--fc-on-header);
+    color: var(--fc-header);
+  }
+  [data-fc-sidebar-fold="auto"] .fc-screen--desk > .fc-sidebar:is(:hover, :focus-within) {
+    width: 208px;
+    padding-right: 12px;
+    box-shadow: 4px 0 16px rgb(0 0 0 / 0.12);
+  }
+  [data-fc-sidebar-fold="auto"] .fc-screen--desk > .fc-sidebar:is(:hover, :focus-within) a {
+    font-size: 15px;
+  }
+}
+
+/* The slots of a template on a real page (ADR 0050, `Arranged`): under the action menu, the body, a side panel and the foot. */
+.fc-arr__filters {
+  padding: 8px 16px 0;
+}
+.fc-arr__main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.fc-arr__panel {
+  padding: 0 16px 16px;
+  display: grid;
+  gap: 12px;
+}
+.fc-arr__foot {
+  padding: 8px 16px 16px;
+  border-top: 1px solid var(--fc-rule);
+}
+.fc-arr__block {
+  position: relative;
+}
+
+/*
+ * Regions on the coarse grid (ADR 0050, fourth step): once a page's arrangement has places for any device width, `Arranged`
+ * draws its four regions as the children of `.fc-arr`, which says the width it is drawn at (`data-width`) and, where that
+ * width has places, carries them as custom properties (`placeProperties`, set through the CSSOM). A width without places is
+ * drawn here as the pages always were: everything under each other, and at a desk the side panel beside the body.
+ */
+.fc-arr {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.fc-arr > .fc-arr__region {
+  min-width: 0;
+}
+.fc-arr:not(.fc-arr--placed) > .fc-arr__region:empty {
+  display: none;
+}
+.fc-arr[data-width="desk"]:not(.fc-arr--placed) {
+  grid-template-columns: minmax(0, 1fr) 280px;
+}
+.fc-arr[data-width="desk"]:not(.fc-arr--placed):has(> .fc-arr__panel:empty) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.fc-arr[data-width="desk"]:not(.fc-arr--placed) > .fc-arr__filters,
+.fc-arr[data-width="desk"]:not(.fc-arr--placed) > .fc-arr__foot {
+  grid-column: 1 / -1;
+}
+.fc-arr--placed {
+  grid-template-columns: repeat(var(--fc-arr-cols, 1), minmax(0, 1fr));
+  grid-template-rows: var(--fc-arr-tracks, auto);
+  column-gap: 16px;
+}
+.fc-arr--placed > .fc-arr__region {
+  grid-column: var(--fc-arr-col, 1) / span var(--fc-arr-span, 1);
+  grid-row: var(--fc-arr-row, auto) / span var(--fc-arr-rows, 1);
+}
+.fc-arr--placed > .fc-arr__panel {
+  margin: 16px 0;
+}
+@media (min-width: 1100px) {
+  .fc-screen--desk .fc-arr--placed {
+    padding: 0 32px;
+  }
+  .fc-screen--desk .fc-arr--placed > .fc-arr__filters,
+  .fc-screen--desk .fc-arr--placed > .fc-arr__foot,
+  .fc-screen--desk .fc-arr--placed > .fc-body {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+/* A template with places for a tablet widens the pages to that width (`data-fc-wide` on the root, `applyTemplate`). */
+@media (min-width: 700px) {
+  [data-fc-wide="tablet"] .fc-screen:not(.fc-screen--desk) {
+    max-width: 820px;
+  }
+}
+@media (min-width: 700px) and (max-width: 1099px) {
+  [data-fc-wide="tablet"] .fc-screen--desk {
+    max-width: 820px;
+  }
 }

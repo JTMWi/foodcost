@@ -50,6 +50,13 @@ interface OpenLine {
   extraMinutes?: number;
   outAt?: number | null;
 }
+interface BoardEntry {
+  id: string;
+  number: number | null;
+  name: string | null;
+  state: "received" | "preparing" | "ready";
+}
+
 interface OpenOrder {
   id: string;
   label: string;
@@ -116,6 +123,14 @@ export function BookOrder({ role, go }: { role: string; go: (path: string) => vo
   );
 }
 
+function boardState(state: BoardEntry["state"]): string {
+  return state === "ready"
+    ? t("bookOrder.board_ready")
+    : state === "preparing"
+      ? t("bookOrder.board_preparing")
+      : t("bookOrder.board_received");
+}
+
 function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) {
   const [reload, setReload] = useState(0);
   const menu = useRecord<{ dishes: Dish[] }>(
@@ -136,6 +151,13 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
         : Promise.resolve({ orders: [] }),
     `book-parked-${siteId}-${reload}`,
   );
+  const onBoard = useRecord<{ orders: BoardEntry[] }>(
+    () =>
+      seesOpen
+        ? api<{ orders: BoardEntry[] }>(`/kitchen/orders/board?siteId=${encodeURIComponent(siteId)}`)
+        : Promise.resolve({ orders: [] }),
+    `book-board-${siteId}-${reload}`,
+  );
   const [wanted, setWanted] = useState("");
   const [wantedDay, setWantedDay] = useState("");
   const [wantedError, setWantedError] = useState<string | null>(null);
@@ -143,6 +165,9 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
   const [note, setNote] = useState("");
   const [kind, setKind] = useState("");
   const [guests, setGuests] = useState("");
+  // The wait time screen: "" = as the kind decides (takeout is on it, the rest is not), or said either way; and a first name for it.
+  const [board, setBoard] = useState("");
+  const [boardName, setBoardName] = useState("");
   const [lines, setLines] = useState<Chosen[]>([]);
   const [labelError, setLabelError] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: "info" | "error"; text: string } | null>(null);
@@ -156,6 +181,17 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
     );
   const less = (id: string) =>
     setLines((now) => now.flatMap((l) => (l.menuItemId !== id ? [l] : l.qty > 1 ? [{ ...l, qty: l.qty - 1 }] : [])));
+
+  /** The guest has their order: it leaves the wait time screen. */
+  async function handedOver(id: string) {
+    setMessage(null);
+    try {
+      await api(`/kitchen/orders/${encodeURIComponent(id)}/handed-over?siteId=${encodeURIComponent(siteId)}`, { method: "POST" });
+      setReload((n) => n + 1);
+    } catch (err) {
+      setMessage({ tone: "error", text: errorText(err) });
+    }
+  }
 
   /** Lets a parked order go to the kitchen now, or takes it off. */
   async function act(id: string, what: "release" | "cancel") {
@@ -208,6 +244,8 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
           ...(note.trim() ? { note: note.trim() } : {}),
           ...(kind ? { kind } : {}),
           ...(Number(guests) >= 1 ? { guests: Math.floor(Number(guests)) } : {}),
+          ...(board ? { board: board === "on" } : {}),
+          ...(boardName.trim() ? { boardName: boardName.trim() } : {}),
           lines: lines.map((l) => ({
             menuItemId: l.menuItemId,
             qty: l.qty,
@@ -228,6 +266,8 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
       setNote("");
       setKind("");
       setGuests("");
+      setBoard("");
+      setBoardName("");
       setLines([]);
       setReload((n) => n + 1);
     } catch (err) {
@@ -266,6 +306,19 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
                 ]}
               />
               <TextField label={t("bookOrder.guests")} type="number" value={guests} onChange={setGuests} />
+              <SelectField
+                label={t("bookOrder.board")}
+                value={board}
+                onChange={setBoard}
+                options={[
+                  { value: "", label: t("bookOrder.boardAuto") },
+                  { value: "on", label: t("bookOrder.boardOn") },
+                  { value: "off", label: t("bookOrder.boardOff") },
+                ]}
+              />
+              {board === "off" ? null : (
+                <TextField label={t("bookOrder.boardName")} value={boardName} onChange={setBoardName} hint={t("bookOrder.boardNameHint")} />
+              )}
               <TextField label={t("bookOrder.wantedDay")} type="date" value={wantedDay} onChange={setWantedDay} />
               <TextField
                 label={t("bookOrder.wanted")}
@@ -380,6 +433,30 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
                     </Actions>
                   </div>
                 ))}
+              </section>
+            )
+          }
+        </RecordGate>
+      ) : null}
+      {seesOpen ? (
+        <RecordGate record={onBoard}>
+          {(loaded) =>
+            loaded!.orders.length === 0 ? null : (
+              <section>
+                <h2>{t("bookOrder.onBoard")}</h2>
+                {loaded!.orders.map((o) => {
+                  const who = o.name ?? t("bookOrder.boardNumber", { number: o.number ?? 0 });
+                  return (
+                    <div key={o.id}>
+                      <Line label={who} sub={boardState(o.state)} value="" />
+                      <Actions>
+                        <Button variant="secondary" label={t("bookOrder.handedOverNamed", { who })} onClick={() => void handedOver(o.id)}>
+                          {t("bookOrder.handedOver")}
+                        </Button>
+                      </Actions>
+                    </div>
+                  );
+                })}
               </section>
             )
           }

@@ -144,5 +144,19 @@
   "screens.taskLevelHint": "Une tâche est faite pour un niveau, et l'écran liste les tâches de ce niveau et en dessous. Les tâches faites à partir d'une recette sont des tâches de cuisinier, donc « Jusqu'aux tâches de cuisinier » (le départ) les affiche.",
   "screens.language": "Langue de cet écran",
   "screens.languageHint": "L'écran affiche ses textes dans cette langue. L'écran se rouvre lui-même une fois quand tu la changes.",
-  "screens.languageOwn": "La langue du navigateur de l'écran lui-même"
+  "screens.languageOwn": "La langue du navigateur de l'écran lui-même",
+  "screens.modeBoard": "Écran d'attente",
+  "screens.modeHintBoard": "Pour les clients qui attendent leur commande : trois colonnes, commande reçue, en préparation et prête à emporter. Il montre un prénom ou un numéro et rien d'autre : ni plat, ni table, ni prix. Les commandes y sont mises à la prise de commande.",
+  "screens.boardHow": "Seules les commandes mises sur cet écran y figurent. Une commande à emporter y est mise d'office ; pour une autre commande, cochez-la en la prenant. Une commande disparaît quand quelqu'un la marque comme remise, ou après le délai ci-dessous.",
+  "screens.boardColumns": "Colonnes",
+  "screens.boardThree": "Reçue, en préparation, prête",
+  "screens.boardTwo": "En préparation, prête",
+  "screens.boardWho": "Affiche",
+  "screens.boardNames": "Prénom, sinon numéro",
+  "screens.boardNumbers": "Numéros seulement",
+  "screens.boardStays": "Une commande prête reste",
+  "screens.boardMinutes_one": "{{count}} minute",
+  "screens.boardMinutes_other": "{{count}} minutes",
+  "screens.boardStaysHint": "Personne n'a à la faire disparaître : une commande prête jamais marquée comme remise disparaît après ce délai.",
+  "screens.boardSound": "Son quand une commande est prête"
 }

@@ -2,7 +2,7 @@
  * The messages Foodcost and a till send each other (ADR 0011). MIT-licensed, and on purpose without a single
  * import from the rest of the repository: a till under another licence uses exactly this and nothing more.
  */
-export const CONTRACT_VERSION = "0.14.0";
+export const CONTRACT_VERSION = "0.15.0";
 
 export { fits, problems, type JsonType, type Problem, type Schema } from "./check.ts";
 export {
@@ -26,7 +26,21 @@ export {
   type SalesChannel,
   type VatCode,
 } from "./menu-version.ts";
-export { tillSettingsSchema, type TillLayout, type TillSettings } from "./settings.ts";
+export {
+  regionFaults,
+  TILL_GRID_COLUMNS,
+  TILL_GRID_ROWS,
+  TILL_REGION_MIN,
+  TILL_REGIONS,
+  TILL_SCREEN_WIDTHS,
+  tillSettingsSchema,
+  type TillLayout,
+  type TillRegion,
+  type TillRegionPlace,
+  type TillRegionPlaces,
+  type TillScreenWidth,
+  type TillSettings,
+} from "./settings.ts";
 export { tillStaffSchema, type TillStaff, type TillStaffMember } from "./staff.ts";
 export { readScaleLabel, SCALE_VALUE_DIGITS, type ScaleLabel, type ScaleLabelFormat } from "./scale-label.ts";
 export { localMoment, timedPriceAt } from "./timed-price.ts";

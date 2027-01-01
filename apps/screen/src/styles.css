@@ -862,3 +862,62 @@ body {
   max-height: 50vh;
   margin: 0.5rem 0;
 }
+
+/* The wait time screen: three columns for guests, big type, nothing to touch. Colours come from the theme. */
+.sc-board {
+  min-height: 100vh;
+}
+.sc-board__columns {
+  display: grid;
+  gap: 2vmin;
+  flex: 1;
+  grid-template-columns: repeat(3, 1fr);
+}
+.sc-board__columns--2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+.sc-board__column {
+  border: var(--fc-border) solid var(--fc-ink);
+  padding: 2vmin;
+  min-width: 0;
+}
+.sc-board__column h2 {
+  border-bottom: var(--fc-border) solid var(--fc-ink);
+  padding-bottom: 1vmin;
+  margin-bottom: 2vmin;
+}
+.sc-board__column--ready {
+  background: var(--fc-good);
+  color: var(--fc-paper);
+}
+.sc-board__column--ready h2 {
+  border-bottom-color: currentcolor;
+}
+.sc-board__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1.5vmin;
+}
+.sc-board__order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2em 0.8em;
+  font-size: 2em;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.sc-board--size-1 .sc-board__order {
+  font-size: 1.4em;
+}
+.sc-board--size-3 .sc-board__order {
+  font-size: 2.8em;
+}
+.sc-board__number,
+.sc-board__note {
+  font-size: 0.55em;
+  font-weight: 400;
+  opacity: 0.8;
+}

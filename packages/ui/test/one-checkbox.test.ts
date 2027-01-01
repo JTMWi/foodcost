@@ -13,6 +13,7 @@ const ALLOWED: Record<string, string> = {
   "packages/ui/src/components/index.tsx": "the shared Check itself",
   "apps/admin/src/screens/Backups.tsx": "a conflict row with a bold name and a diff beside its box",
   "apps/admin/src/screens/LookSamples.tsx": "a drawn sample of a page, not a control",
+  "apps/admin/src/screens/template-page.tsx": "a drawn sample of a page from a template, not a control",
   "apps/web/src/cooking.tsx": "a cooking-mode step, a row of its own that turns grey when ticked",
   "packages/ui/src/home-arrange/index.tsx": "the show switch beside each Home block, with the grip and move buttons",
 };

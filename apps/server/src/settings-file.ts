@@ -1,5 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { licencePublicKey } from "@foodcost/auth";
 import { isAddress, MAIL_SECURITY } from "@foodcost/mail";
 import { parseTrustedProxies } from "./client-ip.ts";
 
@@ -184,6 +185,15 @@ export const CHANGEABLE: SettingRule[] = [
       const value = raw.toLowerCase();
       if (value !== "" && value !== "on" && value !== "off") throw new Error('Choose "on" or "off".');
       return value;
+    },
+  },
+  {
+    // The public key that checks licence codes of the template editor (ADR 0050, fifth step; John, 1 Jan 2027: a server setting, so
+    // it is set without a new release). Empty: no code is asked and the part is a switch like the others.
+    name: "TEMPLATES_LICENCE_PUBLIC_KEY",
+    clean(raw) {
+      licencePublicKey(raw);
+      return raw.trim();
     },
   },
   {

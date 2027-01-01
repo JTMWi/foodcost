@@ -58,6 +58,7 @@ beforeAll(async () => {
         requests: true,
         mealplan: true,
         rental: true,
+        templates: true,
       })
     ).status,
   ).toBe(200);
