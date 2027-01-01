@@ -26,6 +26,7 @@ describe("booking an order for the kitchen", () => {
     const server = fakeServer({
       "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
       "GET /kitchen/orders/menu": { body: menu },
+      "GET /kitchen/orders/board": { body: { orders: [] } },
       "GET /kitchen/orders/open": () => ({
         body: {
           orders: booked ? [{ id: "o1", label: "Table 4", lines: [{ id: "l1", name: "Penne", qty: 2, acceptedAt: 5, doneAt: null }] }] : [],
@@ -77,6 +78,7 @@ describe("booking an order for the kitchen", () => {
       "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
       "GET /kitchen/orders/menu": { body: menu },
       "GET /kitchen/orders/open": { body: { orders: [] } },
+      "GET /kitchen/orders/board": { body: { orders: [] } },
       "POST /kitchen/orders": { status: 201, body: { id: "o1" } },
     });
     render(<BookOrder role="floor" go={() => {}} />);
@@ -124,6 +126,7 @@ describe("booking an order for the kitchen", () => {
       "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
       "GET /kitchen/orders/menu": { body: menu },
       "GET /kitchen/orders/open": { body: { orders: [] } },
+      "GET /kitchen/orders/board": { body: { orders: [] } },
       "GET /kitchen/orders/parked": () => ({
         body: { orders: waiting ? [{ id: "p1", label: "Table 9", readyAt: later, lines: [{ id: "l1", name: "Penne", qty: 2 }] }] : [] },
       }),
@@ -155,6 +158,31 @@ describe("booking an order for the kitchen", () => {
     expect(server.sent("/kitchen/orders/p1/release")).toHaveLength(1);
   });
 
+  it("lists the orders on the wait time screen and lets a server mark one handed over", async () => {
+    rememberAccess("floor", ["order.read", "order.book"]);
+    let handed = false;
+    const server = fakeServer({
+      "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
+      "GET /kitchen/orders/menu": { body: menu },
+      "GET /kitchen/orders/open": { body: { orders: [] } },
+      "GET /kitchen/orders/parked": { body: { orders: [] } },
+      "GET /kitchen/orders/board": () => ({
+        body: { orders: handed ? [] : [{ id: "b1", number: 7, name: null, state: "ready" }] },
+      }),
+      "POST /kitchen/orders/b1/handed-over": () => {
+        handed = true;
+        return { body: { ok: true } };
+      },
+    });
+    render(<BookOrder role="floor" go={() => {}} />);
+    expect(await screen.findByText("On the wait time screen")).toBeTruthy();
+    expect(screen.getByText("No. 7")).toBeTruthy();
+    expect(screen.getByText("Ready for pickup")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Handed over: No. 7" }));
+    await waitFor(() => expect(screen.queryByText("On the wait time screen")).toBeNull());
+    expect(server.sent("/kitchen/orders/b1/handed-over")).toHaveLength(1);
+  });
+
   it("parks an order for another day", async () => {
     rememberAccess("floor", ["order.read", "order.book"]);
     const day = new Date();
@@ -166,6 +194,7 @@ describe("booking an order for the kitchen", () => {
       "GET /kitchen/sites": { body: [{ id: "s1", name: "Main" }] },
       "GET /kitchen/orders/menu": { body: menu },
       "GET /kitchen/orders/open": { body: { orders: [] } },
+      "GET /kitchen/orders/board": { body: { orders: [] } },
       "GET /kitchen/orders/parked": { body: { orders: [] } },
       "POST /kitchen/orders": { status: 201, body: { id: "p2" } },
     });

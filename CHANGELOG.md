@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Handed over on the phone
+
+- On the phone app's Book an order, a list "On the wait time screen" shows the orders a guest still waits for (a number or first name and the state), each with a "Handed over" button that takes the order off the wait time screen. The route is `GET /orders/board` (`order read`).
+
 ## Next: A template can carry a style sheet
 
 - A template (Back office, Staff screens) can carry one checked style sheet: rules on the published class names only, with allow-listed properties, no `url()` and no `@import`; it is put on the page through the browser's own style sheet objects, so the page's security rules stay as they were. Not shown in high contrast.

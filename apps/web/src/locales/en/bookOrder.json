@@ -58,5 +58,12 @@
   "bookOrder.boardOn": "Show this order",
   "bookOrder.boardOff": "Keep this order off",
   "bookOrder.boardName": "First name for the screen (optional)",
-  "bookOrder.boardNameHint": "Only the first word is shown. Without a name the guest waits under a number."
+  "bookOrder.boardNameHint": "Only the first word is shown. Without a name the guest waits under a number.",
+  "bookOrder.onBoard": "On the wait time screen",
+  "bookOrder.boardNumber": "No. {{number}}",
+  "bookOrder.board_received": "Order received",
+  "bookOrder.board_preparing": "Being prepared",
+  "bookOrder.board_ready": "Ready for pickup",
+  "bookOrder.handedOver": "Handed over",
+  "bookOrder.handedOverNamed": "Handed over: {{who}}"
 }
