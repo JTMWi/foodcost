@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextAreaField, TextField, textsOf } from "@foodcost/ui";
+import { EmptyState, Actions, Body, Button, Notice, ScreenHeader, SelectField, TextAreaField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import { dateName } from "../days.ts";
 import { TwoTap } from "../form.tsx";
@@ -165,7 +165,7 @@ export function Announcements({ go }: { go: (path: string) => void }) {
               <p className="fc-muted">{t("announcements.notYours")}</p>
             )}
             <h2 className="fc-h2">{t("announcements.shownNow")}</h2>
-            {data.announcements.length === 0 ? <p className="fc-muted">{t("announcements.none")}</p> : null}
+            {data.announcements.length === 0 ? <EmptyState>{t("announcements.none")}</EmptyState> : null}
             {data.announcements.map((a) => (
               <article key={a.id} className="sh-announce__one">
                 <p>{a.text}</p>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { EmptyState, Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, problemOf, type Position, type Site } from "../api.ts";
 import { weekdayName } from "../days.ts";
 import { loadSite, saveSite } from "../roster.ts";
@@ -98,7 +98,7 @@ export function NeedsForm({ go }: { go: (path: string) => void }) {
                 options={base.sites.map((s) => ({ value: s.id, label: s.name }))}
               />
             ) : null}
-            {base.positions.length === 0 ? <p>{t("needs.addPositionsFirst")}</p> : null}
+            {base.positions.length === 0 ? <EmptyState>{t("needs.addPositionsFirst")}</EmptyState> : null}
             {!typed ? (
               <p>{t("needs.loading")}</p>
             ) : (

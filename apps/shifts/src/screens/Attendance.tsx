@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
+import { EmptyState, Actions, Body, Button, Line, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
 import { api, changesPeople, problemOf, type TeamView } from "../api.ts";
 import { addDays, isDay, mondayOf, today } from "../days.ts";
 import type { Attendance as Figures } from "../clocking.ts";
@@ -75,7 +75,7 @@ export function AttendanceScreen({ from, role, go }: { from: string; role: strin
           </div>
         ) : null}
         {data ? <p className="fc-muted">{t("attendance.hint", { minutes: data.lateMinutes })}</p> : <p>{t("attendance.loading")}</p>}
-        {data?.people.length === 0 ? <p className="fc-muted">{t("attendance.nobody")}</p> : null}
+        {data?.people.length === 0 ? <EmptyState>{t("attendance.nobody")}</EmptyState> : null}
         {data?.people.map((p) => (
           <div key={p.staffId} className="sh-template">
             <Line label={p.name} sub={t("attendance.shifts", { count: p.shifts })} value="" />

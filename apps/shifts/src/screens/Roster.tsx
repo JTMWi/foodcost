@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   Actions,
+  EmptyState,
   Arranged,
   Body,
   Button,
@@ -591,7 +592,7 @@ export function Roster({
                           {line.text}
                         </p>
                       ))}
-                      {list.length === 0 ? <p className="fc-muted">{hidden ? t("roster.noShiftsFit") : t("roster.noShifts")}</p> : null}
+                      {list.length === 0 ? <EmptyState>{hidden ? t("roster.noShiftsFit") : t("roster.noShifts")}</EmptyState> : null}
                       {list.map((s) => {
                         const label = `${s.start}–${s.end}`;
                         const position = s.positionId ? positionOf.get(s.positionId) : null;

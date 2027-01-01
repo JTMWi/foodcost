@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  EmptyState,
   Check,
   Actions,
   Body,
@@ -113,7 +114,7 @@ export function ClockBoard({ day, go }: { day: string; go: (path: string) => voi
           />
         ) : null}
         {rows === null && !error ? <p>{t("clock.loading")}</p> : null}
-        {rows?.length === 0 ? <p className="fc-muted">{t("clock.nobody")}</p> : null}
+        {rows?.length === 0 ? <EmptyState>{t("clock.nobody")}</EmptyState> : null}
         {rows?.map((r) => {
           const mark = markOf(r);
           const sub = [
@@ -251,7 +252,7 @@ export function ClockPerson({ day, staffId, go }: { day: string; staffId: string
           }
           value=""
         />
-        {row.events.length === 0 ? <p className="fc-muted">{t("clock.noTimes")}</p> : null}
+        {row.events.length === 0 ? <EmptyState>{t("clock.noTimes")}</EmptyState> : null}
         {row.events.map((e) => {
           const what = eventName(e.type);
           const time = timeOfDay(e.at);
@@ -405,7 +406,7 @@ export function ClockPerson({ day, staffId, go }: { day: string; staffId: string
             >
               {t("clock.candidates")}
             </Button>
-            {candidates?.length === 0 ? <p className="fc-muted">{t("clock.noCandidates")}</p> : null}
+            {candidates?.length === 0 ? <EmptyState>{t("clock.noCandidates")}</EmptyState> : null}
             {candidates?.map((c) => (
               <Line key={c.staffId} label={c.name} value="" />
             ))}

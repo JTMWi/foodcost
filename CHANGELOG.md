@@ -7,6 +7,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - Under Management, Look, the fieldset "Kitchen display" has tick boxes "A card shows": the number of guests, the order's note, dine in or takeout, when it was booked and accepted, add-ons and notes on a dish, and what the other stations make for the same course. An unticked detail is left off the cards of every kitchen display; the sample TV shows the result. All ticked is the standard and changes nothing.
 
+## Next: One empty-list line in Shifty
+
+- When a list in Shifty has nothing in it (no people, no shifts, no days off, no tasks and so on), the sentence is the shared empty-list line, with the same spacing as in the back office.
+
 ## Next: Handed over on the phone
 
 - On the phone app's Book an order, a list "On the wait time screen" shows the orders a guest still waits for (a number or first name and the state), each with a "Handed over" button that takes the order off the wait time screen. The route is `GET /orders/board` (`order read`).
