@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: One empty-list line in RentOut
+
+- When a list in RentOut has nothing in it (no items, bookings, customers, damage notes), the sentence is the shared empty-list line, the same as in the other apps.
+
 ## Next: One empty-list line in the stock app
 
 - When a list in the stock app has nothing in it (no items, no places, no counts), the sentence is the shared empty-list line, the same as in the back office and Shifty.

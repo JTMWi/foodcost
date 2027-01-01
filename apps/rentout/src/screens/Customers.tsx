@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  EmptyState,
   Actions,
   Body,
   Button,
@@ -37,7 +38,7 @@ export function Customers({ mayWrite }: { mayWrite: boolean }) {
       <Body>
         <TextField label={t("customers.search")} value={search} onChange={setSearch} />
         {error ? <Notice tone="error">{error}</Notice> : null}
-        {list && list.length === 0 ? <p>{t("customers.empty")}</p> : null}
+        {list && list.length === 0 ? <EmptyState>{t("customers.empty")}</EmptyState> : null}
         {list?.map((c) => {
           const sub = [c.kind === "business" ? t("customers.business") : null, c.archivedAt ? t("customers.archivedMark") : null]
             .filter(Boolean)
