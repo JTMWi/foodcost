@@ -17,19 +17,26 @@ import {
   parseTemplate,
   placeFits,
   placeProperties,
+  READY_TILL,
+  readyTemplate,
+  readyTillPlaces,
   standardPlaces,
   standardTemplate,
+  standardTillPlaces,
   templateFor,
   templateProblems,
+  TILL_MIN,
+  TILL_REGIONS,
   withPlaces,
+  withRegions,
   type Arrangement,
   type Template,
 } from "../src/index";
 
 /* The template file (plan "Framework for making templates", second step): data from fixed lists, checked by rules a screen can show live. */
 describe("the template of a kind of screen", () => {
-  it("has a standard arrangement per kind that keeps its own rules, and no pages yet for customers and the till", () => {
-    expect(TEMPLATE_KINDS.filter(hasTemplatePages)).toEqual(["backOffice", "staff"]);
+  it("has a standard arrangement per kind that keeps its own rules, and no pages yet for customers", () => {
+    expect(TEMPLATE_KINDS.filter(hasTemplatePages)).toEqual(["backOffice", "staff", "till"]);
     for (const kind of TEMPLATE_KINDS) {
       const standard = standardTemplate(kind);
       expect(templateProblems(standard)).toEqual([]);
@@ -70,7 +77,7 @@ describe("the template of a kind of screen", () => {
 
   it("reads what the server answered, drops what it does not know, and fills in the standard pages", () => {
     expect(parseTemplate(null)).toBeNull();
-    expect(parseTemplate({ kind: "till", pages: {} })).toBeNull();
+    expect(parseTemplate({ kind: "customer", pages: {} })).toBeNull();
     const read = parseTemplate({
       kind: "staff",
       sidebar: "auto",
@@ -147,11 +154,11 @@ describe("the template of a kind of screen", () => {
 
   it("says whether a region may take a place among the others: inside the grid and on nobody's cells", () => {
     const places = standardPlaces("tablet"); // everything under each other, 8 columns
-    expect(placeFits("tablet", places, "foot", { col: 1, span: 8, row: 5, rows: 1 })).toEqual({ ok: true });
-    expect(placeFits("tablet", places, "foot", { col: 1, span: 8, row: 3, rows: 1 })).toEqual({ ok: false, other: "sidePanel" });
-    expect(placeFits("tablet", places, "foot", { col: 2, span: 8, row: 5, rows: 1 })).toEqual({ ok: false, other: null });
+    expect(placeFits("tablet", SLOTS, places, "foot", { col: 1, span: 8, row: 5, rows: 1 })).toEqual({ ok: true });
+    expect(placeFits("tablet", SLOTS, places, "foot", { col: 1, span: 8, row: 3, rows: 1 })).toEqual({ ok: false, other: "sidePanel" });
+    expect(placeFits("tablet", SLOTS, places, "foot", { col: 2, span: 8, row: 5, rows: 1 })).toEqual({ ok: false, other: null });
     // A region's own cells are no obstacle to itself.
-    expect(placeFits("tablet", places, "body", { col: 1, span: 4, row: 2, rows: 1 })).toEqual({ ok: true });
+    expect(placeFits("tablet", SLOTS, places, "body", { col: 1, span: 4, row: 2, rows: 1 })).toEqual({ ok: true });
   });
 
   it("reads the places a server answered, dropping a width that is not whole, and draws them as custom properties", () => {
@@ -202,5 +209,53 @@ describe("the template of a kind of screen", () => {
     expect(el.getAttribute(SIDEBAR_FOLD_ATTRIBUTE)).toBe("auto");
     applyTemplate(el, null);
     expect(el.hasAttribute(SIDEBAR_FOLD_ATTRIBUTE)).toBe(false);
+  });
+  it("gives the till's order screen three regions with minimum sizes, three ready-made arrangements, and sends them to the hub as data", () => {
+    // The standard till template has no places: the hub draws its preset. The ready-made ones have places at every width and pass the rules.
+    const standard = standardTemplate("till");
+    expect(standard.pages.order).toEqual({ filters: [], body: [], sidePanel: [], foot: [], menus: null });
+    for (const id of READY_TILL) {
+      const ready = readyTemplate(id);
+      expect(templateProblems(ready)).toEqual([]);
+      expect(Object.keys(ready.pages.order!.regions!)).toEqual([...GRID_WIDTHS]);
+    }
+    expect(readyTillPlaces("tillGrid", "desk")).toEqual(standardTillPlaces("desk"));
+    expect(readyTillPlaces("tillTicketTop", "desk").ticket).toEqual({ col: 1, span: 12, row: 1, rows: 2 });
+    expect(readyTillPlaces("tillFocus", "tablet").ticket).toEqual({ col: 1, span: 4, row: 1, rows: 6 });
+    // Blocks are refused on the order screen; a region under its minimum size, outside the grid or on another is named.
+    const order = standard.pages.order!;
+    expect(templateProblems({ ...standard, pages: { order: { ...order, body: ["content"] } } })).toEqual([
+      { page: "order", problem: "noBlocks" },
+    ]);
+    const small = { ...standardTillPlaces("desk"), pay: { col: 9, span: 1, row: 6, rows: 1 } };
+    expect(templateProblems({ ...standard, pages: { order: withRegions(order, "desk", small) } })).toEqual([
+      { page: "order", problem: "placeSmall", slot: "pay", width: "desk" },
+    ]);
+    const onTicket = { ...standardTillPlaces("desk"), pay: { col: 9, span: 4, row: 5, rows: 1 } };
+    expect(templateProblems({ ...standard, pages: { order: withRegions(order, "desk", onTicket) } })).toEqual([
+      { page: "order", problem: "placesOverlap", slot: "ticket", other: "pay", width: "desk" },
+    ]);
+    // The editor asks the same before a move: the minimum size counts for the till's regions only.
+    expect(
+      placeFits("desk", TILL_REGIONS, standardTillPlaces("desk"), "pay", { col: 9, span: 1, row: 6, rows: 1 }, TILL_MIN.desk.pay),
+    ).toEqual({
+      ok: false,
+      other: null,
+      small: true,
+    });
+    expect(placeFits("desk", TILL_REGIONS, standardTillPlaces("desk"), "pay", { col: 9, span: 4, row: 5, rows: 1 })).toEqual({
+      ok: false,
+      other: "ticket",
+    });
+    // Read back from the server: the regions per width, a width that is not whole dropped; the custom properties stretch the product grid.
+    const read = parseTemplate({
+      kind: "till",
+      pages: { order: { regions: { desk: standardTillPlaces("desk"), phone: { ticket: {} } } } },
+    });
+    expect(read?.pages.order?.regions).toEqual({ desk: standardTillPlaces("desk") });
+    expect(withRegions(order, "desk", null)).toEqual(order);
+    const props = placeProperties("desk", standardTillPlaces("desk"), TILL_REGIONS, "products");
+    expect(props.container).toEqual({ "--fc-arr-cols": "12", "--fc-arr-tracks": Array(6).fill("minmax(0, 1fr)").join(" ") });
+    expect(props.regions.pay).toEqual({ "--fc-arr-col": "9", "--fc-arr-span": "4", "--fc-arr-row": "6", "--fc-arr-rows": "1" });
   });
 });

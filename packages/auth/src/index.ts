@@ -171,6 +171,8 @@ export {
   TEMPLATE_SLOTS,
   TEMPLATES_MAX,
   TEMPLATES_SETTING,
+  TILL_MIN,
+  TILL_REGIONS,
   cleanTemplate,
   cleanTemplateName,
   getTemplate,
@@ -182,6 +184,8 @@ export {
   type SavedTemplate,
   type Template,
   type TemplateKind,
+  type TillPlaces,
+  type TillRegion,
 } from "./template.ts";
 export {
   APP_NAMES,

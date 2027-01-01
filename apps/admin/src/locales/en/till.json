@@ -176,5 +176,8 @@
   "till.channel.takeaway": "Takeaway",
   "till.channel.delivery": "Delivery",
   "till.menuGroupTarget": "Food cost target of menu group {{n}} (%)",
-  "till.menuGroupTargetHint": "Leave empty to use the target of the whole menu. A dish with its own target keeps it."
+  "till.menuGroupTargetHint": "Leave empty to use the target of the whole menu. A dish with its own target keeps it.",
+  "till.arrangementOwn": "The regions of the order screen (the product grid, the ticket and the pay buttons) follow the business's own template; a till that reads it draws them so.",
+  "till.arrangementStandard": "The regions of the order screen stand as the layout above draws them. A template can move them.",
+  "till.arrangementLink": "Templates, Till and CheckOut"
 }
