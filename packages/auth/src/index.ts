@@ -138,6 +138,9 @@ export {
   type SavedLook,
 } from "./look.ts";
 export {
+  GRID_COLUMNS,
+  GRID_ROWS,
+  GRID_WIDTHS,
   MENU_LOCKS,
   SIDEBAR_FOLDS,
   TEMPLATE_BLOCK_SLOTS,

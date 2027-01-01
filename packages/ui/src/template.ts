@@ -64,9 +64,34 @@ export const SIDEBAR_FOLD_ATTRIBUTE = "data-fc-sidebar-fold";
 export const MENU_LOCKS = ["locked", "free"] as const;
 export type MenuLock = (typeof MENU_LOCKS)[number];
 
+/**
+ * The regions of a page on the coarse grid (the plan's amendment of 31 Dec, fourth step): the four slots are the regions, and
+ * for each device width a region may have a place on a grid of whole cells, `GRID_COLUMNS[width]` columns by `GRID_ROWS`
+ * rows: the column it starts in and how many it spans, the row it starts in and how many it spans, all counted from 1. A width
+ * without places draws as the pages always did (the standard places are that layout), so a template nobody dragged changes
+ * nothing. On a phone the grid has one column, so only the order of the regions changes there. No two regions may overlap,
+ * and every region has a place where a width has any, so a region with no blocks keeps its cell empty. The places are numbers
+ * in the file and custom properties on the page (`placeProperties`, set through the CSSOM like the look), never style text.
+ */
+export const GRID_WIDTHS = ["phone", "tablet", "desk"] as const;
+export type GridWidth = (typeof GRID_WIDTHS)[number];
+export const GRID_COLUMNS: Record<GridWidth, number> = { phone: 1, tablet: 8, desk: 12 };
+export const GRID_ROWS = 6;
+export interface Place {
+  col: number;
+  span: number;
+  row: number;
+  rows: number;
+}
+export type Places = Record<SlotName, Place>;
+/** The attribute on the page's root while the kind's template has places for a tablet: the pages widen to that width (`applyTemplate`). */
+export const WIDE_ATTRIBUTE = "data-fc-wide";
+
 export interface Arrangement extends Record<SlotName, BlockName[]> {
   /** Where this type of page puts the menus while the template's menus are free; null = the look's places. */
   menus: MenuPlaces | null;
+  /** The regions' places per device width; a width left out (or the whole field) draws as the pages always did. */
+  places?: Partial<Record<GridWidth, Places>>;
 }
 export interface Template {
   kind: TemplateKind;
@@ -98,6 +123,75 @@ export function standardTemplate(kind: TemplateKind): Template {
   return { kind, sidebar: "open", menus: "locked", pages };
 }
 
+/** The places a width draws without any (today's layout): at a desk the side panel beside the body, elsewhere everything under each other. */
+export function standardPlaces(width: GridWidth): Places {
+  const cols = GRID_COLUMNS[width];
+  if (width === "desk") {
+    return {
+      filters: { col: 1, span: cols, row: 1, rows: 1 },
+      body: { col: 1, span: 9, row: 2, rows: 1 },
+      sidePanel: { col: 10, span: 3, row: 2, rows: 1 },
+      foot: { col: 1, span: cols, row: 3, rows: 1 },
+    };
+  }
+  return {
+    filters: { col: 1, span: cols, row: 1, rows: 1 },
+    body: { col: 1, span: cols, row: 2, rows: 1 },
+    sidePanel: { col: 1, span: cols, row: 3, rows: 1 },
+    foot: { col: 1, span: cols, row: 4, rows: 1 },
+  };
+}
+
+/** An arrangement with a width's places set, or taken off (`null`); the field is left out once no width has any, so files compare equal. */
+export function withPlaces(a: Arrangement, width: GridWidth, places: Places | null): Arrangement {
+  const next = { ...a.places };
+  if (places) next[width] = places;
+  else delete next[width];
+  const { places: _gone, ...rest } = a;
+  return Object.keys(next).length > 0 ? { ...rest, places: next } : rest;
+}
+
+/** Whether any page of a template has places for a width (the tablet's widens the pages). */
+export const hasPlacesFor = (template: Template | null | undefined, width: GridWidth): boolean =>
+  !!template && Object.values(template.pages).some((a) => !!a?.places?.[width]);
+
+const overlap = (a: Place, b: Place): boolean =>
+  a.col < b.col + b.span && b.col < a.col + a.span && a.row < b.row + b.rows && b.row < a.row + a.rows;
+/** Whether a place is whole cells inside the grid of a width. */
+export function placeInside(width: GridWidth, p: Place): boolean {
+  const cols = GRID_COLUMNS[width];
+  const whole = (n: number) => Number.isInteger(n) && n >= 1;
+  return whole(p.col) && whole(p.span) && whole(p.row) && whole(p.rows) && p.col + p.span - 1 <= cols && p.row + p.rows - 1 <= GRID_ROWS;
+}
+
+/**
+ * The custom properties that draw a width's places: on the region's container the columns and the rows (the rows the body
+ * stands in take the room that is left, the others their content's height), and on each region its cells. The style sheet
+ * reads them under `.fc-arr`; the values are numbers and track sizes made here, never text from the file.
+ */
+export function placeProperties(
+  width: GridWidth,
+  places: Places,
+): { container: Record<string, string>; regions: Record<SlotName, Record<string, string>> } {
+  const last = Math.max(...SLOTS.map((s) => places[s].row + places[s].rows - 1));
+  const tracks: string[] = [];
+  for (let row = 1; row <= last; row += 1) {
+    const body = places.body;
+    tracks.push(row >= body.row && row < body.row + body.rows ? "minmax(0, 1fr)" : "auto");
+  }
+  const regions = {} as Record<SlotName, Record<string, string>>;
+  for (const slot of SLOTS) {
+    const p = places[slot];
+    regions[slot] = {
+      "--fc-arr-col": String(p.col),
+      "--fc-arr-span": String(p.span),
+      "--fc-arr-row": String(p.row),
+      "--fc-arr-rows": String(p.rows),
+    };
+  }
+  return { container: { "--fc-arr-cols": String(GRID_COLUMNS[width]), "--fc-arr-tracks": tracks.join(" ") }, regions };
+}
+
 /** Whether a kind of screen has a template file (pages to arrange) yet. */
 export const hasTemplatePages = (kind: TemplateKind): boolean => TEMPLATE_PAGES[kind].length > 0;
 
@@ -107,9 +201,12 @@ export const isTemplatePage = (kind: TemplateKind, v: string | undefined): v is 
 /** Something wrong with a template, as a key for the words on the screen; the server says the same in English. */
 export interface TemplateProblem {
   page: TemplatePage;
-  problem: "noContent" | "contentTwice" | "contentOutsideBody" | "twice" | "notAllowed";
+  problem: "noContent" | "contentTwice" | "contentOutsideBody" | "twice" | "notAllowed" | "placeOutside" | "placesOverlap";
   block?: BlockName;
   slot?: SlotName;
+  /** For a problem with the places: the device width, and the other region of an overlap. */
+  width?: GridWidth;
+  other?: SlotName;
 }
 
 /** The rules every template keeps, pure: an empty list means it can be saved. */
@@ -135,6 +232,40 @@ export function templateProblems(template: Template): TemplateProblem[] {
     }
     if (content === 0) out.push({ page, problem: "noContent" });
     if (content > 1) out.push({ page, problem: "contentTwice" });
+    for (const width of GRID_WIDTHS) {
+      const places = a.places?.[width];
+      if (!places) continue;
+      for (const slot of SLOTS) if (!placeInside(width, places[slot])) out.push({ page, problem: "placeOutside", slot, width });
+      for (let i = 0; i < SLOTS.length; i += 1) {
+        for (let j = i + 1; j < SLOTS.length; j += 1) {
+          if (overlap(places[SLOTS[i]!], places[SLOTS[j]!]))
+            out.push({ page, problem: "placesOverlap", slot: SLOTS[i], other: SLOTS[j], width });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+const placeIn = (raw: unknown): Place | null => {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const n = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : null);
+  const col = n(o.col);
+  const span = n(o.span);
+  const row = n(o.row);
+  const rows = n(o.rows);
+  return col === null || span === null || row === null || rows === null ? null : { col, span, row, rows };
+};
+/** A width's places as the server answered them: every region a whole-number place, else null (the width draws as always). */
+export function placesIn(raw: unknown): Places | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const out = {} as Places;
+  for (const slot of SLOTS) {
+    const p = placeIn(o[slot]);
+    if (!p) return null;
+    out[slot] = p;
   }
   return out;
 }
@@ -178,7 +309,10 @@ export function parseTemplate(raw: unknown): Template | null {
       a[slot] = list.map((b) => pick(BLOCKS, b)).filter((b): b is BlockName => b !== null);
     }
     a.menus = menuPlacesIn(slots.menus);
-    pages[page] = a;
+    const placesRaw = slots.places && typeof slots.places === "object" ? (slots.places as Record<string, unknown>) : {};
+    let arranged = a;
+    for (const width of GRID_WIDTHS) arranged = withPlaces(arranged, width, placesIn(placesRaw[width]));
+    pages[page] = arranged;
   }
   return { kind, sidebar: pick(SIDEBAR_FOLDS, o.sidebar) ?? "open", menus: pick(MENU_LOCKS, o.menus) ?? "locked", pages };
 }
@@ -190,9 +324,14 @@ export function templateFor(kind: TemplateKind, saved: Template | null | undefin
   return { kind, sidebar: saved.sidebar, menus: saved.menus, pages: { ...standard.pages, ...saved.pages } };
 }
 
-/** Lays what a template says about the whole kind on an element (the page's root): today the sidebar's fold, as an attribute the style sheet draws. */
+/**
+ * Lays what a template says about the whole kind on an element (the page's root), as attributes the style sheet draws: the
+ * sidebar's fold, and whether the pages widen to a tablet's width (a template with places for a tablet on any page).
+ */
 export function applyTemplate(el: HTMLElement, template: Template | null): void {
   const fold = template?.sidebar ?? "open";
   if (fold === "open") el.removeAttribute(SIDEBAR_FOLD_ATTRIBUTE);
   else el.setAttribute(SIDEBAR_FOLD_ATTRIBUTE, fold);
+  if (hasPlacesFor(template, "tablet")) el.setAttribute(WIDE_ATTRIBUTE, "tablet");
+  else el.removeAttribute(WIDE_ATTRIBUTE);
 }

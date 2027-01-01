@@ -3,6 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  GRID_COLUMNS,
+  GRID_ROWS,
+  GRID_WIDTHS,
   MENU_LOCKS,
   SIDEBAR_FOLDS,
   TEMPLATE_BLOCK_SLOTS,
@@ -11,6 +14,7 @@ import {
   TEMPLATE_PAGES,
   TEMPLATE_SETTINGS,
   TEMPLATE_SLOTS,
+  cleanTemplate,
   createAuth,
   migrateAuth,
   type Auth,
@@ -21,12 +25,16 @@ import { BACKED_UP_SETTINGS } from "@foodcost/backup";
 import {
   BLOCKS as UI_BLOCKS,
   BLOCK_SLOTS as UI_BLOCK_SLOTS,
+  GRID_COLUMNS as UI_COLUMNS,
+  GRID_ROWS as UI_ROWS,
+  GRID_WIDTHS as UI_WIDTHS,
   MENU_LOCKS as UI_LOCKS,
   SIDEBAR_FOLDS as UI_FOLDS,
   SLOTS as UI_SLOTS,
   TEMPLATE_PAGES as UI_PAGES,
   pageMenus,
   parseTemplate,
+  standardPlaces,
   standardTemplate,
   templateProblems,
 } from "../../../packages/ui/src/template.ts";
@@ -109,6 +117,15 @@ const template = {
       sidePanel: ["figuresStrip"],
       foot: [],
       menus: { tabMenu: "row", actionMenu: "top", sidebar: "left" },
+      // At a desk the side panel stands at the left of the body, two columns wide; the other widths draw as always.
+      places: {
+        desk: {
+          filters: { col: 1, span: 12, row: 1, rows: 1 },
+          sidePanel: { col: 1, span: 2, row: 2, rows: 1 },
+          body: { col: 3, span: 10, row: 2, rows: 1 },
+          foot: { col: 1, span: 12, row: 3, rows: 1 },
+        },
+      },
     },
     form: { filters: [], body: ["content"], sidePanel: [], foot: [], menus: null },
     detail: { filters: [], body: ["figuresStrip", "content"], sidePanel: [], foot: ["actionRow"], menus: null },
@@ -125,7 +142,19 @@ describe("the template of a kind of screen", () => {
     expect(TEMPLATE_BLOCK_SLOTS).toEqual(UI_BLOCK_SLOTS);
     expect([...SIDEBAR_FOLDS]).toEqual([...UI_FOLDS]);
     expect([...MENU_LOCKS]).toEqual([...UI_LOCKS]);
+    expect([...GRID_WIDTHS]).toEqual([...UI_WIDTHS]);
+    expect(GRID_COLUMNS).toEqual(UI_COLUMNS);
+    expect(GRID_ROWS).toBe(UI_ROWS);
     for (const kind of UI_KINDS) expect(templateProblems(standardTemplate(kind))).toEqual([]);
+    // The standard places of every width pass the server's check too.
+    const standard = standardTemplate("backOffice");
+    for (const width of UI_WIDTHS) {
+      const withPlaces = {
+        ...standard,
+        pages: { ...standard.pages, list: { ...standard.pages.list, places: { [width]: standardPlaces(width) } } },
+      };
+      expect(cleanTemplate(withPlaces).pages.list!.places).toEqual({ [width]: standardPlaces(width) });
+    }
   });
 
   it("is in the backup file, read by every app in the app only, and changed only behind the back office door", async () => {
@@ -159,6 +188,9 @@ describe("the template of a kind of screen", () => {
     expect(read?.menus).toBe("free");
     expect(pageMenus(read, "list")).toEqual({ tabMenu: "row", actionMenu: "top", sidebar: "left" });
     expect(pageMenus(read, "form")).toBeNull();
+    // The list page's places at a desk come back as sent; the other widths have none.
+    expect(read?.pages.list?.places).toEqual(template.pages.list.places);
+    expect(read?.pages.form?.places).toBeUndefined();
     // Sent without the lock, a template is locked, and a page's places are kept as sent.
     const { menus: _lock, ...noLock } = template;
     const kept = await (await call("/kitchen/template", owner, "PUT", noLock)).json();
@@ -190,6 +222,16 @@ describe("the template of a kind of screen", () => {
     await refused({ ...template, pages: { ...pages, form: { body: ["content", "search", "search"] } } }, "pages.form", "twice");
     await refused({ ...template, pages: { ...pages, form: { body: ["content", "carousel"] } } }, "pages.form", "not one the editor knows");
     await refused({ ...template, pages: { list: pages.list, form: pages.form } }, "pages.detail", "missing");
+    // The places: whole cells inside the grid of the width, every region placed, no two overlapping.
+    const desk = pages.list.places.desk;
+    const placed = (places: unknown) => ({ ...template, pages: { ...pages, list: { ...pages.list, places } } });
+    await refused(placed("left"), "pages.list", "as an object");
+    await refused(placed({ desk: { ...desk, foot: { col: 1, span: 13, row: 3, rows: 1 } } }), "pages.list", "12 columns, 6 rows");
+    await refused(placed({ desk: { ...desk, foot: { col: 1, span: 12, row: 7, rows: 1 } } }), "pages.list", "inside the grid");
+    await refused(placed({ desk: { ...desk, foot: { col: 1.5, span: 12, row: 3, rows: 1 } } }), "pages.list", "whole cells");
+    await refused(placed({ desk: { ...desk, foot: null } }), "pages.list", "the foot");
+    await refused(placed({ desk: { ...desk, foot: { col: 1, span: 12, row: 2, rows: 1 } } }), "pages.list", "overlap");
+    await refused(placed({ phone: { ...desk } }), "pages.list", "1 column,");
     expect(await (await call("/kitchen/template?kind=backOffice", cook)).json()).toEqual({ template: null });
   });
 

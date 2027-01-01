@@ -36,6 +36,22 @@ export type SidebarFold = (typeof SIDEBAR_FOLDS)[number];
 export const MENU_LOCKS = ["locked", "free"] as const;
 export type MenuLock = (typeof MENU_LOCKS)[number];
 
+/**
+ * The regions of a page on the coarse grid (fourth step): per device width a place in whole cells for each of the four slots,
+ * `GRID_COLUMNS[width]` columns by `GRID_ROWS` rows, counted from 1; no two may overlap. A width without places draws as always.
+ */
+export const GRID_WIDTHS = ["phone", "tablet", "desk"] as const;
+export type GridWidth = (typeof GRID_WIDTHS)[number];
+export const GRID_COLUMNS: Record<GridWidth, number> = { phone: 1, tablet: 8, desk: 12 };
+export const GRID_ROWS = 6;
+export interface TemplatePlace {
+  col: number;
+  span: number;
+  row: number;
+  rows: number;
+}
+export type TemplatePlaces = Record<TemplateSlot, TemplatePlace>;
+
 export const TEMPLATES_SETTING = "ui.templates";
 export const templateSetting = (kind: TemplateKind): string => `ui.template.${kind}`;
 /** Every setting a template lives in, for the backup's allow list. */
@@ -46,6 +62,8 @@ export const TEMPLATE_NAME_MAX = 40;
 export interface TemplateArrangement extends Record<TemplateSlot, TemplateBlock[]> {
   /** Where this type of page puts the menus while the template's menus are free; null = the look's places. */
   menus: MenuPlaces | null;
+  /** The regions' places per device width; a width left out draws as the pages always did. */
+  places?: Partial<Record<GridWidth, TemplatePlaces>>;
 }
 export interface Template {
   kind: TemplateKind;
@@ -123,7 +141,8 @@ export function cleanTemplate(input: unknown): Template {
       }
     }
     if (content !== 1) throw new InputError(`The ${PAGE_WORDS[page]} needs its own content in the page body, once.`, field);
-    pages[page] = a;
+    const places = placesOf(slots.places, page, field);
+    pages[page] = places ? { ...a, places } : a;
   }
   return { kind, sidebar, menus: lock, pages };
 }
@@ -142,6 +161,61 @@ function pageMenusOf(v: unknown, page: string, field: string): MenuPlaces | null
     actionMenu: oneOf(ACTION_MENU_PLACES, o.actionMenu ?? "top", "a place for the action menu", page, field),
     sidebar: oneOf(SIDEBAR_PLACES, o.sidebar ?? "left", "a place for the sidebar", page, field),
   };
+}
+
+const WIDTH_WORDS: Record<GridWidth, string> = { phone: "a phone", tablet: "a tablet", desk: "a desk" };
+const wholeFrom1 = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 1;
+/** A page's places per width: each width named has a whole-number place inside the grid for every region, and no two overlap. */
+function placesOf(v: unknown, page: string, field: string): Partial<Record<GridWidth, TemplatePlaces>> | null {
+  if (v == null) return null;
+  if (typeof v !== "object") throw new InputError(`Send the places of the regions on the ${PAGE_WORDS[page]} as an object.`, field);
+  const o = v as Record<string, unknown>;
+  const out: Partial<Record<GridWidth, TemplatePlaces>> = {};
+  for (const width of GRID_WIDTHS) {
+    const raw = o[width];
+    if (raw == null) continue;
+    const cols = GRID_COLUMNS[width];
+    if (typeof raw !== "object")
+      throw new InputError(`Send the places on ${WIDTH_WORDS[width]} for the ${PAGE_WORDS[page]} as an object.`, field);
+    const byRegion = raw as Record<string, unknown>;
+    const places = {} as TemplatePlaces;
+    for (const slot of TEMPLATE_SLOTS) {
+      const p = byRegion[slot];
+      const place = p && typeof p === "object" ? (p as Record<string, unknown>) : null;
+      const col = place?.col;
+      const span = place?.span;
+      const row = place?.row;
+      const rows = place?.rows;
+      if (
+        !wholeFrom1(col) ||
+        !wholeFrom1(span) ||
+        !wholeFrom1(row) ||
+        !wholeFrom1(rows) ||
+        col + span - 1 > cols ||
+        row + rows - 1 > GRID_ROWS
+      ) {
+        throw new InputError(
+          `On ${WIDTH_WORDS[width]}, ${SLOT_WORDS[slot]} of the ${PAGE_WORDS[page]} needs a place in whole cells inside the grid (${cols === 1 ? "1 column" : `${cols} columns`}, ${GRID_ROWS} rows).`,
+          field,
+        );
+      }
+      places[slot] = { col, span, row, rows };
+    }
+    for (let i = 0; i < TEMPLATE_SLOTS.length; i += 1) {
+      for (let j = i + 1; j < TEMPLATE_SLOTS.length; j += 1) {
+        const a = places[TEMPLATE_SLOTS[i]!];
+        const b = places[TEMPLATE_SLOTS[j]!];
+        if (a.col < b.col + b.span && b.col < a.col + a.span && a.row < b.row + b.rows && b.row < a.row + a.rows) {
+          throw new InputError(
+            `On ${WIDTH_WORDS[width]}, ${SLOT_WORDS[TEMPLATE_SLOTS[i]!]} and ${SLOT_WORDS[TEMPLATE_SLOTS[j]!]} of the ${PAGE_WORDS[page]} overlap.`,
+            field,
+          );
+        }
+      }
+    }
+    out[width] = places;
+  }
+  return Object.keys(out).length > 0 ? out : null;
 }
 
 /** The template a kind follows, or null while it follows the standard one. A saved value that no longer passes the check is treated as none. */
