@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Actions, Body, Button, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
+import { EmptyState, Actions, Body, Button, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
 import { api } from "../api.ts";
 import en from "../locales/en/reports.json";
 
@@ -63,7 +63,7 @@ export function Reports({ currency }: { currency: string }) {
           </Actions>
         </form>
         {error ? <Notice tone="error">{error}</Notice> : null}
-        {report && report.assets.length === 0 ? <p>{t("reports.empty")}</p> : null}
+        {report && report.assets.length === 0 ? <EmptyState>{t("reports.empty")}</EmptyState> : null}
         {report && report.assets.length > 0 ? (
           <>
             <ul className="fc-lines">
