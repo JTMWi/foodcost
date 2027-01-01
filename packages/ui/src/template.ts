@@ -1,4 +1,5 @@
 import { TEMPLATE_KINDS, type TemplateKind } from "./templates";
+import { ACTION_MENU_PLACES, MENUS_STANDARD, SIDEBAR_PLACES, TAB_MENU_PLACES, type MenuPlaces } from "./look";
 
 /*
  * The template file (plan "Framework for making templates", 31 Dec 2026, second step: the template as data and the editor's frame).
@@ -25,7 +26,8 @@ export const ALL_PAGES: readonly TemplatePage[] = ["list", "form", "detail"];
 /**
  * The slots of a page, in the order they are drawn: a row under the action menu (`filters`), the page's body, a panel beside the
  * body at a desk (under it on a phone), and a foot after everything. The band with the title and the three menus are not slots:
- * where the menus stand is the look's choice (`Look.menus`), the same on every page.
+ * where the menus stand is the look's choice (`Look.menus`), the same on every page, unless the template unlocks them (`menus`
+ * below), when each type of page may put them in its own places (`Arrangement.menus`).
  */
 export const SLOTS = ["filters", "body", "sidePanel", "foot"] as const;
 export type SlotName = (typeof SLOTS)[number];
@@ -55,10 +57,21 @@ export type SidebarFold = (typeof SIDEBAR_FOLDS)[number];
 /** The attribute the pages' style sheet reads for a sidebar that is not open (set by `applyTemplate`). */
 export const SIDEBAR_FOLD_ATTRIBUTE = "data-fc-sidebar-fold";
 
-export type Arrangement = Record<SlotName, BlockName[]>;
+/**
+ * Whether the menus stand in the same place on every page of the kind (`locked`, the standard: the look's places, moved on the
+ * Look page) or each type of page may say where they stand (`free`: the page's `menus`, the look's places where it says nothing).
+ */
+export const MENU_LOCKS = ["locked", "free"] as const;
+export type MenuLock = (typeof MENU_LOCKS)[number];
+
+export interface Arrangement extends Record<SlotName, BlockName[]> {
+  /** Where this type of page puts the menus while the template's menus are free; null = the look's places. */
+  menus: MenuPlaces | null;
+}
 export interface Template {
   kind: TemplateKind;
   sidebar: SidebarFold;
+  menus: MenuLock;
   pages: Partial<Record<TemplatePage, Arrangement>>;
 }
 
@@ -67,6 +80,7 @@ const arrangement = (body: BlockName[], rest: Partial<Arrangement> = {}): Arrang
   body,
   sidePanel: [],
   foot: [],
+  menus: null,
   ...rest,
 });
 
@@ -81,7 +95,7 @@ export function standardTemplate(kind: TemplateKind): Template {
           ? arrangement(["figuresStrip", "content"])
           : arrangement(["content"]);
   }
-  return { kind, sidebar: "open", pages };
+  return { kind, sidebar: "open", menus: "locked", pages };
 }
 
 /** Whether a kind of screen has a template file (pages to arrange) yet. */
@@ -128,6 +142,24 @@ export function templateProblems(template: Template): TemplateProblem[] {
 const pick = <T extends string>(list: readonly T[], v: unknown): T | null =>
   typeof v === "string" && (list as readonly string[]).includes(v) ? (v as T) : null;
 
+/** A page's places as the server answered them: every menu a known place, else null (the look's places). */
+export function menuPlacesIn(raw: unknown): MenuPlaces | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const places: MenuPlaces = {
+    tabMenu: pick(TAB_MENU_PLACES, o.tabMenu) ?? MENUS_STANDARD.tabMenu,
+    actionMenu: pick(ACTION_MENU_PLACES, o.actionMenu) ?? MENUS_STANDARD.actionMenu,
+    sidebar: pick(SIDEBAR_PLACES, o.sidebar) ?? MENUS_STANDARD.sidebar,
+  };
+  return places;
+}
+
+/** Where a type of page puts the menus under a template: its own places while the menus are free and it has some, else null (the look's). */
+export function pageMenus(template: Template | null | undefined, page: TemplatePage): MenuPlaces | null {
+  if (!template || template.menus !== "free") return null;
+  return template.pages[page]?.menus ?? null;
+}
+
 /** Reads a template as the server answered it; anything that is not one is null (the standard arrangement). Unknown names are dropped. */
 export function parseTemplate(raw: unknown): Template | null {
   if (!raw || typeof raw !== "object") return null;
@@ -145,16 +177,17 @@ export function parseTemplate(raw: unknown): Template | null {
       const list = Array.isArray(slots[slot]) ? (slots[slot] as unknown[]) : [];
       a[slot] = list.map((b) => pick(BLOCKS, b)).filter((b): b is BlockName => b !== null);
     }
+    a.menus = menuPlacesIn(slots.menus);
     pages[page] = a;
   }
-  return { kind, sidebar: pick(SIDEBAR_FOLDS, o.sidebar) ?? "open", pages };
+  return { kind, sidebar: pick(SIDEBAR_FOLDS, o.sidebar) ?? "open", menus: pick(MENU_LOCKS, o.menus) ?? "locked", pages };
 }
 
 /** The template a kind follows: the saved one, filled in with the standard arrangement for a page it does not name. */
 export function templateFor(kind: TemplateKind, saved: Template | null | undefined): Template {
   const standard = standardTemplate(kind);
   if (!saved || saved.kind !== kind) return standard;
-  return { kind, sidebar: saved.sidebar, pages: { ...standard.pages, ...saved.pages } };
+  return { kind, sidebar: saved.sidebar, menus: saved.menus, pages: { ...standard.pages, ...saved.pages } };
 }
 
 /** Lays what a template says about the whole kind on an element (the page's root): today the sidebar's fold, as an attribute the style sheet draws. */

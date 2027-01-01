@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  MENU_LOCKS,
   SIDEBAR_FOLDS,
   TEMPLATE_BLOCK_SLOTS,
   TEMPLATE_BLOCKS,
@@ -20,9 +21,11 @@ import { BACKED_UP_SETTINGS } from "@foodcost/backup";
 import {
   BLOCKS as UI_BLOCKS,
   BLOCK_SLOTS as UI_BLOCK_SLOTS,
+  MENU_LOCKS as UI_LOCKS,
   SIDEBAR_FOLDS as UI_FOLDS,
   SLOTS as UI_SLOTS,
   TEMPLATE_PAGES as UI_PAGES,
+  pageMenus,
   parseTemplate,
   standardTemplate,
   templateProblems,
@@ -98,10 +101,17 @@ afterAll(async () => {
 const template = {
   kind: "backOffice",
   sidebar: "folded",
+  menus: "free",
   pages: {
-    list: { filters: ["helpLine"], body: ["search", "filterRow", "content"], sidePanel: ["figuresStrip"], foot: [] },
-    form: { filters: [], body: ["content"], sidePanel: [], foot: [] },
-    detail: { filters: [], body: ["figuresStrip", "content"], sidePanel: [], foot: ["actionRow"] },
+    list: {
+      filters: ["helpLine"],
+      body: ["search", "filterRow", "content"],
+      sidePanel: ["figuresStrip"],
+      foot: [],
+      menus: { tabMenu: "row", actionMenu: "top", sidebar: "left" },
+    },
+    form: { filters: [], body: ["content"], sidePanel: [], foot: [], menus: null },
+    detail: { filters: [], body: ["figuresStrip", "content"], sidePanel: [], foot: ["actionRow"], menus: null },
   },
 };
 
@@ -114,6 +124,7 @@ describe("the template of a kind of screen", () => {
     expect([...TEMPLATE_BLOCKS]).toEqual([...UI_BLOCKS]);
     expect(TEMPLATE_BLOCK_SLOTS).toEqual(UI_BLOCK_SLOTS);
     expect([...SIDEBAR_FOLDS]).toEqual([...UI_FOLDS]);
+    expect([...MENU_LOCKS]).toEqual([...UI_LOCKS]);
     for (const kind of UI_KINDS) expect(templateProblems(standardTemplate(kind))).toEqual([]);
   });
 
@@ -144,6 +155,15 @@ describe("the template of a kind of screen", () => {
     const read = parseTemplate(template);
     expect(read?.sidebar).toBe("folded");
     expect(read?.pages.list?.sidePanel).toEqual(["figuresStrip"]);
+    // The menus left free: the list page has its own places, the others follow the look.
+    expect(read?.menus).toBe("free");
+    expect(pageMenus(read, "list")).toEqual({ tabMenu: "row", actionMenu: "top", sidebar: "left" });
+    expect(pageMenus(read, "form")).toBeNull();
+    // Sent without the lock, a template is locked, and a page's places are kept as sent.
+    const { menus: _lock, ...noLock } = template;
+    const kept = await (await call("/kitchen/template", owner, "PUT", noLock)).json();
+    expect(kept.template.menus).toBe("locked");
+    expect(kept.template.pages.list.menus).toEqual(template.pages.list.menus);
     expect((await call("/kitchen/template?kind=backOffice", owner, "DELETE")).status).toBe(200);
     expect(await (await call("/kitchen/template?kind=backOffice", cook)).json()).toEqual({ template: null });
     expect((await (await call("/me", cook)).json()).activeCompany.templates).toEqual({ backOffice: null, staff: null });
@@ -162,6 +182,9 @@ describe("the template of a kind of screen", () => {
     const pages = template.pages;
     await refused({ ...template, kind: "till" }, "kind", "not built yet");
     await refused({ ...template, sidebar: "hidden" }, "sidebar", "sidebar");
+    await refused({ ...template, menus: "loose" }, "menus", "locked or free");
+    await refused({ ...template, pages: { ...pages, form: { ...pages.form, menus: { tabMenu: "floating" } } } }, "pages.form", "tab menu");
+    await refused({ ...template, pages: { ...pages, form: { ...pages.form, menus: "row" } } }, "pages.form", "as an object");
     await refused({ ...template, pages: { ...pages, form: { body: [] } } }, "pages.form", "once");
     await refused({ ...template, pages: { ...pages, form: { body: ["content"], foot: ["content"] } } }, "pages.form", "cannot stand");
     await refused({ ...template, pages: { ...pages, form: { body: ["content", "search", "search"] } } }, "pages.form", "twice");

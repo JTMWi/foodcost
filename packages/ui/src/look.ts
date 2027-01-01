@@ -184,9 +184,26 @@ export function lookProperties(look: Look | null, mode: Mode): Partial<Record<(t
   return out;
 }
 
+/*
+ * Where the page on show puts its menus itself (ADR 0050, third step: a template whose menus are not locked says, per type of
+ * page, where they stand). Set by the template store for the page's root only; the look's places hold everywhere else and
+ * while no page says otherwise. Kept here, beside `applyLook`, so that whoever lays the look on the root again (the provider,
+ * after /me or a change of mode) keeps the page's places.
+ */
+let pageMenus: MenuPlaces | null = null;
+let root: { el: HTMLElement; look: Look | null; mode: Mode } | null = null;
+export function setPageMenus(places: MenuPlaces | null): void {
+  if (JSON.stringify(places) === JSON.stringify(pageMenus)) return;
+  pageMenus = places;
+  if (root) applyLook(root.el, root.look, root.mode);
+}
+/** Where the menus stand on the page on show: its own places where its template gave it some, else the look's. */
+export const shownMenuPlaces = (look: Look | null | undefined): MenuPlaces => pageMenus ?? menuPlacesOf(look);
+
 /**
  * Lays the look on an element (the page, or a preview box) and takes off what an earlier look set: the custom properties, and
  * one attribute per menu that is not in its standard place (`MENU_ATTRIBUTES`), which the style sheet draws; no script moves a menu.
+ * On the page's root the page's own places (`setPageMenus`) win over the look's.
  */
 export function applyLook(el: HTMLElement, look: Look | null, mode: Mode): void {
   const props = lookProperties(look, mode);
@@ -195,7 +212,9 @@ export function applyLook(el: HTMLElement, look: Look | null, mode: Mode): void 
     if (value) el.style.setProperty(name, value);
     else el.style.removeProperty(name);
   }
-  const places = menuPlacesOf(look);
+  const onRoot = typeof document !== "undefined" && el === document.documentElement;
+  if (onRoot) root = { el, look, mode };
+  const places = onRoot ? shownMenuPlaces(look) : menuPlacesOf(look);
   for (const menu of Object.keys(MENU_ATTRIBUTES) as (keyof MenuPlaces)[]) {
     if (places[menu] === MENUS_STANDARD[menu]) el.removeAttribute(MENU_ATTRIBUTES[menu]);
     else el.setAttribute(MENU_ATTRIBUTES[menu], places[menu]);

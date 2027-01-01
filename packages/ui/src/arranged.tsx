@@ -1,13 +1,14 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useEffect, type ReactNode } from "react";
 import type { Arrangement, BlockName, TemplateKind, TemplatePage } from "./template";
-import { useLiveTemplate, type PartName } from "./template-store";
+import { showPage, useLiveTemplate, type PartName } from "./template-store";
 
 /*
  * The real pages follow the business's template (ADR 0050, third step). A screen hands `Arranged` its pieces by the block's
  * name (the search box, the filter row, the figures, the help line, a second row of buttons) and its own content as children;
  * the part draws them in the slots and the order the live template of its kind says. Without a live template a page draws
  * its pieces in its own order in the body, as it always did; with one, a piece the template does not name is left out
- * (the maker took it off in the editor), and the content is always drawn.
+ * (the maker took it off in the editor), and the content is always drawn. While the page is on show its own menu places (a
+ * template whose menus are free) stand on the page's root.
  */
 export interface PagePart {
   block: PartName;
@@ -27,6 +28,7 @@ export function Arranged({
   children?: ReactNode;
 }) {
   const template = useLiveTemplate(kind);
+  useEffect(() => showPage(kind, page), [kind, page]);
   const arrangement: Arrangement | undefined = template?.pages[page];
   const block = (b: PartName, node: ReactNode) => (
     <div key={b} className="fc-arr__block" data-block={b}>

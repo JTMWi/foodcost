@@ -35,6 +35,7 @@ const BUDGETS = [
   // 155 kB on 2026-12-29: it stood at 153.7 and "password again" for a login with no password (ADR 0048, phase 3: asking the server how, the sign-in-again dialog and its words, about 0.7 kB) tipped it over 154.
   // 156 kB on 2026-12-29: it stood at 155.4, a little over 155.
   // 157 kB on 2027-01-01: it stood at 156.4: the pages follow the business's template (ADR 0050, third step): the store of the live templates and the page part `Arranged` (about 0.5 kB, in every app that has list pages) tipped it over 156. Shifts 112 for the same reason.
+  // Stock app 122 kB on 2027-01-01: it stood at 121.0 and the menus per page (ADR 0050, third step, third part: the page on show and its places on the root, about 0.3 kB) tipped it over 121.
   { app: "apps/web", kB: 157 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   // 112 kB on 2026-12-17: it stood at 111.0 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
@@ -45,7 +46,7 @@ const BUDGETS = [
   // 119 kB on 2026-12-27: the shared required-field code (next, #384) and the sidebar block "Other apps" (this branch) together passed 118.
   // 120 kB on 2026-12-27: the look of the business (ADR 0047): reading it, laying it on the page and the fonts it may name (about 0.6 kB, in every app) tipped it over 119.
   // 121 kB on 2026-12-29: it stood at 119.9 and the places of the menus in a look (ADR 0047, amendment "movable menus", about 0.2 kB in every app) tipped it over 120.
-  { app: "apps/inventory", kB: 121 },
+  { app: "apps/inventory", kB: 122 },
   // 94 kB on 2026-12-11 with people, positions and sites; the roster will be fetched on first use when it comes.
   // 102 kB on 2026-12-13: the greeting and the clock, hours and counters on Home (the numbers themselves are fetched after the first screen).
   // 103 kB on 2026-12-14: it was at 101.96 and the switch that hides the Dimona list (about 40 bytes on Home and the roster) tipped it over.

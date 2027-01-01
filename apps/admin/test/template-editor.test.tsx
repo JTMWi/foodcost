@@ -12,9 +12,9 @@ afterEach(() => {
 });
 
 const standardPages = {
-  list: { filters: [], body: ["search", "filterRow", "content"], sidePanel: [], foot: [] },
-  form: { filters: [], body: ["content"], sidePanel: [], foot: [] },
-  detail: { filters: [], body: ["figuresStrip", "content"], sidePanel: [], foot: [] },
+  list: { filters: [], body: ["search", "filterRow", "content"], sidePanel: [], foot: [], menus: null },
+  form: { filters: [], body: ["content"], sidePanel: [], foot: [], menus: null },
+  detail: { filters: [], body: ["figuresStrip", "content"], sidePanel: [], foot: [], menus: null },
 };
 const rail = { id: "t-rail", name: "Rail", updatedAt: 2, kind: "backOffice", sidebar: "folded", pages: standardPages };
 
@@ -149,7 +149,11 @@ describe("the template editor", () => {
     expect(first.server.sent("/kitchen/templates").at(-1)?.body).toEqual({
       kind: "backOffice",
       sidebar: "folded",
-      pages: { ...standardPages, list: { filters: [], body: ["search", "filterRow", "helpLine", "content"], sidePanel: [], foot: [] } },
+      menus: "locked",
+      pages: {
+        ...standardPages,
+        list: { filters: [], body: ["search", "filterRow", "helpLine", "content"], sidePanel: [], foot: [], menus: null },
+      },
       name: "Helpful",
     });
     cleanup();
@@ -176,6 +180,36 @@ describe("the template editor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back to the standard template" }));
     await vi.waitFor(() => expect(document.documentElement.hasAttribute("data-fc-sidebar-fold")).toBe(false));
     expect(server.sent("/kitchen/template").at(-1)?.method).toBe("DELETE");
+  });
+
+  it("shows the menus' grips once they are free, and a moved menu is that page's own place until it is put back", async () => {
+    const { server } = show("t-rail", "list");
+    await screen.findByDisplayValue("Rail");
+    // Locked, the sample page has no grip for a menu, only for the blocks.
+    expect(within(preview()).queryByRole("button", { name: "Move the tab menu" })).toBeNull();
+    expect(screen.getByText(/where the Look page puts them/)).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("group", { name: "Menus" })).getByRole("button", { name: "Each type of page its own" }));
+    expect(screen.getByText(/Drag a menu's grip/)).toBeTruthy();
+    fireEvent.click(within(preview()).getByRole("button", { name: "Move the tab menu" }));
+    expect(screen.getByRole("status").textContent).toMatch(/^Moving the tab menu/);
+    fireEvent.click(within(preview()).getByRole("button", { name: "Put the tab menu in a row under the band" }));
+    expect(screen.getByText("The List page has its own places for the menus.")).toBeTruthy();
+    expect(preview().querySelector(".bo-sample")?.getAttribute("data-fc-tab-menu")).toBe("row");
+    // The form page still follows the Look page.
+    fireEvent.click(within(screen.getByRole("group", { name: "Page" })).getByRole("button", { name: "Form" }));
+    expect(screen.queryByText(/has its own places/)).toBeNull();
+    expect(preview().querySelector(".bo-sample")?.hasAttribute("data-fc-tab-menu")).toBe(false);
+    fireEvent.click(within(screen.getByRole("group", { name: "Page" })).getByRole("button", { name: "List" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(server.sent("/kitchen/templates/t-rail")).toHaveLength(1));
+    expect(server.sent("/kitchen/templates/t-rail").at(-1)?.body).toMatchObject({
+      menus: "free",
+      pages: { list: { menus: { tabMenu: "row", actionMenu: "top", sidebar: "left" } }, form: { menus: null } },
+    });
+    // Put back as on the Look page: the page says nothing of its own again.
+    fireEvent.click(screen.getByRole("button", { name: "As on the Look page" }));
+    expect(screen.queryByText(/has its own places/)).toBeNull();
+    expect(preview().querySelector(".bo-sample")?.hasAttribute("data-fc-tab-menu")).toBe(false);
   });
 
   it("says when a template is gone, and keeps a broken arrangement from being saved", async () => {

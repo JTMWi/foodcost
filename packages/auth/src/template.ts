@@ -1,4 +1,5 @@
 import { InputError, type CompanyScope } from "@foodcost/db";
+import { ACTION_MENU_PLACES, SIDEBAR_PLACES, TAB_MENU_PLACES, type MenuPlaces } from "./look.ts";
 
 /**
  * The template a kind of screen follows (plan "Framework for making templates", second step): for each type of page, which blocks
@@ -31,6 +32,9 @@ export const TEMPLATE_BLOCK_SLOTS: Record<TemplateBlock, readonly TemplateSlot[]
 };
 export const SIDEBAR_FOLDS = ["open", "folded", "auto"] as const;
 export type SidebarFold = (typeof SIDEBAR_FOLDS)[number];
+/** The menus the same on every page (the look's places), or each type of page with its own (`Arrangement.menus`). */
+export const MENU_LOCKS = ["locked", "free"] as const;
+export type MenuLock = (typeof MENU_LOCKS)[number];
 
 export const TEMPLATES_SETTING = "ui.templates";
 export const templateSetting = (kind: TemplateKind): string => `ui.template.${kind}`;
@@ -39,10 +43,14 @@ export const TEMPLATE_SETTINGS = [TEMPLATES_SETTING, ...TEMPLATE_KINDS.map(templ
 export const TEMPLATES_MAX = 20;
 export const TEMPLATE_NAME_MAX = 40;
 
-export type TemplateArrangement = Record<TemplateSlot, TemplateBlock[]>;
+export interface TemplateArrangement extends Record<TemplateSlot, TemplateBlock[]> {
+  /** Where this type of page puts the menus while the template's menus are free; null = the look's places. */
+  menus: MenuPlaces | null;
+}
 export interface Template {
   kind: TemplateKind;
   sidebar: SidebarFold;
+  menus: MenuLock;
   pages: Record<string, TemplateArrangement>;
 }
 export interface SavedTemplate extends Template {
@@ -81,6 +89,13 @@ export function cleanTemplate(input: unknown): Template {
         ? (o.sidebar as SidebarFold)
         : null;
   if (!sidebar) throw new InputError("Choose how the sidebar folds from the list.", "sidebar");
+  const lock =
+    o.menus == null || o.menus === ""
+      ? "locked"
+      : (MENU_LOCKS as readonly string[]).includes(o.menus as string)
+        ? (o.menus as MenuLock)
+        : null;
+  if (!lock) throw new InputError("Say whether the menus are locked or free, from the list.", "menus");
   if (!o.pages || typeof o.pages !== "object") throw new InputError("Send the pages of the template as an object.", "pages");
   const pagesIn = o.pages as Record<string, unknown>;
   const pages: Record<string, TemplateArrangement> = {};
@@ -89,7 +104,7 @@ export function cleanTemplate(input: unknown): Template {
     const field = `pages.${page}`;
     if (!p || typeof p !== "object") throw new InputError(`The ${PAGE_WORDS[page]} is missing from the template.`, field);
     const slots = p as Record<string, unknown>;
-    const a: TemplateArrangement = { filters: [], body: [], sidePanel: [], foot: [] };
+    const a: TemplateArrangement = { filters: [], body: [], sidePanel: [], foot: [], menus: pageMenusOf(slots.menus, page, field) };
     const seen = new Set<TemplateBlock>();
     let content = 0;
     for (const slot of TEMPLATE_SLOTS) {
@@ -110,7 +125,23 @@ export function cleanTemplate(input: unknown): Template {
     if (content !== 1) throw new InputError(`The ${PAGE_WORDS[page]} needs its own content in the page body, once.`, field);
     pages[page] = a;
   }
-  return { kind, sidebar, pages };
+  return { kind, sidebar, menus: lock, pages };
+}
+
+const oneOf = <T extends string>(list: readonly T[], v: unknown, what: string, page: string, field: string): T => {
+  if (typeof v === "string" && (list as readonly string[]).includes(v)) return v as T;
+  throw new InputError(`Choose ${what} from the list for the ${PAGE_WORDS[page]}.`, field);
+};
+/** A page's own places for the menus: every menu a known place, or null (the look's places). */
+function pageMenusOf(v: unknown, page: string, field: string): MenuPlaces | null {
+  if (v == null) return null;
+  if (typeof v !== "object") throw new InputError(`Send the places of the menus on the ${PAGE_WORDS[page]} as an object.`, field);
+  const o = v as Record<string, unknown>;
+  return {
+    tabMenu: oneOf(TAB_MENU_PLACES, o.tabMenu ?? "band", "a place for the tab menu", page, field),
+    actionMenu: oneOf(ACTION_MENU_PLACES, o.actionMenu ?? "top", "a place for the action menu", page, field),
+    sidebar: oneOf(SIDEBAR_PLACES, o.sidebar ?? "left", "a place for the sidebar", page, field),
+  };
 }
 
 /** The template a kind follows, or null while it follows the standard one. A saved value that no longer passes the check is treated as none. */
