@@ -1,5 +1,4 @@
 {
-  "securityLog.backToYou": "Back to the back office",
   "securityLog.signedIn": "Signed in",
   "securityLog.passwordRightWaitingForTheTwo": "Password right, waiting for the two-step sign-in code",
   "securityLog.wrongPassword": "Wrong password",
