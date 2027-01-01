@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Wait time screen
+
+- A new screen type, the "Wait time screen" (back office, Screens), for guests who wait for their order: three columns, order received, being prepared and ready for pickup. It shows a first name or a number and nothing else (no dish, table or price). Only orders put on it show: a takeout order is put on it by itself, any other when it is booked (phone app, Book an order, "Wait time screen"), and an online order shows under the guest's first name. An order leaves it when someone marks it handed over, or after a set time once ready. A sound can play when an order turns ready.
+
 ## Next: The till's order screen in the Templates gallery
 
 - Under Management, Templates, the kind "Till and CheckOut" now opens in the template editor: the order screen's three regions (the product grid, the ticket and the pay buttons) can be moved and resized per width, with the ticket and the pay buttons keeping a minimum size. The three ready-made arrangements are templates to start from.

@@ -144,5 +144,19 @@
   "screens.taskLevelHint": "Een taak wordt gemaakt voor een niveau, en het scherm toont taken van dat niveau en lager. Taken gemaakt van een recept zijn kokstaken, dus \"Tot en met kokstaken\" (het begin) toont ze.",
   "screens.language": "Taal op dit scherm",
   "screens.languageHint": "Het scherm toont zijn teksten in deze taal. Het scherm opent zelf één keer opnieuw als je dit wijzigt.",
-  "screens.languageOwn": "De taal van de browser van het scherm zelf"
+  "screens.languageOwn": "De taal van de browser van het scherm zelf",
+  "screens.modeBoard": "Wachttijdscherm",
+  "screens.modeHintBoard": "Voor gasten die op hun bestelling wachten: drie kolommen, bestelling ontvangen, in bereiding en klaar om af te halen. Het toont een voornaam of een nummer en niets anders: geen gerecht, tafel of prijs. Bestellingen komen erop bij het boeken.",
+  "screens.boardHow": "Alleen bestellingen die op dit scherm zijn gezet, staan hier. Een bestelling om mee te nemen komt er vanzelf op; vink een andere bestelling aan bij het boeken. Een bestelling verdwijnt zodra iemand haar als overhandigd markeert, of na de tijd hieronder.",
+  "screens.boardColumns": "Kolommen",
+  "screens.boardThree": "Ontvangen, in bereiding, klaar",
+  "screens.boardTwo": "In bereiding, klaar",
+  "screens.boardWho": "Toont",
+  "screens.boardNames": "Voornaam, anders nummer",
+  "screens.boardNumbers": "Alleen nummers",
+  "screens.boardStays": "Een klare bestelling blijft",
+  "screens.boardMinutes_one": "{{count}} minuut",
+  "screens.boardMinutes_other": "{{count}} minuten",
+  "screens.boardStaysHint": "Niemand moet haar wegtikken: een klare bestelling die nooit als overhandigd is gemarkeerd, verdwijnt na deze tijd.",
+  "screens.boardSound": "Geluid als een bestelling klaar is"
 }

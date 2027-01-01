@@ -99,6 +99,39 @@ function cleanKind(raw: unknown): OrderKind | null {
   if (typeof raw !== "string" || !(ORDER_KINDS as readonly string[]).includes(raw)) throw new InputError("Say dine in or takeout.", "kind");
   return raw as OrderKind;
 }
+/** Whether an order is on the wait time screen: said, or a takeout order is and any other is not. */
+function cleanBoard(raw: unknown, kind: OrderKind | null): boolean {
+  if (raw == null) return kind === "takeout";
+  if (typeof raw !== "boolean") throw new InputError("Say whether the order is on the wait time screen.", "board");
+  return raw;
+}
+/** The first word of a guest's name, for a screen everyone can see; null when there is none. */
+export function boardName(raw: unknown): string | null {
+  const first = text(raw, 60)?.split(" ")[0] ?? "";
+  return first ? first.slice(0, 20) : null;
+}
+/** The highest number on a wait time screen; one more than the largest given out on this business day at the site, and 1 again after this. */
+export const BOARD_NUMBER_MAX = 999;
+export async function nextBoardNumber(scope: CompanyScope, siteId: string, now: number): Promise<number> {
+  const site = await scope
+    .selectFrom("sites")
+    .select(["time_zone", "business_day_starts_minute"])
+    .where("id", "=", siteId)
+    .executeTakeFirst();
+  const today = site ? businessDate(now, site.time_zone, site.business_day_starts_minute) : null;
+  const rows = await scope
+    .selectFrom("kitchen_orders")
+    .select(["board_number", "created_at"])
+    .where("site_id", "=", siteId)
+    .where("board_number", "is not", null)
+    .where("created_at", ">", now - 48 * 3_600_000)
+    .execute();
+  const given = rows
+    .filter((r) => !site || businessDate(Number(r.created_at), site.time_zone, site.business_day_starts_minute) === today)
+    .map((r) => Number(r.board_number));
+  const next = Math.max(0, ...given) + 1;
+  return next > BOARD_NUMBER_MAX ? 1 : next;
+}
 /** The number of guests, checked: null when none was given. */
 function cleanGuests(raw: unknown): number | null {
   if (raw == null || raw === "") return null;
@@ -161,6 +194,10 @@ export async function bookOrder(
     readyAt?: unknown;
     /** A till's own id for the order (and `id` on each line): sending it again books nothing twice. */
     id?: string;
+    /** Put the order on the wait time screen: true or false; left out = a takeout order is, any other is not. */
+    board?: unknown;
+    /** The guest's name, for the wait time screen: only the first word is kept. Left out = a number only. */
+    boardName?: unknown;
     /** False for a till's order: it was already sold at the counter, so the daily limit cannot refuse it (the dish still shows as sold out). */
     keepToLimit?: boolean;
   },
@@ -210,6 +247,8 @@ export async function bookOrder(
   const readyAt = cleanReadyAt(input.readyAt, now);
   await refusePastLimit(scope, site.id, asked, dishes, readyAt, now, input.keepToLimit !== false);
   await sweepNotices(scope, now);
+  const kind = cleanKind(input.kind);
+  const board = cleanBoard(input.board, kind);
   const id = input.id ?? crypto.randomUUID();
   await scope
     .insertInto("kitchen_orders", {
@@ -217,7 +256,7 @@ export async function bookOrder(
       site_id: site.id,
       label,
       note: text(input.note, 200),
-      kind: cleanKind(input.kind),
+      kind,
       guests: cleanGuests(input.guests),
       created_by: input.userId,
       created_at: now,
@@ -225,6 +264,10 @@ export async function bookOrder(
       ready_at: readyAt,
       released_at: null,
       released_by: null,
+      board: board ? 1 : 0,
+      board_number: board ? await nextBoardNumber(scope, site.id, now) : null,
+      board_name: boardName(input.boardName),
+      handed_at: null,
     })
     .execute();
   let position = 0;

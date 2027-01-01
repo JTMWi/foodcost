@@ -1,0 +1,9 @@
+{
+  "board.received": "Commande reçue",
+  "board.preparing": "En préparation",
+  "board.ready": "Prête à emporter",
+  "board.number": "N° {{number}}",
+  "board.nothing": "Rien ici",
+  "board.longer": "environ {{count}} min de plus",
+  "board.tapForSound": "Touchez l'écran une fois pour qu'un son puisse retentir quand une commande est prête."
+}

@@ -464,6 +464,7 @@ POST /my/time-off: owner admin manager front_of_house rental_staff cook kitchen_
 POST /nutrition/test: owner admin manager
 POST /online/pages/:siteId/replace: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 POST /orders: owner admin manager front_of_house cook kitchen_help chef
+POST /orders/:id/handed-over: owner admin manager front_of_house cook kitchen_help chef
 POST /orders/:id/park-again: owner admin manager front_of_house cook kitchen_help chef
 POST /orders/:id/release: owner admin manager front_of_house cook kitchen_help chef
 POST /orders/:id/sent-back: owner admin manager front_of_house cook kitchen_help chef
@@ -637,6 +638,7 @@ PUT /nutrition/settings: owner admin
 PUT /online/pages/:siteId: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /open-on: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /options: owner admin
+PUT /orders/:id/board: owner admin manager front_of_house cook kitchen_help chef
 PUT /orders/:id/ready-at: owner admin manager front_of_house cook kitchen_help chef
 PUT /partners/:id: owner admin
 PUT /people/:id: owner admin

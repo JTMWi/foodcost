@@ -9,6 +9,7 @@ import en from "./locales/en/app.json";
 
 const t = textsOf("screen", en);
 // The clock kiosk is the biggest mode and the one least screens use: fetched when a screen is given that mode.
+const Board = lazy(() => import("./modes/Board.tsx").then((m) => ({ default: m.Board })));
 const Pictures = lazy(() => import("./modes/Pictures.tsx").then((m) => ({ default: m.Pictures })));
 const Prep = lazy(() => import("./modes/Prep.tsx").then((m) => ({ default: m.Prep })));
 const Clock = lazy(() => import("./modes/clock/Clock.tsx").then((m) => ({ default: m.Clock })));
@@ -172,6 +173,10 @@ export function App() {
       ) : config.mode === "pictures" ? (
         <Suspense fallback={<main className="sc sc--center">{t("app.loading")}</main>}>
           <Pictures config={config} />
+        </Suspense>
+      ) : config.mode === "board" ? (
+        <Suspense fallback={<main className="sc sc--center">{t("app.loading")}</main>}>
+          <Board config={config} />
         </Suspense>
       ) : config.mode === "other" ? (
         <Today config={config} />

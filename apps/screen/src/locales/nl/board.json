@@ -1,0 +1,9 @@
+{
+  "board.received": "Bestelling ontvangen",
+  "board.preparing": "In bereiding",
+  "board.ready": "Klaar om af te halen",
+  "board.number": "Nr. {{number}}",
+  "board.nothing": "Niets hier",
+  "board.longer": "ongeveer {{count}} min langer",
+  "board.tapForSound": "Tik één keer op het scherm zodat er een geluid kan klinken als een bestelling klaar is."
+}

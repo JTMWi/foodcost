@@ -1,0 +1,9 @@
+{
+  "board.received": "Order received",
+  "board.preparing": "Being prepared",
+  "board.ready": "Ready for pickup",
+  "board.number": "No. {{number}}",
+  "board.nothing": "Nothing here",
+  "board.longer": "about {{count}} min longer",
+  "board.tapForSound": "Tap the screen once so a sound can play when an order is ready."
+}
