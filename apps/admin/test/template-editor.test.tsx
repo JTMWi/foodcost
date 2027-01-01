@@ -344,7 +344,8 @@ describe("the template editor", () => {
       Object.defineProperty(file, "text", { value: () => Promise.resolve(".fc-body { padding: 4px; }") });
       fireEvent.change(screen.getByLabelText("Load a .css file"), { target: { files: [file] } });
       await vi.waitFor(() => expect(area.value).toBe(".fc-body { padding: 4px; }"));
-      expect(adopted()).toEqual([".bo-sample .fc-body {\n  padding: 4px;\n}"]);
+      // The sheet follows in the effect after that render: wait for it too.
+      await vi.waitFor(() => expect(adopted()).toEqual([".bo-sample .fc-body {\n  padding: 4px;\n}"]));
       // Download gives a .css file named after the template.
       const made: string[] = [];
       vi.stubGlobal("URL", { ...URL, createObjectURL: () => "blob:x", revokeObjectURL: () => undefined });
@@ -354,6 +355,9 @@ describe("the template editor", () => {
       fireEvent.click(screen.getByRole("button", { name: "Download the style sheet" }));
       expect(made).toEqual(["rail.css"]);
       click.mockRestore();
+      // Leaving the editor takes the sheet off; unmount while the stand-in is still in place (jsdom's own setter refuses it).
+      cleanup();
+      expect(adopted()).toEqual([]);
     } finally {
       (globalThis as { CSSStyleSheet: unknown }).CSSStyleSheet = before;
       delete (document as { adoptedStyleSheets?: unknown }).adoptedStyleSheets;
