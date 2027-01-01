@@ -28,6 +28,9 @@ export type PartName = Exclude<BlockName, "content">;
 export type LiveTemplates = Partial<Record<TemplateKind, Template | null>>;
 
 let live: LiveTemplates = {};
+/** The kind this app's own pages are, whose sheet goes on the page. */
+let followed: TemplateKind | null = null;
+let sheetLoader: Promise<{ applySheet: (css: string) => boolean }> | null = null;
 /** The page on show (an `Arranged` that is drawn), whose own menu places go on the root. */
 let shown: { kind: TemplateKind; page: TemplatePage } | null = null;
 const listeners = new Set<() => void>();
@@ -40,8 +43,23 @@ function tell(next: LiveTemplates, follows?: TemplateKind): void {
   live = next;
   // The sidebar's fold of the kind this app draws, on the page's root, so the shared styles see it before React draws.
   if (follows && typeof document !== "undefined") applyTemplate(document.documentElement, live[follows] ?? null);
+  if (follows) followed = follows;
   placeMenus();
+  applyTemplateSheet();
   if (changed) for (const l of listeners) l();
+}
+
+/**
+ * Puts the followed kind's style sheet on the page, or takes it off (seventh step). The sheet code is fetched on first
+ * need, so an app whose business has no sheet never loads it. Called again by the theme provider when the mode changes,
+ * because the sheet is not shown in high contrast.
+ */
+export function applyTemplateSheet(): void {
+  if (typeof document === "undefined") return;
+  const css = (followed && live[followed]?.css) || "";
+  if (!css && !sheetLoader) return;
+  sheetLoader ??= import("./template-sheet");
+  void sheetLoader.then((m) => m.applySheet((followed && live[followed]?.css) || ""));
 }
 function placeMenus(): void {
   if (typeof document === "undefined") return;

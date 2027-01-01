@@ -761,9 +761,9 @@ export const BODY = {
   "PUT /look": obj({ theme: str, density: str, font: str, corners: str, band: any, button: any, kitchen: any, menus: any }),
   "POST /looks": obj({ name: str, theme: str, density: str, font: str, corners: str, band: any, button: any, kitchen: any, menus: any }),
   "PUT /looks/:id": obj({ name: str, theme: str, density: str, font: str, corners: str, band: any, button: any, kitchen: any, menus: any }),
-  "PUT /template": obj({ kind: str, sidebar: str, pages: any }),
-  "POST /templates": obj({ name: str, kind: str, sidebar: str, pages: any }),
-  "PUT /templates/:id": obj({ name: str, kind: str, sidebar: str, pages: any }),
+  "PUT /template": obj({ kind: str, sidebar: str, pages: any, css: any }),
+  "POST /templates": obj({ name: str, kind: str, sidebar: str, pages: any, css: any }),
+  "PUT /templates/:id": obj({ name: str, kind: str, sidebar: str, pages: any, css: any }),
   "PUT /options": obj({
     historyKeepMonths: num,
     timeZone: str,

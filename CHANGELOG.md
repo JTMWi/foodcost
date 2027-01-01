@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: A template can carry a style sheet
+
+- A template (Back office, Staff screens) can carry one checked style sheet: rules on the published class names only, with allow-listed properties, no `url()` and no `@import`; it is put on the page through the browser's own style sheet objects, so the page's security rules stay as they were. Not shown in high contrast. The editor's section for writing it comes in the next update; the server already takes and checks it.
+
 ## Next: The till's order screen in the Templates gallery
 
 - Under Management, Templates, the kind "Till and CheckOut" now opens in the template editor: the order screen's three regions (the product grid, the ticket and the pay buttons) can be moved and resized per width, with the ticket and the pay buttons keeping a minimum size. The three ready-made arrangements are templates to start from.

@@ -79,3 +79,26 @@ A look ([0047](0047-look-per-business.md)) says what a business's pages look lik
   regions with its own parts. The layout data stays outside the certification scope (data in the settings answer, never the journal
   or the FDM). The Till page's Display section says which arrangement is in use and links to the gallery.
 - Not in this step: templates per site, the tables, tickets and pay pages of the till, and the checked CSS file (seventh step).
+
+## Amendment, 1 January 2027: the checked style sheet (seventh step, first part)
+
+- John's decision 10 of 31 December, option B, and his choice of 1 January to allow hiding: a template may carry one style
+  sheet, checked. It is text on the template (`Template.css`, at most `CSS_MAX` characters, left out when empty), so it lives
+  in the same settings as the template, is in the backup with them, and needs the templates part to save like the rest.
+  Only the kinds Back office and Staff screens take one: the customer screens have no template pages yet, and the till draws
+  its own look (`cleanTemplate` refuses a sheet on the till's template).
+- The rules are one package, `@foodcost/template-css`, which imports nothing, so the editor in the browser and the server
+  run the same check and can't drift apart (`readCss`, `checkCss`, `printCss`, `describeCssProblem`). A rule names only
+  **published class names** (`PUBLISHED_CLASSES`, with pseudo-classes from a short list); a name on that list is a promise
+  kept like a route, and a test of the design package checks that each is still drawn. A declaration sets only
+  **allow-listed properties** (`ALLOWED_PROPERTIES`) or our own `--fc-` custom properties; `display: none` and `visibility`
+  are among them (John, 1 January). No `url(...)`, no `@import`, no at-rule but a width-based `@media`, no escapes, no
+  markup, no pseudo-elements. Every problem names its line and says what to change.
+- The sheet goes on the page as a constructed style sheet through the CSSOM (`packages/ui/src/template-sheet.ts`, fetched
+  on first need by the template store), never as an inline style element, so the CSP stays 'self'. Like a look's colours it
+  is not shown in high contrast, and a sheet that breaks a rule, however it got into the setting, is not shown at all. The
+  app applies the sheet of the kind it follows (the back office: `backOffice`; the phone, Stock and shift apps: `staff`).
+- Not in this part: the editor's "Style sheet" section (text, Check, the list of problems, the reference list of names and
+  properties, upload and download of a .css file), which is the second part. Not in this step: a sheet for the till, and a
+  contrast check of what the sheet does.
+
