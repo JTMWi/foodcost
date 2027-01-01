@@ -5,7 +5,8 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 ## Next: A template can carry a style sheet
 
-- A template (Back office, Staff screens) can carry one checked style sheet: rules on the published class names only, with allow-listed properties, no `url()` and no `@import`; it is put on the page through the browser's own style sheet objects, so the page's security rules stay as they were. Not shown in high contrast. The editor's section for writing it comes in the next update; the server already takes and checks it.
+- A template (Back office, Staff screens) can carry one checked style sheet: rules on the published class names only, with allow-listed properties, no `url()` and no `@import`; it is put on the page through the browser's own style sheet objects, so the page's security rules stay as they were. Not shown in high contrast.
+- The template editor has a section "Style sheet" for writing it: checked as you type, each problem named with its line under Checks, shown on the sample page, with a .css file to load or download and, under the text, the list of names and properties a sheet may use.
 
 ## Next: Wait time screen
 
