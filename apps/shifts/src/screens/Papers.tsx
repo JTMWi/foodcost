@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, ButtonLink, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { EmptyState, Actions, Body, Button, ButtonLink, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError, problemOf, type Person } from "../api.ts";
 import { today } from "../days.ts";
 import { Check, day as plainDay, TwoTap } from "../form.tsx";
@@ -142,7 +142,7 @@ export function Papers({ personId, go }: { personId: string; go: (path: string) 
           <>
             <p className="fc-lead">{t("papers.lead", { name })}</p>
             {data.canSeal ? null : <Notice>{t("papers.noKey")}</Notice>}
-            {data.documents.length === 0 ? <p>{t("papers.none")}</p> : null}
+            {data.documents.length === 0 ? <EmptyState>{t("papers.none")}</EmptyState> : null}
             {data.documents.map((d) => {
               const label = labelOf(d);
               return (
