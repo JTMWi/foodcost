@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: One empty-list line in the stock app
+
+- When a list in the stock app has nothing in it (no items, no places, no counts), the sentence is the shared empty-list line, the same as in the back office and Shifty.
+
 ## Next: One empty-list line in Shifty
 
 - When a list in Shifty has nothing in it (no people, no shifts, no days off, no tasks and so on), the sentence is the shared empty-list line, with the same spacing as in the back office.
