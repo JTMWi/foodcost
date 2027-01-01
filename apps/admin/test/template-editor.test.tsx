@@ -296,6 +296,70 @@ describe("the template editor", () => {
     expect(within(outline()).getByText("On a phone: column 1, row 5.")).toBeTruthy();
   });
 
+  it("carries a style sheet: checked as typed, shown on the sample page scoped to it, kept from saving while wrong, saved and downloaded", async () => {
+    class FakeSheet {
+      text = "";
+      replaceSync(t: string) {
+        this.text = t;
+      }
+    }
+    const before = globalThis.CSSStyleSheet;
+    (globalThis as { CSSStyleSheet: unknown }).CSSStyleSheet = FakeSheet;
+    Object.defineProperty(document, "adoptedStyleSheets", { value: [], writable: true, configurable: true });
+    const adopted = () => (document.adoptedStyleSheets as unknown as FakeSheet[]).map((s) => s.text);
+    try {
+      const { server } = show("t-rail", "list", [{ ...rail, css: ".fc-header { background: #123456; }" }]);
+      await screen.findByDisplayValue("Rail");
+      const area = screen.getByRole("textbox", { name: "Style sheet" }) as HTMLTextAreaElement;
+      expect(area.value).toBe(".fc-header { background: #123456; }");
+      // The sample page shows it, scoped to itself.
+      expect(adopted()).toEqual([".bo-sample .fc-header {\n  background: #123456;\n}"]);
+      expect(screen.getByText("Everything in order.")).toBeTruthy();
+      // A rule on a name that is not published is named with its line, the preview comes off and a save is refused.
+      fireEvent.change(area, { target: { value: ".fc-header { background: #123456; }\n.fc-secret { color: red; }" } });
+      expect(screen.getByText("Style sheet, line 2: .fc-secret is not a published name. See the list under the style sheet.")).toBeTruthy();
+      expect(adopted()).toEqual([]);
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(await screen.findByText("Put the checks in order before saving.")).toBeTruthy();
+      expect(server.sent("/kitchen/templates/t-rail")).toHaveLength(0);
+      // Put right, it is saved with the template; the reference lists are there to read.
+      fireEvent.change(area, { target: { value: ".fc-header { background: #123456; }\n.fc-chip:hover { opacity: 0.8; }" } });
+      expect(screen.getByText("Everything in order.")).toBeTruthy();
+      expect(screen.getByText(".fc-chip", { selector: "code" }).closest("li")?.textContent).toContain("A small choice.");
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await vi.waitFor(() => expect(server.sent("/kitchen/templates/t-rail")).toHaveLength(1));
+      await screen.findByRole("button", { name: "Save" });
+      expect(server.sent("/kitchen/templates/t-rail")[0]?.body).toMatchObject({
+        css: ".fc-header { background: #123456; }\n.fc-chip:hover { opacity: 0.8; }",
+      });
+      // Emptied, the template is saved without one.
+      fireEvent.change(area, { target: { value: "" } });
+      expect(adopted()).toEqual([]);
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await vi.waitFor(() => expect(server.sent("/kitchen/templates/t-rail")).toHaveLength(2));
+      await screen.findByRole("button", { name: "Save" });
+      expect("css" in (server.sent("/kitchen/templates/t-rail")[1]?.body as object)).toBe(false);
+      // A .css file replaces the text.
+      const file = new File([".fc-body { padding: 4px; }"], "mine.css", { type: "text/css" });
+      Object.defineProperty(file, "text", { value: () => Promise.resolve(".fc-body { padding: 4px; }") });
+      fireEvent.change(screen.getByLabelText("Load a .css file"), { target: { files: [file] } });
+      await vi.waitFor(() => expect(area.value).toBe(".fc-body { padding: 4px; }"));
+      expect(adopted()).toEqual([".bo-sample .fc-body {\n  padding: 4px;\n}"]);
+      // Download gives a .css file named after the template.
+      const made: string[] = [];
+      vi.stubGlobal("URL", { ...URL, createObjectURL: () => "blob:x", revokeObjectURL: () => undefined });
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+        made.push(this.download);
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Download the style sheet" }));
+      expect(made).toEqual(["rail.css"]);
+      click.mockRestore();
+    } finally {
+      (globalThis as { CSSStyleSheet: unknown }).CSSStyleSheet = before;
+      delete (document as { adoptedStyleSheets?: unknown }).adoptedStyleSheets;
+    }
+  });
+
   it("says when a template is gone, and keeps a broken arrangement from being saved", async () => {
     show("t-nobody");
     expect(await screen.findByText(/That template is gone/)).toBeTruthy();

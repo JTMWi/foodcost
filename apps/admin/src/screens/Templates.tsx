@@ -321,7 +321,13 @@ function NewArranged({
     try {
       const source = templates.find((s) => s.id === from);
       const template: Template = source
-        ? { kind: source.kind, sidebar: source.sidebar, menus: source.menus ?? "locked", pages: source.pages }
+        ? {
+            kind: source.kind,
+            sidebar: source.sidebar,
+            menus: source.menus ?? "locked",
+            pages: source.pages,
+            ...(source.css ? { css: source.css } : {}),
+          }
         : standardTemplate(kind);
       const r = await api<{ template: SavedTemplate }>("/kitchen/templates", { method: "POST", body: { ...template, name } });
       onMade(r.template.id);

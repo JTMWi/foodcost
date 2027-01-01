@@ -224,6 +224,9 @@ importers:
       '@foodcost/api-contract':
         specifier: workspace:*
         version: link:../../packages/api-contract
+      '@foodcost/template-css':
+        specifier: workspace:*
+        version: link:../../packages/template-css
       '@foodcost/ui':
         specifier: workspace:*
         version: link:../../packages/ui
