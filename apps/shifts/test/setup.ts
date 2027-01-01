@@ -10,4 +10,4 @@ afterEach(() => sessionStorage.clear());
 // `WarmApps` fetches the other apps' front pages once the page is idle (2 s after the start where the browser has no idle callback,
 // as jsdom has none): on a slow runner that timer fired in the middle of a test and its fetches landed in that test's fake server.
 // A test has no other app to warm, so the idle moment never comes here.
-Object.defineProperty(window, "requestIdleCallback", { value: () => 0, configurable: true });
+Object.defineProperty(window, "requestIdleCallback", { value: () => 0, configurable: true, writable: true });
