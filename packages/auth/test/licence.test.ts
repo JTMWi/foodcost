@@ -60,7 +60,9 @@ describe("a code", () => {
     const other = signLicence({ ...payload, customer: "Someone else" }, keys.privatePem).split(".")[1]!;
     for (const tampered of [
       `${prefix}.${other}.${signature}`,
-      `${prefix}.${body}.${signature.slice(0, -2)}AA`,
+      // A byte of the signature changed for sure: the last two characters replaced by "AA" left a signature whose last byte
+      // was already zero as it was, one run in 256.
+      `${prefix}.${body}.${signature.slice(0, 10)}${signature[10] === "A" ? "B" : "A"}${signature.slice(11)}`,
       `FCTP2.${body}.${signature}`,
       body,
       "",
