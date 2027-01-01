@@ -18,8 +18,7 @@ import {
   LanguageChoice,
   rememberAccess,
   rememberLook,
-  applyTemplate,
-  parseTemplate,
+  rememberTemplates,
   Screen,
   ScreenHeader,
   setNumberFormat,
@@ -145,6 +144,7 @@ function startedState(): State {
   setNumberFormat(company.numberFormat);
   rememberAccess(company.role, company.permissions, company.roles, company.plan);
   rememberLook(company.look);
+  rememberTemplates(company.templates, "backOffice");
   return known;
 }
 
@@ -160,6 +160,7 @@ export function App() {
       setNumberFormat(company.numberFormat);
       rememberAccess(company.role, company.permissions, company.roles, company.plan);
       rememberLook(company.look);
+      rememberTemplates(company.templates, "backOffice");
       if (!entersBackOffice(company.role)) return setState({ kind: "denied" });
       // The server decides who enters; the screens only follow.
       await api("/kitchen/backoffice");
@@ -172,11 +173,6 @@ export function App() {
         : false;
       rememberStart("admin", { kind: "ready", me, company, apps, keeper });
       setState({ kind: "ready", me, company, apps, keeper });
-      // The business's back office template (how the sidebar folds): fetched after the page is drawn, nothing waits for it.
-      api<{ template: unknown }>("/kitchen/template?kind=backOffice").then(
-        (r) => applyTemplate(document.documentElement, parseTemplate(r.template)),
-        () => undefined,
-      );
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         forgetStart();

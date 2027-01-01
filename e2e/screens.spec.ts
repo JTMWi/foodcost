@@ -38,6 +38,14 @@ test("the main screens look as they did", async ({ page }) => {
   await page.getByRole("button", { name: "Start" }).click();
   await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
   await page.request.put("/api/kitchen/apps", { data: { shifts: true } });
+  // The Team page says since when each person has an account, and that is the day of the run: the words' width changes
+  // the line's wrap from one day to the next (a mask hides words, not a shift), so the picture gets one fixed day in the past.
+  await page.route("**/api/kitchen/team", async (route) => {
+    const response = await route.fetch();
+    const team = (await response.json()) as { members: { joinedAt: number }[] };
+    for (const m of team.members) m.joinedAt = Date.UTC(2025, 5, 15);
+    await route.fulfill({ response, json: team });
+  });
 
   for (const size of SIZES) {
     await page.setViewportSize({ width: size.width, height: size.height });

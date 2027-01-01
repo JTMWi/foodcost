@@ -10,6 +10,7 @@ import {
   defaultProductName,
   getCompanyApps,
   getLook,
+  getTemplate,
   invitationInfo,
   loadAccess,
   mayCreateCompany,
@@ -398,7 +399,12 @@ export function createApp({
               plan: access!.plan,
               currency: (active as { currency?: string }).currency ?? "EUR",
               // How prices are written, as the business chose ("" = follow the app's language), and the business's look (ADR 0047).
-              ...(await withCompany(db, active.id, async (s) => ({ numberFormat: await getNumberFormat(s), look: await getLook(s) }))),
+              ...(await withCompany(db, active.id, async (s) => ({
+                numberFormat: await getNumberFormat(s),
+                look: await getLook(s),
+                // The live templates of the kinds with pages (ADR 0050): the pages follow them, null = the standard one.
+                templates: { backOffice: await getTemplate(s, "backOffice"), staff: await getTemplate(s, "staff") },
+              }))),
             }
           : null,
     });

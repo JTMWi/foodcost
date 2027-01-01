@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   Actions,
+  Arranged,
   Body,
   Button,
   Line,
@@ -448,7 +449,7 @@ export function TeamScreen({ company, person }: { company: string; person?: stri
   return (
     <>
       <ScreenHeader kicker={company} title={t("team.team")} />
-      <Body>
+      <Arranged kind="backOffice" page="list">
         {error ? (
           <Notice tone="error" toast>
             {error}
@@ -698,7 +699,7 @@ export function TeamScreen({ company, person }: { company: string; person?: stri
             ))}
           </>
         ) : null}
-      </Body>
+      </Arranged>
     </>
   );
 }

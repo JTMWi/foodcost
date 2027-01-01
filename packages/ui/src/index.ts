@@ -5,6 +5,8 @@ export * from "./theme";
 export * from "./look";
 export * from "./templates";
 export * from "./template";
+export * from "./template-store";
+export * from "./arranged";
 export * from "./later";
 export * from "./components";
 export * from "./ids";
