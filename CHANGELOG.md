@@ -3,7 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
-## Next: Handed over on the phone
+## Next: Handed over on the kitchen display
+- A kitchen display shows "Ready for pickup" under its orders: the orders on the wait time screen that are all made, each by number or first name. A cook taps "Handed over" when the order is given to the guest, and it leaves the wait time screen (`POST /screen/tickets/:id/handed-over`; `GET /screen/tickets` answers `pickup`, with no dish, price or table).
+
+Next: Handed over on the phone
 
 - On the phone app's Book an order, a list "On the wait time screen" shows the orders a guest still waits for (a number or first name and the state), each with a "Handed over" button that takes the order off the wait time screen. The route is `GET /orders/board` (`order read`).
 

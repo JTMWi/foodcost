@@ -96,5 +96,11 @@
   "tickets.helpDone": "Touche Terminé sur chaque plat quand il peut partir. Quand tous tes plats sont terminés, la carte indique Prête.",
   "tickets.helpLate": "Un temps en rouge veut dire que la commande attend plus longtemps que ses plats ne le demandent.",
   "tickets.helpFix": "Un souci ? Touche Corriger pour changer la commande, ou Prévenir la salle.",
-  "tickets.howServed": "comment servir"
+  "tickets.howServed": "comment servir",
+  "tickets.pickup": "Prêt à récupérer",
+  "tickets.pickupHint": "Remettez la commande au client, puis touchez Remise. Elle quitte l'écran d'attente.",
+  "tickets.pickupNumber": "N° {{number}}",
+  "tickets.pickupNone": "Une commande",
+  "tickets.handedOver": "Remise",
+  "tickets.handedOverNamed": "Remise : {{who}}"
 }

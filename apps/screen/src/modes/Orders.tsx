@@ -55,6 +55,8 @@ interface Answer {
   orders: Ticket[];
   /** Orders booked for later that wait for their time: not to accept or finish, but to see and to start early. */
   upcoming?: Ticket[];
+  /** Orders on the wait time screen that are ready for the guest: a number or first name, nothing else. */
+  pickup?: { id: string; number: number | null; name: string | null; since: number }[];
   stations: string[];
   /** The server's clock when it answered: the timers count on it, not on the screen's own clock. */
   now?: number;
@@ -553,6 +555,31 @@ function Tickets({ look }: { look: OrderLook }) {
             );
           })}
       </div>
+      {data?.pickup?.length ? (
+        <>
+          <h2>{t("tickets.pickup")}</h2>
+          <p className="sc-small">{t("tickets.pickupHint")}</p>
+          <ul className="sc-list">
+            {data.pickup.map((o) => {
+              const who = o.name ?? (o.number != null ? t("tickets.pickupNumber", { number: o.number }) : t("tickets.pickupNone"));
+              return (
+                <li key={o.id}>
+                  <strong>{who}</strong>{" "}
+                  <button
+                    type="button"
+                    className="sc-button"
+                    disabled={busy}
+                    aria-label={t("tickets.handedOverNamed", { who })}
+                    onClick={() => void send(`/tickets/${o.id}/handed-over`)}
+                  >
+                    {t("tickets.handedOver")}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : null}
       {data?.upcoming?.length ? (
         <>
           <h2>{t("tickets.upcoming")}</h2>
