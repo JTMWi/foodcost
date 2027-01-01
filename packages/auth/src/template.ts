@@ -1,0 +1,216 @@
+import { InputError, type CompanyScope } from "@foodcost/db";
+
+/**
+ * The template a kind of screen follows (plan "Framework for making templates", second step): for each type of page, which blocks
+ * stand in which slot, and how the sidebar folds at a desk. Kept in company_settings as `ui.template.<kind>` (JSON) for the live
+ * one and `ui.templates` for the library of templates kept under a name; both in the backup file. A template is settings only:
+ * names from the lists here, never pixels, style text or script. The look (colours, font, where the menus stand) is `look.ts`.
+ *
+ * The lists must match the shared design package (`packages/ui/src/template.ts`); a server test keeps them in step.
+ */
+export const TEMPLATE_KINDS = ["backOffice", "staff", "customer", "till"] as const;
+export type TemplateKind = (typeof TEMPLATE_KINDS)[number];
+/** The types of page a kind has; a kind with none has no template file yet and is refused. */
+export const TEMPLATE_PAGES: Record<TemplateKind, readonly string[]> = {
+  backOffice: ["list", "form", "detail"],
+  staff: ["list", "form", "detail"],
+  customer: [],
+  till: [],
+};
+export const TEMPLATE_SLOTS = ["filters", "body", "sidePanel", "foot"] as const;
+export const TEMPLATE_BLOCKS = ["content", "search", "filterRow", "figuresStrip", "helpLine", "actionRow"] as const;
+export type TemplateSlot = (typeof TEMPLATE_SLOTS)[number];
+export type TemplateBlock = (typeof TEMPLATE_BLOCKS)[number];
+export const TEMPLATE_BLOCK_SLOTS: Record<TemplateBlock, readonly TemplateSlot[]> = {
+  content: ["body"],
+  search: ["filters", "body", "sidePanel"],
+  filterRow: ["filters", "body", "sidePanel"],
+  figuresStrip: ["body", "sidePanel"],
+  helpLine: ["filters", "body", "sidePanel", "foot"],
+  actionRow: ["filters", "body", "foot"],
+};
+export const SIDEBAR_FOLDS = ["open", "folded", "auto"] as const;
+export type SidebarFold = (typeof SIDEBAR_FOLDS)[number];
+
+export const TEMPLATES_SETTING = "ui.templates";
+export const templateSetting = (kind: TemplateKind): string => `ui.template.${kind}`;
+/** Every setting a template lives in, for the backup's allow list. */
+export const TEMPLATE_SETTINGS = [TEMPLATES_SETTING, ...TEMPLATE_KINDS.map(templateSetting)];
+export const TEMPLATES_MAX = 20;
+export const TEMPLATE_NAME_MAX = 40;
+
+export type TemplateArrangement = Record<TemplateSlot, TemplateBlock[]>;
+export interface Template {
+  kind: TemplateKind;
+  sidebar: SidebarFold;
+  pages: Record<string, TemplateArrangement>;
+}
+export interface SavedTemplate extends Template {
+  id: string;
+  name: string;
+  updatedAt: number;
+}
+
+const PAGE_WORDS: Record<string, string> = { list: "list page", form: "form page", detail: "detail page" };
+const BLOCK_WORDS: Record<TemplateBlock, string> = {
+  content: "the page's own content",
+  search: "the search box",
+  filterRow: "the filter row",
+  figuresStrip: "the figures",
+  helpLine: "the help line",
+  actionRow: "the second row of buttons",
+};
+const SLOT_WORDS: Record<TemplateSlot, string> = {
+  filters: "the row under the action menu",
+  body: "the page body",
+  sidePanel: "the side panel",
+  foot: "the foot",
+};
+
+/** What someone sent as a template, checked; throws `InputError` with the field that is wrong. */
+export function cleanTemplate(input: unknown): Template {
+  if (!input || typeof input !== "object") throw new InputError("Send the template as an object.", "kind");
+  const o = input as Record<string, unknown>;
+  const kind = typeof o.kind === "string" && (TEMPLATE_KINDS as readonly string[]).includes(o.kind) ? (o.kind as TemplateKind) : null;
+  if (!kind) throw new InputError("Choose a kind of screen from the list.", "kind");
+  if (TEMPLATE_PAGES[kind].length === 0) throw new InputError("The editor for this kind of screen is not built yet.", "kind");
+  const sidebar =
+    o.sidebar == null || o.sidebar === ""
+      ? "open"
+      : (SIDEBAR_FOLDS as readonly string[]).includes(o.sidebar as string)
+        ? (o.sidebar as SidebarFold)
+        : null;
+  if (!sidebar) throw new InputError("Choose how the sidebar folds from the list.", "sidebar");
+  if (!o.pages || typeof o.pages !== "object") throw new InputError("Send the pages of the template as an object.", "pages");
+  const pagesIn = o.pages as Record<string, unknown>;
+  const pages: Record<string, TemplateArrangement> = {};
+  for (const page of TEMPLATE_PAGES[kind]) {
+    const p = pagesIn[page];
+    const field = `pages.${page}`;
+    if (!p || typeof p !== "object") throw new InputError(`The ${PAGE_WORDS[page]} is missing from the template.`, field);
+    const slots = p as Record<string, unknown>;
+    const a: TemplateArrangement = { filters: [], body: [], sidePanel: [], foot: [] };
+    const seen = new Set<TemplateBlock>();
+    let content = 0;
+    for (const slot of TEMPLATE_SLOTS) {
+      const list = slots[slot] == null ? [] : slots[slot];
+      if (!Array.isArray(list)) throw new InputError(`Send the blocks of ${SLOT_WORDS[slot]} as a list.`, field);
+      for (const raw of list) {
+        const block = typeof raw === "string" && (TEMPLATE_BLOCKS as readonly string[]).includes(raw) ? (raw as TemplateBlock) : null;
+        if (!block) throw new InputError(`A block on the ${PAGE_WORDS[page]} is not one the editor knows.`, field);
+        if (!TEMPLATE_BLOCK_SLOTS[block].includes(slot)) {
+          throw new InputError(`On the ${PAGE_WORDS[page]}, ${BLOCK_WORDS[block]} cannot stand in ${SLOT_WORDS[slot]}.`, field);
+        }
+        if (block === "content") content += 1;
+        else if (seen.has(block)) throw new InputError(`On the ${PAGE_WORDS[page]}, ${BLOCK_WORDS[block]} is there twice.`, field);
+        seen.add(block);
+        a[slot].push(block);
+      }
+    }
+    if (content !== 1) throw new InputError(`The ${PAGE_WORDS[page]} needs its own content in the page body, once.`, field);
+    pages[page] = a;
+  }
+  return { kind, sidebar, pages };
+}
+
+/** The template a kind follows, or null while it follows the standard one. A saved value that no longer passes the check is treated as none. */
+export async function getTemplate(scope: CompanyScope, kind: TemplateKind): Promise<Template | null> {
+  const row = await scope.selectFrom("company_settings").select("value").where("key", "=", templateSetting(kind)).executeTakeFirst();
+  if (!row?.value) return null;
+  try {
+    return cleanTemplate(JSON.parse(row.value));
+  } catch {
+    return null;
+  }
+}
+
+/** Saves the template a kind follows; `null` goes back to the standard arrangement. */
+export async function setTemplate(scope: CompanyScope, kind: TemplateKind, template: Template | null, now = Date.now()): Promise<void> {
+  const key = templateSetting(kind);
+  if (!template) {
+    await scope.deleteFrom("company_settings").where("key", "=", key).execute();
+    return;
+  }
+  if (template.kind !== kind) throw new InputError("The template is for another kind of screen.", "kind");
+  const value = JSON.stringify({ v: 1, ...template });
+  await scope
+    .insertInto("company_settings", { key, value, updated_at: now })
+    .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value, updated_at: now }))
+    .execute();
+}
+
+/** A name for a saved template: 1 to `TEMPLATE_NAME_MAX` characters once trimmed. */
+export function cleanTemplateName(v: unknown): string {
+  const name = typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "";
+  if (!name) throw new InputError("Give the template a name.", "name");
+  if (name.length > TEMPLATE_NAME_MAX) throw new InputError(`Keep the name under ${TEMPLATE_NAME_MAX} characters.`, "name");
+  return name;
+}
+
+function savedOf(raw: unknown): SavedTemplate | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  if (typeof o.id !== "string" || !o.id || typeof o.name !== "string") return null;
+  try {
+    return { ...cleanTemplate(o), id: o.id, name: cleanTemplateName(o.name), updatedAt: typeof o.updatedAt === "number" ? o.updatedAt : 0 };
+  } catch {
+    return null;
+  }
+}
+
+/** The templates the business keeps under a name, in the order they were made. One that no longer passes the check is left out. */
+export async function listSavedTemplates(scope: CompanyScope): Promise<SavedTemplate[]> {
+  const row = await scope.selectFrom("company_settings").select("value").where("key", "=", TEMPLATES_SETTING).executeTakeFirst();
+  if (!row?.value) return [];
+  try {
+    const parsed = JSON.parse(row.value) as { templates?: unknown };
+    const list = Array.isArray(parsed?.templates) ? parsed.templates : [];
+    return list.map(savedOf).filter((t): t is SavedTemplate => t !== null);
+  } catch {
+    return [];
+  }
+}
+
+async function writeSaved(scope: CompanyScope, templates: SavedTemplate[], now: number): Promise<void> {
+  const value = JSON.stringify({ v: 1, templates });
+  await scope
+    .insertInto("company_settings", { key: TEMPLATES_SETTING, value, updated_at: now })
+    .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value, updated_at: now }))
+    .execute();
+}
+
+/**
+ * Keeps a template under a name: a new one (no `id`) or a changed one. Names are unique in the business, capitals or not; at most
+ * `TEMPLATES_MAX`. The template goes through `cleanTemplate`, so a saved one has passed the check like the live one.
+ */
+export async function saveSavedTemplate(
+  scope: CompanyScope,
+  input: { id?: string | null; name: unknown; template: unknown },
+  now = Date.now(),
+): Promise<SavedTemplate> {
+  const name = cleanTemplateName(input.name);
+  const template = cleanTemplate(input.template);
+  const all = await listSavedTemplates(scope);
+  const id = typeof input.id === "string" && input.id ? input.id : null;
+  const at = id ? all.findIndex((t) => t.id === id) : -1;
+  if (id && at < 0) throw new InputError("That saved template is gone.", "id");
+  if (all.some((t, i) => i !== at && t.name.toLowerCase() === name.toLowerCase())) {
+    throw new InputError("Another saved template has that name. Choose another.", "name");
+  }
+  if (at < 0 && all.length >= TEMPLATES_MAX)
+    throw new InputError(`A business keeps at most ${TEMPLATES_MAX} templates. Delete one first.`, "name");
+  const saved: SavedTemplate = { ...template, id: id ?? crypto.randomUUID(), name, updatedAt: now };
+  await writeSaved(scope, at < 0 ? [...all, saved] : all.map((t, i) => (i === at ? saved : t)), now);
+  return saved;
+}
+
+/** Forgets a saved template; the live one is untouched. One that is already gone is no error. */
+export async function removeSavedTemplate(scope: CompanyScope, id: string, now = Date.now()): Promise<void> {
+  const all = await listSavedTemplates(scope);
+  if (!all.some((t) => t.id === id)) return;
+  await writeSaved(
+    scope,
+    all.filter((t) => t.id !== id),
+    now,
+  );
+}

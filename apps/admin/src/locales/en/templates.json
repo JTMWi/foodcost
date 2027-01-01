@@ -36,6 +36,8 @@
   "templates.tillFocusHint": "The ticket takes the screen; the products are a short queue beside it, for a bar or a counter.",
   "templates.openInEditor": "Open in the editor",
   "templates.yourTemplates": "Your templates",
+  "templates.noneArranged": "No template of your own yet. Create one from the standard arrangement or as a copy, and it opens in the editor.",
+  "templates.standardArrangement": "The standard arrangement",
   "templates.noneOfYourOwn": "No template of your own yet. Create one from a blank page or as a copy, and it is kept under its name on the Look page.",
   "templates.createNew": "Create new template",
   "templates.newTemplate": "A new template",

@@ -11,19 +11,24 @@ import {
   TEMPLATE_KINDS,
   THEME_INFO,
   TextField,
+  hasTemplatePages,
   isTemplateKind,
   parseLook,
+  standardTemplate,
   templatesOf,
   textsOf,
   useAppearance,
   type Look,
   type Mode,
+  type Template,
   type TemplateKind,
 } from "@foodcost/ui";
 import { api, errorText } from "../api.ts";
 import en from "../locales/en/templates.json";
-import { STANDARD_LOOK } from "./LookSamples.tsx";
+import { Fitted, STANDARD_LOOK } from "./LookSamples.tsx";
 import { TemplateSample, lookPageOf } from "./TemplateSamples.tsx";
+import { ArrangedPage } from "./template-page.tsx";
+import { standardId, type SavedTemplate } from "./TemplateEditor.tsx";
 
 const t = textsOf("admin", en);
 
@@ -63,15 +68,21 @@ const templateWords = (): Record<string, [string, string]> => ({
 export function TemplatesScreen({ kind, go }: { kind?: string; go: (hash: string) => void }) {
   const [live, setLive] = useState<Look | null | undefined>(undefined);
   const [looks, setLooks] = useState<SavedLook[] | undefined>(undefined);
+  const [templates, setTemplates] = useState<SavedTemplate[] | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const { appearance } = useAppearance();
   const mode: Mode = appearance.mode === "dark" ? "dark" : "light";
 
   useEffect(() => {
-    Promise.all([api<{ look: unknown }>("/kitchen/look"), api<{ looks: SavedLook[] }>("/kitchen/looks")]).then(
-      ([a, b]) => {
+    Promise.all([
+      api<{ look: unknown }>("/kitchen/look"),
+      api<{ looks: SavedLook[] }>("/kitchen/looks"),
+      api<{ templates: SavedTemplate[] }>("/kitchen/templates"),
+    ]).then(
+      ([a, b, c]) => {
         setLive(parseLook(a.look));
         setLooks(b.looks);
+        setTemplates(c.templates);
       },
       (e) => setError(errorText(e)),
     );
@@ -105,13 +116,168 @@ export function TemplatesScreen({ kind, go }: { kind?: string; go: (hash: string
               ))}
             </ul>
           </>
-        ) : live === undefined || looks === undefined ? (
+        ) : live === undefined || looks === undefined || templates === undefined ? (
           <p className="fc-muted">{t("templates.loading")}</p>
+        ) : hasTemplatePages(chosen) ? (
+          <ArrangedKindPage kind={chosen} look={live ?? STANDARD_LOOK} isLive={live !== null} templates={templates} mode={mode} go={go} />
         ) : (
           <KindPage kind={chosen} look={live ?? STANDARD_LOOK} isLive={live !== null} looks={looks} mode={mode} go={go} />
         )}
       </Body>
     </>
+  );
+}
+
+/**
+ * Step 2 for a kind that has a template file (back office, staff screens): the standard template and the business's own, each drawn
+ * from its data, opening in the template editor; "Create new template" starts from the standard one or a copy of a saved one.
+ */
+function ArrangedKindPage({
+  kind,
+  look,
+  isLive,
+  templates,
+  mode,
+  go,
+}: {
+  kind: TemplateKind;
+  look: Look;
+  isLive: boolean;
+  templates: SavedTemplate[];
+  mode: Mode;
+  go: (hash: string) => void;
+}) {
+  const [creating, setCreating] = useState(false);
+  const names = templateWords();
+  const own = templates.filter((s) => s.kind === kind);
+  const standard = standardTemplate(kind);
+  const cards = templatesOf(kind);
+  const width = kind === "backOffice" ? "desk" : "phone";
+  /** The standard templates of the gallery that are pages of the template file open in the editor on that page; the rest on the Look page. */
+  const pageOf = (id: string): "list" | "form" | "detail" | null =>
+    id === "backOffice" || id === "list" ? "list" : id === "form" || id === "detail" ? id : null;
+  return (
+    <>
+      <BackLink href="#templates" label={t("templates.allKinds")} />
+      <p className="fc-line__sub">{isLive ? t("templates.drawnInYourLook") : t("templates.drawnInStandard")}</p>
+      <ul className="bo-templates">
+        {cards.map((s) => {
+          const page = pageOf(s.id);
+          return (
+            <li key={s.id} className="bo-templates__card">
+              <h2 className="fc-h2">{names[s.id]?.[0]}</h2>
+              <p className="fc-line__sub">{names[s.id]?.[1]}</p>
+              {page ? (
+                <Fitted look={look} mode={mode} width={width}>
+                  <ArrangedPage page={page} arrangement={standard.pages[page]!} />
+                </Fitted>
+              ) : (
+                <TemplateSample id={s.id} look={look} mode={mode} />
+              )}
+              <Actions>
+                <Button
+                  variant="secondary"
+                  onClick={() => go(page ? `template/${standardId(kind)}/${page}` : `look/live/${lookPageOf(s.id)}`)}
+                >
+                  {t("templates.openInEditor")}
+                </Button>
+              </Actions>
+            </li>
+          );
+        })}
+      </ul>
+      <section aria-labelledby="templates-own">
+        <h2 className="fc-h2" id="templates-own">
+          {t("templates.yourTemplates")}
+        </h2>
+        {own.length === 0 ? (
+          <EmptyState>{t("templates.noneArranged")}</EmptyState>
+        ) : (
+          <ul className="bo-templates">
+            {own.map((s) => (
+              <li key={s.id} className="bo-templates__card">
+                <h3 className="fc-h2">{s.name}</h3>
+                <Fitted look={look} mode={mode} width={width} fold={s.sidebar}>
+                  <ArrangedPage page="list" arrangement={s.pages.list ?? standard.pages.list!} />
+                </Fitted>
+                <Actions>
+                  <Button variant="secondary" onClick={() => go(`template/${s.id}/list`)}>
+                    {t("templates.openInEditor")}
+                  </Button>
+                </Actions>
+              </li>
+            ))}
+          </ul>
+        )}
+        {creating ? (
+          <NewArranged kind={kind} templates={own} onMade={(id) => go(`template/${id}/list`)} onCancel={() => setCreating(false)} />
+        ) : (
+          <Actions>
+            <Button onClick={() => setCreating(true)}>{t("templates.createNew")}</Button>
+          </Actions>
+        )}
+      </section>
+    </>
+  );
+}
+
+/** A new template of a kind with a template file: a name, and the standard arrangement or a copy of a saved one; saved and opened in the editor. */
+function NewArranged({
+  kind,
+  templates,
+  onMade,
+  onCancel,
+}: {
+  kind: TemplateKind;
+  templates: SavedTemplate[];
+  onMade: (id: string) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [from, setFrom] = useState<string>("blank");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function make() {
+    setBusy(true);
+    setError(null);
+    try {
+      const source = templates.find((s) => s.id === from);
+      const template: Template = source ? { kind: source.kind, sidebar: source.sidebar, pages: source.pages } : standardTemplate(kind);
+      const r = await api<{ template: SavedTemplate }>("/kitchen/templates", { method: "POST", body: { ...template, name } });
+      onMade(r.template.id);
+    } catch (e) {
+      setError(errorText(e));
+      setBusy(false);
+    }
+  }
+  return (
+    <form
+      className="bo-templates__new"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void make();
+      }}
+    >
+      <h3 className="fc-h2">{t("templates.newTemplate")}</h3>
+      <TextField label={t("templates.name")} value={name} required error={error} onChange={setName} />
+      <FilterChips
+        label={t("templates.startFrom")}
+        value={from}
+        onChange={setFrom}
+        options={[
+          { value: "blank", label: t("templates.standardArrangement") },
+          ...templates.map((s) => ({ value: s.id, label: t("templates.copyOf", { name: s.name }) })),
+        ]}
+      />
+      <Actions>
+        <Button type="submit" disabled={busy}>
+          {busy ? t("templates.making") : t("templates.make")}
+        </Button>
+        <Button variant="secondary" onClick={onCancel} disabled={busy}>
+          {t("templates.cancel")}
+        </Button>
+      </Actions>
+    </form>
   );
 }
 

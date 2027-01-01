@@ -1176,6 +1176,11 @@ export const SETTING_PART: Record<string, Part | "base"> = {
   "texts.overrides": "base",
   "ui.look": "base",
   "ui.looks": "base",
+  "ui.templates": "base",
+  "ui.template.backOffice": "base",
+  "ui.template.staff": "base",
+  "ui.template.customer": "base",
+  "ui.template.till": "base",
 };
 /** The settings that go into a backup: an allow list. */
 export const BACKED_UP_SETTINGS = Object.keys(SETTING_PART);
