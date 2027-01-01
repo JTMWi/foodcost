@@ -311,4 +311,55 @@ describe("the template editor", () => {
     expect(screen.getByText("Everything in order.")).toBeTruthy();
     expect(server.sent("/kitchen/templates/t-rail")).toHaveLength(0);
   });
+  it("arranges the till's order screen: three regions with a minimum size, no blocks, saved as a copy with their places", async () => {
+    const { server, go } = show("ready-tillTicketTop", "order", []);
+    await screen.findByText("Ticket across the top");
+    const regions = () => screen.getByRole("region", { name: "Regions" });
+    expect(screen.getByText(/The order screen of Foodcost-Till and CheckOut has three regions/)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Add a block" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "On this page" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Sidebar at a desk" })).toBeNull();
+    expect(
+      within(screen.getByRole("group", { name: "Seen on" }))
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Desk", "Tablet", "Phone"]);
+    // The ready-made places are this arrangement's own: across the top, two rows, on the desk's grid of 12.
+    expect(within(regions()).getByText("On a desk the regions have their own places on a grid of 12 columns.")).toBeTruthy();
+    expect(within(regions()).getByText("On a desk: columns 1 to 12, rows 1 to 2.")).toBeTruthy();
+    const ticket = preview().querySelector<HTMLElement>('[data-region="ticket"]')!;
+    expect(ticket.style.getPropertyValue("--fc-arr-rows")).toBe("2");
+    expect(preview().querySelector(".fc-sidebar")).toBeNull();
+    // The ticket keeps its minimum height; the pay buttons cannot go onto the product grid.
+    fireEvent.click(within(preview()).getByRole("button", { name: "Move the region Ticket" }));
+    fireEvent.keyDown(screen.getByRole("status"), { key: "ArrowUp", shiftKey: true });
+    expect(screen.getByRole("status").textContent).toBe(
+      "The region Ticket cannot be that small: the ticket and the pay buttons keep a minimum size.",
+    );
+    fireEvent.keyDown(screen.getByRole("status"), { key: "Escape" });
+    fireEvent.click(within(preview()).getByRole("button", { name: "Move the region Pay buttons" }));
+    fireEvent.keyDown(screen.getByRole("status"), { key: "ArrowUp" });
+    expect(screen.getByRole("status").textContent).toBe("The region Pay buttons cannot go there: it would overlap Product grid.");
+    fireEvent.keyDown(screen.getByRole("status"), { key: "Escape" });
+    // Resized by the handle, one change per press; growing onto the product grid is refused.
+    fireEvent.keyDown(within(preview()).getByRole("button", { name: "Resize the region Ticket" }), { key: "ArrowDown" });
+    expect(screen.getByRole("status").textContent).toBe("The region Ticket cannot go there: it would overlap Product grid.");
+    fireEvent.keyDown(within(preview()).getByRole("button", { name: "Resize the region Ticket" }), { key: "ArrowLeft" });
+    expect(within(regions()).getByText("On a desk: columns 1 to 11, rows 1 to 2.")).toBeTruthy();
+    expect(screen.getByText("Everything in order.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Counter" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Save as a copy" })[0]!);
+    await vi.waitFor(() => expect(go).toHaveBeenCalledWith("template/new-1/order"));
+    const sent = server.sent("/kitchen/templates").at(-1)?.body as {
+      kind: string;
+      pages: Record<string, { regions?: Record<string, unknown> }>;
+    };
+    expect(sent.kind).toBe("till");
+    expect(Object.keys(sent.pages.order!.regions!)).toEqual(["phone", "tablet", "desk"]);
+    expect(sent.pages.order!.regions!.desk).toEqual({
+      ticket: { col: 1, span: 11, row: 1, rows: 2 },
+      products: { col: 1, span: 12, row: 3, rows: 3 },
+      pay: { col: 1, span: 12, row: 6, rows: 1 },
+    });
+  });
 });

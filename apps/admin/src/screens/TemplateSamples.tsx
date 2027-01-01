@@ -1,6 +1,7 @@
-import { kitchenLookOf, textsOf, type Look, type Mode } from "@foodcost/ui";
+import { kitchenLookOf, readyTemplate, textsOf, type Look, type Mode } from "@foodcost/ui";
 import en from "../locales/en/templates.json";
 import { DetailPage, Field, Fitted, FormPage, KitchenPage, ListPage, Row, type SamplePage } from "./LookSamples.tsx";
+import { ArrangedPage } from "./template-page.tsx";
 
 const t = textsOf("admin", en);
 
@@ -51,9 +52,10 @@ export function TemplateSample({ id, look, mode }: { id: string; look: Look; mod
     case "tillGrid":
     case "tillTicketTop":
     case "tillFocus":
+      // The till's order screen is drawn from its template data (sixth step), like the pages of the other kinds.
       return (
-        <Fitted look={look} mode={mode} width="tv">
-          <TillPage arrangement={id} />
+        <Fitted look={look} mode={mode} width="desk" noSidebar>
+          <ArrangedPage page="order" arrangement={readyTemplate(id).pages.order!} width="desk" />
         </Fitted>
       );
     default:
@@ -160,59 +162,5 @@ function GuestPage() {
         <span className="fc-button">{t("templates.guestOrder")}</span>
       </div>
     </>
-  );
-}
-
-/**
- * A till screen in one of three arrangements: the product grid with the ticket at the right, the ticket across the top, or one
- * big ticket with a short queue of products. Neutral names and places, drawn in the business's look; the till itself draws its
- * screen with its own parts from the same choices (till contract).
- */
-function TillPage({ arrangement }: { arrangement: "tillGrid" | "tillTicketTop" | "tillFocus" }) {
-  const products = (): string[] => [
-    t("templates.menuDish4"),
-    t("templates.menuDish5"),
-    t("templates.menuDish6"),
-    t("templates.menuDish1"),
-    t("templates.menuDish2"),
-    t("templates.menuDish3"),
-    t("templates.tillDrink1"),
-    t("templates.tillDrink2"),
-  ];
-  const kind = arrangement === "tillGrid" ? "grid" : arrangement === "tillTicketTop" ? "top" : "focus";
-  return (
-    <main className={`bo-till bo-till--${kind}`}>
-      <section className="bo-till__ticket" aria-label={t("templates.tillTicket")}>
-        <h3>{t("templates.tillTable", { n: 4 })}</h3>
-        <Row label={`2 × ${t("templates.menuDish4")}`} value="€37.00" />
-        <Row label={`1 × ${t("templates.menuDish2")}`} value="€8.00" />
-        <Row label={`3 × ${t("templates.tillDrink1")}`} value="€9.00" />
-        <div className="fc-line fc-line--total">
-          <span className="fc-line__label">{t("templates.tillTotal")}</span>
-          <span className="fc-line__leader" aria-hidden="true" />
-          <span className="fc-line__value">€54.00</span>
-        </div>
-      </section>
-      <section className="bo-till__products" aria-label={t("templates.tillProducts")}>
-        <div className="fc-chips">
-          <span className="fc-chip" aria-pressed="true">
-            {t("templates.tillFood")}
-          </span>
-          <span className="fc-chip">{t("templates.tillDrinks")}</span>
-        </div>
-        <div className="bo-till__grid">
-          {products().map((p) => (
-            <span key={p} className="bo-till__product">
-              {p}
-            </span>
-          ))}
-        </div>
-      </section>
-      <section className="bo-till__pay">
-        <span className="fc-button">{t("templates.tillPay")}</span>
-        <span className="fc-button fc-button--secondary">{t("templates.tillKitchen")}</span>
-        <span className="fc-button fc-button--secondary">{t("templates.tillPark")}</span>
-      </section>
-    </main>
   );
 }

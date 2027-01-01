@@ -27,6 +27,7 @@ nothing from the rest of the repository, and a test keeps it that way.
 | `registered` in `TillSettings` (optional: false = not a registered cash register), `pair({ registered })`            | both ways                  | 0.10.0 |
 | layout presets `compact`, `list`, `wide_ticket` in `TillSettings`; the `x-till-contract` header of `tillClient`        | Foodcost to till           | 0.12.0 |
 | `readyAt` in `order.sent` (optional), the event `order.released`, `parkedUntil` in `KitchenState` orders (optional) | Till to Foodcost, and back | 0.5.0 |
+| `regions` in `TillSettings.layout` (optional: where the order screen's product grid, ticket and pay buttons stand per width, from the business's template; `regionFaults`) | Foodcost to till | 0.15.0 |
 
 Still to come: breaks on the clock, money in and out, and the day's totals for checking against Foodcost's figures.
 

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import {
   collectPairing,
   getCompanyApps,
+  getTemplate,
   logSecurity,
   noticePeople,
   startPairing,
@@ -52,10 +53,25 @@ export function layoutFor(layout: TillSettings["layout"] & object, header: strin
   return reads12 || OLD_PRESETS.includes(layout.preset) ? layout : { ...layout, preset: "standard" };
 }
 
-/** Ask hooks are told only to a hub that says it reads contract 0.13.0 or later: an older one refuses a settings answer with a field it does not know. */
-export const readsHooks = (header: string | undefined): boolean => {
+/** Whether the hub's `x-till-contract` header says it reads a minor version of the contract or later. */
+const readsMinor = (header: string | undefined, minorWanted: number): boolean => {
   const [major, minor] = (header ?? "").split(".").map((n) => Number(n));
-  return Number.isInteger(major) && Number.isInteger(minor) && (major! > 0 || minor! >= 13);
+  return Number.isInteger(major) && Number.isInteger(minor) && (major! > 0 || minor! >= minorWanted);
+};
+/** Ask hooks are told only to a hub that says it reads contract 0.13.0 or later: an older one refuses a settings answer with a field it does not know. */
+export const readsHooks = (header: string | undefined): boolean => readsMinor(header, 13);
+/**
+ * The regions of the order screen (contract 0.15.0, ADR 0050 sixth step) are told only to a hub that says it reads 0.15.0 or later, because
+ * an older hub refuses a field of the layout it does not name. They come from the business's live template of the kind "till": a business
+ * that never made one sends none, and the hub draws its preset as always.
+ */
+export const readsRegions = (header: string | undefined): boolean => readsMinor(header, 15);
+export const regionsFor = (
+  template: Awaited<ReturnType<typeof getTemplate>>,
+  header: string | undefined,
+): NonNullable<TillSettings["layout"]>["regions"] | undefined => {
+  const regions = readsRegions(header) ? template?.pages.order?.regions : undefined;
+  return regions && Object.keys(regions).length > 0 ? regions : undefined;
 };
 
 const BODY_MAX = 2_000_000;
@@ -151,6 +167,7 @@ export function tillV1Routes(
         .executeTakeFirstOrThrow();
       const latest = await getMenuVersion(s, site.id, "latest");
       const display = await getTillDisplay(s, site.id);
+      const regions = regionsFor(await getTemplate(s, "till"), c.req.header("x-till-contract"));
       // The questions this till may ask a partner (contract 0.13.0): from partners that are on and hear about this site.
       const hooks: HookOffer[] = readsHooks(c.req.header("x-till-contract"))
         ? (await listPartners(s))
@@ -178,7 +195,7 @@ export function tillV1Routes(
         currency: co.currency,
         latestMenuVersion: latest?.info.number ?? null,
         trainingDisplay: display.trainingDisplay,
-        layout: layoutFor(display.layout, c.req.header("x-till-contract")),
+        layout: { ...layoutFor(display.layout, c.req.header("x-till-contract")), ...(regions ? { regions } : {}) },
         ...(hub.config.registered === false ? { registered: false } : {}),
         ...(hooks.length > 0 ? { hooks } : {}),
       };

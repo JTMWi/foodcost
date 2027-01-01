@@ -16,9 +16,22 @@ export const TEMPLATE_PAGES: Record<TemplateKind, readonly string[]> = {
   backOffice: ["list", "form", "detail"],
   staff: ["list", "form", "detail"],
   customer: [],
-  till: [],
+  till: ["order"],
 };
 export const TEMPLATE_SLOTS = ["filters", "body", "sidePanel", "foot"] as const;
+/**
+ * The till's order screen (sixth step) has no blocks: its regions are the product grid, the ticket and the pay buttons, and a
+ * template says only where each stands per width (`TemplateArrangement.regions`), sent to the till hub as `TillLayout.regions`.
+ * Each keeps a minimum size (`TILL_MIN`, in cells), so a template can never hide the total or the payment.
+ */
+export const TILL_REGIONS = ["products", "ticket", "pay"] as const;
+export type TillRegion = (typeof TILL_REGIONS)[number];
+export const TILL_MIN: Record<GridWidth, Record<TillRegion, { span: number; rows: number }>> = {
+  phone: { products: { span: 1, rows: 1 }, ticket: { span: 1, rows: 1 }, pay: { span: 1, rows: 1 } },
+  tablet: { products: { span: 3, rows: 2 }, ticket: { span: 2, rows: 2 }, pay: { span: 2, rows: 1 } },
+  desk: { products: { span: 4, rows: 2 }, ticket: { span: 3, rows: 2 }, pay: { span: 2, rows: 1 } },
+};
+export type TillPlaces = Record<TillRegion, TemplatePlace>;
 export const TEMPLATE_BLOCKS = ["content", "search", "filterRow", "figuresStrip", "helpLine", "actionRow"] as const;
 export type TemplateSlot = (typeof TEMPLATE_SLOTS)[number];
 export type TemplateBlock = (typeof TEMPLATE_BLOCKS)[number];
@@ -64,6 +77,8 @@ export interface TemplateArrangement extends Record<TemplateSlot, TemplateBlock[
   menus: MenuPlaces | null;
   /** The regions' places per device width; a width left out draws as the pages always did. */
   places?: Partial<Record<GridWidth, TemplatePlaces>>;
+  /** The till's order screen only: where its three regions stand per width; a width left out draws as the till's preset does. */
+  regions?: Partial<Record<GridWidth, TillPlaces>>;
 }
 export interface Template {
   kind: TemplateKind;
@@ -77,7 +92,7 @@ export interface SavedTemplate extends Template {
   updatedAt: number;
 }
 
-const PAGE_WORDS: Record<string, string> = { list: "list page", form: "form page", detail: "detail page" };
+const PAGE_WORDS: Record<string, string> = { list: "list page", form: "form page", detail: "detail page", order: "order screen" };
 const BLOCK_WORDS: Record<TemplateBlock, string> = {
   content: "the page's own content",
   search: "the search box",
@@ -92,6 +107,7 @@ const SLOT_WORDS: Record<TemplateSlot, string> = {
   sidePanel: "the side panel",
   foot: "the foot",
 };
+const REGION_WORDS: Record<TillRegion, string> = { products: "the product grid", ticket: "the ticket", pay: "the pay buttons" };
 
 /** What someone sent as a template, checked; throws `InputError` with the field that is wrong. */
 export function cleanTemplate(input: unknown): Template {
@@ -123,6 +139,16 @@ export function cleanTemplate(input: unknown): Template {
     if (!p || typeof p !== "object") throw new InputError(`The ${PAGE_WORDS[page]} is missing from the template.`, field);
     const slots = p as Record<string, unknown>;
     const a: TemplateArrangement = { filters: [], body: [], sidePanel: [], foot: [], menus: pageMenusOf(slots.menus, page, field) };
+    if (page === "order") {
+      // The till's order screen: no blocks in any slot, only the places of its three regions.
+      for (const slot of TEMPLATE_SLOTS) {
+        if (Array.isArray(slots[slot]) && (slots[slot] as unknown[]).length > 0)
+          throw new InputError("The till's order screen has no blocks: only its regions move.", field);
+      }
+      const regions = regionsOf(slots.regions, page, field);
+      pages[page] = regions ? { ...a, regions } : a;
+      continue;
+    }
     const seen = new Set<TemplateBlock>();
     let content = 0;
     for (const slot of TEMPLATE_SLOTS) {
@@ -208,6 +234,66 @@ function placesOf(v: unknown, page: string, field: string): Partial<Record<GridW
         if (a.col < b.col + b.span && b.col < a.col + a.span && a.row < b.row + b.rows && b.row < a.row + a.rows) {
           throw new InputError(
             `On ${WIDTH_WORDS[width]}, ${SLOT_WORDS[TEMPLATE_SLOTS[i]!]} and ${SLOT_WORDS[TEMPLATE_SLOTS[j]!]} of the ${PAGE_WORDS[page]} overlap.`,
+            field,
+          );
+        }
+      }
+    }
+    out[width] = places;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/** The till's regions per width: every width named has a whole-number place inside the grid for each, not under its minimum size, and no two overlap. */
+function regionsOf(v: unknown, page: string, field: string): Partial<Record<GridWidth, TillPlaces>> | null {
+  if (v == null) return null;
+  if (typeof v !== "object") throw new InputError(`Send the places of the regions on the ${PAGE_WORDS[page]} as an object.`, field);
+  const o = v as Record<string, unknown>;
+  const out: Partial<Record<GridWidth, TillPlaces>> = {};
+  for (const width of GRID_WIDTHS) {
+    const raw = o[width];
+    if (raw == null) continue;
+    const cols = GRID_COLUMNS[width];
+    if (typeof raw !== "object")
+      throw new InputError(`Send the places on ${WIDTH_WORDS[width]} for the ${PAGE_WORDS[page]} as an object.`, field);
+    const byRegion = raw as Record<string, unknown>;
+    const places = {} as TillPlaces;
+    for (const region of TILL_REGIONS) {
+      const p = byRegion[region];
+      const place = p && typeof p === "object" ? (p as Record<string, unknown>) : null;
+      const col = place?.col;
+      const span = place?.span;
+      const row = place?.row;
+      const rows = place?.rows;
+      if (
+        !wholeFrom1(col) ||
+        !wholeFrom1(span) ||
+        !wholeFrom1(row) ||
+        !wholeFrom1(rows) ||
+        col + span - 1 > cols ||
+        row + rows - 1 > GRID_ROWS
+      ) {
+        throw new InputError(
+          `On ${WIDTH_WORDS[width]}, ${REGION_WORDS[region]} of the ${PAGE_WORDS[page]} needs a place in whole cells inside the grid (${cols === 1 ? "1 column" : `${cols} columns`}, ${GRID_ROWS} rows).`,
+          field,
+        );
+      }
+      const min = TILL_MIN[width][region];
+      if (span < min.span || rows < min.rows) {
+        throw new InputError(
+          `On ${WIDTH_WORDS[width]}, ${REGION_WORDS[region]} of the ${PAGE_WORDS[page]} needs at least ${min.span === 1 ? "1 column" : `${min.span} columns`} and ${min.rows === 1 ? "1 row" : `${min.rows} rows`}.`,
+          field,
+        );
+      }
+      places[region] = { col, span, row, rows };
+    }
+    for (let i = 0; i < TILL_REGIONS.length; i += 1) {
+      for (let j = i + 1; j < TILL_REGIONS.length; j += 1) {
+        const a = places[TILL_REGIONS[i]!];
+        const b = places[TILL_REGIONS[j]!];
+        if (a.col < b.col + b.span && b.col < a.col + a.span && a.row < b.row + b.rows && b.row < a.row + a.rows) {
+          throw new InputError(
+            `On ${WIDTH_WORDS[width]}, ${REGION_WORDS[TILL_REGIONS[i]!]} and ${REGION_WORDS[TILL_REGIONS[j]!]} of the ${PAGE_WORDS[page]} overlap.`,
             field,
           );
         }

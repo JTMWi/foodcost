@@ -7,7 +7,7 @@ import type { TillStaff } from "./staff.ts";
 
 /** One sample per message. Both sides test against these; the product codes are those of the official GKS test restaurant's style. */
 export const sampleMenuVersion: MenuVersion = {
-  contract: "0.14.0",
+  contract: "0.15.0",
   siteId: "site-1",
   number: 3,
   publishedAt: 1_765_780_000_000,
@@ -89,7 +89,7 @@ export const sampleMenuVersion: MenuVersion = {
 };
 
 export const sampleTillSettings: TillSettings = {
-  contract: "0.14.0",
+  contract: "0.15.0",
   companyId: "company-1",
   companyName: "Bistro BV",
   vatNumber: "BE0123456749",
@@ -104,7 +104,17 @@ export const sampleTillSettings: TillSettings = {
   currency: "EUR",
   latestMenuVersion: 3,
   trainingDisplay: "band",
-  layout: { preset: "standard", tabs: ["order", "tables", "tickets"] },
+  layout: {
+    preset: "standard",
+    tabs: ["order", "tables", "tickets"],
+    regions: {
+      desk: {
+        products: { col: 1, span: 8, row: 1, rows: 6 },
+        ticket: { col: 9, span: 4, row: 1, rows: 5 },
+        pay: { col: 9, span: 4, row: 6, rows: 1 },
+      },
+    },
+  },
   hooks: sampleHookOffers,
 };
 

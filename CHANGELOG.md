@@ -3,6 +3,12 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: The till's order screen in the Templates gallery
+
+- Under Management, Templates, the kind "Till and CheckOut" now opens in the template editor: the order screen's three regions (the product grid, the ticket and the pay buttons) can be moved and resized per width, with the ticket and the pay buttons keeping a minimum size. The three ready-made arrangements are templates to start from.
+- The template a business uses reaches its own till through the till contract (0.15.0, `layout.regions`), only to a till that reads that version. The till does not draw it yet: that comes with the till's own look.
+- On the Till page, under Display, a line says which arrangement is in use.
+
 ## Next: Back office entry in the back office
 
 - The sidebar's "Back office" entry is now also there on the back office's own pages (Overview, Floors and screens, Accounting, Management and the rest), and leads to the Overview.

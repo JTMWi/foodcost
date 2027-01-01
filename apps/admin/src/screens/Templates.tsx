@@ -13,7 +13,9 @@ import {
   TextField,
   hasTemplatePages,
   isTemplateKind,
+  isReadyTill,
   parseLook,
+  readyTemplate,
   standardTemplate,
   templatesOf,
   textsOf,
@@ -29,7 +31,7 @@ import { Fitted, STANDARD_LOOK } from "./LookSamples.tsx";
 import { TemplateSample, lookPageOf } from "./TemplateSamples.tsx";
 import { ArrangedPage } from "./template-page.tsx";
 import { gridWidthOf } from "./region-move.ts";
-import { standardId, type SavedTemplate } from "./TemplateEditor.tsx";
+import { readyId, standardId, type SavedTemplate } from "./TemplateEditor.tsx";
 
 const t = textsOf("admin", en);
 
@@ -196,10 +198,16 @@ function ArrangedKindPage({
   const own = templates.filter((s) => s.kind === kind);
   const standard = standardTemplate(kind);
   const cards = templatesOf(kind);
-  const width = kind === "backOffice" ? "desk" : "phone";
+  const isTill = kind === "till";
+  const width = kind === "backOffice" || isTill ? "desk" : "phone";
+  const firstPage = isTill ? "order" : "list";
   /** The standard templates of the gallery that are pages of the template file open in the editor on that page; the rest on the Look page. */
-  const pageOf = (id: string): "list" | "form" | "detail" | null =>
-    id === "backOffice" || id === "list" ? "list" : id === "form" || id === "detail" ? id : null;
+  const pageOf = (id: string): "list" | "form" | "detail" | "order" | null =>
+    id === "backOffice" || id === "list" ? "list" : id === "form" || id === "detail" ? id : isReadyTill(id) ? "order" : null;
+  /** The till's ready-made arrangements (sixth step) are templates of their own; the first is the standard one. */
+  const arrangementOf = (id: string, page: "list" | "form" | "detail" | "order") =>
+    isReadyTill(id) && id !== "tillGrid" ? readyTemplate(id).pages.order! : standard.pages[page]!;
+  const editorId = (id: string) => (isReadyTill(id) && id !== "tillGrid" ? readyId(id) : standardId(kind));
   return (
     <>
       <BackLink href="#templates" label={t("templates.allKinds")} />
@@ -225,8 +233,8 @@ function ArrangedKindPage({
               <h2 className="fc-h2">{names[s.id]?.[0]}</h2>
               <p className="fc-line__sub">{names[s.id]?.[1]}</p>
               {page ? (
-                <Fitted look={look} mode={mode} width={width}>
-                  <ArrangedPage page={page} arrangement={standard.pages[page]!} width={gridWidthOf(width)} />
+                <Fitted look={look} mode={mode} width={width} noSidebar={isTill}>
+                  <ArrangedPage page={page} arrangement={arrangementOf(s.id, page)} width={gridWidthOf(width)} />
                 </Fitted>
               ) : (
                 <TemplateSample id={s.id} look={look} mode={mode} />
@@ -235,7 +243,7 @@ function ArrangedKindPage({
                 <Actions>
                   <Button
                     variant="secondary"
-                    onClick={() => go(page ? `template/${standardId(kind)}/${page}` : `look/live/${lookPageOf(s.id)}`)}
+                    onClick={() => go(page ? `template/${editorId(s.id)}/${page}` : `look/live/${lookPageOf(s.id)}`)}
                   >
                     {t("templates.openInEditor")}
                   </Button>
@@ -257,11 +265,15 @@ function ArrangedKindPage({
               {own.map((s) => (
                 <li key={s.id} className="bo-templates__card">
                   <h3 className="fc-h2">{s.name}</h3>
-                  <Fitted look={look} mode={mode} width={width} fold={s.sidebar}>
-                    <ArrangedPage page="list" arrangement={s.pages.list ?? standard.pages.list!} width={gridWidthOf(width)} />
+                  <Fitted look={look} mode={mode} width={width} fold={s.sidebar} noSidebar={isTill}>
+                    <ArrangedPage
+                      page={firstPage}
+                      arrangement={s.pages[firstPage] ?? standard.pages[firstPage]!}
+                      width={gridWidthOf(width)}
+                    />
                   </Fitted>
                   <Actions>
-                    <Button variant="secondary" onClick={() => go(`template/${s.id}/list`)}>
+                    <Button variant="secondary" onClick={() => go(`template/${s.id}/${firstPage}`)}>
                       {t("templates.openInEditor")}
                     </Button>
                   </Actions>
@@ -270,7 +282,12 @@ function ArrangedKindPage({
             </ul>
           )}
           {creating ? (
-            <NewArranged kind={kind} templates={own} onMade={(id) => go(`template/${id}/list`)} onCancel={() => setCreating(false)} />
+            <NewArranged
+              kind={kind}
+              templates={own}
+              onMade={(id) => go(`template/${id}/${firstPage}`)}
+              onCancel={() => setCreating(false)}
+            />
           ) : (
             <Actions>
               <Button onClick={() => setCreating(true)}>{t("templates.createNew")}</Button>

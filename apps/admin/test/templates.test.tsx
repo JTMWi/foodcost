@@ -161,12 +161,16 @@ describe("the Templates gallery", () => {
       "One big ticket",
       "Your templates",
     ]);
+    // The till's order screen is drawn from template data (sixth step): its three regions on the desk's grid, through the CSSOM, no sidebar.
     const pictures = screen.getAllByRole("img", { name: "Preview" });
     expect(pictures).toHaveLength(3);
-    expect(pictures[0]!.querySelector(".bo-till--grid")).not.toBeNull();
-    expect(pictures[1]!.querySelector(".bo-till--top")).not.toBeNull();
-    expect(pictures[2]!.querySelector(".bo-till--focus")).not.toBeNull();
+    const ticket = (i: number) => pictures[i]!.querySelector<HTMLElement>('[data-region="ticket"]')!;
+    expect(pictures[0]!.querySelector(".fc-arr--placed")?.getAttribute("data-width")).toBe("desk");
+    expect([ticket(0).style.getPropertyValue("--fc-arr-col"), ticket(0).style.getPropertyValue("--fc-arr-span")]).toEqual(["9", "4"]);
+    expect([ticket(1).style.getPropertyValue("--fc-arr-row"), ticket(1).style.getPropertyValue("--fc-arr-span")]).toEqual(["1", "12"]);
+    expect([ticket(2).style.getPropertyValue("--fc-arr-col"), ticket(2).style.getPropertyValue("--fc-arr-span")]).toEqual(["1", "7"]);
     expect(within(pictures[0]!).getByText("Pay")).toBeTruthy();
+    expect(pictures[0]!.querySelector(".fc-sidebar")).toBeNull();
     expect(pictures[0]!.querySelector(".bo-sample")?.getAttribute("data-fc-theme")).toBe("ticket");
     expect(screen.getByText(/No template of your own yet/)).toBeTruthy();
     cleanup();
@@ -179,20 +183,28 @@ describe("the Templates gallery", () => {
     expect(customer[1]!.querySelector(".fc-sidebar")).toBeNull();
   });
 
-  it("creates a new template of the till kind as a copy of a saved look and opens it on the Look page", async () => {
+  it("opens each till arrangement in the editor on the order screen, and creates a new till template from the standard one", async () => {
     const { server, go } = show("till", [warm], values(warm));
     await screen.findByText("Your templates");
+    const open = screen.getAllByRole("button", { name: "Open in the editor" });
+    expect(open).toHaveLength(3);
+    fireEvent.click(open[0]!);
+    expect(go).toHaveBeenLastCalledWith("template/standard-till/order");
+    fireEvent.click(open[1]!);
+    expect(go).toHaveBeenLastCalledWith("template/ready-tillTicketTop/order");
+    fireEvent.click(open[2]!);
+    expect(go).toHaveBeenLastCalledWith("template/ready-tillFocus/order");
     fireEvent.click(screen.getByRole("button", { name: "Create new template" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Summer terrace" } });
-    fireEvent.click(within(screen.getByRole("group", { name: "Start from" })).getByRole("button", { name: "A copy of Warm bistro" }));
     fireEvent.click(screen.getByRole("button", { name: "Create and open" }));
-    await vi.waitFor(() => expect(go).toHaveBeenCalledWith("look/new-1/list"));
-    expect(
-      server
-        .sent("/kitchen/looks")
-        .filter((c) => c.method === "POST")
-        .at(-1)?.body,
-    ).toEqual({ ...values(warm), name: "Summer terrace" });
+    await vi.waitFor(() => expect(go).toHaveBeenLastCalledWith("template/new-2/order"));
+    expect(server.sent("/kitchen/templates").at(-1)?.body).toEqual({
+      kind: "till",
+      sidebar: "open",
+      menus: "locked",
+      pages: { order: { filters: [], body: [], sidePanel: [], foot: [], menus: null } },
+      name: "Summer terrace",
+    });
   });
 
   it("creates a new back office template from the standard arrangement, or as a copy, and opens it in the editor", async () => {
