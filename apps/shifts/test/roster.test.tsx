@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dateName, dayName } from "../src/days.ts";
 import type { Shift } from "../src/roster.ts";
+import { rememberTemplates, standardTemplate } from "@foodcost/ui";
 import { hoursText, Roster } from "../src/screens/Roster.tsx";
 import { fakeServer } from "./server.ts";
 
@@ -215,6 +216,26 @@ describe("the roster of a week", () => {
     fireEvent.click(screen.getByRole("button", { name: "Yes, tell staff now" }));
     await screen.findByText(/^Published\./);
     expect(nobody.sent("/kitchen/dimona")).toHaveLength(0);
+  });
+
+  it("puts the site, the view and the filters under the action menu when the business's template says so", async () => {
+    fakeServer(routes());
+    const standard = standardTemplate("staff");
+    rememberTemplates({
+      staff: { ...standard, pages: { ...standard.pages, list: { filters: ["filterRow"], body: ["content"], sidePanel: [], foot: [] } } },
+    });
+    try {
+      render(<Roster company={owner} view="week" day="2027-01-04" go={vi.fn()} />);
+      const site = await screen.findByLabelText("Site");
+      expect(site.closest(".fc-arr__filters")).toBeTruthy();
+      expect(screen.getByRole("group", { name: "View" }).closest(".fc-arr__filters")).toBeTruthy();
+      expect(screen.getByLabelText("Position").closest(".fc-arr__filters")).toBeTruthy();
+      // The week itself stays in the body.
+      await waitFor(() => expect(dayOf("2027-01-04").getAllByRole("link", { name: /–/ }).length).toBeGreaterThan(0));
+      expect(dayOf("2027-01-04").getAllByRole("link", { name: /–/ })[0]!.closest("main.fc-body")).toBeTruthy();
+    } finally {
+      rememberTemplates({});
+    }
   });
 
   it("combines the filters and remembers them", async () => {

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import {
   useLeaveWarning,
   Actions,
+  Arranged,
   Body,
   Button,
   ButtonLink,
@@ -21,6 +22,7 @@ import {
   useAttemptId,
   couldNotTellIfSaved,
   unitShort,
+  type PagePart,
 } from "@foodcost/ui";
 import { newStep, PhotoEditor, PhotoGallery, StepPhoto, StepsEditor, type StepDraft } from "./Photos.tsx";
 import {
@@ -168,6 +170,29 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
       setAdding(false);
     }
   }
+  // The search box and the cookbook row go to the page part by name: the business's template says where they stand.
+  const pieces: PagePart[] = [
+    { block: "search", node: <TextField label={t("recipes.findARecipe")} type="search" value={q} onChange={setQ} /> },
+    ...(books.length
+      ? [
+          {
+            block: "filterRow" as const,
+            node: (
+              <FilterChips
+                label={t("recipes.cookbooks")}
+                value={book}
+                onChange={setBook}
+                options={[
+                  { value: "all", label: t("recipes.allRecipes") },
+                  ...books.map((b) => ({ value: b.id, label: b.name })),
+                  { value: "none", label: t("recipes.noCookbook") },
+                ]}
+              />
+            ),
+          },
+        ]
+      : []),
+  ];
   return (
     <>
       <ScreenHeader
@@ -196,24 +221,11 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
           ) : undefined
         }
       />
-      <Body>
+      <Arranged kind="staff" page="list" parts={pieces}>
         {error ? (
           <Notice tone="error" toast>
             {error}
           </Notice>
-        ) : null}
-        <TextField label={t("recipes.findARecipe")} type="search" value={q} onChange={setQ} />
-        {books.length ? (
-          <FilterChips
-            label={t("recipes.cookbooks")}
-            value={book}
-            onChange={setBook}
-            options={[
-              { value: "all", label: t("recipes.allRecipes") },
-              ...books.map((b) => ({ value: b.id, label: b.name })),
-              { value: "none", label: t("recipes.noCookbook") },
-            ]}
-          />
         ) : null}
         {mayPick && shown.length ? <Check label={t("recipes.selectAllShown")} checked={allShownPicked} onChange={pickAllShown} /> : null}
         {mayPick && picked.length ? (
@@ -278,7 +290,7 @@ export function RecipeList({ currency, role, go }: { currency: string; role: str
             </Button>
           </Actions>
         ) : null}
-      </Body>
+      </Arranged>
     </>
   );
 }
@@ -327,7 +339,31 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
         }
         title={r.name}
       />
-      <Body>
+      <Arranged
+        kind="staff"
+        page="detail"
+        parts={
+          totals
+            ? [
+                {
+                  block: "figuresStrip",
+                  node: (
+                    <Figure
+                      value={money(totals.perServingCents, currency)}
+                      caption={
+                        <>
+                          {t("recipes.perServing")}
+                          <br />
+                          {t("recipes.forTheBatch", { totalCents: money(totals.totalCents * f, currency) })}
+                        </>
+                      }
+                    />
+                  ),
+                },
+              ]
+            : []
+        }
+      >
         <PhotoGallery ids={r.photos ?? []} />
         <div className="fc-scale">
           <TextField
@@ -361,18 +397,6 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
             ) : null}
           </div>
         </div>
-        {totals ? (
-          <Figure
-            value={money(totals.perServingCents, currency)}
-            caption={
-              <>
-                {t("recipes.perServing")}
-                <br />
-                {t("recipes.forTheBatch", { totalCents: money(totals.totalCents * f, currency) })}
-              </>
-            }
-          />
-        ) : null}
         {totals?.incompleteLines ? (
           <Notice>
             {t("recipes.someLinesHaveNoUsablePrice")}
@@ -485,7 +509,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
             }}
           />
         ) : null}
-      </Body>
+      </Arranged>
     </>
   );
 }

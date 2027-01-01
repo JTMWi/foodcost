@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   useLeaveWarning,
   Actions,
+  Arranged,
   Body,
   Button,
   ButtonLink,
@@ -20,6 +21,7 @@ import {
   useRecord,
   textsOf,
   unitShort,
+  type PagePart,
 } from "@foodcost/ui";
 import { api, ApiError, costReportHref, editsMenu, makesScreenMenus, seesCosts } from "../api.ts";
 import { PhotoEditor, PhotoGallery } from "./Photos.tsx";
@@ -180,6 +182,28 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
       setMaking(false);
     }
   }
+  // The search box and the filter row go to the page part by name: the business's template says where they stand.
+  const pieces: PagePart[] = [
+    { block: "search", node: <TextField label={t("menu.findADish")} type="search" value={q} onChange={setQ} /> },
+    ...(costs && overCount
+      ? [
+          {
+            block: "filterRow" as const,
+            node: (
+              <FilterChips
+                label={t("menu.show")}
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { value: "all", label: t("menu.all") },
+                  { value: "over", label: t("menu.overTarget2", { overCount }) },
+                ]}
+              />
+            ),
+          },
+        ]
+      : []),
+  ];
   return (
     <>
       <ScreenHeader
@@ -207,23 +231,11 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
           ) : undefined
         }
       />
-      <Body>
+      <Arranged kind="staff" page="list" parts={pieces}>
         {error ? (
           <Notice tone="error" toast>
             {error}
           </Notice>
-        ) : null}
-        <TextField label={t("menu.findADish")} type="search" value={q} onChange={setQ} />
-        {costs && overCount ? (
-          <FilterChips
-            label={t("menu.show")}
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: "all", label: t("menu.all") },
-              { value: "over", label: t("menu.overTarget2", { overCount }) },
-            ]}
-          />
         ) : null}
         {mayPick && shown.length ? <Check label={t("menu.selectAllShown")} checked={allShownPicked} onChange={pickAllShown} /> : null}
         {shown.map((m) => (
@@ -266,7 +278,7 @@ export function MenuList({ currency, role, go }: { currency: string; role: strin
             </ButtonLink>
           </Actions>
         ) : null}
-      </Body>
+      </Arranged>
     </>
   );
 }

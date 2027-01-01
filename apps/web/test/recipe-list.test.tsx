@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { rememberTemplates, standardTemplate } from "@foodcost/ui";
 import { RecipeList } from "../src/screens/Recipes.tsx";
 import { fakeServer } from "./server.ts";
 
@@ -33,5 +34,34 @@ describe("recipe list", () => {
     render(<RecipeList currency="EUR" role="owner" go={() => {}} />);
     expect(await screen.findByText("Price missing")).toBeTruthy();
     expect(screen.getByText("2 lines")).toBeTruthy();
+  });
+});
+
+describe("the recipe list under the business's template", () => {
+  it("draws the search box under the action menu and leaves out the cookbook row when the template took it off", async () => {
+    fakeServer({
+      "GET /kitchen/recipes": { body: recipes },
+      "GET /kitchen/cookbooks": { body: [{ id: "cb1", name: "Winter", recipeCount: 1 }] },
+    });
+    const standard = standardTemplate("staff");
+    rememberTemplates({
+      staff: { ...standard, pages: { ...standard.pages, list: { filters: ["search"], body: ["content"], sidePanel: [], foot: [] } } },
+    });
+    try {
+      render(<RecipeList currency="EUR" role="owner" go={() => {}} />);
+      await screen.findByText("Pizza base");
+      expect(screen.getByLabelText("Find a recipe").closest(".fc-arr__filters")).toBeTruthy();
+      expect(screen.queryByRole("group", { name: "Cookbooks" })).toBeNull();
+    } finally {
+      rememberTemplates({});
+    }
+  });
+
+  it("keeps its own order while the business follows the standard arrangement", async () => {
+    fakeServer({ "GET /kitchen/recipes": { body: recipes } });
+    render(<RecipeList currency="EUR" role="owner" go={() => {}} />);
+    await screen.findByText("Pizza base");
+    expect(screen.getByLabelText("Find a recipe").closest("main.fc-body")).toBeTruthy();
+    expect(document.querySelector(".fc-arr__filters")).toBeNull();
   });
 });

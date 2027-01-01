@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { rememberTemplates, standardTemplate } from "@foodcost/ui";
 import { ItemDetail, Items } from "../src/screens/Items.tsx";
 import type { StockView } from "../src/api.ts";
 import { fakeServer } from "./server.ts";
@@ -137,5 +138,27 @@ describe("the list of everything in stock, for a desk", () => {
     // Typing a j in the search box is typing, not moving.
     fireEvent.keyDown(box, { key: "j" });
     expect(document.activeElement).toBe(box);
+  });
+
+  it("finds with a slash when the business's template put the search box and the chips under the action menu", async () => {
+    fakeServer({ "GET /kitchen/stock": { body: many } });
+    const standard = standardTemplate("staff");
+    rememberTemplates({
+      staff: {
+        ...standard,
+        pages: { ...standard.pages, list: { filters: ["search", "filterRow"], body: ["content"], sidePanel: [], foot: [] } },
+      },
+    });
+    try {
+      render(<Items company={company as never} go={() => {}} />);
+      await screen.findByText("Salt");
+      const box = screen.getByLabelText("Find an item");
+      expect(box.closest(".fc-arr__filters")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "To order 2" }).closest(".fc-arr__filters")).toBeTruthy();
+      fireEvent.keyDown(document.body, { key: "/" });
+      expect(document.activeElement).toBe(box);
+    } finally {
+      rememberTemplates({});
+    }
   });
 });

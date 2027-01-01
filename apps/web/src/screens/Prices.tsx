@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from "re
 import {
   useLeaveWarning,
   Actions,
+  Arranged,
   Body,
   Button,
   FilterChips,
@@ -18,6 +19,7 @@ import {
   unitShort,
   dateLocale,
   allergenName,
+  type PagePart,
 } from "@foodcost/ui";
 import { api, ApiError, confirmsAllergens, editsPrices, errorText, readsReports, seesCosts, seesPrices } from "../api.ts";
 import { NutritionLookup } from "./Nutrition.tsx";
@@ -154,6 +156,26 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
         }),
     [items, q, filter],
   );
+  // The search box and the filter row go to the page part by name: the business's template says where they stand.
+  const pieces: PagePart[] = [
+    { block: "search", node: <TextField label={t("prices.findAnIngredient")} type="search" value={q} onChange={setQ} /> },
+    {
+      block: "filterRow",
+      node: (
+        <FilterChips
+          label={t("prices.show")}
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: t("prices.all") },
+            ...(prices ? [{ value: "missing" as const, label: t("prices.noPrice", { missing }) }] : []),
+            { value: "nutrition" as const, label: t("prices.noNutrition", { count: noNutrition }) },
+            ...(allergenDisplay ? [{ value: "allergens" as const, label: t("prices.allergensNotChecked", { count: noAllergens }) }] : []),
+          ]}
+        />
+      ),
+    },
+  ];
   return (
     <>
       <ScreenHeader
@@ -166,25 +188,13 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
         }
         title={t("prices.prices")}
       />
-      <Body>
+      <Arranged kind="staff" page="list" parts={pieces}>
         {error ? (
           <Notice tone="error" toast>
             {error}
           </Notice>
         ) : null}
         {seesCosts(role) ? <PriceAlertNotice go={go} /> : null}
-        <TextField label={t("prices.findAnIngredient")} type="search" value={q} onChange={setQ} />
-        <FilterChips
-          label={t("prices.show")}
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: "all", label: t("prices.all") },
-            ...(prices ? [{ value: "missing" as const, label: t("prices.noPrice", { missing }) }] : []),
-            { value: "nutrition" as const, label: t("prices.noNutrition", { count: noNutrition }) },
-            ...(allergenDisplay ? [{ value: "allergens" as const, label: t("prices.allergensNotChecked", { count: noAllergens }) }] : []),
-          ]}
-        />
         <div className="fc-list--tight">
           {shown.map((i) => (
             <LinkLine
@@ -227,7 +237,7 @@ export function PriceList({ currency, role, go }: { currency: string; role: stri
         {items && shown.length === 0 ? (
           <p>{items.length === 0 ? t("prices.noIngredientsYetAddTheFirst") : t("prices.nothingMatchesTryFewerLetters", { q })}</p>
         ) : null}
-      </Body>
+      </Arranged>
     </>
   );
 }
