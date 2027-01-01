@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { EmptyState, Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, problemOf, type Site } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { Check, TwoTap } from "../form.tsx";
@@ -111,7 +111,7 @@ export function TaskRepeats({ company, go }: { company: Company; go: (path: stri
           />
         ) : null}
         {rules === null ? error ? null : <p>{t("tasks.loading")}</p> : null}
-        {rules?.length === 0 && !editing ? <p className="fc-muted">{t("tasks.repeatNone")}</p> : null}
+        {rules?.length === 0 && !editing ? <EmptyState>{t("tasks.repeatNone")}</EmptyState> : null}
         {rules?.map((r) => (
           <div key={r.id} className="fc-line">
             <p>

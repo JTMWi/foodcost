@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, LinkLine, Notice, ScreenHeader, SelectField, TextAreaField, TextField, textsOf } from "@foodcost/ui";
+import {
+  EmptyState,
+  Actions,
+  Body,
+  Button,
+  LinkLine,
+  Notice,
+  ScreenHeader,
+  SelectField,
+  TextAreaField,
+  TextField,
+  textsOf,
+} from "@foodcost/ui";
 import { api, ApiError, problemOf, type PeopleList, type Person, type Site } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { TwoTap } from "../form.tsx";
@@ -126,7 +138,7 @@ export function TaskLibrary({ company, go, kitchenOn = false }: { company: Compa
           </Notice>
         ) : null}
         {tasks === null ? error ? null : <p>{t("tasks.loading")}</p> : null}
-        {tasks?.length === 0 ? <p className="fc-muted">{t("tasks.noLibrary")}</p> : null}
+        {tasks?.length === 0 ? <EmptyState>{t("tasks.noLibrary")}</EmptyState> : null}
         {tasks?.map((x) => (
           <LinkLine
             key={x.id}
@@ -422,7 +434,7 @@ export function GiveForm({ day, company, go }: { day: string; company: Company; 
             {problem.message}
           </Notice>
         ) : null}
-        {base && base.tasks.length === 0 ? <p className="fc-muted">{t("tasks.noLibraryToGive")}</p> : null}
+        {base && base.tasks.length === 0 ? <EmptyState>{t("tasks.noLibraryToGive")}</EmptyState> : null}
         {base ? (
           <form onSubmit={(e) => void give(e)} noValidate>
             <SelectField

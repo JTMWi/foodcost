@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf, dateLocale } from "@foodcost/ui";
+import { EmptyState, Actions, Body, Button, Line, Notice, ScreenHeader, SelectField, TextField, textsOf, dateLocale } from "@foodcost/ui";
 import { api, problemOf, type PeopleList, type Person, type Position, type Site } from "../api.ts";
 import { dateName, dayName, today } from "../days.ts";
 import { timesOf, type ShiftRequest, type TimeOff } from "../mine.ts";
@@ -131,7 +131,7 @@ export function Asks({ go }: { go: (path: string) => void }) {
         <SwapAnswers />
 
         <h2 className="fc-h2">{t("asks.daysOff")}</h2>
-        {waiting.length === 0 ? <p className="fc-muted">{t("asks.noDaysOff")}</p> : null}
+        {waiting.length === 0 ? <EmptyState>{t("asks.noDaysOff")}</EmptyState> : null}
         {waiting.map((r) => {
           const name = nameOf(r.staffId);
           const days = r.from === r.to ? dateName(r.from) : t("asks.fromTo", { from: dateName(r.from), to: dateName(r.to) });
@@ -156,7 +156,7 @@ export function Asks({ go }: { go: (path: string) => void }) {
         })}
 
         <h2 className="fc-h2">{t("asks.openShifts")}</h2>
-        {data.requests.length === 0 ? <p className="fc-muted">{t("asks.noRequests")}</p> : null}
+        {data.requests.length === 0 ? <EmptyState>{t("asks.noRequests")}</EmptyState> : null}
         {data.requests.map((r) => {
           const shift = data.shifts.find((s) => s.id === r.shiftId);
           if (!shift) return null;
@@ -198,7 +198,7 @@ export function Asks({ go }: { go: (path: string) => void }) {
         {(publishes ?? []).map((p) => (
           <section key={p.eventId} aria-label={t("asks.published", { at: atName(p.at), from: dateName(p.from), to: dateName(p.to) })}>
             <p className="sh-mark">{t("asks.published", { at: atName(p.at), from: dateName(p.from), to: dateName(p.to) })}</p>
-            {p.people.length === 0 ? <p className="fc-muted">{t("asks.toldNobody")}</p> : null}
+            {p.people.length === 0 ? <EmptyState>{t("asks.toldNobody")}</EmptyState> : null}
             {[...p.people]
               .sort((a, b) => nameOf(a.staffId).localeCompare(nameOf(b.staffId)))
               .map((x) => (

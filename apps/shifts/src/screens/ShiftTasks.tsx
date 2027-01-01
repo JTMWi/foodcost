@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Notice, SelectField, textsOf, ToggleChips } from "@foodcost/ui";
+import { EmptyState, Notice, SelectField, textsOf, ToggleChips } from "@foodcost/ui";
 import { api, problemOf } from "../api.ts";
 import { TwoTap } from "../form.tsx";
 import type { DayAnswer, Given, TaskView } from "../tasks.ts";
@@ -59,7 +59,7 @@ export function ShiftTasks({
           {error}
         </Notice>
       ) : null}
-      {library && library.length === 0 ? <p className="fc-muted">{t("tasks.shiftNoLibrary")}</p> : null}
+      {library && library.length === 0 ? <EmptyState>{t("tasks.shiftNoLibrary")}</EmptyState> : null}
       {shiftId === null ? (
         library && library.length > 0 ? (
           <ToggleChips
@@ -71,7 +71,7 @@ export function ShiftTasks({
         ) : null
       ) : (
         <>
-          {given.length === 0 ? <p className="fc-muted">{t("tasks.shiftNone")}</p> : null}
+          {given.length === 0 ? <EmptyState>{t("tasks.shiftNone")}</EmptyState> : null}
           {given.map((g) => (
             <div key={g.id} className="sh-steprow">
               <span>{g.title}</span>

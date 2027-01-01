@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  EmptyState,
   Actions,
   Body,
   Button,
@@ -127,7 +128,7 @@ export function TimesheetList({ week, go }: { week: string; go: (path: string) =
           </div>
         ) : null}
         {sheets === null && !error ? <p>{t("timesheets.loading")}</p> : null}
-        {sheets?.length === 0 ? <p className="fc-muted">{t("timesheets.nobody")}</p> : null}
+        {sheets?.length === 0 ? <EmptyState>{t("timesheets.nobody")}</EmptyState> : null}
         {shown.map((s) => (
           <LinkLine
             key={s.staffId}

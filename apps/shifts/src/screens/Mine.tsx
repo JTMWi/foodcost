@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, LanguageChoice, Line, LinkLine, Notice, ScreenHeader, textsOf } from "@foodcost/ui";
+import { EmptyState, Actions, Body, Button, LanguageChoice, Line, LinkLine, Notice, ScreenHeader, textsOf } from "@foodcost/ui";
 import { api, problemOf } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { dateName, dayName, today } from "../days.ts";
@@ -149,7 +149,7 @@ export function MyShifts({ company, go, tasksOn = false }: { company: Company; g
         <ClockCard />
 
         <h2 className="fc-h2">{t("mine.comingUp")}</h2>
-        {data.shifts.length === 0 ? <p className="fc-muted">{t("mine.noShifts")}</p> : null}
+        {data.shifts.length === 0 ? <EmptyState>{t("mine.noShifts")}</EmptyState> : null}
         {[...data.shifts].sort(byDay).map((s) => (
           <div key={s.id}>
             <Line label={dayName(s.day)} sub={about(s)} value={timesFor(s)} />
