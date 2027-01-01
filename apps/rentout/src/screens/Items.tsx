@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  EmptyState,
   Actions,
   Body,
   Button,
@@ -52,7 +53,7 @@ export function Items({ mayWrite }: { mayWrite: boolean }) {
       />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
-        {items && items.length === 0 ? <p>{t("items.empty")}</p> : null}
+        {items && items.length === 0 ? <EmptyState>{t("items.empty")}</EmptyState> : null}
         {items?.map((a) => (
           <LinkLine
             key={a.id}
@@ -305,7 +306,7 @@ function ItemUpkeep({ asset, mayWrite }: { asset: Asset; mayWrite: boolean }) {
         </ul>
       ) : null}
       <h2 className="fc-h2">{t("items.blocks")}</h2>
-      {blocks.length === 0 ? <p>{t("items.noBlocks")}</p> : null}
+      {blocks.length === 0 ? <EmptyState>{t("items.noBlocks")}</EmptyState> : null}
       <ul className="fc-lines">
         {blocks.map((b) => (
           <li key={b.id}>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ChangeEvent } from "react";
 import {
+  EmptyState,
   Actions,
   Body,
   Button,
@@ -394,7 +395,7 @@ function DamageBox({
   return (
     <>
       <h2 className="fc-h2">{t("handover.damage")}</h2>
-      {list.length === 0 ? <p>{t("handover.damageNone")}</p> : null}
+      {list.length === 0 ? <EmptyState>{t("handover.damageNone")}</EmptyState> : null}
       <ul className="fc-lines">
         {list.map((d) => (
           <li key={d.id}>
@@ -475,7 +476,7 @@ export function DamageList({ mayHandover, currency }: { mayHandover: boolean; cu
       <ScreenHeader title={t("damage.title")} action={<a href="#bookings">{t("damage.back")}</a>} />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
-        {list && list.length === 0 ? <p>{t("damage.empty")}</p> : null}
+        {list && list.length === 0 ? <EmptyState>{t("damage.empty")}</EmptyState> : null}
         <ul className="fc-lines">
           {list?.map((d) => (
             <li key={d.id}>
