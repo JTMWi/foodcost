@@ -28,6 +28,7 @@ import en from "../locales/en/templates.json";
 import { Fitted, STANDARD_LOOK } from "./LookSamples.tsx";
 import { TemplateSample, lookPageOf } from "./TemplateSamples.tsx";
 import { ArrangedPage } from "./template-page.tsx";
+import { gridWidthOf } from "./region-move.ts";
 import { standardId, type SavedTemplate } from "./TemplateEditor.tsx";
 
 const t = textsOf("admin", en);
@@ -172,7 +173,7 @@ function ArrangedKindPage({
               <p className="fc-line__sub">{names[s.id]?.[1]}</p>
               {page ? (
                 <Fitted look={look} mode={mode} width={width}>
-                  <ArrangedPage page={page} arrangement={standard.pages[page]!} />
+                  <ArrangedPage page={page} arrangement={standard.pages[page]!} width={gridWidthOf(width)} />
                 </Fitted>
               ) : (
                 <TemplateSample id={s.id} look={look} mode={mode} />
@@ -201,7 +202,7 @@ function ArrangedKindPage({
               <li key={s.id} className="bo-templates__card">
                 <h3 className="fc-h2">{s.name}</h3>
                 <Fitted look={look} mode={mode} width={width} fold={s.sidebar}>
-                  <ArrangedPage page="list" arrangement={s.pages.list ?? standard.pages.list!} />
+                  <ArrangedPage page="list" arrangement={s.pages.list ?? standard.pages.list!} width={gridWidthOf(width)} />
                 </Fitted>
                 <Actions>
                   <Button variant="secondary" onClick={() => go(`template/${s.id}/list`)}>

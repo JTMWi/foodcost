@@ -15,6 +15,7 @@ import {
   hasTemplatePages,
   pageMenus,
   parseTemplate,
+  placeFits,
   placeProperties,
   standardPlaces,
   standardTemplate,
@@ -142,6 +143,15 @@ describe("the template of a kind of screen", () => {
     expect(templateProblems({ ...t, pages: { ...t.pages, list: half } }).map((p) => p.problem)).toEqual(["placeOutside"]);
     const zero = withPlaces(list, "tablet", { ...standardPlaces("tablet"), filters: { col: 0, span: 8, row: 1, rows: 1 } });
     expect(templateProblems({ ...t, pages: { ...t.pages, list: zero } }).map((p) => p.problem)).toEqual(["placeOutside"]);
+  });
+
+  it("says whether a region may take a place among the others: inside the grid and on nobody's cells", () => {
+    const places = standardPlaces("tablet"); // everything under each other, 8 columns
+    expect(placeFits("tablet", places, "foot", { col: 1, span: 8, row: 5, rows: 1 })).toEqual({ ok: true });
+    expect(placeFits("tablet", places, "foot", { col: 1, span: 8, row: 3, rows: 1 })).toEqual({ ok: false, other: "sidePanel" });
+    expect(placeFits("tablet", places, "foot", { col: 2, span: 8, row: 5, rows: 1 })).toEqual({ ok: false, other: null });
+    // A region's own cells are no obstacle to itself.
+    expect(placeFits("tablet", places, "body", { col: 1, span: 4, row: 2, rows: 1 })).toEqual({ ok: true });
   });
 
   it("reads the places a server answered, dropping a width that is not whole, and draws them as custom properties", () => {

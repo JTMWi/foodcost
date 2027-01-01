@@ -4,6 +4,7 @@ import {
   BLOCKS,
   BLOCK_SLOTS,
   BackLink,
+  GRID_COLUMNS,
   MENU_LOCKS,
   Body,
   Button,
@@ -21,17 +22,22 @@ import {
   parseLook,
   parseTemplate,
   rememberTemplate,
+  standardPlaces,
   standardTemplate,
   templateProblems,
   textsOf,
   useAppearance,
   useLeaveWarning,
+  withPlaces,
   type Arrangement,
   type BlockName,
+  type GridWidth,
   type Look,
   type MenuLock,
   type MenuPlaces,
   type Mode,
+  type Place,
+  type Places,
   type SidebarFold,
   type SlotName,
   type Template,
@@ -42,7 +48,8 @@ import { api, ApiError, errorText } from "../api.ts";
 import en from "../locales/en/templateEditor.json";
 import { Fitted, STANDARD_LOOK, type Sample, type SampleWidth } from "./LookSamples.tsx";
 import { movingWords, slotOf, type MenuName, type Moving } from "./look-move.tsx";
-import { ArrangedPage, blockNames, pageNames, slotNames, type BlockMoving } from "./template-page.tsx";
+import { ArrangedPage, blockNames, pageNames, slotNames, type BlockMoving, type Cell, type RegionMoving } from "./template-page.tsx";
+import { cornerAt, gridWidthOf, movedPlace, placedAt, resizedPlace, tryPlace, type Try } from "./region-move.ts";
 
 const t = textsOf("admin", en);
 
@@ -86,6 +93,10 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
   const [over, setOver] = useState<SlotName | null>(null);
   const [menuPicked, setMenuPicked] = useState<MenuName | null>(null);
   const [menuOver, setMenuOver] = useState<string | null>(null);
+  const [regionPicked, setRegionPicked] = useState<SlotName | null>(null);
+  /** The width's places while a region is moved or resized: drawn at once, kept as one change when it is put down. */
+  const [lift, setLift] = useState<Places | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [field, setField] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -210,6 +221,97 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
     },
   };
   const sample: Sample | undefined = draft.menus === "free" ? { places: pagePlaces, width, moving: menuMoving } : undefined;
+  // The regions on the coarse grid of the device shown (fourth step): a move or a resize that would leave the grid or land on
+  // another region is refused and said in the status line; the regions never push each other aside.
+  const gridWidth: GridWidth = gridWidthOf(width);
+  const savedPlaces: Places | null = arrangement.places?.[gridWidth] ?? null;
+  const liftFrom = (): Places => lift ?? savedPlaces ?? standardPlaces(gridWidth);
+  const refusedWords = (slot: SlotName, other: SlotName | null) =>
+    other === null
+      ? t("templateEditor.refusedOutside", { region: slots[slot] })
+      : t("templateEditor.refusedOverlap", { region: slots[slot], other: slots[other] });
+  /** Tries a place for a region on the lifted copy: drawn at once when it fits, else said why not. */
+  function tryLift(slot: SlotName, place: Place): Try {
+    const result = tryPlace(gridWidth, liftFrom(), slot, place);
+    if (result.ok) {
+      setLift(result.places);
+      setRefusal(null);
+    } else setRefusal(refusedWords(slot, result.other));
+    return result;
+  }
+  /** Keeps what was lifted as this width's places, in one change, and puts the region down. */
+  function putDown(places: Places | null = lift) {
+    if (places && JSON.stringify(places) !== JSON.stringify(savedPlaces)) changePage((a) => withPlaces(a, gridWidth, places));
+    setLift(null);
+    setRegionPicked(null);
+  }
+  function cancelLift() {
+    setLift(null);
+    setRegionPicked(null);
+    setRefusal(null);
+  }
+  const regionMoving: RegionMoving = {
+    places: lift ?? savedPlaces,
+    picked: regionPicked,
+    pick: (slot) => {
+      if (slot === null) {
+        putDown();
+        return;
+      }
+      setRegionPicked(slot);
+      setLift(liftFrom());
+      setRefusal(null);
+    },
+    dragOver: (slot, cell: Cell) => tryLift(slot, placedAt(gridWidth, liftFrom()[slot], cell.col, cell.row)),
+    dragEnd: (slot, cell) => {
+      if (!cell) {
+        cancelLift();
+        return;
+      }
+      const result = tryLift(slot, placedAt(gridWidth, liftFrom()[slot], cell.col, cell.row));
+      putDown(result.ok ? result.places : lift);
+    },
+    sizeOver: (slot, cell) => tryLift(slot, cornerAt(gridWidth, liftFrom()[slot], cell.col, cell.row)),
+    sizeEnd: (slot, cell) => {
+      if (!cell) {
+        cancelLift();
+        return;
+      }
+      const result = tryLift(slot, cornerAt(gridWidth, liftFrom()[slot], cell.col, cell.row));
+      putDown(result.ok ? result.places : lift);
+    },
+    sizeKey: (slot, dSpan, dRows) => {
+      const result = tryPlace(gridWidth, liftFrom(), slot, resizedPlace(gridWidth, liftFrom()[slot], dSpan, dRows));
+      if (result.ok) {
+        setRefusal(null);
+        putDown(result.places);
+      } else setRefusal(refusedWords(slot, result.other));
+    },
+  };
+  /** The arrow keys while a region is picked up: moved by a cell, or with Shift a cell wider, narrower, taller or shorter. */
+  function regionKey(e: React.KeyboardEvent): boolean {
+    if (!regionPicked) return false;
+    if (e.key === "Enter" || e.key === " ") {
+      putDown();
+      return true;
+    }
+    const d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
+    if (!d) return false;
+    const current = liftFrom()[regionPicked];
+    tryLift(regionPicked, e.shiftKey ? resizedPlace(gridWidth, current, d[0]!, d[1]!) : movedPlace(gridWidth, current, d[0]!, d[1]!));
+    return true;
+  }
+  const cellWords = (p: Place) => {
+    const columns =
+      p.span === 1
+        ? t("templateEditor.regionColumn", { from: p.col })
+        : t("templateEditor.regionColumns", { from: p.col, to: p.col + p.span - 1 });
+    const rows =
+      p.rows === 1
+        ? t("templateEditor.regionRow", { from: p.row })
+        : t("templateEditor.regionRows", { from: p.row, to: p.row + p.rows - 1 });
+    return t("templateEditor.regionCells", { device: deviceOn[gridWidth], columns, rows });
+  };
   const undo = () => {
     const last = history.at(-1);
     if (!last) return;
@@ -291,9 +393,20 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
       go(`templates/${kind}`);
     });
 
+  const deviceOn: Record<GridWidth, string> = {
+    phone: t("templateEditor.onPhone"),
+    tablet: t("templateEditor.onTablet"),
+    desk: t("templateEditor.onDesk"),
+  };
   const problemWords = () =>
     problems.map((p) => {
-      const v = { page: pages[p.page], block: p.block ? names[p.block] : "", slot: p.slot ? slots[p.slot] : "" };
+      const v = {
+        page: pages[p.page],
+        block: p.block ? names[p.block] : "",
+        slot: p.slot ? slots[p.slot] : "",
+        other: p.other ? slots[p.other] : "",
+        device: p.width ? deviceOn[p.width] : "",
+      };
       return p.problem === "noContent"
         ? t("templateEditor.problemNoContent", v)
         : p.problem === "contentTwice"
@@ -302,7 +415,11 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
             ? t("templateEditor.problemContentOutsideBody", v)
             : p.problem === "twice"
               ? t("templateEditor.problemTwice", v)
-              : t("templateEditor.problemNotAllowed", v);
+              : p.problem === "placeOutside"
+                ? t("templateEditor.problemPlaceOutside", v)
+                : p.problem === "placesOverlap"
+                  ? t("templateEditor.problemPlacesOverlap", v)
+                  : t("templateEditor.problemNotAllowed", v);
     });
   const onPage = new Set(SLOTS.flatMap((s) => arrangement[s]));
   const addable = BLOCKS.filter((b) => b !== "content" && !onPage.has(b));
@@ -364,9 +481,13 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
               void (isStandard ? saveCopy() : save());
             }}
             onKeyDown={(e) => {
-              if (e.key !== "Escape") return;
-              if (picked) moving.drop(null);
-              if (menuPicked) menuMoving.drop(null);
+              if (e.key === "Escape") {
+                if (picked) moving.drop(null);
+                if (menuPicked) menuMoving.drop(null);
+                if (regionPicked) cancelLift();
+                return;
+              }
+              if (regionKey(e)) e.preventDefault();
             }}
           >
             <div className="bo-lookpage__form">
@@ -415,6 +536,30 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                   ) : null}
                 </>
               )}
+              <section aria-labelledby="editor-regions">
+                <h2 className="fc-h2" id="editor-regions">
+                  {t("templateEditor.regions")}
+                </h2>
+                {savedPlaces ? (
+                  <p className="fc-line__sub">
+                    {t("templateEditor.regionsOwn", { device: deviceOn[gridWidth], count: GRID_COLUMNS[gridWidth] })}{" "}
+                    <button
+                      type="button"
+                      className="fc-chip"
+                      onClick={() => {
+                        cancelLift();
+                        changePage((a) => withPlaces(a, gridWidth, null));
+                      }}
+                    >
+                      {t("templateEditor.regionsStandard")}
+                    </button>
+                  </p>
+                ) : (
+                  <p className="fc-field__hint">
+                    {t("templateEditor.regionsAsAlways", { device: deviceOn[gridWidth], count: GRID_COLUMNS[gridWidth] })}
+                  </p>
+                )}
+              </section>
               <section aria-labelledby="editor-add">
                 <h2 className="fc-h2" id="editor-add">
                   {t("templateEditor.addBlock")}
@@ -443,6 +588,7 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                 {SLOTS.map((slot) => (
                   <div key={slot} className="bo-editor__slot">
                     <h3 className="bo-editor__slotName">{slots[slot]}</h3>
+                    {savedPlaces ? <p className="fc-line__sub">{cellWords(savedPlaces[slot])}</p> : null}
                     {arrangement[slot].length === 0 ? (
                       <p className="fc-line__sub">{t("templateEditor.slotEmpty")}</p>
                     ) : (
@@ -536,13 +682,17 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                   setPage(p);
                   moving.drop(null);
                   menuMoving.drop(null);
+                  cancelLift();
                 }}
                 options={TEMPLATE_PAGES[kind].map((p) => ({ value: p, label: pages[p] }))}
               />
               <FilterChips<SampleWidth>
                 label={t("templateEditor.device")}
                 value={width}
-                onChange={setWidth}
+                onChange={(w) => {
+                  cancelLift();
+                  setWidth(w);
+                }}
                 options={DEVICES[kind].map((d) => ({ value: d, label: deviceNames[d] ?? d }))}
               />
               <Fitted
@@ -554,10 +704,23 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                 sample={sample}
                 live
               >
-                <ArrangedPage page={page} arrangement={arrangement} editing={{ moving, ...(sample ? { sample } : {}) }} />
+                <ArrangedPage
+                  page={page}
+                  arrangement={arrangement}
+                  width={gridWidth}
+                  editing={{ moving, regions: regionMoving, ...(sample ? { sample } : {}) }}
+                />
               </Fitted>
               <p role="status" className="fc-line__sub">
-                {picked ? t("templateEditor.moving", { block: names[picked] }) : menuPicked ? movingWords()[menuPicked] : ""}
+                {refusal
+                  ? refusal
+                  : picked
+                    ? t("templateEditor.moving", { block: names[picked] })
+                    : menuPicked
+                      ? movingWords()[menuPicked]
+                      : regionPicked
+                        ? t("templateEditor.movingRegion", { region: slots[regionPicked] })
+                        : ""}
               </p>
               <p className="fc-line__sub">{t("templateEditor.sampleOnly")}</p>
             </div>

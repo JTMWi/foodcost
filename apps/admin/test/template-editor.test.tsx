@@ -67,7 +67,7 @@ describe("the template editor", () => {
     ]);
     expect(
       within(preview())
-        .getAllByRole("button", { name: /^Move / })
+        .getAllByRole("button", { name: /^Move (?!the region )/ })
         .map((b) => b.getAttribute("aria-label")),
     ).toEqual(["Move Search box", "Move Filter row", "Move The page's own content"]);
     // The inserter adds a help line to the body, before the content, and the picture shows it.
@@ -210,6 +210,90 @@ describe("the template editor", () => {
     fireEvent.click(screen.getByRole("button", { name: "As on the Look page" }));
     expect(screen.queryByText(/has its own places/)).toBeNull();
     expect(preview().querySelector(".bo-sample")?.hasAttribute("data-fc-tab-menu")).toBe(false);
+  });
+
+  /* Regions on the coarse grid (fourth step, second part): a grip per region, moved by the keys, refused on another region, saved as places. */
+  it("places the regions on the grid of the device once one is moved, refuses a move onto another region, and saves the places", async () => {
+    const { server } = show("t-rail", "list");
+    await screen.findByDisplayValue("Rail");
+    const regions = () => screen.getByRole("region", { name: "Regions" });
+    // At a desk the regions stand as always: no grid yet, a hint on the form, a grip per region on the sample page.
+    expect(within(regions()).getByText(/On a desk the regions stand as they always did/)).toBeTruthy();
+    expect(preview().querySelector(".fc-arr--placed")).toBeNull();
+    fireEvent.click(within(preview()).getByRole("button", { name: "Move the region Side panel" }));
+    expect(screen.getByRole("status").textContent).toBe(
+      "The region Side panel is picked up: the arrow keys move it, Shift with the arrows resizes it, Enter puts it down, Escape cancels.",
+    );
+    // Picked up, the page is drawn on the desk's grid from the standard places, through the CSSOM.
+    const grid = preview().querySelector<HTMLElement>(".fc-arr--placed")!;
+    expect(grid.dataset.width).toBe("desk");
+    expect(grid.style.getPropertyValue("--fc-arr-cols")).toBe("12");
+    const panel = preview().querySelector<HTMLElement>('[data-region="sidePanel"]')!;
+    expect(panel.style.getPropertyValue("--fc-arr-col")).toBe("10");
+    // One cell to the left it would overlap the body: refused, and it stays where it was.
+    fireEvent.keyDown(screen.getByRole("status"), { key: "ArrowLeft" });
+    expect(screen.getByRole("status").textContent).toBe("The region Side panel cannot go there: it would overlap Page body.");
+    expect(panel.style.getPropertyValue("--fc-arr-col")).toBe("10");
+    // Shift with the arrow makes it a column narrower; Enter puts it down as one change.
+    fireEvent.keyDown(screen.getByRole("status"), { key: "ArrowLeft", shiftKey: true });
+    expect(panel.style.getPropertyValue("--fc-arr-span")).toBe("2");
+    fireEvent.keyDown(screen.getByRole("status"), { key: "Enter" });
+    expect(screen.getByRole("status").textContent).toBe("");
+    expect(within(regions()).getByText("On a desk the regions have their own places on a grid of 12 columns.")).toBeTruthy();
+    expect(within(outline()).getByText("On a desk: columns 10 to 11, row 2.")).toBeTruthy();
+    expect(within(outline()).getByText("On a desk: columns 1 to 9, row 2.")).toBeTruthy();
+    expect(screen.getByText("Everything in order.")).toBeTruthy();
+    // The corner handle's arrow keys resize too, one change per press, and a resize onto another region is refused.
+    fireEvent.keyDown(within(preview()).getByRole("button", { name: "Resize the region Page body" }), { key: "ArrowRight" });
+    expect(screen.getByRole("status").textContent).toBe("The region Page body cannot go there: it would overlap Side panel.");
+    fireEvent.keyDown(within(preview()).getByRole("button", { name: "Resize the region Page body" }), { key: "ArrowLeft" });
+    expect(within(outline()).getByText("On a desk: columns 1 to 8, row 2.")).toBeTruthy();
+    // The tablet has no places of its own: as always there, with one change the undo takes back.
+    fireEvent.click(within(screen.getByRole("group", { name: "Seen on" })).getByRole("button", { name: "Tablet" }));
+    expect(within(regions()).getByText(/On a tablet the regions stand as they always did/)).toBeTruthy();
+    expect(preview().querySelector(".fc-arr--placed")).toBeNull();
+    fireEvent.click(within(screen.getByRole("group", { name: "Seen on" })).getByRole("button", { name: "Desk" }));
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(within(outline()).getByText("On a desk: columns 1 to 9, row 2.")).toBeTruthy();
+    // Saved, the desk's places go with the list page; the other pages have none.
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(server.sent("/kitchen/templates/t-rail")).toHaveLength(1));
+    const sent = server.sent("/kitchen/templates/t-rail").at(-1)?.body as { pages: Record<string, { places?: unknown }> };
+    expect(sent.pages.list!.places).toEqual({
+      desk: {
+        filters: { col: 1, span: 12, row: 1, rows: 1 },
+        body: { col: 1, span: 9, row: 2, rows: 1 },
+        sidePanel: { col: 10, span: 2, row: 2, rows: 1 },
+        foot: { col: 1, span: 12, row: 3, rows: 1 },
+      },
+    });
+    expect("places" in sent.pages.form!).toBe(false);
+    // Escape puts a lifted region back; "Standard places" takes the desk's places off again.
+    fireEvent.click(within(preview()).getByRole("button", { name: "Move the region Foot" }));
+    fireEvent.keyDown(screen.getByRole("status"), { key: "ArrowDown" });
+    expect(preview().querySelector<HTMLElement>('[data-region="foot"]')!.style.getPropertyValue("--fc-arr-row")).toBe("4");
+    fireEvent.keyDown(screen.getByRole("status"), { key: "Escape" });
+    expect(preview().querySelector<HTMLElement>('[data-region="foot"]')!.style.getPropertyValue("--fc-arr-row")).toBe("3");
+    fireEvent.click(within(regions()).getByRole("button", { name: "Standard places" }));
+    expect(preview().querySelector(".fc-arr--placed")).toBeNull();
+    expect(within(regions()).getByText(/On a desk the regions stand as they always did/)).toBeTruthy();
+  });
+
+  it("only orders the regions on a phone, whose grid has one column", async () => {
+    show("standard-staff");
+    await screen.findByText("Standard template");
+    expect(screen.getByText(/On a phone the regions stand under each other, as always/)).toBeTruthy();
+    fireEvent.click(within(preview()).getByRole("button", { name: "Move the region Foot" }));
+    expect(preview().querySelector<HTMLElement>(".fc-arr--placed")!.style.getPropertyValue("--fc-arr-cols")).toBe("1");
+    // Up, it would land on the side panel; wider is not possible on one column, and says nothing.
+    fireEvent.keyDown(screen.getByRole("status"), { key: "ArrowUp" });
+    expect(screen.getByRole("status").textContent).toBe("The region Foot cannot go there: it would overlap Side panel.");
+    fireEvent.keyDown(screen.getByRole("status"), { key: "ArrowRight", shiftKey: true });
+    expect(screen.getByRole("status").textContent).toMatch(/is picked up/);
+    fireEvent.keyDown(screen.getByRole("status"), { key: "ArrowDown" });
+    fireEvent.keyDown(screen.getByRole("status"), { key: " " });
+    expect(screen.getByText("On a phone the regions have their own order, under each other.")).toBeTruthy();
+    expect(within(outline()).getByText("On a phone: column 1, row 5.")).toBeTruthy();
   });
 
   it("says when a template is gone, and keeps a broken arrangement from being saved", async () => {

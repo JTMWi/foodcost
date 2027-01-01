@@ -155,8 +155,25 @@ export function withPlaces(a: Arrangement, width: GridWidth, places: Places | nu
 export const hasPlacesFor = (template: Template | null | undefined, width: GridWidth): boolean =>
   !!template && Object.values(template.pages).some((a) => !!a?.places?.[width]);
 
-const overlap = (a: Place, b: Place): boolean =>
+/** Whether two places share a cell. */
+export const overlaps = (a: Place, b: Place): boolean =>
   a.col < b.col + b.span && b.col < a.col + a.span && a.row < b.row + b.rows && b.row < a.row + a.rows;
+const overlap = overlaps;
+
+/**
+ * Whether a region may take a place among the others of a width: inside the grid and on no other region's cells. The editor asks
+ * it before a move or a resize and says why one is refused (`other` names the region in the way).
+ */
+export function placeFits(
+  width: GridWidth,
+  places: Places,
+  slot: SlotName,
+  place: Place,
+): { ok: true } | { ok: false; other: SlotName | null } {
+  if (!placeInside(width, place)) return { ok: false, other: null };
+  for (const s of SLOTS) if (s !== slot && overlaps(place, places[s])) return { ok: false, other: s };
+  return { ok: true };
+}
 /** Whether a place is whole cells inside the grid of a width. */
 export function placeInside(width: GridWidth, p: Place): boolean {
   const cols = GRID_COLUMNS[width];
@@ -190,6 +207,31 @@ export function placeProperties(
     };
   }
   return { container: { "--fc-arr-cols": String(GRID_COLUMNS[width]), "--fc-arr-tracks": tracks.join(" ") }, regions };
+}
+
+const CONTAINER_PROPERTIES = ["--fc-arr-cols", "--fc-arr-tracks"];
+const REGION_PROPERTIES = ["--fc-arr-col", "--fc-arr-span", "--fc-arr-row", "--fc-arr-rows"];
+/**
+ * Lays a width's places on a drawn grid and its regions through the CSSOM (`placeProperties`), or takes them off (`null`
+ * places): the real page part and the editor's sample page share it.
+ */
+export function layPlaces(
+  container: HTMLElement | null,
+  regions: Partial<Record<SlotName, HTMLElement | null>>,
+  width: GridWidth,
+  places: Places | null,
+): void {
+  const props = places ? placeProperties(width, places) : null;
+  const lay = (target: HTMLElement | null | undefined, values: Record<string, string> | undefined, names: string[]) => {
+    if (!target) return;
+    for (const name of names) {
+      const value = values?.[name];
+      if (value) target.style.setProperty(name, value);
+      else target.style.removeProperty(name);
+    }
+  };
+  lay(container, props?.container, CONTAINER_PROPERTIES);
+  for (const slot of SLOTS) lay(regions[slot], props?.regions[slot], REGION_PROPERTIES);
 }
 
 /** Whether a kind of screen has a template file (pages to arrange) yet. */
