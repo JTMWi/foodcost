@@ -8,6 +8,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 ## Next: Handed over on the phone
 
+## Next: One empty-list line in RentOut
+
+- When a list in RentOut has nothing in it (no items, bookings, customers, damage notes), the sentence is the shared empty-list line, the same as in the other apps.
+
 ## Next: One empty-list line in the stock app
 
 - When a list in the stock app has nothing in it (no items, no places, no counts), the sentence is the shared empty-list line, the same as in the back office and Shifty.
