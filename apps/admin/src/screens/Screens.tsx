@@ -24,7 +24,7 @@ import en from "../locales/en/screens.json";
 
 const t = textsOf("admin", en);
 
-type Mode = "kitchen" | "prep" | "menu" | "display" | "clock" | "pictures" | "other";
+type Mode = "kitchen" | "prep" | "menu" | "display" | "clock" | "pictures" | "board" | "other";
 interface Screen {
   id: string;
   name: string;
@@ -60,6 +60,7 @@ const MODES = (): { value: Mode; label: string; hint: string }[] => [
   { value: "display", label: t("screens.modeDisplay"), hint: t("screens.modeHintDisplay") },
   { value: "clock", label: t("screens.modeClock"), hint: t("screens.modeHintClock") },
   { value: "pictures", label: t("screens.modePictures"), hint: t("screens.modeHintPictures") },
+  { value: "board", label: t("screens.modeBoard"), hint: t("screens.modeHintBoard") },
   { value: "other", label: t("screens.modeOther"), hint: t("screens.modeHintOther") },
 ];
 /** What a clock kiosk said about the punches it holds unsent: how many, and how long the oldest has waited. */
@@ -323,6 +324,10 @@ function ScreenForm({
   );
   const [shows, setShows] = useState<"orders" | "tasks" | "both">(cfg.shows === "orders" || cfg.shows === "tasks" ? cfg.shows : "both");
   const [flash, setFlash] = useState(cfg.flash !== false);
+  // The wait time screen: how long a finished order stays, and what shows.
+  const [readyMinutes, setReadyMinutes] = useState(String(typeof cfg.readyMinutes === "number" ? cfg.readyMinutes : 10));
+  const [showReceived, setShowReceived] = useState(cfg.showReceived !== false);
+  const [showNames, setShowNames] = useState(cfg.showNames !== false);
   const [sound, setSound] = useState(cfg.sound !== false);
   const [othersLine, setOthersLine] = useState(cfg.othersLine !== false);
   const [taskLevel, setTaskLevel] = useState<"staff" | "cook" | "chef" | "manager">(
@@ -359,22 +364,31 @@ function ScreenForm({
         ? { notice, special, showHours, showAllergenReminder: reminder }
         : mode === "clock"
           ? { offline, clockEntry }
-          : mode === "other"
-            ? { page, notice }
-            : mode === "kitchen"
-              ? {
-                  shows,
-                  flash,
-                  sound,
-                  volume: Number(volume),
-                  stations: shown.filter((id) => atSite.some((x) => x.id === id)),
-                  othersLine,
-                  timerNumbers,
-                  taskLevel,
-                }
-              : mode === "prep"
-                ? { taskLevel }
-                : {};
+          : mode === "board"
+            ? {
+                readyMinutes: Number(readyMinutes) || 10,
+                showReceived,
+                showNames,
+                sound,
+                volume: Number(volume),
+                textSize: Number(textSize),
+              }
+            : mode === "other"
+              ? { page, notice }
+              : mode === "kitchen"
+                ? {
+                    shows,
+                    flash,
+                    sound,
+                    volume: Number(volume),
+                    stations: shown.filter((id) => atSite.some((x) => x.id === id)),
+                    othersLine,
+                    timerNumbers,
+                    taskLevel,
+                  }
+                : mode === "prep"
+                  ? { taskLevel }
+                  : {};
   async function save(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -750,6 +764,61 @@ function ScreenForm({
         ) : (
           <p className="fc-line__sub">{t("screens.savePicturesFirst")}</p>
         )
+      ) : null}
+      {mode === "board" ? (
+        <>
+          <p className="fc-line__sub">{t("screens.boardHow")}</p>
+          <FilterChips
+            label={t("screens.boardColumns")}
+            value={showReceived ? "three" : "two"}
+            onChange={(v) => setShowReceived(v === "three")}
+            options={[
+              { value: "three", label: t("screens.boardThree") },
+              { value: "two", label: t("screens.boardTwo") },
+            ]}
+          />
+          <FilterChips
+            label={t("screens.boardWho")}
+            value={showNames ? "names" : "numbers"}
+            onChange={(v) => setShowNames(v === "names")}
+            options={[
+              { value: "names", label: t("screens.boardNames") },
+              { value: "numbers", label: t("screens.boardNumbers") },
+            ]}
+          />
+          <FilterChips
+            label={t("screens.boardStays")}
+            value={readyMinutes}
+            onChange={setReadyMinutes}
+            options={[
+              { value: "5", label: t("screens.boardMinutes", { count: 5 }) },
+              { value: "10", label: t("screens.boardMinutes", { count: 10 }) },
+              { value: "20", label: t("screens.boardMinutes", { count: 20 }) },
+              { value: "30", label: t("screens.boardMinutes", { count: 30 }) },
+            ]}
+          />
+          <p className="fc-line__sub">{t("screens.boardStaysHint")}</p>
+          <FilterChips
+            label={t("screens.textSize")}
+            value={textSize}
+            onChange={setTextSize}
+            options={[
+              { value: "1", label: t("screens.small") },
+              { value: "2", label: t("screens.medium") },
+              { value: "3", label: t("screens.large") },
+            ]}
+          />
+          <FilterChips
+            label={t("screens.boardSound")}
+            value={sound ? "on" : "off"}
+            onChange={(v) => setSound(v === "on")}
+            options={[
+              { value: "on", label: t("screens.on") },
+              { value: "off", label: t("screens.off") },
+            ]}
+          />
+          <p className="fc-line__sub">{t("screens.kitchenSoundHint")}</p>
+        </>
       ) : null}
       {mode === "other" ? (
         <>

@@ -143,6 +143,9 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
   const [note, setNote] = useState("");
   const [kind, setKind] = useState("");
   const [guests, setGuests] = useState("");
+  // The wait time screen: "" = as the kind decides (takeout is on it, the rest is not), or said either way; and a first name for it.
+  const [board, setBoard] = useState("");
+  const [boardName, setBoardName] = useState("");
   const [lines, setLines] = useState<Chosen[]>([]);
   const [labelError, setLabelError] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: "info" | "error"; text: string } | null>(null);
@@ -208,6 +211,8 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
           ...(note.trim() ? { note: note.trim() } : {}),
           ...(kind ? { kind } : {}),
           ...(Number(guests) >= 1 ? { guests: Math.floor(Number(guests)) } : {}),
+          ...(board ? { board: board === "on" } : {}),
+          ...(boardName.trim() ? { boardName: boardName.trim() } : {}),
           lines: lines.map((l) => ({
             menuItemId: l.menuItemId,
             qty: l.qty,
@@ -228,6 +233,8 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
       setNote("");
       setKind("");
       setGuests("");
+      setBoard("");
+      setBoardName("");
       setLines([]);
       setReload((n) => n + 1);
     } catch (err) {
@@ -266,6 +273,19 @@ function OrderForm({ siteId, seesOpen }: { siteId: string; seesOpen: boolean }) 
                 ]}
               />
               <TextField label={t("bookOrder.guests")} type="number" value={guests} onChange={setGuests} />
+              <SelectField
+                label={t("bookOrder.board")}
+                value={board}
+                onChange={setBoard}
+                options={[
+                  { value: "", label: t("bookOrder.boardAuto") },
+                  { value: "on", label: t("bookOrder.boardOn") },
+                  { value: "off", label: t("bookOrder.boardOff") },
+                ]}
+              />
+              {board === "off" ? null : (
+                <TextField label={t("bookOrder.boardName")} value={boardName} onChange={setBoardName} hint={t("bookOrder.boardNameHint")} />
+              )}
               <TextField label={t("bookOrder.wantedDay")} type="date" value={wantedDay} onChange={setWantedDay} />
               <TextField
                 label={t("bookOrder.wanted")}

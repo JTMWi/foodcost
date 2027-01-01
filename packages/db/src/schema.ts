@@ -2058,6 +2058,14 @@ export interface KitchenOrdersTable {
   kind: string | null;
   /** How many people it is for; null = not said. */
   guests: number | null;
+  /** 1 when the order is on the wait time screen (0121). */
+  board: number;
+  /** The number given out on its business day while it is on the wait time screen; null = none. */
+  board_number: number | null;
+  /** The guest's first name, when they gave one; null = none. */
+  board_name: string | null;
+  /** When someone gave the order to the guest; null = not yet. */
+  handed_at: number | null;
 }
 
 /** One dish of a kitchen order, as it was when booked: a later change of the dish does not change an order under way. */

@@ -36,6 +36,7 @@ import { staticFiles } from "./static.ts";
 import { screenRoutes } from "./screen-routes.ts";
 import { tillV1Routes } from "./till-v1-routes.ts";
 import { screenMenuRoutes } from "./screen-menu-routes.ts";
+import { screenBoardRoutes } from "./screen-board-routes.ts";
 import { screenOrdersRoutes } from "./screen-orders-routes.ts";
 import { screenRecipeRoutes } from "./screen-recipe-routes.ts";
 import { clientIp, proxyWatcher, withClientIp } from "./client-ip.ts";
@@ -444,6 +445,7 @@ export function createApp({
       extras: (a, k) => {
         screenMenuRoutes(db)(a, k);
         screenOrdersRoutes(db)(a, k);
+        screenBoardRoutes(db)(a, k);
         screenRecipeRoutes(db)(a, k);
       },
     }),
