@@ -211,8 +211,8 @@ export function mainMenusFor({ may, apps, keeper, allergens }: MenuWho): MainMen
 }
 
 /**
- * The plain items after the menus in the sidebar (and on the phone's More page): a way into the back office and RentOut, never the
- * app the person stands in. Foodcost's and Shifty's own Homes are not here: "Overview" and the menus lead into them. This one list
+ * The plain items after the menus in the sidebar (and on the phone's More page): a way into the back office and RentOut, never another
+ * app than the one the person stands in (the back office keeps its own entry, so its pages have a way back to the Overview). Foodcost's and Shifty's own Homes are not here: "Overview" and the menus lead into them. This one list
  * is the only place that says which links there are and in what order.
  */
 export interface AppLink {
@@ -227,7 +227,8 @@ export function appLinksFor(standing: MenuApp, { may, apps }: Pick<MenuWho, "may
     may("backoffice", "enter") ? { id: "app-admin", label: "mainMenu.appBackOffice", href: "/admin/#home", app: "admin" } : null,
     apps.rental && !apps.kitchen ? { id: "app-rentout", label: "mainMenu.appRental", href: "/rent/#home", app: "rentout" } : null,
   ];
-  return list.filter((l): l is AppLink => l !== null && l.app !== standing);
+  // The back office stays in its own sidebar too (it leads to the Overview); every other app is left out while the person stands in it.
+  return list.filter((l): l is AppLink => l !== null && (l.app !== standing || l.app === "admin"));
 }
 
 /** The menu a screen belongs to: the one with the tab whose address is the longest start of the screen's address ("/shifts/#roster/asks"). */
