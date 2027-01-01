@@ -2,14 +2,17 @@ import type { Hono } from "hono";
 import {
   TEMPLATE_KINDS,
   cleanTemplate,
+  getCompanyApps,
   getTemplate,
   listSavedTemplates,
   removeSavedTemplate,
   saveSavedTemplate,
   setTemplate,
+  type StartApp,
   type TemplateKind,
 } from "@foodcost/auth";
 import { InputError } from "@foodcost/db";
+import { partOff } from "./app-routes.ts";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -17,8 +20,11 @@ import { type Env, type Kit } from "./route-kit.ts";
  * and kind, read by every app in the app only (`SHARED` in `app-routes.ts`, `APP_ONLY`) and changed behind the back office door
  * with `settings write`. `cleanTemplate` refuses anything not on its lists, so what is saved has passed the check.
  * `/templates` is the library: templates kept under a name, from which the live one is chosen by sending it to `PUT /template`.
+ * The library and a live template of the business's own belong to the part `templates` (ADR 0050, fifth step: the editor behind a
+ * licence code); reading the live template and going back to the standard arrangement are free, so a business whose licence ended
+ * keeps what it made and can always undo it.
  */
-export function templateRoutes(app: Hono<Env>, k: Kit) {
+export function templateRoutes(app: Hono<Env>, k: Kit, startApp: StartApp = "kitchen") {
   const { allowed, refuse, run, body, log } = k;
   const kindOf = (v: string | undefined): TemplateKind => {
     if (v && (TEMPLATE_KINDS as readonly string[]).includes(v)) return v as TemplateKind;
@@ -30,6 +36,7 @@ export function templateRoutes(app: Hono<Env>, k: Kit) {
   });
   app.put("/template", async (c) => {
     if (!allowed(c, "settings", "write")) return refuse(c);
+    if (!(await run(c, (s) => getCompanyApps(s, startApp))).templates) return partOff(c, "templates");
     const template = cleanTemplate(await body<unknown>(c));
     await run(c, (s) => setTemplate(s, template.kind, template));
     await log(c, "template.changed", { kind: template.kind });

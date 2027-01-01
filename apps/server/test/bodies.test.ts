@@ -96,6 +96,7 @@ const good = (): Record<string, unknown> => ({
   "POST /import/commit": { drafts: [] },
   "POST /invoices/apply": { id: randomUUID(), lines: [] },
   "PUT /apps": { shifts: true },
+  "POST /apps/licence": { code: "FCTP1.x.y" },
   "PUT /backoffice/two-step": { twoStep: false },
   "PUT /server-settings": { values: { PRODUCT_NAME: "Bistro" } },
   "POST /server-settings/mail-test": { send: false },
@@ -263,6 +264,7 @@ beforeAll(async () => {
         mealplan: true,
         online: true,
         rental: true,
+        templates: true,
       })
     ).status,
   ).toBe(200);

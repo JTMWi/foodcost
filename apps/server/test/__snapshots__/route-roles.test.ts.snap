@@ -80,6 +80,7 @@ GET /absences/candidates/:shiftId: owner admin manager chef
 GET /announcements: owner admin manager chef
 GET /api-tokens: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /apps: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+GET /apps/licence: owner admin
 GET /attendance: owner admin manager
 GET /availability: owner admin manager chef viewer
 GET /backoffice: owner admin manager
@@ -356,6 +357,7 @@ PATCH /vendors/:id: owner admin manager
 POST /absences: owner admin manager chef
 POST /announcements: owner admin manager chef
 POST /api-tokens: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
+POST /apps/licence: owner admin
 POST /availability: owner admin manager chef
 POST /backups: owner admin
 POST /backups/files/:name/compare: owner admin

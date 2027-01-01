@@ -99,6 +99,8 @@ beforeAll(async () => {
   cook = cookies(k.headers);
   await auth.api.acceptInvitation({ headers: new Headers({ cookie: cook }), body: { invitationId: sent[0]!.split("/").at(-1)! } });
   await auth.api.setActiveOrganization({ headers: new Headers({ cookie: cook }), body: { organizationId: company!.id } });
+  // The editor is the part `templates` (fifth step), off until chosen; this server asks for no licence code.
+  expect((await call("/kitchen/apps", owner, "PUT", { templates: true })).status).toBe(200);
 }, 30_000);
 afterAll(async () => {
   rmSync(backupDir, { recursive: true, force: true });
@@ -160,7 +162,8 @@ describe("the template of a kind of screen", () => {
   it("is in the backup file, read by every app in the app only, and changed only behind the back office door", async () => {
     for (const key of TEMPLATE_SETTINGS) expect(BACKED_UP_SETTINGS).toContain(key);
     expect(appOfPath("/api/kitchen/template")).toBeNull();
-    expect(appOfPath("/api/kitchen/templates")).toBeNull();
+    // The library is the part `templates` (fifth step): closed until the editor is switched on.
+    expect(appOfPath("/api/kitchen/templates")).toBe("templates");
     expect(APP_ONLY.test("/template")).toBe(true);
     expect(APP_ONLY.test("/templates/abc")).toBe(true);
     expect(behindTheDoor("GET", "/api/kitchen/template")).toBe(false);

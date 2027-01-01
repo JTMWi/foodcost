@@ -124,5 +124,7 @@
   "serverSettings.mailKind": "How should mail be sent?",
   "serverSettings.mailKindSmtp": "A mail host (SMTP)",
   "serverSettings.mailKindMicrosoft": "A Microsoft account (Hotmail, Outlook.com)",
-  "serverSettings.mailKindGoogle": "A Google account (Gmail)"
+  "serverSettings.mailKindGoogle": "A Google account (Gmail)",
+  "serverSettings.licenceKey": "Public key for licence codes of the template editor",
+  "serverSettings.licenceKeyHint": "The public half of the key the seller of the template editor signs licence codes with (32 bytes, base64). With it set, the editor goes on in a business only by entering a code under Apps; empty, the editor is a switch like the other parts. Used from the next restart."
 }

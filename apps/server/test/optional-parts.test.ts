@@ -63,6 +63,9 @@ describe("what each part stands on", () => {
     for (const p of ["/menu", "/menu/1/sold-out", "/menu-settings", "/orders/open", "/stations"])
       expect(appsOfPath(p), p).toEqual(["kitchen"]);
     expect(appsOfPath("/apps")).toEqual([]);
+    // The template editor (ADR 0050, fifth step): the library is the part; the live template every page reads is shared.
+    expect(appsOfPath("/templates")).toEqual(["templates"]);
+    expect(appsOfPath("/template")).toEqual([]);
   });
 });
 

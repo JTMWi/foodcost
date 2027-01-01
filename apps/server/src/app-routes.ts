@@ -1,5 +1,21 @@
+import type { KeyObject } from "node:crypto";
 import type { Context, Hono, Next } from "hono";
-import { getCompanyApps, needsOf, setCompanyApps, type CompanyApps, type StartApp } from "@foodcost/auth";
+import {
+  LICENCE_WARN_DAYS,
+  getCompanyApps,
+  getLicence,
+  licencePayloadOf,
+  licenceState,
+  licenceVat,
+  needsOf,
+  readLicence,
+  setCompanyApps,
+  setLicence,
+  type CompanyApps,
+  type LicenceState,
+  type StartApp,
+} from "@foodcost/auth";
+import { InputError } from "@foodcost/db";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -8,7 +24,12 @@ import { type Env, type Kit } from "./route-kit.ts";
  * whatever the screens show. What every app shares (account, team, sites, backups, history, options) is always open.
  */
 const SHARED =
-  /^\/(apps|options|team|roles|confirm-password|security-log|api-tokens|history|backups|sites|server-settings|backoffice|home-layout|looks?|templates?|language|texts|push|partners)(\/|$)/;
+  /^\/(apps|options|team|roles|confirm-password|security-log|api-tokens|history|backups|sites|server-settings|backoffice|home-layout|looks?|template|language|texts|push|partners)(\/|$)/;
+/**
+ * The template editor (ADR 0050, fifth step): the library of templates. The live template (`/template`) stays shared, because every
+ * page reads it and "back to the standard arrangement" is free; setting a template of the business's own asks the part inside the route.
+ */
+const TEMPLATES = /^\/templates(\/|$)/;
 const SHIFTS =
   /^\/(people|positions|roster|shifts|shift-requests|availability|time-off|my|dimona|clock|mail|swaps|announcements|absences|timesheets|attendance|hours-export)(\/|$)/;
 /** The tasks add-on (ADR 0022): needs shift planning too, which a path of its own already asks for. */
@@ -62,6 +83,7 @@ const SCREEN_MENUS = /^\/(menus|menu-schedules|menu-logo)(\/|$)/;
 export function appsOfPath(path: string): (keyof CompanyApps)[] {
   const p = path.replace(/^\/api\/(kitchen|v1)(?=\/|$)/, "");
   if (SHARED.test(p)) return [];
+  if (TEMPLATES.test(p)) return ["templates"];
   if (FLOOR.test(p)) return ["floor"];
   if (LOYALTY.test(p)) return ["loyalty"];
   if (RENTAL.test(p)) return ["rental"];
@@ -102,6 +124,8 @@ const OFF: Record<keyof CompanyApps, string> = {
     "Orders from guests on the web are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
   rental: "Rental is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   mealplan: "The meal plan is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
+  templates:
+    "The template editor is switched off for this business. An owner or admin can switch it on in the back office, Apps, with its licence code where one is needed.",
   requests: "Price requests are switched off for this business. An owner or admin can switch them on in the back office, Apps.",
   inventory: "The Stock app is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
   shifts: "Shift planning is switched off for this business. An owner or admin can switch it on in the back office, Apps.",
@@ -110,8 +134,16 @@ const OFF: Record<keyof CompanyApps, string> = {
   dimona: "The Dimona list is hidden for this business. An owner or admin can show it again in the back office, Apps.",
 };
 
-export function appRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
-  const { allowed, refuse, run, body, log } = k;
+/** The answer of a route that finds its part off after the gate let the path through (a part asked per method). */
+export const partOff = (c: Context<Env>, part: keyof CompanyApps) => c.json({ error: OFF[part], appOff: part }, 403);
+
+/** The licence code of the template editor (ADR 0050, fifth step), as the routes need it: the server's public key, or null. */
+export interface LicenceKeys {
+  publicKey: KeyObject | null;
+}
+
+export function appRoutes(app: Hono<Env>, k: Kit, startApp: StartApp, licence: LicenceKeys = { publicKey: null }) {
+  const { db, allowed, refuse, run, body, log } = k;
 
   app.use(async (c: Context<Env>, next: Next) => {
     // The ingredient and supplier list belongs to food costing and to stock: either one opens it.
@@ -143,14 +175,72 @@ export function appRoutes(app: Hono<Env>, k: Kit, startApp: StartApp) {
   };
   // Everyone in the business may read it: the screens show only the apps that are on.
   app.get("/apps", async (c) => c.json(said(await run(c, (s) => getCompanyApps(s, startApp)))));
+  /** What the business's code says today: null without one or with one that no longer reads as a code. */
+  const stateOf = async (c: Context<Env>): Promise<LicenceState | null> => {
+    const payload = licencePayloadOf(await run(c, getLicence));
+    return payload ? licenceState(payload) : null;
+  };
   app.put("/apps", async (c) => {
     if (!allowed(c, "settings", "write")) return refuse(c);
     const input = await body<Partial<Record<keyof CompanyApps, unknown>>>(c);
+    // Where this server checks licence codes, the template editor goes on by entering one (`POST /apps/licence`), never by the switch alone.
+    if (input?.templates === true && licence.publicKey) {
+      const state = await stateOf(c);
+      if (!state) throw new InputError("Enter the licence code of the template editor first.", "templates");
+      if (state.ended)
+        throw new InputError(`The licence code of the template editor ended on ${state.until}. Enter a new one.`, "templates");
+    }
     const before = await run(c, (s) => getCompanyApps(s, startApp));
     const after = await run(c, (s) => setCompanyApps(s, input, startApp));
     // Switching an app closes or opens its routes for everyone in the business: worth a line in the log.
     const changed = (Object.keys(after) as (keyof CompanyApps)[]).filter((n) => after[n] !== before[n]);
     if (changed.length) await log(c, "apps.changed", Object.fromEntries(changed.map((n) => [n, after[n]])));
     return c.json(said(after));
+  });
+
+  /**
+   * The licence of the template editor (ADR 0050, fifth step; ADR 0034 amendment): whether this server asks for a code at all, what the
+   * entered one says, and how soon it ends. For the Apps page, so `settings write`.
+   */
+  const licenceAnswer = async (c: Context<Env>) => {
+    const state = await stateOf(c);
+    return { needed: licence.publicKey !== null, licence: state, endsSoon: state?.daysLeft != null && state.daysLeft <= LICENCE_WARN_DAYS };
+  };
+  app.get("/apps/licence", async (c) => {
+    if (!allowed(c, "settings", "write")) return refuse(c);
+    return c.json(await licenceAnswer(c));
+  });
+  /**
+   * Enters a code: its signature is checked against the server's public key, the VAT number in it against the business's own, and a
+   * code that has already ended is refused. A good code is kept and switches the part on; the security log gets a line (never the code).
+   */
+  app.post("/apps/licence", async (c) => {
+    if (!allowed(c, "settings", "write")) return refuse(c);
+    const { code } = await body<{ code?: unknown }>(c);
+    const payload = readLicence(code, licence.publicKey);
+    const state = licenceState(payload);
+    if (state.ended) throw new InputError(`That licence code ended on ${payload.until}. Ask for a new one.`, "code");
+    if (payload.vat) {
+      // The business's own number is on its company row, read outside the company transaction like the options do.
+      const company = await db.kysely
+        .selectFrom("companies")
+        .select("vat_number")
+        .where("id", "=", c.get("member").companyId)
+        .executeTakeFirstOrThrow();
+      const own = licenceVat(company.vat_number);
+      if (own !== payload.vat)
+        throw new InputError(
+          own
+            ? `That licence code is for the business with VAT number ${payload.vat}; this business has ${own}.`
+            : `That licence code is for the business with VAT number ${payload.vat}. Type the VAT number of this business under Business options first.`,
+          "code",
+        );
+    }
+    await run(c, async (s) => {
+      await setLicence(s, (code as string).trim());
+      await setCompanyApps(s, { templates: true }, startApp);
+    });
+    await log(c, "licence.entered", { product: payload.product, customer: payload.customer, until: payload.until });
+    return c.json({ ...(await licenceAnswer(c)), apps: said(await run(c, (s) => getCompanyApps(s, startApp))) });
   });
 }

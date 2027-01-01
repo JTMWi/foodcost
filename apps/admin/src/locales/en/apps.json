@@ -33,5 +33,16 @@
   "apps.requests": "Price requests to suppliers",
   "apps.requestsHint": "One list of ingredients to ask several suppliers about, printed, copied or mailed by you, with a note of who answered. Off until you switch it on; needs food costing. Nothing is sent by itself and no price changes. Turning it off hides it and closes its routes; what was written stays.",
   "apps.loyalty": "Guest loyalty",
-  "apps.loyaltyHint": "A card in the guest's phone that collects points or stamps, only for loyalty and promotions the guest agreed to. On until you switch it off. Turning it off closes its routes; what was written stays."
+  "apps.loyaltyHint": "A card in the guest's phone that collects points or stamps, only for loyalty and promotions the guest agreed to. On until you switch it off. Turning it off closes its routes; what was written stays.",
+  "apps.templates": "Template editor",
+  "apps.templatesHint": "The editor that arranges the pages of a kind of screen, and templates kept under a name. Off until you switch it on; on a server that checks licence codes it goes on by entering the code. The gallery and the standard templates are always there, and a template in use keeps being drawn when it is off; only editing closes.",
+  "apps.licenceNeeded": "This server asks for a licence code for the template editor. Enter it below.",
+  "apps.licenceUntil": "Licensed to {{customer}} until {{until}}.",
+  "apps.licenceEndsSoon": "Licensed to {{customer}} until {{until}}: that is soon. Ask for a new code before then, or the editor closes on that day.",
+  "apps.licenceEnded": "The licence of {{customer}} ended on {{until}}. The editor is closed until a new code is entered; what was made keeps being drawn.",
+  "apps.licenceNoEnd": "Licensed to {{customer}}, without an end.",
+  "apps.licenceCode": "Licence code",
+  "apps.licenceCodeHint": "The code you received, starting with FCTP1. It is checked here on this server; nothing is sent anywhere.",
+  "apps.enterCode": "Enter the code",
+  "apps.entering": "Checking…"
 }

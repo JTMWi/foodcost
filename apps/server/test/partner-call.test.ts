@@ -84,7 +84,9 @@ describe("the owner's keys", () => {
 
 describe("the partner's door", () => {
   it("gives the same plain 401 for no key, a wrong key and a key shaped like another company's", async () => {
-    for (const key of [null, "nope", `${token.slice(0, -1)}x`, `other.${"a".repeat(32)}`]) {
+    // The secret is base64url, so its last character is replaced by one that alphabet never has: a replacement from the
+    // alphabet would, once in 64 runs, be the character already there and make the "wrong" key the right one.
+    for (const key of [null, "nope", `${token.slice(0, -1)}!`, `other.${"a".repeat(32)}`]) {
       const r = await door("/menu", key);
       expect(r.status).toBe(401);
       expect(await json(r)).toEqual({ error: "This key is not valid." });
