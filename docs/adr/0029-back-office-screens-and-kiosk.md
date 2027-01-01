@@ -367,3 +367,14 @@ internet would lose its font, and the content policy would have to name another 
   still uses is not removed.
 - **Not done.** No refresh when a family gets a new version (remove and add again does it), no other sets of letters
   than Latin and Latin Extended, no other licences (Apache 2.0 and the Ubuntu licence would need their own notices).
+
+## Amendment of 1 January 2027: the wait time screen
+
+John wanted a screen for guests who wait for their order, with categories such as "order received", "being prepared" and "ready for pickup".
+
+- **Mode `board`** (kind `other`, options `readyMinutes` 1 to 120 (10), `showReceived`, `showNames`, `sound`, `volume`, `textSize`), read by `GET /screen/board` (`apps/server/src/screen-board-routes.ts`, added through `extras` because it needs the kitchen's orders). It answers per order only an id, the number, a first name (only when `showNames`), the state, since when and the minutes of extra wait: no dish, table, note, price or booking time (a test lists what leaves).
+- **Which orders show is said per order**, not per screen: `kitchen_orders.board` (migration 0121) is true for a takeout order unless the booker said otherwise and for any order the booker or a cook puts on it (`PUT /orders/:id/board`, `order book`), so a place with table service and pickup lists only what is meant for guests. Online orders are put on it with the guest's first name. A till's orders are not put on it yet (the contract has no field for it: a later step).
+- **Number and name.** The number is given out one by one on the site's business day (`board_number`, from 1 again the next day, 999 at most) when an order goes on the board; taking it off keeps the number. The name (`board_name`) is only the first word of what was typed.
+- **States** are worked out when asked (`boardOrders`, `packages/stock/src/wait-board.ts`): received = no dish accepted or done yet; being prepared = some dish accepted or done and something still to make; ready = everything made (or taken off or out of stock, with at least one dish made). An order booked for later is not on it until its time. A ready order leaves when someone gives it to the guest (`POST /orders/:id/handed-over`, `handed_at`) or `readyMinutes` after its last dish was done. Nothing is written when the time comes.
+- **Not built.** The "Handed over" button on the kitchen display and the phone's open orders (the route is there), a choice per order on the till, and a screen per channel or delivery (orders have only dine in and takeout).
+

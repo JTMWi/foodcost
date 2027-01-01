@@ -11,7 +11,7 @@ import { LANGUAGES } from "./person-settings.ts";
 export type DeviceKind = "kds" | "pos" | "terminal" | "other";
 
 /** What a paired screen shows (ADR 0029). A kitchen display is a device of kind "kds"; every other mode is kind "other". */
-export const SCREEN_MODES = ["kitchen", "prep", "menu", "display", "clock", "pictures", "other"] as const;
+export const SCREEN_MODES = ["kitchen", "prep", "menu", "display", "clock", "pictures", "board", "other"] as const;
 export type ScreenMode = (typeof SCREEN_MODES)[number];
 
 export interface DeviceIdentity {
@@ -214,6 +214,16 @@ function cleanModeConfig(mode: ScreenMode, input: unknown): Record<string, unkno
       othersLine: flag(o.othersLine, true),
       timerNumbers: flag(o.timerNumbers, true),
       taskLevel: taskLevelOf(o),
+    };
+  // The wait time screen: which columns, how long a finished order stays (until someone hands it over), names or numbers, a sound for a new ready order.
+  if (mode === "board")
+    return {
+      readyMinutes: whole(o.readyMinutes, 1, 120, 10),
+      showReceived: flag(o.showReceived, true),
+      showNames: flag(o.showNames, true),
+      sound: flag(o.sound, true),
+      volume: whole(o.volume, 1, 100, 60),
+      textSize: whole(o.textSize, 1, 3, 2),
     };
   // A prep display shows tasks and never orders, until someone switches orders on for the rest of the day. That switch is not an
   // option of the form: `setPrepOrders` writes it, and nothing typed in the back office can.

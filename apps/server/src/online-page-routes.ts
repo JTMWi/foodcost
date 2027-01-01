@@ -124,6 +124,9 @@ export function onlinePageRoutes(app: Hono<Any>, deps: { db: Db; startApp: Start
           label: guest.name,
           note: guest.note,
           kind: "takeout",
+          // A guest who ordered ahead waits on the wait time screen under their first name.
+          board: true,
+          boardName: guest.name,
           lines: clean,
           userId: null,
           readyAt,

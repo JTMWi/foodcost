@@ -38,5 +38,11 @@
   "bookOrder.kindNone": "Non précisé",
   "bookOrder.kindDineIn": "Sur place",
   "bookOrder.kindTakeout": "À emporter",
-  "bookOrder.guests": "Nombre de convives (facultatif)"
+  "bookOrder.guests": "Nombre de convives (facultatif)",
+  "bookOrder.board": "Écran d'attente",
+  "bookOrder.boardAuto": "Selon le type (à emporter s'affiche)",
+  "bookOrder.boardOn": "Afficher cette commande",
+  "bookOrder.boardOff": "Ne pas afficher cette commande",
+  "bookOrder.boardName": "Prénom pour l'écran (facultatif)",
+  "bookOrder.boardNameHint": "Seul le premier mot s'affiche. Sans prénom, le client attend sous un numéro."
 }
