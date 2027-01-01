@@ -55,3 +55,29 @@ Not a short list of supported bundles: `apps/server/test/part-combinations.test.
 seven switches that the server accepts (128, less the 32 with food costing and shift planning both off) and asks one
 route per part. What a part stands on leaves 40 different results. It checks the server, which decides; the screens and
 the browser walk-through are not run once per combination.
+
+## Amendment, 1 January 2027: one part is switched on by a licence code
+
+John's decision of 31 December 2026 for the framework for making templates (ADR 0050): the template editor is inactive in a
+customer's install until it is bought, and is switched on by a licence code. That is one exception to "no licence keys" above, and
+it changes nothing else:
+
+- **The part `templates`** (the editor, the library of templates and a live template of the business's own) is a switch like the
+  others, off until chosen, standing on nothing. The gallery and the standard templates are not part of it, and a live template
+  keeps being drawn while it is off: off closes only the editing, and "back to the standard arrangement" stays free, so a business
+  whose licence ended keeps what it made and can always undo it.
+- **Where the server has a public key** (`TEMPLATES_LICENCE_PUBLIC_KEY`, in `.env` or on the Server settings page, John's choice of
+  1 January: a setting, so it is set without a new release), the part goes on only by entering a code under Apps
+  (`POST /apps/licence`): one short text, `FCTP1.<payload>.<signature>`, Ed25519, checked offline (`packages/auth/src/licence.ts`);
+  the payload names the customer, the business's VAT number (a code for a business is refused in another), the day it was made and,
+  optionally, the last day it holds (left out = bought once). The code is kept as the company setting `templates.licence` (in the
+  backup's base part: not a secret, and it can't be forged) and the security log gets a line, never the code. Once the end day has
+  passed the part is off again (`getCompanyApps` reads the end day from the code), and the switch alone says to enter a new code.
+  Thirty days before the end the Apps page says so.
+- **Without a public key** nothing changes for anyone: the part is switched on by the owner like any other, so an install of one's own
+  and this repository's tests need no code. The seller makes the pair and signs codes with `scripts/licence.mjs`; the private key never
+  enters a repository.
+- The exhaustive test of the switches (`part-combinations.test.ts`) does not take this part into its power set (it stands on nothing,
+  nothing stands on it, and doubling that test's six minutes buys no new result); `templates-licence.test.ts` asks its routes in both
+  states instead, and `optional-parts.test.ts` gives its paths their part.
+

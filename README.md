@@ -159,6 +159,7 @@ set `TRUSTED_PROXIES` to the proxy's address (in `.env`, or in the back office u
 | `BACKUP_TIME` | no | Time of the nightly backup of every company, server time (default `02:30`; `off` turns it off) |
 | `SESSION_IDLE_HOURS` | no | Signed out after this many hours without using the app (default 24, 1 to 720) |
 | `SESSION_MAX_DAYS` | no | How long a sign-in lasts at most: after this many days a person types their password again, however busy (default 14, 1 to 90) |
+| `TEMPLATES_LICENCE_PUBLIC_KEY` | no | The public key that checks licence codes of the template editor (ADR 0050): with it set, a business switches the editor on only by entering a code under Apps; empty, the editor is a switch like the other parts. `node scripts/licence.mjs keygen <folder>` makes the pair and prints this value, `sign` makes a code. Can also be set in the back office, Server settings |
 | `TRUSTED_PROXIES` | no | Reverse proxies in front of the app (IP addresses or ranges, comma-separated, e.g. `172.18.0.0/16`). Only from these is `X-Forwarded-For` believed, so sign-in throttling sees each person's real address; leave it empty when nothing sits in front. If requests arrive with proxy headers while this is empty, the log says so once |
 | `WEB_ROOT` | no | Folder with the built phone app (default `apps/web/dist`); without it only the API runs |
 | `INVENTORY_ROOT` | no | Folder with the built inventory app (default `apps/inventory/dist`), served at `/inventory/` |

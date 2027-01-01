@@ -49,18 +49,29 @@ const tidy = {
   },
 };
 
-const show = (kind: string | undefined, looks: Saved[], live: unknown, templates: object[] = []) => {
+const show = (
+  kind: string | undefined,
+  looks: Saved[],
+  live: unknown,
+  templates: object[] = [],
+  editorOn = true,
+  liveTemplate: object | null = null,
+) => {
   const go = vi.fn();
   const server = fakeServer({
     "GET /kitchen/looks": { body: { looks } },
     "GET /kitchen/look": { body: { look: live } },
-    "GET /kitchen/templates": { body: { templates } },
+    "GET /kitchen/templates": editorOn
+      ? { body: { templates } }
+      : { status: 403, body: { error: "The template editor is switched off for this business.", appOff: "templates" } },
+    "GET /kitchen/template": { body: { template: liveTemplate } },
+    "DELETE /kitchen/template": { body: { template: null } },
     "POST /kitchen/looks": (call) => ({ status: 201, body: { look: { ...(call.body as object), id: "new-1", updatedAt: 9 } } }),
     "POST /kitchen/templates": (call) => ({ status: 201, body: { template: { ...(call.body as object), id: "new-2", updatedAt: 9 } } }),
   });
   render(
     <AppearanceProvider>
-      <TemplatesScreen kind={kind} go={go} />
+      <TemplatesScreen kind={kind} go={go} editorOn={editorOn} />
     </AppearanceProvider>,
   );
   return { server, go };
@@ -106,6 +117,27 @@ describe("the Templates gallery", () => {
     expect(go).toHaveBeenLastCalledWith("look/live/kitchen");
     fireEvent.click(open[4]!);
     expect(go).toHaveBeenLastCalledWith("template/t-tidy/list");
+  });
+
+  it("with the editor off, shows the standard templates to look at, never asks for the library, and offers the way back to the standard arrangement", async () => {
+    const { server, go } = show("staff", [warm], values(warm), [tidy], false, tidy);
+    await screen.findByText("Drawn in the look of this business. Sample data only.");
+    expect(
+      screen.getByText("The template editor is switched off for this business, so these templates can be looked at but not changed."),
+    ).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Switch it on under Apps." }).getAttribute("href")).toBe("#apps");
+    // The pages of the template file have no button; the kitchen display still opens on the Look page; the library is not asked for.
+    expect(screen.getAllByRole("button", { name: "Open in the editor" })).toHaveLength(1);
+    expect(screen.queryByText("Your templates")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create new template" })).toBeNull();
+    expect(server.sent("/kitchen/templates")).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Open in the editor" }));
+    expect(go).toHaveBeenLastCalledWith("look/live/kitchen");
+    // A template of the business's own is in use: it can be put back, once.
+    fireEvent.click(await screen.findByRole("button", { name: "Back to the standard arrangement" }));
+    await screen.findByText("The pages follow the standard arrangement again.");
+    expect(server.sent("/kitchen/template").filter((c) => c.method === "DELETE")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Back to the standard arrangement" })).toBeNull();
   });
 
   it("draws the back office template at desk width with the saved template's folded sidebar", async () => {

@@ -9,10 +9,26 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const show = (apps: Record<string, boolean>) => {
+type Licence = { needed: boolean; licence: object | null; endsSoon: boolean };
+const show = (apps: Record<string, boolean>, licence: Licence = { needed: false, licence: null, endsSoon: false }) => {
   const server = fakeServer({
     "GET /kitchen/apps": { body: apps },
     "PUT /kitchen/apps": (call) => ({ body: { ...apps, ...(call.body as object) } }),
+    "GET /kitchen/apps/licence": { body: licence },
+    "POST /kitchen/apps/licence": (call) =>
+      (call.body as { code: string }).code === "FCTP1.good.sig"
+        ? {
+            body: {
+              needed: true,
+              licence: { customer: "Café Léon", vat: "BE0123456749", made: "2027-01-01", until: "2028-01-31", ended: false, daysLeft: 395 },
+              endsSoon: false,
+              apps: { ...apps, templates: true },
+            },
+          }
+        : {
+            status: 400,
+            body: { error: "That is not a licence code for the template editor. Check it and type it again.", field: "code" },
+          },
   });
   const changed = vi.fn();
   render(<AppsScreen onChanged={changed} />);
@@ -65,6 +81,63 @@ describe("the Apps screen", () => {
     show({ kitchen: true, inventory: true, shifts: false, tasks: false, dimona: true });
     await screen.findByRole("group", { name: "Food costing" });
     expect(screen.queryByText("Dimona list (part of shift planning)")).toBeNull();
+  });
+
+  it("offers the template editor as a switch where the server asks for no licence code", async () => {
+    const { server } = show({ kitchen: true, inventory: true, shifts: false, tasks: false });
+    const group = await screen.findByRole("group", { name: "Template editor" });
+    fireEvent.click(within(group).getByRole("button", { name: "On" }));
+    await waitFor(() => expect(server.sent("/kitchen/apps").at(-1)?.body).toEqual({ templates: true }));
+    expect(screen.queryByLabelText("Licence code")).toBeNull();
+  });
+
+  it("where the server asks for a licence code, takes the code instead of the switch, shows the refusal, and then whom it is licensed to", async () => {
+    const { server, changed } = show(
+      { kitchen: true, inventory: true, shifts: false, tasks: false },
+      { needed: true, licence: null, endsSoon: false },
+    );
+    await screen.findByText("This server asks for a licence code for the template editor. Enter it below.");
+    expect(screen.queryByRole("group", { name: "Template editor" })).toBeNull();
+    const field = screen.getByLabelText("Licence code");
+    fireEvent.change(field, { target: { value: "FCTP1.bad.sig" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enter the code" }));
+    await screen.findByText("That is not a licence code for the template editor. Check it and type it again.");
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    fireEvent.change(field, { target: { value: " FCTP1.good.sig " } });
+    fireEvent.click(screen.getByRole("button", { name: "Enter the code" }));
+    await screen.findByText(/^Licensed to Café Léon until .*2028\.$/);
+    expect(server.sent("/kitchen/apps/licence").at(-1)?.body).toEqual({ code: "FCTP1.good.sig" });
+    // With a code that holds, the switch is offered again (off and on while it holds), and the page is told.
+    expect(screen.getByRole("group", { name: "Template editor" })).toBeTruthy();
+    expect(changed).toHaveBeenCalled();
+  });
+
+  it("says when the licence ends soon or has ended", async () => {
+    show(
+      { kitchen: true, inventory: true, shifts: false, tasks: false, templates: true },
+      {
+        needed: true,
+        licence: { customer: "Café Léon", vat: null, made: "2027-01-01", until: "2027-01-20", ended: false, daysLeft: 19 },
+        endsSoon: true,
+      },
+    );
+    await screen.findByText(
+      /^Licensed to Café Léon until .*2027: that is soon\. Ask for a new code before then, or the editor closes on that day\.$/,
+    );
+    cleanup();
+    show(
+      { kitchen: true, inventory: true, shifts: false, tasks: false },
+      {
+        needed: true,
+        licence: { customer: "Café Léon", vat: null, made: "2026-01-01", until: "2026-12-31", ended: true, daysLeft: 0 },
+        endsSoon: false,
+      },
+    );
+    await screen.findByText(
+      /^The licence of Café Léon ended on .*2026\. The editor is closed until a new code is entered; what was made keeps being drawn\.$/,
+    );
+    expect(screen.queryByRole("group", { name: "Template editor" })).toBeNull();
+    expect(screen.getByLabelText("Licence code")).toBeTruthy();
   });
 
   it("shows what the server said when a switch can't be changed", async () => {

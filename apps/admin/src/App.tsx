@@ -288,7 +288,7 @@ export function App() {
     else if (section === "look") {
       // The Templates gallery opens a saved look here by its id ("live" = whichever the page opens by itself) on a sample page.
       screen = <LookScreen open={id && id !== "live" ? id : undefined} page={isSamplePage(more) ? more : undefined} />;
-    } else if (section === "templates") screen = <TemplatesScreen kind={id} go={go} />;
+    } else if (section === "templates") screen = <TemplatesScreen kind={id} go={go} editorOn={apps.templates === true} />;
     else if (section === "template" && id) screen = <TemplateEditor id={id} page={more} go={go} />;
     else if (section === "texts") screen = <TextsScreen role={company.role} />;
     else if (section === "twoStep") screen = <TwoStepScreen />;

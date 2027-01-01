@@ -87,5 +87,9 @@
   "templates.tillKitchen": "To the kitchen",
   "templates.tillPark": "Park",
   "templates.guestSoFar_one": "{{count}} dish, {{total}}",
-  "templates.guestSoFar_other": "{{count}} dishes, {{total}}"
+  "templates.guestSoFar_other": "{{count}} dishes, {{total}}",
+  "templates.editorOff": "The template editor is switched off for this business, so these templates can be looked at but not changed.",
+  "templates.editorOffApps": "Switch it on under Apps.",
+  "templates.backToStandard": "Back to the standard arrangement",
+  "templates.putBackDone": "The pages follow the standard arrangement again."
 }

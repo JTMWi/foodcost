@@ -1,4 +1,5 @@
 import { InputError, type CompanyScope } from "@foodcost/db";
+import { LICENCE_SETTING, licencePayloadOf, licenceState } from "./licence.ts";
 
 /**
  * Which apps a business uses (ADR 0009, 0017): food costing (recipes, prices, menu and stock: the phone app),
@@ -76,6 +77,14 @@ export interface CompanyApps {
    * Off until an owner chooses it; off closes its routes. Data stays.
    */
   mealplan: boolean;
+  /**
+   * The template editor (ADR 0050, fifth step; ADR 0034 amendment of 1 Jan 2027): the editor, the template library and a live
+   * template of the business's own. Stands on nothing and nothing stands on it. Off until chosen; where the server has a public key
+   * for licence codes (`TEMPLATES_LICENCE_PUBLIC_KEY`) it is switched on by entering a code, and it is off again once the code's
+   * end day has passed. The gallery and the standard templates are not part of it, and a live template keeps being drawn: off
+   * closes only the editing. Data stays.
+   */
+  templates: boolean;
 }
 /** What the install opens with, and so what a business that has not chosen uses. */
 export type StartApp = "kitchen" | "shifts" | "rental" | "stock";
@@ -101,6 +110,7 @@ export const APP_NAMES = [
   "online",
   "rental",
   "mealplan",
+  "templates",
 ] as const;
 /**
  * What each part stands on. A part is on only while everything it needs is on: stock counts what food costing keeps, the
@@ -124,6 +134,7 @@ export const APP_NEEDS: Record<keyof CompanyApps, readonly (keyof CompanyApps)[]
   online: ["kitchen", "stock"],
   rental: [],
   mealplan: ["kitchen"],
+  templates: [],
 };
 /**
  * The switches that existed before optional parts start on, so a business that never chose keeps everything it had.
@@ -148,6 +159,7 @@ export const appDefaults = (start: StartApp): CompanyApps =>
         online: false,
         rental: false,
         mealplan: false,
+        templates: false,
       }
     : start === "rental"
       ? {
@@ -167,6 +179,7 @@ export const appDefaults = (start: StartApp): CompanyApps =>
           online: false,
           rental: true,
           mealplan: false,
+          templates: false,
         }
       : start === "shifts"
         ? {
@@ -186,6 +199,7 @@ export const appDefaults = (start: StartApp): CompanyApps =>
             online: false,
             rental: false,
             mealplan: false,
+            templates: false,
           }
         : {
             kitchen: true,
@@ -204,6 +218,7 @@ export const appDefaults = (start: StartApp): CompanyApps =>
             online: false,
             rental: false,
             mealplan: false,
+            templates: false,
           };
 
 /** What was chosen, with every part whose need is off switched off (needs of needs too). */
@@ -218,23 +233,31 @@ export function withNeeds(chosen: CompanyApps, start?: StartApp): CompanyApps {
   return out;
 }
 
-async function chosen(scope: CompanyScope, start: StartApp): Promise<CompanyApps> {
+async function chosen(scope: CompanyScope, start: StartApp): Promise<{ apps: CompanyApps; licence: string | null }> {
   const rows = await scope
     .selectFrom("company_settings")
     .select(["key", "value"])
-    .where(
-      "key",
-      "in",
-      APP_NAMES.map((n) => `apps.${n}`),
-    )
+    .where("key", "in", [...APP_NAMES.map((n) => `apps.${n}`), LICENCE_SETTING])
     .execute();
-  const out = appDefaults(start);
-  for (const r of rows) out[r.key.slice(5) as keyof CompanyApps] = r.value === "1";
-  return out;
+  const apps = appDefaults(start);
+  let licence: string | null = null;
+  for (const r of rows) {
+    if (r.key === LICENCE_SETTING) licence = r.value;
+    else apps[r.key.slice(5) as keyof CompanyApps] = r.value === "1";
+  }
+  return { apps, licence };
 }
 
-export async function getCompanyApps(scope: CompanyScope, start: StartApp = "kitchen"): Promise<CompanyApps> {
-  return withNeeds(await chosen(scope, start), start);
+/**
+ * The parts as they are now. The template editor is also off once the end day of the licence code the business entered has passed;
+ * whether a code is needed at all is the server's to know (its public key), so the route that switches the part on asks for it.
+ */
+export async function getCompanyApps(scope: CompanyScope, start: StartApp = "kitchen", now = Date.now()): Promise<CompanyApps> {
+  const { apps, licence } = await chosen(scope, start);
+  const out = withNeeds(apps, start);
+  const payload = licencePayloadOf(licence);
+  if (out.templates && payload && licenceState(payload, now).ended) out.templates = false;
+  return out;
 }
 
 export async function setCompanyApps(
@@ -243,7 +266,7 @@ export async function setCompanyApps(
   start: StartApp = "kitchen",
   now = Date.now(),
 ): Promise<CompanyApps> {
-  const next = await chosen(scope, start);
+  const { apps: next } = await chosen(scope, start);
   const changed: (keyof CompanyApps)[] = [];
   for (const [name, on] of Object.entries(input ?? {})) {
     if (!(APP_NAMES as readonly string[]).includes(name)) throw new InputError("That app doesn't exist.", name);

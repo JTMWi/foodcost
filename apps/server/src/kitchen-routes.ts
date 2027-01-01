@@ -1,3 +1,4 @@
+import type { KeyObject } from "node:crypto";
 import type { Mailer } from "@foodcost/mail";
 import type { Pusher } from "@foodcost/push";
 import { Hono, type Context } from "hono";
@@ -129,6 +130,8 @@ export function kitchenRoutes(
     historyKeepMonths?: number;
     /** What the install is for (START_APP): the apps a business uses when it has not chosen. */
     startApp?: StartApp;
+    /** The public key that checks licence codes of the template editor (TEMPLATES_LICENCE_PUBLIC_KEY); null or missing = no code asked. */
+    templatesLicenceKey?: KeyObject | null;
     /** The server's own settings, for the settings screen; without it that screen's routes don't exist. */
     serverSettings?: ServerSettings;
     productName?: string;
@@ -226,7 +229,7 @@ export function kitchenRoutes(
 
   // First: the gate that closes the routes of an app that is switched off.
   backofficeRoutes(app, kit);
-  appRoutes(app, kit, opts.startApp ?? "kitchen");
+  appRoutes(app, kit, opts.startApp ?? "kitchen", { publicKey: opts.templatesLicenceKey ?? null });
   accountRoutes(app, kit);
   siteRoutes(app, kit);
   screensRoutes(app, kit);
@@ -308,7 +311,7 @@ export function kitchenRoutes(
   homeRoutes(app, kit, opts.startApp ?? "kitchen");
   homeLayoutRoutes(app, kit);
   lookRoutes(app, kit);
-  templateRoutes(app, kit);
+  templateRoutes(app, kit, opts.startApp ?? "kitchen");
   languageRoutes(app, kit);
   textRoutes(app, kit);
 

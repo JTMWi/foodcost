@@ -66,7 +66,16 @@ const templateWords = (): Record<string, [string, string]> => ({
  * business saved. A template opens on the Look page, which is the editor for now; "Create new template" starts a blank look or
  * a copy of a saved one and opens it there. Owners and admins (`settings write`), behind the back office door.
  */
-export function TemplatesScreen({ kind, go }: { kind?: string; go: (hash: string) => void }) {
+export function TemplatesScreen({
+  kind,
+  go,
+  editorOn = true,
+}: {
+  kind?: string;
+  go: (hash: string) => void;
+  /** The part `templates` (ADR 0050, fifth step): off, the gallery still shows the standard templates, but nothing opens the editor. */
+  editorOn?: boolean;
+}) {
   const [live, setLive] = useState<Look | null | undefined>(undefined);
   const [looks, setLooks] = useState<SavedLook[] | undefined>(undefined);
   const [templates, setTemplates] = useState<SavedTemplate[] | undefined>(undefined);
@@ -78,7 +87,8 @@ export function TemplatesScreen({ kind, go }: { kind?: string; go: (hash: string
     Promise.all([
       api<{ look: unknown }>("/kitchen/look"),
       api<{ looks: SavedLook[] }>("/kitchen/looks"),
-      api<{ templates: SavedTemplate[] }>("/kitchen/templates"),
+      // The library belongs to the part: closed while it is off, so it is not asked for.
+      editorOn ? api<{ templates: SavedTemplate[] }>("/kitchen/templates") : Promise.resolve({ templates: [] as SavedTemplate[] }),
     ]).then(
       ([a, b, c]) => {
         setLive(parseLook(a.look));
@@ -87,7 +97,7 @@ export function TemplatesScreen({ kind, go }: { kind?: string; go: (hash: string
       },
       (e) => setError(errorText(e)),
     );
-  }, []);
+  }, [editorOn]);
 
   const chosen = isTemplateKind(kind) ? kind : null;
   const words = kindWords();
@@ -123,7 +133,15 @@ export function TemplatesScreen({ kind, go }: { kind?: string; go: (hash: string
         ) : live === undefined || looks === undefined || templates === undefined ? (
           <p className="fc-muted">{t("templates.loading")}</p>
         ) : hasTemplatePages(chosen) ? (
-          <ArrangedKindPage kind={chosen} look={live ?? STANDARD_LOOK} isLive={live !== null} templates={templates} mode={mode} go={go} />
+          <ArrangedKindPage
+            kind={chosen}
+            look={live ?? STANDARD_LOOK}
+            isLive={live !== null}
+            templates={templates}
+            mode={mode}
+            go={go}
+            editorOn={editorOn}
+          />
         ) : (
           <KindPage kind={chosen} look={live ?? STANDARD_LOOK} isLive={live !== null} looks={looks} mode={mode} go={go} />
         )}
@@ -143,6 +161,7 @@ function ArrangedKindPage({
   templates,
   mode,
   go,
+  editorOn,
 }: {
   kind: TemplateKind;
   look: Look;
@@ -150,8 +169,29 @@ function ArrangedKindPage({
   templates: SavedTemplate[];
   mode: Mode;
   go: (hash: string) => void;
+  editorOn: boolean;
 }) {
   const [creating, setCreating] = useState(false);
+  // With the editor off, a live template of the business's own (made while it was on) can still be put back to the standard one.
+  const [liveTemplate, setLiveTemplate] = useState<Template | null>(null);
+  const [putBack, setPutBack] = useState<string | null>(null);
+  useEffect(() => {
+    if (editorOn) return;
+    api<{ template: Template | null }>(`/kitchen/template?kind=${kind}`).then(
+      (r) => setLiveTemplate(r.template),
+      () => setLiveTemplate(null),
+    );
+  }, [editorOn, kind]);
+  async function backToStandard() {
+    setPutBack(null);
+    try {
+      await api(`/kitchen/template?kind=${kind}`, { method: "DELETE" });
+      setLiveTemplate(null);
+      setPutBack(t("templates.putBackDone"));
+    } catch (e) {
+      setPutBack(errorText(e));
+    }
+  }
   const names = templateWords();
   const own = templates.filter((s) => s.kind === kind);
   const standard = standardTemplate(kind);
@@ -164,6 +204,19 @@ function ArrangedKindPage({
     <>
       <BackLink href="#templates" label={t("templates.allKinds")} />
       <p className="fc-line__sub">{isLive ? t("templates.drawnInYourLook") : t("templates.drawnInStandard")}</p>
+      {editorOn ? null : (
+        <Notice tone="info">
+          {t("templates.editorOff")} <a href="#apps">{t("templates.editorOffApps")}</a>
+        </Notice>
+      )}
+      {!editorOn && liveTemplate ? (
+        <Actions>
+          <Button variant="secondary" onClick={() => void backToStandard()}>
+            {t("templates.backToStandard")}
+          </Button>
+        </Actions>
+      ) : null}
+      {putBack ? <p className="fc-line__sub">{putBack}</p> : null}
       <ul className="bo-templates">
         {cards.map((s) => {
           const page = pageOf(s.id);
@@ -178,49 +231,53 @@ function ArrangedKindPage({
               ) : (
                 <TemplateSample id={s.id} look={look} mode={mode} />
               )}
-              <Actions>
-                <Button
-                  variant="secondary"
-                  onClick={() => go(page ? `template/${standardId(kind)}/${page}` : `look/live/${lookPageOf(s.id)}`)}
-                >
-                  {t("templates.openInEditor")}
-                </Button>
-              </Actions>
+              {editorOn || !page ? (
+                <Actions>
+                  <Button
+                    variant="secondary"
+                    onClick={() => go(page ? `template/${standardId(kind)}/${page}` : `look/live/${lookPageOf(s.id)}`)}
+                  >
+                    {t("templates.openInEditor")}
+                  </Button>
+                </Actions>
+              ) : null}
             </li>
           );
         })}
       </ul>
-      <section aria-labelledby="templates-own">
-        <h2 className="fc-h2" id="templates-own">
-          {t("templates.yourTemplates")}
-        </h2>
-        {own.length === 0 ? (
-          <EmptyState>{t("templates.noneArranged")}</EmptyState>
-        ) : (
-          <ul className="bo-templates">
-            {own.map((s) => (
-              <li key={s.id} className="bo-templates__card">
-                <h3 className="fc-h2">{s.name}</h3>
-                <Fitted look={look} mode={mode} width={width} fold={s.sidebar}>
-                  <ArrangedPage page="list" arrangement={s.pages.list ?? standard.pages.list!} width={gridWidthOf(width)} />
-                </Fitted>
-                <Actions>
-                  <Button variant="secondary" onClick={() => go(`template/${s.id}/list`)}>
-                    {t("templates.openInEditor")}
-                  </Button>
-                </Actions>
-              </li>
-            ))}
-          </ul>
-        )}
-        {creating ? (
-          <NewArranged kind={kind} templates={own} onMade={(id) => go(`template/${id}/list`)} onCancel={() => setCreating(false)} />
-        ) : (
-          <Actions>
-            <Button onClick={() => setCreating(true)}>{t("templates.createNew")}</Button>
-          </Actions>
-        )}
-      </section>
+      {editorOn ? (
+        <section aria-labelledby="templates-own">
+          <h2 className="fc-h2" id="templates-own">
+            {t("templates.yourTemplates")}
+          </h2>
+          {own.length === 0 ? (
+            <EmptyState>{t("templates.noneArranged")}</EmptyState>
+          ) : (
+            <ul className="bo-templates">
+              {own.map((s) => (
+                <li key={s.id} className="bo-templates__card">
+                  <h3 className="fc-h2">{s.name}</h3>
+                  <Fitted look={look} mode={mode} width={width} fold={s.sidebar}>
+                    <ArrangedPage page="list" arrangement={s.pages.list ?? standard.pages.list!} width={gridWidthOf(width)} />
+                  </Fitted>
+                  <Actions>
+                    <Button variant="secondary" onClick={() => go(`template/${s.id}/list`)}>
+                      {t("templates.openInEditor")}
+                    </Button>
+                  </Actions>
+                </li>
+              ))}
+            </ul>
+          )}
+          {creating ? (
+            <NewArranged kind={kind} templates={own} onMade={(id) => go(`template/${id}/list`)} onCancel={() => setCreating(false)} />
+          ) : (
+            <Actions>
+              <Button onClick={() => setCreating(true)}>{t("templates.createNew")}</Button>
+            </Actions>
+          )}
+        </section>
+      ) : null}
     </>
   );
 }

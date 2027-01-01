@@ -185,6 +185,8 @@ export interface Apps {
   loyalty?: boolean;
   /** Ordering by guests through a page of the business. Off until a business chooses it, so only `true` means on. */
   online?: boolean;
+  /** The template editor (ADR 0050, fifth step). Off until a business chooses it, or enters its licence code, so only `true` means on. */
+  templates?: boolean;
   /** Equipment rental (RentOut, ADR 0044). Off until a RentOut install says so, so only `true` means on. */
   rental?: boolean;
 }

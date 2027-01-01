@@ -138,6 +138,25 @@ export {
   type SavedLook,
 } from "./look.ts";
 export {
+  LICENCE_PREFIX,
+  LICENCE_PRODUCT,
+  LICENCE_SETTING,
+  LICENCE_WARN_DAYS,
+  getLicence,
+  licenceDay,
+  licencePayloadOf,
+  licencePublicKey,
+  licencePublicKeyText,
+  licenceState,
+  licenceVat,
+  makeLicenceKeys,
+  readLicence,
+  setLicence,
+  signLicence,
+  type LicencePayload,
+  type LicenceState,
+} from "./licence.ts";
+export {
   GRID_COLUMNS,
   GRID_ROWS,
   GRID_WIDTHS,

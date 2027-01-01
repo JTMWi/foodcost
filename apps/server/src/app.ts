@@ -1,3 +1,4 @@
+import type { KeyObject } from "node:crypto";
 import type { Mailer } from "@foodcost/mail";
 import type { Pusher } from "@foodcost/push";
 import { Hono, type Context } from "hono";
@@ -74,6 +75,8 @@ export interface AppDeps {
   pusher?: Pusher | null;
   /** What the install is for (START_APP): the app the front page opens, and the apps a business uses when it has not chosen. */
   startApp?: StartApp;
+  /** The public key that checks licence codes of the template editor (TEMPLATES_LICENCE_PUBLIC_KEY, ADR 0050); null or missing = no code asked. */
+  templatesLicenceKey?: KeyObject | null;
   /** The server's own settings and where its settings file is (the server settings screen). */
   serverSettings?: ServerSettings;
   /** Seals secrets kept in the database (FOODCOST_SEAL_KEY); without it, an import token can't be saved. */
@@ -137,6 +140,7 @@ export function createApp({
   screenRoot,
   serverSettings,
   startApp = "kitchen",
+  templatesLicenceKey = null,
   productName = defaultProductName(startApp),
   mailer = null,
   pusher = null,
@@ -419,6 +423,7 @@ export function createApp({
       baseURL,
       historyKeepMonths,
       startApp,
+      templatesLicenceKey,
       productName,
       mailer,
       pusher,

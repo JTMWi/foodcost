@@ -1161,6 +1161,8 @@ export const SETTING_PART: Record<string, Part | "base"> = {
   "apps.quotes": "base",
   "apps.requests": "base",
   "apps.loyalty": "base",
+  "apps.templates": "base",
+  "templates.licence": "base",
   "stock.wasteReasons": "stock",
   "scale.labels": "inventory",
   "roster.checksOff": "shifts",

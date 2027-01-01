@@ -50,6 +50,7 @@ describe("the tasks add-on", () => {
       requests: false,
       mealplan: false,
       online: false,
+      templates: false,
       loyalty: false,
       till: false,
     });
@@ -81,6 +82,7 @@ describe("the tasks add-on", () => {
       requests: false,
       mealplan: false,
       online: false,
+      templates: false,
       loyalty: false,
       till: false,
     });

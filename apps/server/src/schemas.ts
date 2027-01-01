@@ -201,7 +201,12 @@ export const BODY = {
     floor: any,
     quotes: any,
     requests: any,
+    mealplan: any,
+    loyalty: any,
+    online: any,
+    templates: any,
   }),
+  "POST /apps/licence": obj({ code: any }),
   "PUT /backoffice/two-step": obj({ twoStep: any }),
 
   "POST /screens": obj({ code: any, siteId: any, name: any, mode: any, config: any }),

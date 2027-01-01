@@ -1313,6 +1313,7 @@ describe("inventory app API", () => {
       requests: false,
       mealplan: false,
       online: false,
+      templates: false,
       loyalty: true,
       till: true,
     });
@@ -1332,6 +1333,7 @@ describe("inventory app API", () => {
       requests: false,
       mealplan: false,
       online: false,
+      templates: false,
       loyalty: true,
       till: true,
     });
@@ -1349,6 +1351,7 @@ describe("inventory app API", () => {
       requests: false,
       mealplan: false,
       online: false,
+      templates: false,
       loyalty: true,
       till: true,
     });

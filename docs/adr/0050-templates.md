@@ -45,3 +45,20 @@ A look ([0047](0047-look-per-business.md)) says what a business's pages look lik
 - On the sample page every region has a grip at its top left (the shared `Grip`) and a handle at its bottom right. Dragged, the grip puts the region's top left corner on the cell under the pointer and the handle its bottom right corner (`cellAt` in `apps/admin/src/screens/region-move.ts`: the column from the point's share of the grid's width, the row from the grid's rendered rows, the point first brought back from the shrunk sample to the grid's own pixels); picked up, the arrow keys move the region by a cell, Shift with the arrows makes it a cell wider, narrower, taller or shorter, Enter or Space puts it down and Escape cancels; the handle's own arrow keys resize one cell per press. The first move of a width gives it the standard places (`standardPlaces`) with that change, so a width nobody touched keeps drawing as always; the section "Regions" on the form says which it is and "Standard places" takes a width's places off again. The editor draws its grid whether or not the width has places yet, so a grip keeps its element, and the pointer, when the first drag gives the width its places; a region with no blocks is drawn as a dashed box with its name, so it can still be moved.
 - While a region is moved or resized the editor keeps a lifted copy of the width's places (`lift`), drawn at once, and commits it as one change (one Undo step) when the region is put down. A move or a resize that would leave the grid or land on another region is refused (`placeFits`, `tryPlace`): the region stays where it was and the status line says why, naming the region in the way; the regions never push each other aside (John's choice of 1 Jan). The outline names each region's cells under its heading, and the checks name a place outside the grid or an overlap per device, should a saved file hold one.
 - A phone's grid has one column, so only the order of the regions changes there, and the words say so. The gallery draws a saved template's places at its own width.
+
+## Amendment, 1 January 2027: the editor behind a licence code (fifth step)
+
+- John's decisions of 31 December: a few template choices are free, the full editor is sold at a low fee, and it is switched on by a
+  licence code. Built as the part `templates` and the code `FCTP1.<payload>.<signature>`; the rules are the amendment of the same day
+  to ADR 0034. Free: the Templates gallery with the standard templates drawn in the business's look, reading the live template and
+  going back to the standard arrangement. Behind the part: the editor (`#template/...`), the library (`/templates`) and setting a
+  live template of the business's own (`PUT /template`). With the part off the gallery says so, links to Apps, shows the standard
+  templates to look at without a way into the editor, and offers "Back to the standard arrangement" while a template of the business's
+  own is in use.
+- The public key is a server setting (`TEMPLATES_LICENCE_PUBLIC_KEY`, changeable on the Server settings page; John's choice of
+  1 January over a key compiled in), so one key can be given to an install without a new release. Without it the part is an ordinary
+  switch.
+- Only one standard template exists per kind today, so "a few free choices" is the standard one: more ready-made templates are data
+  to add to `packages/ui/src/template.ts` later, nothing in the licence stands in the way.
+- Not in this step: the till contract field (sixth step) and the checked CSS file (seventh step), each with a plan and John's go first.
+
