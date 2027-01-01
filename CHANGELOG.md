@@ -7,6 +7,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - On the phone app's Book an order, a list "On the wait time screen" shows the orders a guest still waits for (a number or first name and the state), each with a "Handed over" button that takes the order off the wait time screen. The route is `GET /orders/board` (`order read`).
 
+## Next: A template can carry a style sheet
+
+- A template (Back office, Staff screens) can carry one checked style sheet: rules on the published class names only, with allow-listed properties, no `url()` and no `@import`; it is put on the page through the browser's own style sheet objects, so the page's security rules stay as they were. Not shown in high contrast. The editor's section for writing it comes in the next update; the server already takes and checks it.
+
 ## Next: Wait time screen
 
 - A new screen type, the "Wait time screen" (back office, Screens), for guests who wait for their order: three columns, order received, being prepared and ready for pickup. It shows a first name or a number and nothing else (no dish, table or price). Only orders put on it show: a takeout order is put on it by itself, any other when it is booked (phone app, Book an order, "Wait time screen"), and an online order shows under the guest's first name. An order leaves it when someone marks it handed over, or after a set time once ready. A sound can play when an order turns ready.

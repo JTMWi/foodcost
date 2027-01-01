@@ -128,6 +128,11 @@ export interface Template {
   sidebar: SidebarFold;
   menus: MenuLock;
   pages: Partial<Record<TemplatePage, Arrangement>>;
+  /**
+   * The template's style sheet (seventh step): text the server checked against the rules of `@foodcost/template-css`, left
+   * out when the template has none. Applied through the CSSOM by the template store, never as an inline style element.
+   */
+  css?: string;
 }
 
 const arrangement = (body: BlockName[], rest: Partial<Arrangement> = {}): Arrangement => ({
@@ -499,14 +504,20 @@ export function parseTemplate(raw: unknown): Template | null {
     }
     pages[page] = arranged;
   }
-  return { kind, sidebar: pick(SIDEBAR_FOLDS, o.sidebar) ?? "open", menus: pick(MENU_LOCKS, o.menus) ?? "locked", pages };
+  const t: Template = { kind, sidebar: pick(SIDEBAR_FOLDS, o.sidebar) ?? "open", menus: pick(MENU_LOCKS, o.menus) ?? "locked", pages };
+  // Kept as text: the server checked it, and the sheet module checks it again (size included) before it goes on the page,
+  // so the first script carries none of the checker.
+  if (typeof o.css === "string" && o.css.trim()) t.css = o.css;
+  return t;
 }
 
 /** The template a kind follows: the saved one, filled in with the standard arrangement for a page it does not name. */
 export function templateFor(kind: TemplateKind, saved: Template | null | undefined): Template {
   const standard = standardTemplate(kind);
   if (!saved || saved.kind !== kind) return standard;
-  return { kind, sidebar: saved.sidebar, menus: saved.menus, pages: { ...standard.pages, ...saved.pages } };
+  const t: Template = { kind, sidebar: saved.sidebar, menus: saved.menus, pages: { ...standard.pages, ...saved.pages } };
+  if (saved.css) t.css = saved.css;
+  return t;
 }
 
 /**

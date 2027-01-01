@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@foodcost/db": "workspace:*",
+    "@foodcost/template-css": "workspace:*",
     "better-auth": "1.7.30",
     "kysely": "0.29.9"
   },

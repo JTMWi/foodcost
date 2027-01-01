@@ -96,6 +96,12 @@ describe("the template of a kind of screen", () => {
     // A template of another kind, or none, is the standard one.
     expect(templateFor("backOffice", read)).toEqual(standardTemplate("backOffice"));
     expect(templateFor("backOffice", null)).toEqual(standardTemplate("backOffice"));
+    // The style sheet (seventh step) travels as text, left out when blank or too long; the whole template keeps it.
+    const css = ".fc-header { background: #123456; }";
+    expect(parseTemplate({ kind: "staff", pages: {}, css })?.css).toBe(css);
+    expect(parseTemplate({ kind: "staff", pages: {}, css: "  " })?.css).toBeUndefined();
+    expect(templateFor("staff", parseTemplate({ kind: "staff", pages: {}, css })).css).toBe(css);
+    expect("css" in templateFor("staff", read)).toBe(false);
   });
 
   it("reads where each type of page puts the menus, and answers them only while the template leaves the menus free", () => {
