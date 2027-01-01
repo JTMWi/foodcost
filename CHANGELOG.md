@@ -6,7 +6,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 ## Next: Handed over on the kitchen display
 - A kitchen display shows "Ready for pickup" under its orders: the orders on the wait time screen that are all made, each by number or first name. A cook taps "Handed over" when the order is given to the guest, and it leaves the wait time screen (`POST /screen/tickets/:id/handed-over`; `GET /screen/tickets` answers `pickup`, with no dish, price or table).
 
-Next: Handed over on the phone
+## Next: Handed over on the phone
 
 ## Next: One empty-list line in Shifty
 
