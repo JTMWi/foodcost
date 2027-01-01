@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { applyLook, parseLook, type Look, type LookFont } from "./look";
+import { applyTemplateSheet } from "./template-store";
 import { DENSITIES, MODES, THEMES, type Density, type Mode, type ThemeId } from "./tokens";
 
 export interface Appearance {
@@ -101,6 +102,7 @@ export function AppearanceProvider({
     el.dataset.fcDensity = appearance.density;
     el.style.colorScheme = appearance.mode === "dark" ? "dark" : "light";
     applyLook(el, look, appearance.mode);
+    applyTemplateSheet();
   }, [appearance, look]);
 
   const value = useMemo<Ctx>(

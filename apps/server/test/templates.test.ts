@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { CSS_MAX } from "@foodcost/template-css";
 import {
   GRID_COLUMNS,
   GRID_ROWS,
@@ -38,6 +39,7 @@ import {
   TEMPLATE_PAGES as UI_PAGES,
   pageMenus,
   parseTemplate,
+  readyTemplate,
   standardPlaces,
   standardTemplate,
   templateProblems,
@@ -254,7 +256,23 @@ describe("the template of a kind of screen", () => {
     await refused(placed({ desk: { ...desk, foot: null } }), "pages.list", "the foot");
     await refused(placed({ desk: { ...desk, foot: { col: 1, span: 12, row: 2, rows: 1 } } }), "pages.list", "overlap");
     await refused(placed({ phone: { ...desk } }), "pages.list", "1 column,");
+    // The style sheet (seventh step): checked by the shared rules, each refusal with its line; the till's template has none.
+    await refused({ ...template, css: 42 }, "css", "as text");
+    await refused(
+      { ...template, css: ".fc-header { color: red; }\n.fc-secret { color: red; }" },
+      "css",
+      "Line 2: .fc-secret is not a published class name",
+    );
+    await refused({ ...template, css: ".fc-header { background: url(https://x/y.png); }" }, "css", "Line 1: the value");
+    await refused({ ...template, css: "x".repeat(CSS_MAX + 1) }, "css", "under 32768 characters");
+    await refused({ ...readyTemplate("tillFocus"), css: ".fc-header { color: red; }" }, "css", "the till draws its own look");
     expect(await (await call("/kitchen/template?kind=backOffice", cook)).json()).toEqual({ template: null });
+    // A good one is kept as written, reaches every app on /me, and an empty one is left out.
+    const css = "/* warm */\n.fc-header { background: #7a2e1d; }\n.fc-button--secondary { display: none; }";
+    expect((await (await call("/kitchen/template", owner, "PUT", { ...template, css })).json()).template.css).toBe(css);
+    expect((await (await call("/me", cook)).json()).activeCompany.templates.backOffice.css).toBe(css);
+    expect("css" in (await (await call("/kitchen/template", owner, "PUT", { ...template, css: "" })).json()).template).toBe(false);
+    expect((await call("/kitchen/template?kind=backOffice", owner, "DELETE")).status).toBe(200);
   });
 
   /* The library: templates under a name, settings write only, behind the door, in the backup. */

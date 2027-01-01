@@ -1,4 +1,5 @@
 import { InputError, type CompanyScope } from "@foodcost/db";
+import { CSS_MAX, checkCss, describeCssProblem } from "@foodcost/template-css";
 import { ACTION_MENU_PLACES, SIDEBAR_PLACES, TAB_MENU_PLACES, type MenuPlaces } from "./look.ts";
 
 /**
@@ -85,6 +86,8 @@ export interface Template {
   sidebar: SidebarFold;
   menus: MenuLock;
   pages: Record<string, TemplateArrangement>;
+  /** The template's checked style sheet (seventh step), left out when it has none. */
+  css?: string;
 }
 export interface SavedTemplate extends Template {
   id: string;
@@ -170,7 +173,19 @@ export function cleanTemplate(input: unknown): Template {
     const places = placesOf(slots.places, page, field);
     pages[page] = places ? { ...a, places } : a;
   }
-  return { kind, sidebar, menus: lock, pages };
+  const css = cssOf(o.css, kind);
+  return css ? { kind, sidebar, menus: lock, pages, css } : { kind, sidebar, menus: lock, pages };
+}
+
+/** The style sheet of a template: text that keeps every rule of `@foodcost/template-css`, or nothing. Not for the till. */
+function cssOf(v: unknown, kind: TemplateKind): string | null {
+  if (v == null || v === "") return null;
+  if (typeof v !== "string") throw new InputError("Send the style sheet as text.", "css");
+  if (kind === "till") throw new InputError("The till's template has no style sheet: the till draws its own look.", "css");
+  if (v.length > CSS_MAX) throw new InputError(`Keep the style sheet under ${CSS_MAX} characters.`, "css");
+  const problems = checkCss(v);
+  if (problems.length > 0) throw new InputError(describeCssProblem(problems[0]!), "css");
+  return v;
 }
 
 const oneOf = <T extends string>(list: readonly T[], v: unknown, what: string, page: string, field: string): T => {
