@@ -99,5 +99,15 @@
   "templateEditor.figureStock": "In stock",
   "templateEditor.figureOrders": "Open orders",
   "templateEditor.actionExport": "Export as CSV",
-  "templateEditor.actionPrint": "Print"
+  "templateEditor.actionPrint": "Print",
+  "templateEditor.pageOrder": "Order",
+  "templateEditor.regionProducts": "Product grid",
+  "templateEditor.regionTicket": "Ticket",
+  "templateEditor.regionPay": "Pay buttons",
+  "templateEditor.refusedSmall": "The region {{region}} cannot be that small: the ticket and the pay buttons keep a minimum size.",
+  "templateEditor.problemPlaceSmall": "On the {{page}}, {{slot}} is under its minimum size {{device}}.",
+  "templateEditor.problemNoBlocks": "The {{page}} takes no blocks: only its regions move.",
+  "templateEditor.tillRegions": "The order screen of Foodcost-Till and CheckOut has three regions: the product grid, the ticket and the pay buttons. Drag a region's grip on the sample page, or tap it and use the arrow keys, to place it; the handle at its corner resizes it. The till draws what you save here once its side is built; until then the till keeps its layout from the Till page.",
+  "templateEditor.tillRegionsOwn": "On {{device}} the regions have their own places on a grid of {{count}} columns.",
+  "templateEditor.tillRegionsStandard": "On {{device}} the regions stand as the till's layout draws them."
 }

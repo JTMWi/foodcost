@@ -1442,32 +1442,11 @@ body .fc-screen {
   gap: 12px;
 }
 .bo-till {
-  display: grid;
   gap: 16px;
-  min-height: 420px;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  grid-template-rows: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "products ticket"
-    "pay ticket";
-}
-.bo-till--top {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-areas:
-    "ticket"
-    "products"
-    "pay";
-}
-.bo-till--focus {
-  grid-template-columns: minmax(0, 1fr) 320px;
-  grid-template-rows: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "ticket products"
-    "ticket pay";
+  min-height: 520px;
+  padding: 16px;
 }
 .bo-till__ticket {
-  grid-area: ticket;
   padding: 14px 16px;
   border: var(--fc-border) solid var(--fc-ink);
   border-radius: var(--fc-radius-control);
@@ -1477,17 +1456,7 @@ body .fc-screen {
   margin: 0 0 8px;
   font-size: 22px;
 }
-.bo-till--top .bo-till__ticket {
-  display: grid;
-  grid-template-columns: auto repeat(3, minmax(0, 1fr)) auto;
-  align-items: center;
-  gap: 0 20px;
-}
-.bo-till--top .bo-till__ticket h3 {
-  margin: 0;
-}
 .bo-till__products {
-  grid-area: products;
   min-width: 0;
 }
 .bo-till__grid {
@@ -1495,9 +1464,6 @@ body .fc-screen {
   gap: 10px;
   margin-top: 12px;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.bo-till--focus .bo-till__grid {
-  grid-template-columns: 1fr;
 }
 .bo-till__product {
   display: flex;
@@ -1511,12 +1477,7 @@ body .fc-screen {
   background: var(--fc-field);
   font-weight: 600;
 }
-.bo-till--focus .bo-till__product {
-  min-height: 48px;
-  justify-content: flex-start;
-}
 .bo-till__pay {
-  grid-area: pay;
   display: flex;
   gap: 10px;
   flex-wrap: wrap;

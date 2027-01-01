@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   EmptyState,
   Actions,
@@ -311,7 +311,27 @@ function Display({ sites, canWrite }: { sites: Site[]; canWrite: boolean }) {
       <RecordGate record={record}>
         {(loaded) => <DisplayForm key={siteId} siteId={siteId} start={loaded!.display} canWrite={canWrite} />}
       </RecordGate>
+      <ArrangementLine />
     </section>
+  );
+}
+/**
+ * Which arrangement the order screen's regions follow (ADR 0050, sixth step): the business's own template of the kind "Till and
+ * CheckOut", made in Management, Templates, or none (the till draws its layout above). One template for the business, every site's hub.
+ */
+function ArrangementLine() {
+  const [own, setOwn] = useState<boolean | null>(null);
+  useEffect(() => {
+    api<{ template: { pages?: { order?: { regions?: object } } } | null }>("/kitchen/template?kind=till").then(
+      (r) => setOwn(!!r.template?.pages?.order?.regions),
+      () => setOwn(null),
+    );
+  }, []);
+  if (own === null) return null;
+  return (
+    <p className="fc-line__sub">
+      {own ? t("till.arrangementOwn") : t("till.arrangementStandard")} <a href="#templates/till">{t("till.arrangementLink")}</a>
+    </p>
   );
 }
 function DisplayForm({ siteId, start, canWrite }: { siteId: string; start: DisplayChoice; canWrite: boolean }) {

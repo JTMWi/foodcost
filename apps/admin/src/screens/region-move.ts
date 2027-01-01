@@ -1,4 +1,4 @@
-import { GRID_COLUMNS, GRID_ROWS, placeFits, type GridWidth, type Place, type Places, type SlotName } from "@foodcost/ui";
+import { GRID_COLUMNS, GRID_ROWS, placeFits, type AnyPlaces, type GridWidth, type Place, type RegionName } from "@foodcost/ui";
 import type { SampleWidth } from "./LookSamples.tsx";
 
 /*
@@ -31,11 +31,18 @@ export function cornerAt(width: GridWidth, p: Place, col: number, row: number): 
   return resizedPlace(width, p, Math.max(1, col - p.col + 1) - p.span, Math.max(1, row - p.row + 1) - p.rows);
 }
 
-/** The outcome of trying a place for a region: the new places, or why it cannot be. */
-export type Try = { ok: true; places: Places } | { ok: false; other: SlotName | null };
-export function tryPlace(width: GridWidth, places: Places, slot: SlotName, place: Place): Try {
-  const fit = placeFits(width, places, slot, place);
-  return fit.ok ? { ok: true, places: { ...places, [slot]: place } } : fit;
+/** The outcome of trying a place for a region: the new places, or why it cannot be (`small`: under the kind's minimum size for it). */
+export type Try = { ok: true; places: AnyPlaces } | { ok: false; other: RegionName | null; small?: true };
+export function tryPlace(
+  width: GridWidth,
+  regions: readonly RegionName[],
+  places: AnyPlaces,
+  region: RegionName,
+  place: Place,
+  min?: { span: number; rows: number },
+): Try {
+  const fit = placeFits(width, regions, places, region, place, min);
+  return fit.ok ? { ok: true, places: { ...places, [region]: place } } : fit;
 }
 
 /**

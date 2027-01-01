@@ -14,6 +14,8 @@ import {
   TEMPLATE_PAGES,
   TEMPLATE_SETTINGS,
   TEMPLATE_SLOTS,
+  TILL_MIN,
+  TILL_REGIONS,
   cleanTemplate,
   createAuth,
   migrateAuth,
@@ -28,6 +30,8 @@ import {
   GRID_COLUMNS as UI_COLUMNS,
   GRID_ROWS as UI_ROWS,
   GRID_WIDTHS as UI_WIDTHS,
+  TILL_MIN as UI_TILL_MIN,
+  TILL_REGIONS as UI_TILL_REGIONS,
   MENU_LOCKS as UI_LOCKS,
   SIDEBAR_FOLDS as UI_FOLDS,
   SLOTS as UI_SLOTS,
@@ -39,6 +43,13 @@ import {
   templateProblems,
 } from "../../../packages/ui/src/template.ts";
 import { TEMPLATE_KINDS as UI_KINDS } from "../../../packages/ui/src/templates.ts";
+import {
+  TILL_GRID_COLUMNS,
+  TILL_GRID_ROWS,
+  TILL_REGION_MIN,
+  TILL_REGIONS as CONTRACT_REGIONS,
+  TILL_SCREEN_WIDTHS,
+} from "@foodcost/till-contract";
 import { createApp } from "../src/app.ts";
 import { APP_ONLY } from "../src/api-v1.ts";
 import { appOfPath } from "../src/app-routes.ts";
@@ -147,6 +158,14 @@ describe("the template of a kind of screen", () => {
     expect([...GRID_WIDTHS]).toEqual([...UI_WIDTHS]);
     expect(GRID_COLUMNS).toEqual(UI_COLUMNS);
     expect(GRID_ROWS).toBe(UI_ROWS);
+    expect([...TILL_REGIONS]).toEqual([...UI_TILL_REGIONS]);
+    expect(TILL_MIN).toEqual(UI_TILL_MIN);
+    // The till contract carries the same grid and minimum sizes, so a till may count on them.
+    expect([...TILL_SCREEN_WIDTHS]).toEqual([...UI_WIDTHS]);
+    expect(TILL_GRID_COLUMNS).toEqual(UI_COLUMNS);
+    expect(TILL_GRID_ROWS).toBe(UI_ROWS);
+    expect([...CONTRACT_REGIONS]).toEqual([...UI_TILL_REGIONS]);
+    expect(TILL_REGION_MIN).toEqual(UI_TILL_MIN);
     for (const kind of UI_KINDS) expect(templateProblems(standardTemplate(kind))).toEqual([]);
     // The standard places of every width pass the server's check too.
     const standard = standardTemplate("backOffice");
@@ -215,7 +234,7 @@ describe("the template of a kind of screen", () => {
       expect(j.error).toContain(words);
     };
     const pages = template.pages;
-    await refused({ ...template, kind: "till" }, "kind", "not built yet");
+    await refused({ ...template, kind: "customer" }, "kind", "not built yet");
     await refused({ ...template, sidebar: "hidden" }, "sidebar", "sidebar");
     await refused({ ...template, menus: "loose" }, "menus", "locked or free");
     await refused({ ...template, pages: { ...pages, form: { ...pages.form, menus: { tabMenu: "floating" } } } }, "pages.form", "tab menu");

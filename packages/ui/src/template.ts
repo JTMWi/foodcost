@@ -18,10 +18,10 @@ export const TEMPLATE_PAGES = {
   backOffice: ["list", "form", "detail"],
   staff: ["list", "form", "detail"],
   customer: [],
-  till: [],
+  till: ["order"],
 } as const satisfies Record<TemplateKind, readonly string[]>;
 export type TemplatePage = (typeof TEMPLATE_PAGES)[TemplateKind][number];
-export const ALL_PAGES: readonly TemplatePage[] = ["list", "form", "detail"];
+export const ALL_PAGES: readonly TemplatePage[] = ["list", "form", "detail", "order"];
 
 /**
  * The slots of a page, in the order they are drawn: a row under the action menu (`filters`), the page's body, a panel beside the
@@ -87,11 +87,41 @@ export type Places = Record<SlotName, Place>;
 /** The attribute on the page's root while the kind's template has places for a tablet: the pages widen to that width (`applyTemplate`). */
 export const WIDE_ATTRIBUTE = "data-fc-wide";
 
+/**
+ * The till's order screen (ADR 0050, sixth step): its regions are the product grid, the ticket and the pay buttons, not slots with
+ * blocks, and a template says only where each stands on the same coarse grid (a handheld is the phone width, the terminal the
+ * desk). The places go to the till hub as `TillLayout.regions` in the till contract (0.15.0), which draws them with its own parts;
+ * every region is always there and the ticket and the pay buttons keep a minimum size (`TILL_MIN`), so a template can never
+ * hide the total or the payment. A width without places draws as the till's preset always did.
+ */
+export const TILL_REGIONS = ["products", "ticket", "pay"] as const;
+export type TillRegion = (typeof TILL_REGIONS)[number];
+export type TillPlaces = Record<TillRegion, Place>;
+/** The smallest a till region may be, in cells, per width. */
+export const TILL_MIN: Record<GridWidth, Record<TillRegion, { span: number; rows: number }>> = {
+  phone: { products: { span: 1, rows: 1 }, ticket: { span: 1, rows: 1 }, pay: { span: 1, rows: 1 } },
+  tablet: { products: { span: 3, rows: 2 }, ticket: { span: 2, rows: 2 }, pay: { span: 2, rows: 1 } },
+  desk: { products: { span: 4, rows: 2 }, ticket: { span: 3, rows: 2 }, pay: { span: 2, rows: 1 } },
+};
+/** Every name a region of any kind has: the four slots of the pages and the three regions of the till. */
+export type RegionName = SlotName | TillRegion;
+/** The regions a kind's pages have. */
+export const REGIONS: Record<TemplateKind, readonly RegionName[]> = {
+  backOffice: SLOTS,
+  staff: SLOTS,
+  customer: SLOTS,
+  till: TILL_REGIONS,
+};
+/** Places of whichever kind, as the editor holds them: every region of the kind has one. */
+export type AnyPlaces = Partial<Record<RegionName, Place>>;
+
 export interface Arrangement extends Record<SlotName, BlockName[]> {
   /** Where this type of page puts the menus while the template's menus are free; null = the look's places. */
   menus: MenuPlaces | null;
   /** The regions' places per device width; a width left out (or the whole field) draws as the pages always did. */
   places?: Partial<Record<GridWidth, Places>>;
+  /** The till's order screen only: where its three regions stand per width; a width left out draws as the till's preset does. */
+  regions?: Partial<Record<GridWidth, TillPlaces>>;
 }
 export interface Template {
   kind: TemplateKind;
@@ -118,9 +148,53 @@ export function standardTemplate(kind: TemplateKind): Template {
         ? arrangement(["search", "filterRow", "content"])
         : page === "detail"
           ? arrangement(["figuresStrip", "content"])
-          : arrangement(["content"]);
+          : page === "order"
+            ? arrangement([])
+            : arrangement(["content"]);
   }
   return { kind, sidebar: "open", menus: "locked", pages };
+}
+
+/** The places the till's order screen draws without any: the product grid at the left, the ticket at the right with the pay buttons under it. */
+export function standardTillPlaces(width: GridWidth): TillPlaces {
+  return readyTillPlaces("tillGrid", width);
+}
+/** The ready-made arrangements of the till's order screen, by their gallery id (`STANDARD_TEMPLATES`). */
+export const READY_TILL = ["tillGrid", "tillTicketTop", "tillFocus"] as const;
+export type ReadyTill = (typeof READY_TILL)[number];
+export const isReadyTill = (v: string | undefined): v is ReadyTill => (READY_TILL as readonly string[]).includes(v ?? "");
+export function readyTillPlaces(id: ReadyTill, width: GridWidth): TillPlaces {
+  const cols = GRID_COLUMNS[width];
+  if (width === "phone" || id === "tillTicketTop") {
+    // One column, or the ticket across the top: the ticket (two rows at a desk or a tablet, its minimum), the products, the pay buttons.
+    const band = width === "phone" ? 1 : 2;
+    return {
+      ticket: { col: 1, span: cols, row: 1, rows: band },
+      products: { col: 1, span: cols, row: 1 + band, rows: 5 - band },
+      pay: { col: 1, span: cols, row: 6, rows: 1 },
+    };
+  }
+  if (id === "tillFocus") {
+    // One big ticket at the left, a short queue of products and the pay buttons at the right.
+    const side = width === "desk" ? 5 : 4;
+    return {
+      ticket: { col: 1, span: cols - side, row: 1, rows: 6 },
+      products: { col: cols - side + 1, span: side, row: 1, rows: 5 },
+      pay: { col: cols - side + 1, span: side, row: 6, rows: 1 },
+    };
+  }
+  const side = width === "desk" ? 4 : 3;
+  return {
+    products: { col: 1, span: cols - side, row: 1, rows: 6 },
+    ticket: { col: cols - side + 1, span: side, row: 1, rows: 5 },
+    pay: { col: cols - side + 1, span: side, row: 6, rows: 1 },
+  };
+}
+/** A ready-made till template as the gallery offers it: the order screen with that arrangement's places at every width. */
+export function readyTemplate(id: ReadyTill): Template {
+  const t = standardTemplate("till");
+  const regions = Object.fromEntries(GRID_WIDTHS.map((w) => [w, readyTillPlaces(id, w)])) as Record<GridWidth, TillPlaces>;
+  return { ...t, pages: { order: { ...t.pages.order!, regions } } };
 }
 
 /** The places a width draws without any (today's layout): at a desk the side panel beside the body, elsewhere everything under each other. */
@@ -151,6 +225,27 @@ export function withPlaces(a: Arrangement, width: GridWidth, places: Places | nu
   return Object.keys(next).length > 0 ? { ...rest, places: next } : rest;
 }
 
+/** The till's order screen with a width's places set, or taken off (`null`); like `withPlaces`, the field is left out once no width has any. */
+export function withRegions(a: Arrangement, width: GridWidth, places: TillPlaces | null): Arrangement {
+  const next = { ...a.regions };
+  if (places) next[width] = places;
+  else delete next[width];
+  const { regions: _gone, ...rest } = a;
+  return Object.keys(next).length > 0 ? { ...rest, regions: next } : rest;
+}
+/** A page's places of whichever kind for a width: the till's regions on its order screen, the four slots elsewhere. */
+export const anyPlaces = (kind: TemplateKind, a: Arrangement, width: GridWidth): AnyPlaces | null =>
+  kind === "till" ? (a.regions?.[width] ?? null) : (a.places?.[width] ?? null);
+/** The places a kind draws without any, for a width. */
+export const standardAnyPlaces = (kind: TemplateKind, width: GridWidth): AnyPlaces =>
+  kind === "till" ? standardTillPlaces(width) : standardPlaces(width);
+/** An arrangement of whichever kind with a width's places set or taken off. */
+export const withAnyPlaces = (kind: TemplateKind, a: Arrangement, width: GridWidth, places: AnyPlaces | null): Arrangement =>
+  kind === "till" ? withRegions(a, width, places as TillPlaces | null) : withPlaces(a, width, places as Places | null);
+/** The smallest a region may be for a kind and width: one cell, but for the till's regions (`TILL_MIN`). */
+export const minPlace = (kind: TemplateKind, width: GridWidth, region: RegionName): { span: number; rows: number } =>
+  kind === "till" ? TILL_MIN[width][region as TillRegion] : { span: 1, rows: 1 };
+
 /** Whether any page of a template has places for a width (the tablet's widens the pages). */
 export const hasPlacesFor = (template: Template | null | undefined, width: GridWidth): boolean =>
   !!template && Object.values(template.pages).some((a) => !!a?.places?.[width]);
@@ -161,17 +256,24 @@ export const overlaps = (a: Place, b: Place): boolean =>
 const overlap = overlaps;
 
 /**
- * Whether a region may take a place among the others of a width: inside the grid and on no other region's cells. The editor asks
- * it before a move or a resize and says why one is refused (`other` names the region in the way).
+ * Whether a region may take a place among the others of a width: inside the grid, not under the kind's minimum size for it, and on no
+ * other region's cells. The editor asks it before a move or a resize and says why one is refused (`small`: under the minimum;
+ * `other` names the region in the way). `regions` are the kind's (`REGIONS[kind]`), `min` its smallest size for the region.
  */
-export function placeFits(
+export function placeFits<R extends RegionName>(
   width: GridWidth,
-  places: Places,
-  slot: SlotName,
+  regions: readonly R[],
+  places: Partial<Record<R, Place>>,
+  region: R,
   place: Place,
-): { ok: true } | { ok: false; other: SlotName | null } {
+  min: { span: number; rows: number } = { span: 1, rows: 1 },
+): { ok: true } | { ok: false; other: R | null; small?: true } {
   if (!placeInside(width, place)) return { ok: false, other: null };
-  for (const s of SLOTS) if (s !== slot && overlaps(place, places[s])) return { ok: false, other: s };
+  if (place.span < min.span || place.rows < min.rows) return { ok: false, other: null, small: true };
+  for (const r of regions) {
+    const there = places[r];
+    if (r !== region && there && overlaps(place, there)) return { ok: false, other: r };
+  }
   return { ok: true };
 }
 /** Whether a place is whole cells inside the grid of a width. */
@@ -184,20 +286,23 @@ export function placeInside(width: GridWidth, p: Place): boolean {
 /**
  * The custom properties that draw a width's places: on the region's container the columns and the rows (the rows the body
  * stands in take the room that is left, the others their content's height), and on each region its cells. The style sheet
- * reads them under `.fc-arr`; the values are numbers and track sizes made here, never text from the file.
+ * reads them under `.fc-arr`; the values are numbers and track sizes made here, never text from the file. `regions` are the
+ * kind's, `stretch` the one whose rows take the room that is left (the body of a page, the product grid of the till).
  */
-export function placeProperties(
+export function placeProperties<R extends RegionName>(
   width: GridWidth,
-  places: Places,
-): { container: Record<string, string>; regions: Record<SlotName, Record<string, string>> } {
-  const last = Math.max(...SLOTS.map((s) => places[s].row + places[s].rows - 1));
+  places: Record<R, Place>,
+  regionList: readonly R[] = SLOTS as readonly RegionName[] as readonly R[],
+  stretch: R = "body" as R,
+): { container: Record<string, string>; regions: Record<R, Record<string, string>> } {
+  const last = Math.max(...regionList.map((s) => places[s].row + places[s].rows - 1));
   const tracks: string[] = [];
   for (let row = 1; row <= last; row += 1) {
-    const body = places.body;
+    const body = places[stretch];
     tracks.push(row >= body.row && row < body.row + body.rows ? "minmax(0, 1fr)" : "auto");
   }
-  const regions = {} as Record<SlotName, Record<string, string>>;
-  for (const slot of SLOTS) {
+  const regions = {} as Record<R, Record<string, string>>;
+  for (const slot of regionList) {
     const p = places[slot];
     regions[slot] = {
       "--fc-arr-col": String(p.col),
@@ -215,13 +320,15 @@ const REGION_PROPERTIES = ["--fc-arr-col", "--fc-arr-span", "--fc-arr-row", "--f
  * Lays a width's places on a drawn grid and its regions through the CSSOM (`placeProperties`), or takes them off (`null`
  * places): the real page part and the editor's sample page share it.
  */
-export function layPlaces(
+export function layPlaces<R extends RegionName>(
   container: HTMLElement | null,
-  regions: Partial<Record<SlotName, HTMLElement | null>>,
+  regions: Partial<Record<R, HTMLElement | null>>,
   width: GridWidth,
-  places: Places | null,
+  places: Record<R, Place> | null,
+  regionList: readonly R[] = SLOTS as readonly RegionName[] as readonly R[],
+  stretch: R = "body" as R,
 ): void {
-  const props = places ? placeProperties(width, places) : null;
+  const props = places ? placeProperties(width, places, regionList, stretch) : null;
   const lay = (target: HTMLElement | null | undefined, values: Record<string, string> | undefined, names: string[]) => {
     if (!target) return;
     for (const name of names) {
@@ -231,7 +338,7 @@ export function layPlaces(
     }
   };
   lay(container, props?.container, CONTAINER_PROPERTIES);
-  for (const slot of SLOTS) lay(regions[slot], props?.regions[slot], REGION_PROPERTIES);
+  for (const slot of regionList) lay(regions[slot], props?.regions[slot], REGION_PROPERTIES);
 }
 
 /** Whether a kind of screen has a template file (pages to arrange) yet. */
@@ -243,12 +350,21 @@ export const isTemplatePage = (kind: TemplateKind, v: string | undefined): v is 
 /** Something wrong with a template, as a key for the words on the screen; the server says the same in English. */
 export interface TemplateProblem {
   page: TemplatePage;
-  problem: "noContent" | "contentTwice" | "contentOutsideBody" | "twice" | "notAllowed" | "placeOutside" | "placesOverlap";
+  problem:
+    | "noContent"
+    | "contentTwice"
+    | "contentOutsideBody"
+    | "twice"
+    | "notAllowed"
+    | "placeOutside"
+    | "placesOverlap"
+    | "placeSmall"
+    | "noBlocks";
   block?: BlockName;
-  slot?: SlotName;
+  slot?: RegionName;
   /** For a problem with the places: the device width, and the other region of an overlap. */
   width?: GridWidth;
-  other?: SlotName;
+  other?: RegionName;
 }
 
 /** The rules every template keeps, pure: an empty list means it can be saved. */
@@ -258,6 +374,26 @@ export function templateProblems(template: Template): TemplateProblem[] {
     const a = template.pages[page];
     if (!a) {
       out.push({ page, problem: "noContent" });
+      continue;
+    }
+    if (page === "order") {
+      // The till's order screen: no blocks, and its three regions kept on the grid, apart and not under their minimum size.
+      if (SLOTS.some((s) => a[s].length > 0)) out.push({ page, problem: "noBlocks" });
+      for (const width of GRID_WIDTHS) {
+        const places = a.regions?.[width];
+        if (!places) continue;
+        for (const r of TILL_REGIONS) {
+          if (!placeInside(width, places[r])) out.push({ page, problem: "placeOutside", slot: r, width });
+          else if (places[r].span < TILL_MIN[width][r].span || places[r].rows < TILL_MIN[width][r].rows)
+            out.push({ page, problem: "placeSmall", slot: r, width });
+        }
+        for (let i = 0; i < TILL_REGIONS.length; i += 1) {
+          for (let j = i + 1; j < TILL_REGIONS.length; j += 1) {
+            if (overlap(places[TILL_REGIONS[i]!], places[TILL_REGIONS[j]!]))
+              out.push({ page, problem: "placesOverlap", slot: TILL_REGIONS[i], other: TILL_REGIONS[j], width });
+          }
+        }
+      }
       continue;
     }
     const seen = new Set<BlockName>();
@@ -301,10 +437,13 @@ const placeIn = (raw: unknown): Place | null => {
 };
 /** A width's places as the server answered them: every region a whole-number place, else null (the width draws as always). */
 export function placesIn(raw: unknown): Places | null {
+  return regionPlacesIn(raw, SLOTS);
+}
+function regionPlacesIn<R extends RegionName>(raw: unknown, regions: readonly R[]): Record<R, Place> | null {
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
-  const out = {} as Places;
-  for (const slot of SLOTS) {
+  const out = {} as Record<R, Place>;
+  for (const slot of regions) {
     const p = placeIn(o[slot]);
     if (!p) return null;
     out[slot] = p;
@@ -354,6 +493,10 @@ export function parseTemplate(raw: unknown): Template | null {
     const placesRaw = slots.places && typeof slots.places === "object" ? (slots.places as Record<string, unknown>) : {};
     let arranged = a;
     for (const width of GRID_WIDTHS) arranged = withPlaces(arranged, width, placesIn(placesRaw[width]));
+    if (page === "order") {
+      const regionsRaw = slots.regions && typeof slots.regions === "object" ? (slots.regions as Record<string, unknown>) : {};
+      for (const width of GRID_WIDTHS) arranged = withRegions(arranged, width, regionPlacesIn(regionsRaw[width], TILL_REGIONS));
+    }
     pages[page] = arranged;
   }
   return { kind, sidebar: pick(SIDEBAR_FOLDS, o.sidebar) ?? "open", menus: pick(MENU_LOCKS, o.menus) ?? "locked", pages };

@@ -62,3 +62,20 @@ A look ([0047](0047-look-per-business.md)) says what a business's pages look lik
   to add to `packages/ui/src/template.ts` later, nothing in the licence stands in the way.
 - Not in this step: the till contract field (sixth step) and the checked CSS file (seventh step), each with a plan and John's go first.
 
+## Amendment, 1 January 2027: the till's layout field in the contract (sixth step)
+
+- The kind "Till and CheckOut" has one page, the order screen, and a template of it has no blocks: only its three regions move, the
+  product grid, the ticket and the pay buttons, each with a place per width (`Arrangement.regions`: handheld 1 column, tablet 8,
+  desk 12, by 6 rows) in whole cells. The rules are the fourth step's, plus a minimum size for each region (`TILL_MIN`: the ticket
+  and the pay buttons must stay usable, on a handheld only the order changes) and that all three are present where a width has
+  places; `templateProblems` and `cleanTemplate` refuse the rest. The three ready-made arrangements of the gallery are now such
+  templates (`readyTemplate`; the first is the kind's standard template), opened in the editor by their pictures and saved as a copy.
+- The till reads it through the contract (`@foodcost/till-contract` 0.15.0): `TillSettings.layout.regions`, optional, per width, the
+  same cells (`TILL_REGION_MIN`, `regionFaults` for a till that wants to check before drawing). The hub's `GET /site` answers it only
+  to a hub whose `x-till-contract` header reads 0.15.0, like the partner hooks, because an older hub refuses a layout field it does
+  not name. It is the business's live template of the kind (one per business; a site's preset and tab order stay per site beside
+  it); with no template of the business's own nothing is sent, and the till draws as it does today.
+- Nothing changes in the till repository: John designs the till's look and layout format later, and the till then draws these
+  regions with its own parts. The layout data stays outside the certification scope (data in the settings answer, never the journal
+  or the FDM). The Till page's Display section says which arrangement is in use and links to the gallery.
+- Not in this step: templates per site, the tables, tickets and pay pages of the till, and the checked CSS file (seventh step).

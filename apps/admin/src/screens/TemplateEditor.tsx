@@ -6,6 +6,7 @@ import {
   BackLink,
   GRID_COLUMNS,
   MENU_LOCKS,
+  REGIONS,
   Body,
   Button,
   FilterChips,
@@ -15,20 +16,26 @@ import {
   ScreenHeader,
   TEMPLATE_PAGES,
   TextField,
+  anyPlaces,
   hasTemplatePages,
+  isReadyTill,
+  type ReadyTill,
   isTemplateKind,
   isTemplatePage,
   menuPlacesOf,
+  minPlace,
   parseLook,
   parseTemplate,
+  readyTemplate,
   rememberTemplate,
-  standardPlaces,
+  standardAnyPlaces,
   standardTemplate,
   templateProblems,
   textsOf,
   useAppearance,
   useLeaveWarning,
-  withPlaces,
+  withAnyPlaces,
+  type AnyPlaces,
   type Arrangement,
   type BlockName,
   type GridWidth,
@@ -37,7 +44,7 @@ import {
   type MenuPlaces,
   type Mode,
   type Place,
-  type Places,
+  type RegionName,
   type SidebarFold,
   type SlotName,
   type Template,
@@ -46,12 +53,14 @@ import {
 } from "@foodcost/ui";
 import { api, ApiError, errorText } from "../api.ts";
 import en from "../locales/en/templateEditor.json";
+import gallery from "../locales/en/templates.json";
 import { Fitted, STANDARD_LOOK, type Sample, type SampleWidth } from "./LookSamples.tsx";
 import { movingWords, slotOf, type MenuName, type Moving } from "./look-move.tsx";
 import { ArrangedPage, blockNames, pageNames, slotNames, type BlockMoving, type Cell, type RegionMoving } from "./template-page.tsx";
 import { cornerAt, gridWidthOf, movedPlace, placedAt, resizedPlace, tryPlace, type Try } from "./region-move.ts";
 
 const t = textsOf("admin", en);
+const tg = textsOf("admin", gallery);
 
 /** A template the business keeps under a name (`SavedTemplate` in `@foodcost/auth`). */
 export interface SavedTemplate extends Template {
@@ -61,11 +70,25 @@ export interface SavedTemplate extends Template {
 }
 /** The id the gallery opens the standard template of a kind under. */
 export const standardId = (kind: TemplateKind): string => `standard-${kind}`;
-const kindOfStandard = (id: string): TemplateKind | null => {
-  const kind = id.startsWith("standard-") ? id.slice("standard-".length) : "";
-  return isTemplateKind(kind) && hasTemplatePages(kind) ? kind : null;
+/** The id the gallery opens a ready-made arrangement of the till under (sixth step): edited like the standard one, saved as a copy. */
+export const readyId = (id: string): string => `ready-${id}`;
+/** The ready-made till arrangement an editor id names (`ready-<id>`), or the standard one, which is the gallery's first. */
+const readyTillOf = (id: string): ReadyTill => {
+  const ready = id.startsWith("ready-") ? id.slice("ready-".length) : "";
+  return isReadyTill(ready) ? ready : "tillGrid";
 };
-const DEVICES: Record<TemplateKind, SampleWidth[]> = { backOffice: ["desk", "tablet"], staff: ["phone", "tablet"], customer: [], till: [] };
+/** A standard or ready-made template by its id in the address, or null for a saved one. */
+const readyOf = (id: string): Template | null => {
+  if (id.startsWith("ready-")) return isReadyTill(id.slice("ready-".length)) ? readyTemplate(readyTillOf(id)) : null;
+  const kind = id.startsWith("standard-") ? id.slice("standard-".length) : "";
+  return isTemplateKind(kind) && hasTemplatePages(kind) ? standardTemplate(kind) : null;
+};
+const DEVICES: Record<TemplateKind, SampleWidth[]> = {
+  backOffice: ["desk", "tablet"],
+  staff: ["phone", "tablet"],
+  customer: [],
+  till: ["desk", "tablet", "phone"],
+};
 // A template saved before the lock existed has no `menus`: it is locked, as the server reads it.
 const templateOf = (s: Template): Template => ({ kind: s.kind, sidebar: s.sidebar, menus: s.menus ?? "locked", pages: s.pages });
 const samePlaces = (a: MenuPlaces, b: MenuPlaces) => a.tabMenu === b.tabMenu && a.actionMenu === b.actionMenu && a.sidebar === b.sidebar;
@@ -93,9 +116,9 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
   const [over, setOver] = useState<SlotName | null>(null);
   const [menuPicked, setMenuPicked] = useState<MenuName | null>(null);
   const [menuOver, setMenuOver] = useState<string | null>(null);
-  const [regionPicked, setRegionPicked] = useState<SlotName | null>(null);
+  const [regionPicked, setRegionPicked] = useState<RegionName | null>(null);
   /** The width's places while a region is moved or resized: drawn at once, kept as one change when it is put down. */
-  const [lift, setLift] = useState<Places | null>(null);
+  const [lift, setLift] = useState<AnyPlaces | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [field, setField] = useState<string | null>(null);
@@ -109,13 +132,13 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
   const leave = useLeaveWarning();
 
   useEffect(() => {
-    const standardKind = kindOfStandard(id);
+    const ready = readyOf(id);
     Promise.all([api<{ templates: SavedTemplate[] }>("/kitchen/templates"), api<{ look: unknown }>("/kitchen/look")]).then(
       async ([a, b]) => {
         setLook(parseLook(b.look) ?? STANDARD_LOOK);
         setList(a.templates);
-        const saved = standardKind ? undefined : a.templates.find((s) => s.id === id);
-        const k = standardKind ?? saved?.kind;
+        const saved = ready ? undefined : a.templates.find((s) => s.id === id);
+        const k = ready?.kind ?? saved?.kind;
         if (!k) {
           setGone(true);
           return;
@@ -132,7 +155,7 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
         } else {
           setEditingId(null);
           setName("");
-          setDraft(standardTemplate(k));
+          setDraft(ready ?? standardTemplate(k));
         }
         setHistory([]);
         setDirty(false);
@@ -143,6 +166,11 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
   }, [id, startPage]);
 
   const isStandard = editingId === null;
+  // The till's order screen has no blocks and no menus: only its three regions move (sixth step). A ready-made arrangement of the
+  // till is named as the gallery names it.
+  const isTill = kind === "till";
+  const readyName = isTill ? tg(`templates.${readyTillOf(id)}`) : null;
+  const regions = REGIONS[kind];
   const arrangement: Arrangement = draft.pages[page] ?? standardTemplate(kind).pages[page]!;
   const problems = templateProblems(draft);
   const names = blockNames();
@@ -224,24 +252,26 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
   // The regions on the coarse grid of the device shown (fourth step): a move or a resize that would leave the grid or land on
   // another region is refused and said in the status line; the regions never push each other aside.
   const gridWidth: GridWidth = gridWidthOf(width);
-  const savedPlaces: Places | null = arrangement.places?.[gridWidth] ?? null;
-  const liftFrom = (): Places => lift ?? savedPlaces ?? standardPlaces(gridWidth);
-  const refusedWords = (slot: SlotName, other: SlotName | null) =>
-    other === null
-      ? t("templateEditor.refusedOutside", { region: slots[slot] })
-      : t("templateEditor.refusedOverlap", { region: slots[slot], other: slots[other] });
+  const savedPlaces: AnyPlaces | null = anyPlaces(kind, arrangement, gridWidth);
+  const liftFrom = (): AnyPlaces => lift ?? savedPlaces ?? standardAnyPlaces(kind, gridWidth);
+  const refusedWords = (slot: RegionName, other: RegionName | null, small?: true) =>
+    small
+      ? t("templateEditor.refusedSmall", { region: slots[slot] })
+      : other === null
+        ? t("templateEditor.refusedOutside", { region: slots[slot] })
+        : t("templateEditor.refusedOverlap", { region: slots[slot], other: slots[other] });
   /** Tries a place for a region on the lifted copy: drawn at once when it fits, else said why not. */
-  function tryLift(slot: SlotName, place: Place): Try {
-    const result = tryPlace(gridWidth, liftFrom(), slot, place);
+  function tryLift(slot: RegionName, place: Place): Try {
+    const result = tryPlace(gridWidth, regions, liftFrom(), slot, place, minPlace(kind, gridWidth, slot));
     if (result.ok) {
       setLift(result.places);
       setRefusal(null);
-    } else setRefusal(refusedWords(slot, result.other));
+    } else setRefusal(refusedWords(slot, result.other, result.small));
     return result;
   }
   /** Keeps what was lifted as this width's places, in one change, and puts the region down. */
-  function putDown(places: Places | null = lift) {
-    if (places && JSON.stringify(places) !== JSON.stringify(savedPlaces)) changePage((a) => withPlaces(a, gridWidth, places));
+  function putDown(places: AnyPlaces | null = lift) {
+    if (places && JSON.stringify(places) !== JSON.stringify(savedPlaces)) changePage((a) => withAnyPlaces(kind, a, gridWidth, places));
     setLift(null);
     setRegionPicked(null);
   }
@@ -262,30 +292,37 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
       setLift(liftFrom());
       setRefusal(null);
     },
-    dragOver: (slot, cell: Cell) => tryLift(slot, placedAt(gridWidth, liftFrom()[slot], cell.col, cell.row)),
+    dragOver: (slot, cell: Cell) => tryLift(slot, placedAt(gridWidth, liftFrom()[slot]!, cell.col, cell.row)),
     dragEnd: (slot, cell) => {
       if (!cell) {
         cancelLift();
         return;
       }
-      const result = tryLift(slot, placedAt(gridWidth, liftFrom()[slot], cell.col, cell.row));
+      const result = tryLift(slot, placedAt(gridWidth, liftFrom()[slot]!, cell.col, cell.row));
       putDown(result.ok ? result.places : lift);
     },
-    sizeOver: (slot, cell) => tryLift(slot, cornerAt(gridWidth, liftFrom()[slot], cell.col, cell.row)),
+    sizeOver: (slot, cell) => tryLift(slot, cornerAt(gridWidth, liftFrom()[slot]!, cell.col, cell.row)),
     sizeEnd: (slot, cell) => {
       if (!cell) {
         cancelLift();
         return;
       }
-      const result = tryLift(slot, cornerAt(gridWidth, liftFrom()[slot], cell.col, cell.row));
+      const result = tryLift(slot, cornerAt(gridWidth, liftFrom()[slot]!, cell.col, cell.row));
       putDown(result.ok ? result.places : lift);
     },
     sizeKey: (slot, dSpan, dRows) => {
-      const result = tryPlace(gridWidth, liftFrom(), slot, resizedPlace(gridWidth, liftFrom()[slot], dSpan, dRows));
+      const result = tryPlace(
+        gridWidth,
+        regions,
+        liftFrom(),
+        slot,
+        resizedPlace(gridWidth, liftFrom()[slot]!, dSpan, dRows),
+        minPlace(kind, gridWidth, slot),
+      );
       if (result.ok) {
         setRefusal(null);
         putDown(result.places);
-      } else setRefusal(refusedWords(slot, result.other));
+      } else setRefusal(refusedWords(slot, result.other, result.small));
     },
   };
   /** The arrow keys while a region is picked up: moved by a cell, or with Shift a cell wider, narrower, taller or shorter. */
@@ -297,7 +334,7 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
     }
     const d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
     if (!d) return false;
-    const current = liftFrom()[regionPicked];
+    const current = liftFrom()[regionPicked]!;
     tryLift(regionPicked, e.shiftKey ? resizedPlace(gridWidth, current, d[0]!, d[1]!) : movedPlace(gridWidth, current, d[0]!, d[1]!));
     return true;
   }
@@ -419,7 +456,11 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                 ? t("templateEditor.problemPlaceOutside", v)
                 : p.problem === "placesOverlap"
                   ? t("templateEditor.problemPlacesOverlap", v)
-                  : t("templateEditor.problemNotAllowed", v);
+                  : p.problem === "placeSmall"
+                    ? t("templateEditor.problemPlaceSmall", v)
+                    : p.problem === "noBlocks"
+                      ? t("templateEditor.problemNoBlocks", v)
+                      : t("templateEditor.problemNotAllowed", v);
     });
   const onPage = new Set(SLOTS.flatMap((s) => arrangement[s]));
   const addable = BLOCKS.filter((b) => b !== "content" && !onPage.has(b));
@@ -442,7 +483,7 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
     <>
       <ScreenHeader
         kicker={t("templateEditor.kicker")}
-        title={isStandard ? t("templateEditor.standardName") : name || t("templateEditor.standardName")}
+        title={isStandard ? (readyName ?? t("templateEditor.standardName")) : name || t("templateEditor.standardName")}
         actionMenu={
           list === undefined || gone ? undefined : isStandard ? (
             <Button onClick={() => void saveCopy()} disabled={busy}>
@@ -505,35 +546,41 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                   leave.onChange();
                 }}
               />
-              <FilterChips<SidebarFold>
-                label={t("templateEditor.sidebar")}
-                value={draft.sidebar}
-                onChange={(sidebar) => change({ ...draft, sidebar })}
-                options={SIDEBAR_FOLDS.map((f) => ({ value: f, label: foldNames[f] }))}
-              />
-              <p className="fc-field__hint">{t("templateEditor.sidebarHint")}</p>
-              <FilterChips<MenuLock>
-                label={t("templateEditor.menus")}
-                value={draft.menus}
-                onChange={(menus) => {
-                  menuMoving.drop(null);
-                  change({ ...draft, menus });
-                }}
-                options={MENU_LOCKS.map((m) => ({ value: m, label: lockNames[m] }))}
-              />
-              {draft.menus === "locked" ? (
-                <p className="fc-field__hint">{t("templateEditor.menusLocked")}</p>
+              {isTill ? (
+                <p className="fc-field__hint">{t("templateEditor.tillRegions")}</p>
               ) : (
                 <>
-                  <p className="fc-field__hint">{t("templateEditor.menusFreeHint")}</p>
-                  {arrangement.menus ? (
-                    <p className="fc-line__sub">
-                      {t("templateEditor.menusOwn", { page: pages[page] })}{" "}
-                      <button type="button" className="fc-chip" onClick={() => changePage((a) => ({ ...a, menus: null }))}>
-                        {t("templateEditor.menusAsLook")}
-                      </button>
-                    </p>
-                  ) : null}
+                  <FilterChips<SidebarFold>
+                    label={t("templateEditor.sidebar")}
+                    value={draft.sidebar}
+                    onChange={(sidebar) => change({ ...draft, sidebar })}
+                    options={SIDEBAR_FOLDS.map((f) => ({ value: f, label: foldNames[f] }))}
+                  />
+                  <p className="fc-field__hint">{t("templateEditor.sidebarHint")}</p>
+                  <FilterChips<MenuLock>
+                    label={t("templateEditor.menus")}
+                    value={draft.menus}
+                    onChange={(menus) => {
+                      menuMoving.drop(null);
+                      change({ ...draft, menus });
+                    }}
+                    options={MENU_LOCKS.map((m) => ({ value: m, label: lockNames[m] }))}
+                  />
+                  {draft.menus === "locked" ? (
+                    <p className="fc-field__hint">{t("templateEditor.menusLocked")}</p>
+                  ) : (
+                    <>
+                      <p className="fc-field__hint">{t("templateEditor.menusFreeHint")}</p>
+                      {arrangement.menus ? (
+                        <p className="fc-line__sub">
+                          {t("templateEditor.menusOwn", { page: pages[page] })}{" "}
+                          <button type="button" className="fc-chip" onClick={() => changePage((a) => ({ ...a, menus: null }))}>
+                            {t("templateEditor.menusAsLook")}
+                          </button>
+                        </p>
+                      ) : null}
+                    </>
+                  )}
                 </>
               )}
               <section aria-labelledby="editor-regions">
@@ -542,13 +589,15 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                 </h2>
                 {savedPlaces ? (
                   <p className="fc-line__sub">
-                    {t("templateEditor.regionsOwn", { device: deviceOn[gridWidth], count: GRID_COLUMNS[gridWidth] })}{" "}
+                    {isTill
+                      ? t("templateEditor.tillRegionsOwn", { device: deviceOn[gridWidth], count: GRID_COLUMNS[gridWidth] })
+                      : t("templateEditor.regionsOwn", { device: deviceOn[gridWidth], count: GRID_COLUMNS[gridWidth] })}{" "}
                     <button
                       type="button"
                       className="fc-chip"
                       onClick={() => {
                         cancelLift();
-                        changePage((a) => withPlaces(a, gridWidth, null));
+                        changePage((a) => withAnyPlaces(kind, a, gridWidth, null));
                       }}
                     >
                       {t("templateEditor.regionsStandard")}
@@ -556,83 +605,99 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                   </p>
                 ) : (
                   <p className="fc-field__hint">
-                    {t("templateEditor.regionsAsAlways", { device: deviceOn[gridWidth], count: GRID_COLUMNS[gridWidth] })}
+                    {isTill
+                      ? t("templateEditor.tillRegionsStandard", { device: deviceOn[gridWidth] })
+                      : t("templateEditor.regionsAsAlways", { device: deviceOn[gridWidth], count: GRID_COLUMNS[gridWidth] })}
                   </p>
                 )}
-              </section>
-              <section aria-labelledby="editor-add">
-                <h2 className="fc-h2" id="editor-add">
-                  {t("templateEditor.addBlock")}
-                </h2>
-                {addable.length === 0 ? (
-                  <p className="fc-line__sub">{t("templateEditor.allAdded")}</p>
-                ) : (
-                  <div className="fc-chips">
-                    {addable.map((b) => (
-                      <button
-                        key={b}
-                        type="button"
-                        className="fc-chip"
-                        onClick={() => putIn(b, BLOCK_SLOTS[b].includes("body") ? "body" : BLOCK_SLOTS[b][0]!)}
-                      >
-                        {t("templateEditor.add", { block: names[b] })}
-                      </button>
+                {isTill ? (
+                  <ul className="bo-editor__blocks">
+                    {regions.map((r) => (
+                      <li key={r} className="bo-editor__block">
+                        <span>{slots[r]}</span>
+                        <span className="fc-line__sub">{cellWords((savedPlaces ?? standardAnyPlaces(kind, gridWidth))[r]!)}</span>
+                      </li>
                     ))}
-                  </div>
-                )}
+                  </ul>
+                ) : null}
               </section>
-              <section aria-labelledby="editor-outline">
-                <h2 className="fc-h2" id="editor-outline">
-                  {t("templateEditor.outline")}
-                </h2>
-                {SLOTS.map((slot) => (
-                  <div key={slot} className="bo-editor__slot">
-                    <h3 className="bo-editor__slotName">{slots[slot]}</h3>
-                    {savedPlaces ? <p className="fc-line__sub">{cellWords(savedPlaces[slot])}</p> : null}
-                    {arrangement[slot].length === 0 ? (
-                      <p className="fc-line__sub">{t("templateEditor.slotEmpty")}</p>
+              {isTill ? null : (
+                <>
+                  <section aria-labelledby="editor-add">
+                    <h2 className="fc-h2" id="editor-add">
+                      {t("templateEditor.addBlock")}
+                    </h2>
+                    {addable.length === 0 ? (
+                      <p className="fc-line__sub">{t("templateEditor.allAdded")}</p>
                     ) : (
-                      <ul className="bo-editor__blocks">
-                        {arrangement[slot].map((b, i) => (
-                          <li key={b} className="bo-editor__block">
-                            <span>{names[b]}</span>
-                            <span className="bo-editor__tools">
-                              <button
-                                type="button"
-                                className="fc-chip"
-                                aria-label={t("templateEditor.up", { block: names[b] })}
-                                disabled={i === 0}
-                                onClick={() => shift(b, -1)}
-                              >
-                                ↑
-                              </button>
-                              <button
-                                type="button"
-                                className="fc-chip"
-                                aria-label={t("templateEditor.down", { block: names[b] })}
-                                disabled={i === arrangement[slot].length - 1}
-                                onClick={() => shift(b, 1)}
-                              >
-                                ↓
-                              </button>
-                              {b === "content" ? null : (
-                                <button
-                                  type="button"
-                                  className="fc-chip"
-                                  aria-label={t("templateEditor.remove", { block: names[b] })}
-                                  onClick={() => changePage((a) => without(a, b))}
-                                >
-                                  ×
-                                </button>
-                              )}
-                            </span>
-                          </li>
+                      <div className="fc-chips">
+                        {addable.map((b) => (
+                          <button
+                            key={b}
+                            type="button"
+                            className="fc-chip"
+                            onClick={() => putIn(b, BLOCK_SLOTS[b].includes("body") ? "body" : BLOCK_SLOTS[b][0]!)}
+                          >
+                            {t("templateEditor.add", { block: names[b] })}
+                          </button>
                         ))}
-                      </ul>
+                      </div>
                     )}
-                  </div>
-                ))}
-              </section>
+                  </section>
+                  <section aria-labelledby="editor-outline">
+                    <h2 className="fc-h2" id="editor-outline">
+                      {t("templateEditor.outline")}
+                    </h2>
+                    {SLOTS.map((slot) => (
+                      <div key={slot} className="bo-editor__slot">
+                        <h3 className="bo-editor__slotName">{slots[slot]}</h3>
+                        {savedPlaces ? <p className="fc-line__sub">{cellWords(savedPlaces[slot]!)}</p> : null}
+                        {arrangement[slot].length === 0 ? (
+                          <p className="fc-line__sub">{t("templateEditor.slotEmpty")}</p>
+                        ) : (
+                          <ul className="bo-editor__blocks">
+                            {arrangement[slot].map((b, i) => (
+                              <li key={b} className="bo-editor__block">
+                                <span>{names[b]}</span>
+                                <span className="bo-editor__tools">
+                                  <button
+                                    type="button"
+                                    className="fc-chip"
+                                    aria-label={t("templateEditor.up", { block: names[b] })}
+                                    disabled={i === 0}
+                                    onClick={() => shift(b, -1)}
+                                  >
+                                    ↑
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="fc-chip"
+                                    aria-label={t("templateEditor.down", { block: names[b] })}
+                                    disabled={i === arrangement[slot].length - 1}
+                                    onClick={() => shift(b, 1)}
+                                  >
+                                    ↓
+                                  </button>
+                                  {b === "content" ? null : (
+                                    <button
+                                      type="button"
+                                      className="fc-chip"
+                                      aria-label={t("templateEditor.remove", { block: names[b] })}
+                                      onClick={() => changePage((a) => without(a, b))}
+                                    >
+                                      ×
+                                    </button>
+                                  )}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    ))}
+                  </section>
+                </>
+              )}
               <section aria-labelledby="editor-checks">
                 <h2 className="fc-h2" id="editor-checks">
                   {t("templateEditor.checks")}
@@ -702,6 +767,7 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                 fold={draft.sidebar}
                 menus={sample ? arrangement.menus : null}
                 sample={sample}
+                noSidebar={isTill}
                 live
               >
                 <ArrangedPage

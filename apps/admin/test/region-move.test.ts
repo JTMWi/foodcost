@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cellAt, cornerAt, movedPlace, placedAt, resizedPlace, tryPlace } from "../src/screens/region-move.ts";
-import { standardPlaces } from "@foodcost/ui";
+import { SLOTS, standardPlaces } from "@foodcost/ui";
 
 /* Moving and resizing a region on the coarse grid (ADR 0050, fourth step, second part), worked out by hand. */
 afterEach(() => vi.unstubAllGlobals());
@@ -25,9 +25,9 @@ describe("a region on the grid", () => {
 
   it("refuses a place on another region or outside, and otherwise answers the new places", () => {
     const places = standardPlaces("desk");
-    expect(tryPlace("desk", places, "sidePanel", { col: 9, span: 3, row: 2, rows: 1 })).toEqual({ ok: false, other: "body" });
-    expect(tryPlace("desk", places, "sidePanel", { col: 12, span: 3, row: 2, rows: 1 })).toEqual({ ok: false, other: null });
-    const moved = tryPlace("desk", places, "sidePanel", { col: 10, span: 3, row: 4, rows: 1 });
+    expect(tryPlace("desk", SLOTS, places, "sidePanel", { col: 9, span: 3, row: 2, rows: 1 })).toEqual({ ok: false, other: "body" });
+    expect(tryPlace("desk", SLOTS, places, "sidePanel", { col: 12, span: 3, row: 2, rows: 1 })).toEqual({ ok: false, other: null });
+    const moved = tryPlace("desk", SLOTS, places, "sidePanel", { col: 10, span: 3, row: 4, rows: 1 });
     expect(moved).toEqual({ ok: true, places: { ...places, sidePanel: { col: 10, span: 3, row: 4, rows: 1 } } });
   });
 

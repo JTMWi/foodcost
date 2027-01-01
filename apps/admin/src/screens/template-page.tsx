@@ -2,23 +2,31 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import {
   BLOCK_SLOTS,
   SLOTS,
+  TILL_REGIONS,
   layPlaces,
+  standardTillPlaces,
   textsOf,
+  type AnyPlaces,
   type Arrangement,
   type BlockName,
   type GridWidth,
   type Places,
+  type RegionName,
   type SlotName,
   type TemplatePage,
+  type TillPlaces,
+  type TillRegion,
 } from "@foodcost/ui";
 import en from "../locales/en/templateEditor.json";
 import look from "../locales/en/look.json";
+import gallery from "../locales/en/templates.json";
 import { ActionMenu, Field, Row, Tabs, type Sample } from "./LookSamples.tsx";
 import { Grip } from "./look-move.tsx";
 import { cellAt } from "./region-move.ts";
 
 const t = textsOf("admin", en);
 const tl = textsOf("admin", look);
+const tg = textsOf("admin", gallery);
 
 /*
  * A sample page drawn from a template's arrangement (plan "Framework for making templates", second step): the band, the menus
@@ -35,16 +43,21 @@ export const blockNames = (): Record<BlockName, string> => ({
   helpLine: t("templateEditor.blockHelpLine"),
   actionRow: t("templateEditor.blockActionRow"),
 });
-export const slotNames = (): Record<SlotName, string> => ({
+/** The regions of every kind: the four slots of the pages and the three regions of the till's order screen. */
+export const slotNames = (): Record<RegionName, string> => ({
   filters: t("templateEditor.slotFilters"),
   body: t("templateEditor.slotBody"),
   sidePanel: t("templateEditor.slotSidePanel"),
   foot: t("templateEditor.slotFoot"),
+  products: t("templateEditor.regionProducts"),
+  ticket: t("templateEditor.regionTicket"),
+  pay: t("templateEditor.regionPay"),
 });
 export const pageNames = (): Record<TemplatePage, string> => ({
   list: t("templateEditor.pageList"),
   form: t("templateEditor.pageForm"),
   detail: t("templateEditor.pageDetail"),
+  order: t("templateEditor.pageOrder"),
 });
 
 /** A block being moved: which one, the slot under the pointer, and what the editor does with a pick-up or a drop. */
@@ -66,18 +79,18 @@ export interface Cell {
  * lifted copy while one is moved, else the width's saved ones, null = as always) and is told in cells what the pointer does.
  */
 export interface RegionMoving {
-  places: Places | null;
-  picked: SlotName | null;
-  pick: (slot: SlotName | null) => void;
+  places: AnyPlaces | null;
+  picked: RegionName | null;
+  pick: (slot: RegionName | null) => void;
   /** The grip dragged over a cell: the region's top left corner would go there. */
-  dragOver: (slot: SlotName, cell: Cell) => void;
+  dragOver: (slot: RegionName, cell: Cell) => void;
   /** The grip let go on a cell, or nowhere (`null`: put down where it was). */
-  dragEnd: (slot: SlotName, cell: Cell | null) => void;
+  dragEnd: (slot: RegionName, cell: Cell | null) => void;
   /** The corner handle dragged over a cell: the region's bottom right corner would go there. */
-  sizeOver: (slot: SlotName, cell: Cell) => void;
-  sizeEnd: (slot: SlotName, cell: Cell | null) => void;
+  sizeOver: (slot: RegionName, cell: Cell) => void;
+  sizeEnd: (slot: RegionName, cell: Cell | null) => void;
   /** The arrow keys on the corner handle: one cell wider or narrower, taller or shorter. */
-  sizeKey: (slot: SlotName, dSpan: number, dRows: number) => void;
+  sizeKey: (slot: RegionName, dSpan: number, dRows: number) => void;
 }
 export interface Editing {
   moving: BlockMoving;
@@ -108,7 +121,8 @@ export function ArrangedPage({
 }) {
   const sample = editing?.sample;
   const panel = arrangement.sidePanel.length > 0 || editing?.moving.block;
-  const places = editing?.regions ? editing.regions.places : (arrangement.places?.[width] ?? null);
+  if (page === "order") return <TillOrderPage arrangement={arrangement} width={width} editing={editing} />;
+  const places = editing?.regions ? (editing.regions.places as Places | null) : (arrangement.places?.[width] ?? null);
   return (
     <>
       <header className={page === "form" ? "fc-header" : "fc-header fc-header--action-menu"}>
@@ -236,6 +250,97 @@ function RegionGrid({
   );
 }
 
+/**
+ * The till's order screen (ADR 0050, sixth step): the product grid, the ticket and the pay buttons on the grid of a width, always from
+ * places (the width's own, else the standard ones), since the till draws no other layout from a template. Neutral sample data in the
+ * business's look; the till itself draws the same places with its own parts (`TillLayout.regions` in the till contract). In the
+ * editor each region has the same grip and corner handle as a page's regions.
+ */
+function TillOrderPage({ arrangement, width, editing }: { arrangement: Arrangement; width: GridWidth; editing?: Editing }) {
+  const grid = useRef<HTMLDivElement>(null);
+  const regions = useRef<Partial<Record<TillRegion, HTMLElement | null>>>({});
+  const moving = editing?.regions;
+  const places: TillPlaces =
+    (moving ? (moving.places as TillPlaces | null) : null) ?? arrangement.regions?.[width] ?? standardTillPlaces(width);
+  useLayoutEffect(() => layPlaces(grid.current, regions.current, width, places, TILL_REGIONS, "products"), [width, places]);
+  const names = slotNames();
+  const cell = (x: number, y: number) => cellAt(grid.current!, width, x, y);
+  const products = (): string[] => [
+    tg("templates.menuDish4"),
+    tg("templates.menuDish5"),
+    tg("templates.menuDish6"),
+    tg("templates.menuDish1"),
+    tg("templates.menuDish2"),
+    tg("templates.menuDish3"),
+    tg("templates.tillDrink1"),
+    tg("templates.tillDrink2"),
+  ];
+  const tools = (region: TillRegion) =>
+    moving ? (
+      <>
+        <Grip
+          label={t("templateEditor.moveRegion", { region: names[region] })}
+          grip={`region:${region}`}
+          moves={{
+            picked: moving.picked === region,
+            pick: () => moving.pick(moving.picked === region ? null : region),
+            dragOver: (x, y) => moving.dragOver(region, cell(x, y)),
+            dragEnd: (p) => moving.dragEnd(region, p ? cell(p.x, p.y) : null),
+          }}
+        />
+        <CornerHandle slot={region} label={t("templateEditor.resizeRegion", { region: names[region] })} moving={moving} cell={cell} />
+      </>
+    ) : null;
+  const regionClass = (region: TillRegion) => [`fc-arr__region bo-till__${region}`, moving ? "bo-region" : ""].filter(Boolean).join(" ");
+  const hold = (region: TillRegion) => (el: HTMLElement | null) => {
+    regions.current[region] = el;
+  };
+  return (
+    <main
+      ref={grid}
+      className={["fc-arr fc-arr--placed bo-till", moving ? "bo-regions" : "", moving?.picked ? "bo-regions--active" : ""]
+        .filter(Boolean)
+        .join(" ")}
+      data-width={width}
+    >
+      <section ref={hold("ticket")} className={regionClass("ticket")} data-region="ticket" aria-label={names.ticket}>
+        {tools("ticket")}
+        <h3>{tg("templates.tillTable", { n: 4 })}</h3>
+        <Row label={`2 × ${tg("templates.menuDish4")}`} value="€37.00" />
+        <Row label={`1 × ${tg("templates.menuDish2")}`} value="€8.00" />
+        <Row label={`3 × ${tg("templates.tillDrink1")}`} value="€9.00" />
+        <div className="fc-line fc-line--total">
+          <span className="fc-line__label">{tg("templates.tillTotal")}</span>
+          <span className="fc-line__leader" aria-hidden="true" />
+          <span className="fc-line__value">€54.00</span>
+        </div>
+      </section>
+      <section ref={hold("products")} className={regionClass("products")} data-region="products" aria-label={names.products}>
+        {tools("products")}
+        <div className="fc-chips">
+          <span className="fc-chip" aria-pressed="true">
+            {tg("templates.tillFood")}
+          </span>
+          <span className="fc-chip">{tg("templates.tillDrinks")}</span>
+        </div>
+        <div className="bo-till__grid">
+          {products().map((p) => (
+            <span key={p} className="bo-till__product">
+              {p}
+            </span>
+          ))}
+        </div>
+      </section>
+      <section ref={hold("pay")} className={regionClass("pay")} data-region="pay" aria-label={names.pay}>
+        {tools("pay")}
+        <span className="fc-button">{tg("templates.tillPay")}</span>
+        <span className="fc-button fc-button--secondary">{tg("templates.tillKitchen")}</span>
+        <span className="fc-button fc-button--secondary">{tg("templates.tillPark")}</span>
+      </section>
+    </main>
+  );
+}
+
 /** A pointer has to travel this far before it is a drag and not a shaky tap. */
 const SLOP = 6;
 
@@ -246,7 +351,7 @@ function CornerHandle({
   moving,
   cell,
 }: {
-  slot: SlotName;
+  slot: RegionName;
   label: string;
   moving: RegionMoving;
   cell: (x: number, y: number) => Cell;
