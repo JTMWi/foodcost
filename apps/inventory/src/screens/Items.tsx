@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   Actions,
+  Arranged,
   Body,
   Button,
   inStockGroup,
@@ -13,6 +14,7 @@ import {
   unitShort,
   useStockGroup,
   wasteName,
+  type PagePart,
 } from "@foodcost/ui";
 import { GroupChips } from "../GroupChips.tsx";
 import { api, ApiError, countsStock, type StockView } from "../api.ts";
@@ -39,7 +41,8 @@ function useListKeys(box: { current: HTMLElement | null }) {
       if (!root) return;
       if (e.key === "/") {
         e.preventDefault();
-        root.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+        // The search box may stand outside the list (the business's template says where): the page's one search field.
+        document.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
         return;
       }
       const dir = e.key === "j" || e.key === "J" ? 1 : e.key === "k" || e.key === "K" ? -1 : 0;
@@ -82,10 +85,33 @@ export function Items({ company, go }: { company: Company; go: (path: string) =>
   const lowCount = inGroup.filter((i) => i.low).length;
   const worth = inGroup.reduce((sum, i) => sum + (i.valueCents ?? 0), 0);
   const shown = inGroup.filter((i) => (!onlyLow || i.low) && i.name.toLowerCase().includes(q.trim().toLowerCase()));
+  // The two chip rows and the search box go to the page part by name: the business's template says where they stand.
+  const pieces: PagePart[] = [
+    {
+      block: "filterRow",
+      node: (
+        <>
+          <GroupChips value={group} onChange={setGroup} />
+          <div className="fc-chips" role="group" aria-label={t("items.showWhich")}>
+            <button type="button" className="fc-chip" aria-pressed={!onlyLow} onClick={() => setOnlyLow(false)}>
+              {t("items.chipAll", { count: inGroup.length })}
+            </button>
+            <button type="button" className="fc-chip" aria-pressed={onlyLow} onClick={() => setOnlyLow(true)}>
+              {t("items.chipLow", { count: lowCount })}
+            </button>
+          </div>
+        </>
+      ),
+    },
+    {
+      block: "search",
+      node: <TextField label={t("items.findAnItem")} type="search" value={q} onChange={setQ} hint={t("items.keysHint")} />,
+    },
+  ];
   return (
     <>
       <ScreenHeader kicker={stock.site.name} title={t("items.everythingInStock")} />
-      <Body>
+      <Arranged kind="staff" page="list" parts={pieces}>
         <div ref={box}>
           <SitePicker choice={site} onChange={(id) => setStock(cachedStock(company.id, id))} />
           <p className="fc-muted" data-testid="stock-summary">
@@ -97,16 +123,6 @@ export function Items({ company, go }: { company: Company; go: (path: string) =>
               .filter(Boolean)
               .join(" · ")}
           </p>
-          <GroupChips value={group} onChange={setGroup} />
-          <div className="fc-chips" role="group" aria-label={t("items.showWhich")}>
-            <button type="button" className="fc-chip" aria-pressed={!onlyLow} onClick={() => setOnlyLow(false)}>
-              {t("items.chipAll", { count: inGroup.length })}
-            </button>
-            <button type="button" className="fc-chip" aria-pressed={onlyLow} onClick={() => setOnlyLow(true)}>
-              {t("items.chipLow", { count: lowCount })}
-            </button>
-          </div>
-          <TextField label={t("items.findAnItem")} type="search" value={q} onChange={setQ} hint={t("items.keysHint")} />
           {shown.map((i) => (
             <LinkLine
               key={i.id}
@@ -136,7 +152,7 @@ export function Items({ company, go }: { company: Company; go: (path: string) =>
             <p className="fc-muted">{stock.items.length ? t("items.nothingMatches", { q }) : t("items.nothingIsCountedAtThisSite")}</p>
           ) : null}
         </div>
-      </Body>
+      </Arranged>
     </>
   );
 }

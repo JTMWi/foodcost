@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ALLERGEN_NAMES, ALLERGENS, NUTRIENT_LABELS, type Allergen } from "@foodcost/costing";
 import {
   Actions,
-  Body,
+  Arranged,
   ButtonLink,
   FilterChips,
   LinkLine,
@@ -14,6 +14,7 @@ import {
   textsOf,
   dateLocale,
   allergenName,
+  type PagePart,
 } from "@foodcost/ui";
 import { api, editsPrices, readsReports } from "../api.ts";
 import { qty } from "../format.ts";
@@ -62,18 +63,12 @@ export function AllergenList({ role, go }: { role: string; go: (path: string) =>
   const names = (list: Allergen[]) => list.map((k) => allergenName(k, ALLERGEN_NAMES[k])).join(", ");
   const usesOff = (rows ?? []).some((r) => r.allergenCheck?.source?.startsWith("Open Food Facts"));
   const day = (at: number) => new Date(at).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" });
-  return (
-    <>
-      <ScreenHeader kicker={t("allergenList.recipes")} title={t("allergenList.allergensOfIngredients")} />
-      <Body>
-        {error ? (
-          <Notice tone="error" toast>
-            {error}
-          </Notice>
-        ) : null}
-        <p className="fc-lead">{t("allergenList.basedOn")}</p>
-        {rows && unchecked ? <Notice>{t("allergenList.notCheckedCount", { count: unchecked })}</Notice> : null}
-        <TextField label={t("allergenList.findAnIngredient")} type="search" value={q} onChange={setQ} />
+  // The search box and the filter row go to the page part by name: the business's template says where they stand.
+  const pieces: PagePart[] = [
+    { block: "search", node: <TextField label={t("allergenList.findAnIngredient")} type="search" value={q} onChange={setQ} /> },
+    {
+      block: "filterRow",
+      node: (
         <FilterChips
           label={t("allergenList.show")}
           value={mode}
@@ -87,6 +82,20 @@ export function AllergenList({ role, go }: { role: string; go: (path: string) =>
             ...(rows?.some((r) => r.proposal) ? [{ value: "proposed" as const, label: t("allergenList.toConfirm") }] : []),
           ]}
         />
+      ),
+    },
+  ];
+  return (
+    <>
+      <ScreenHeader kicker={t("allergenList.recipes")} title={t("allergenList.allergensOfIngredients")} />
+      <Arranged kind="staff" page="list" parts={pieces}>
+        {error ? (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        ) : null}
+        <p className="fc-lead">{t("allergenList.basedOn")}</p>
+        {rows && unchecked ? <Notice>{t("allergenList.notCheckedCount", { count: unchecked })}</Notice> : null}
         {mode === "contains" || mode === "without" ? (
           <SelectField
             label={t("allergenList.allergen")}
@@ -153,7 +162,7 @@ export function AllergenList({ role, go }: { role: string; go: (path: string) =>
             </ButtonLink>
           </Actions>
         ) : null}
-      </Body>
+      </Arranged>
     </>
   );
 }

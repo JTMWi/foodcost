@@ -57,6 +57,8 @@ export interface Me {
     numberFormat?: string;
     /** The business's look (ADR 0047); the apps hand it to `rememberLook`. */
     look?: unknown;
+    /** The live templates per kind of screen (ADR 0050); the apps hand them to `rememberTemplates`. */
+    templates?: unknown;
   } | null;
 }
 
