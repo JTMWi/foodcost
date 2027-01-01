@@ -4,6 +4,7 @@ import {
   BLOCKS,
   BLOCK_SLOTS,
   BackLink,
+  MENU_LOCKS,
   Body,
   Button,
   FilterChips,
@@ -16,6 +17,7 @@ import {
   hasTemplatePages,
   isTemplateKind,
   isTemplatePage,
+  menuPlacesOf,
   parseLook,
   parseTemplate,
   rememberTemplate,
@@ -27,6 +29,8 @@ import {
   type Arrangement,
   type BlockName,
   type Look,
+  type MenuLock,
+  type MenuPlaces,
   type Mode,
   type SidebarFold,
   type SlotName,
@@ -36,7 +40,8 @@ import {
 } from "@foodcost/ui";
 import { api, ApiError, errorText } from "../api.ts";
 import en from "../locales/en/templateEditor.json";
-import { Fitted, STANDARD_LOOK, type SampleWidth } from "./LookSamples.tsx";
+import { Fitted, STANDARD_LOOK, type Sample, type SampleWidth } from "./LookSamples.tsx";
+import { movingWords, slotOf, type MenuName, type Moving } from "./look-move.tsx";
 import { ArrangedPage, blockNames, pageNames, slotNames, type BlockMoving } from "./template-page.tsx";
 
 const t = textsOf("admin", en);
@@ -54,7 +59,9 @@ const kindOfStandard = (id: string): TemplateKind | null => {
   return isTemplateKind(kind) && hasTemplatePages(kind) ? kind : null;
 };
 const DEVICES: Record<TemplateKind, SampleWidth[]> = { backOffice: ["desk", "tablet"], staff: ["phone", "tablet"], customer: [], till: [] };
-const templateOf = (s: Template): Template => ({ kind: s.kind, sidebar: s.sidebar, pages: s.pages });
+// A template saved before the lock existed has no `menus`: it is locked, as the server reads it.
+const templateOf = (s: Template): Template => ({ kind: s.kind, sidebar: s.sidebar, menus: s.menus ?? "locked", pages: s.pages });
+const samePlaces = (a: MenuPlaces, b: MenuPlaces) => a.tabMenu === b.tabMenu && a.actionMenu === b.actionMenu && a.sidebar === b.sidebar;
 const same = (a: Template | null, b: Template | null) => JSON.stringify(a && templateOf(a)) === JSON.stringify(b && templateOf(b));
 
 /**
@@ -77,6 +84,8 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
   const [width, setWidth] = useState<SampleWidth>("desk");
   const [picked, setPicked] = useState<BlockName | null>(null);
   const [over, setOver] = useState<SlotName | null>(null);
+  const [menuPicked, setMenuPicked] = useState<MenuName | null>(null);
+  const [menuOver, setMenuOver] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [field, setField] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -140,8 +149,10 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
   function changePage(edit: (a: Arrangement) => Arrangement) {
     change({ ...draft, pages: { ...draft.pages, [page]: edit(arrangement) } });
   }
-  const without = (a: Arrangement, block: BlockName): Arrangement =>
-    Object.fromEntries(SLOTS.map((s) => [s, a[s].filter((b) => b !== block)])) as Arrangement;
+  const without = (a: Arrangement, block: BlockName): Arrangement => ({
+    ...a,
+    ...(Object.fromEntries(SLOTS.map((s) => [s, a[s].filter((b) => b !== block)])) as Record<SlotName, BlockName[]>),
+  });
   /** Puts a block at the end of a slot (in the body, before the content so the page's own rows stay last). */
   function putIn(block: BlockName, slot: SlotName) {
     changePage((a) => {
@@ -177,6 +188,28 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
       setOver(null);
     },
   };
+  // The menus' own grips, only while the template leaves them free: a move is this page's own places (none = as the Look page).
+  const lookPlaces = menuPlacesOf(look);
+  const pagePlaces = arrangement.menus ?? lookPlaces;
+  const menuMoving: Moving = {
+    menu: menuPicked,
+    over: menuOver,
+    pick: (m) => {
+      setMenuPicked(m);
+      setMenuOver(null);
+    },
+    overSlot: setMenuOver,
+    drop: (key) => {
+      const slot = slotOf(key);
+      if (slot && slot.menu === menuPicked) {
+        const next = { ...pagePlaces, [slot.menu]: slot.place } as MenuPlaces;
+        changePage((a) => ({ ...a, menus: samePlaces(next, lookPlaces) ? null : next }));
+      }
+      setMenuPicked(null);
+      setMenuOver(null);
+    },
+  };
+  const sample: Sample | undefined = draft.menus === "free" ? { places: pagePlaces, width, moving: menuMoving } : undefined;
   const undo = () => {
     const last = history.at(-1);
     if (!last) return;
@@ -273,6 +306,10 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
     });
   const onPage = new Set(SLOTS.flatMap((s) => arrangement[s]));
   const addable = BLOCKS.filter((b) => b !== "content" && !onPage.has(b));
+  const lockNames: Record<MenuLock, string> = {
+    locked: t("templateEditor.menusSame"),
+    free: t("templateEditor.menusFree"),
+  };
   const foldNames: Record<SidebarFold, string> = {
     open: t("templateEditor.sidebarOpen"),
     folded: t("templateEditor.sidebarFolded"),
@@ -327,7 +364,9 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
               void (isStandard ? saveCopy() : save());
             }}
             onKeyDown={(e) => {
-              if (e.key === "Escape" && picked) moving.drop(null);
+              if (e.key !== "Escape") return;
+              if (picked) moving.drop(null);
+              if (menuPicked) menuMoving.drop(null);
             }}
           >
             <div className="bo-lookpage__form">
@@ -352,7 +391,30 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                 options={SIDEBAR_FOLDS.map((f) => ({ value: f, label: foldNames[f] }))}
               />
               <p className="fc-field__hint">{t("templateEditor.sidebarHint")}</p>
-              <p className="fc-line__sub">{t("templateEditor.menusLocked")}</p>
+              <FilterChips<MenuLock>
+                label={t("templateEditor.menus")}
+                value={draft.menus}
+                onChange={(menus) => {
+                  menuMoving.drop(null);
+                  change({ ...draft, menus });
+                }}
+                options={MENU_LOCKS.map((m) => ({ value: m, label: lockNames[m] }))}
+              />
+              {draft.menus === "locked" ? (
+                <p className="fc-field__hint">{t("templateEditor.menusLocked")}</p>
+              ) : (
+                <>
+                  <p className="fc-field__hint">{t("templateEditor.menusFreeHint")}</p>
+                  {arrangement.menus ? (
+                    <p className="fc-line__sub">
+                      {t("templateEditor.menusOwn", { page: pages[page] })}{" "}
+                      <button type="button" className="fc-chip" onClick={() => changePage((a) => ({ ...a, menus: null }))}>
+                        {t("templateEditor.menusAsLook")}
+                      </button>
+                    </p>
+                  ) : null}
+                </>
+              )}
               <section aria-labelledby="editor-add">
                 <h2 className="fc-h2" id="editor-add">
                   {t("templateEditor.addBlock")}
@@ -473,6 +535,7 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                 onChange={(p) => {
                   setPage(p);
                   moving.drop(null);
+                  menuMoving.drop(null);
                 }}
                 options={TEMPLATE_PAGES[kind].map((p) => ({ value: p, label: pages[p] }))}
               />
@@ -482,11 +545,19 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                 onChange={setWidth}
                 options={DEVICES[kind].map((d) => ({ value: d, label: deviceNames[d] ?? d }))}
               />
-              <Fitted look={look} mode={mode} width={width} fold={draft.sidebar} live>
-                <ArrangedPage page={page} arrangement={arrangement} editing={{ moving }} />
+              <Fitted
+                look={look}
+                mode={mode}
+                width={width}
+                fold={draft.sidebar}
+                menus={sample ? arrangement.menus : null}
+                sample={sample}
+                live
+              >
+                <ArrangedPage page={page} arrangement={arrangement} editing={{ moving, ...(sample ? { sample } : {}) }} />
               </Fitted>
               <p role="status" className="fc-line__sub">
-                {picked ? t("templateEditor.moving", { block: names[picked] }) : ""}
+                {picked ? t("templateEditor.moving", { block: names[picked] }) : menuPicked ? movingWords()[menuPicked] : ""}
               </p>
               <p className="fc-line__sub">{t("templateEditor.sampleOnly")}</p>
             </div>

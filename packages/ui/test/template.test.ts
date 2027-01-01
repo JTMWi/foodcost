@@ -9,6 +9,7 @@ import {
   TEMPLATE_PAGES,
   applyTemplate,
   hasTemplatePages,
+  pageMenus,
   parseTemplate,
   standardTemplate,
   templateFor,
@@ -38,8 +39,8 @@ describe("the template of a kind of screen", () => {
       ...t,
       pages: {
         ...t.pages,
-        list: { filters: ["content"], body: ["search", "search"], sidePanel: ["actionRow"], foot: [] },
-        form: { filters: [], body: [], sidePanel: [], foot: [] },
+        list: { filters: ["content"], body: ["search", "search"], sidePanel: ["actionRow"], foot: [], menus: null },
+        form: { filters: [], body: [], sidePanel: [], foot: [], menus: null },
       },
     };
     expect(templateProblems(broken)).toEqual([
@@ -49,7 +50,10 @@ describe("the template of a kind of screen", () => {
       { page: "form", problem: "noContent" },
     ]);
     expect(
-      templateProblems({ ...t, pages: { ...t.pages, detail: { filters: [], body: ["content", "content"], sidePanel: [], foot: [] } } }),
+      templateProblems({
+        ...t,
+        pages: { ...t.pages, detail: { filters: [], body: ["content", "content"], sidePanel: [], foot: [], menus: null } },
+      }),
     ).toEqual([{ page: "detail", problem: "contentTwice" }]);
     // A page left out is a page with no content.
     expect(templateProblems({ ...t, pages: { list: t.pages.list! } }).map((p) => p.page)).toEqual(["form", "detail"]);
@@ -66,7 +70,8 @@ describe("the template of a kind of screen", () => {
     expect(read).toEqual({
       kind: "staff",
       sidebar: "auto",
-      pages: { list: { filters: [], body: ["content", "helpLine"], sidePanel: [], foot: [] } },
+      menus: "locked",
+      pages: { list: { filters: [], body: ["content", "helpLine"], sidePanel: [], foot: [], menus: null } },
     });
     const whole = templateFor("staff", read);
     expect(whole.pages.form).toEqual(standardTemplate("staff").pages.form);
@@ -75,6 +80,25 @@ describe("the template of a kind of screen", () => {
     // A template of another kind, or none, is the standard one.
     expect(templateFor("backOffice", read)).toEqual(standardTemplate("backOffice"));
     expect(templateFor("backOffice", null)).toEqual(standardTemplate("backOffice"));
+  });
+
+  it("reads where each type of page puts the menus, and answers them only while the template leaves the menus free", () => {
+    const standard = standardTemplate("staff");
+    const free = parseTemplate({
+      ...standard,
+      menus: "free",
+      pages: { ...standard.pages, list: { ...standard.pages.list, menus: { tabMenu: "row", actionMenu: "bottom", sidebar: "nowhere" } } },
+    });
+    expect(free?.menus).toBe("free");
+    // A place the lists do not know falls back to the standard one; the other pages say nothing (the look's places).
+    expect(free?.pages.list?.menus).toEqual({ tabMenu: "row", actionMenu: "bottom", sidebar: "left" });
+    expect(pageMenus(free, "list")).toEqual({ tabMenu: "row", actionMenu: "bottom", sidebar: "left" });
+    expect(pageMenus(free, "form")).toBeNull();
+    // Locked, the same page's places count for nothing, and an unknown lock word is locked.
+    expect(pageMenus({ ...free!, menus: "locked" }, "list")).toBeNull();
+    expect(parseTemplate({ ...standard, menus: "loose" })?.menus).toBe("locked");
+    expect(pageMenus(null, "list")).toBeNull();
+    expect(templateProblems(free!)).toEqual([]);
   });
 
   it("lays the sidebar's fold on the page as an attribute, and takes it off again", () => {

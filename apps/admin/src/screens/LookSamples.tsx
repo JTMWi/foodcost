@@ -147,6 +147,7 @@ export function Fitted({
   noSidebar,
   fold,
   live,
+  menus,
   children,
 }: {
   look: Look;
@@ -160,13 +161,15 @@ export function Fitted({
   fold?: SidebarFold;
   /** A page that can be used (the template editor's grips) without the menus' own grips. */
   live?: boolean;
+  /** Where this page puts the menus itself (a template whose menus are free); left out or null = the look's places. */
+  menus?: MenuPlaces | null;
   children: React.ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (page.current) applyLook(page.current, look, mode);
-  }, [look, mode]);
+    if (page.current) applyLook(page.current, menus ? { ...look, menus } : look, mode);
+  }, [look, mode, menus]);
   useEffect(() => {
     const outer = box.current;
     const inner = page.current;

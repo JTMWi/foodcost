@@ -1,6 +1,16 @@
 import { useSyncExternalStore } from "react";
 import { TEMPLATE_KINDS } from "./templates";
-import { SIDEBAR_FOLD_ATTRIBUTE, applyTemplate, parseTemplate, type BlockName, type Template, type TemplateKind } from "./template";
+import {
+  SIDEBAR_FOLD_ATTRIBUTE,
+  applyTemplate,
+  pageMenus,
+  parseTemplate,
+  type BlockName,
+  type Template,
+  type TemplateKind,
+  type TemplatePage,
+} from "./template";
+import { setPageMenus } from "./look";
 
 /*
  * The live templates, kept outside React so that an app remembers them before anything is drawn (the store of `Arranged`,
@@ -18,6 +28,8 @@ export type PartName = Exclude<BlockName, "content">;
 export type LiveTemplates = Partial<Record<TemplateKind, Template | null>>;
 
 let live: LiveTemplates = {};
+/** The page on show (an `Arranged` that is drawn), whose own menu places go on the root. */
+let shown: { kind: TemplateKind; page: TemplatePage } | null = null;
 const listeners = new Set<() => void>();
 const subscribe = (l: () => void) => {
   listeners.add(l);
@@ -28,7 +40,25 @@ function tell(next: LiveTemplates, follows?: TemplateKind): void {
   live = next;
   // The sidebar's fold of the kind this app draws, on the page's root, so the shared styles see it before React draws.
   if (follows && typeof document !== "undefined") applyTemplate(document.documentElement, live[follows] ?? null);
+  placeMenus();
   if (changed) for (const l of listeners) l();
+}
+function placeMenus(): void {
+  if (typeof document === "undefined") return;
+  setPageMenus(shown ? pageMenus(live[shown.kind], shown.page) : null);
+}
+
+/**
+ * Tells the store which page is on show, so that its own menu places (a template whose menus are free) go on the page's root;
+ * answers the call that takes them off again when the page goes. Called by `Arranged`.
+ */
+export function showPage(kind: TemplateKind, page: TemplatePage): () => void {
+  shown = { kind, page };
+  placeMenus();
+  return () => {
+    if (shown?.kind === kind && shown.page === page) shown = null;
+    placeMenus();
+  };
 }
 
 /**

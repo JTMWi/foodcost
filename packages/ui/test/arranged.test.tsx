@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { act, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
 import {
   Arranged,
   SIDEBAR_FOLD_ATTRIBUTE,
+  applyLook,
+  parseLook,
   liveTemplate,
   rememberTemplate,
   rememberTemplates,
@@ -23,6 +27,20 @@ const pieces = [
   { block: "filterRow" as const, node: <div id="chips" /> },
   { block: "search" as const, node: <input id="find" /> },
 ];
+/** Draws a page into the document (the page part's effect needs a real mount), and takes it out again. */
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+function render(node: ReactNode) {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  act(() => root.render(node));
+  return {
+    unmount: () => {
+      act(() => root.unmount());
+      host.remove();
+    },
+  };
+}
 const order = (html: string) => [...html.matchAll(/id="(\w+)"/g)].map((m) => m[1]);
 
 describe("a page arranged by the template", () => {
@@ -39,7 +57,7 @@ describe("a page arranged by the template", () => {
       ...standardTemplate("backOffice"),
       pages: {
         ...standardTemplate("backOffice").pages,
-        list: { filters: ["search"], body: ["content", "helpLine"], sidePanel: ["figuresStrip"], foot: ["actionRow"] },
+        list: { filters: ["search"], body: ["content", "helpLine"], sidePanel: ["figuresStrip"], foot: ["actionRow"], menus: null },
       },
     };
     rememberTemplates({ backOffice: t, staff: null });
@@ -69,5 +87,54 @@ describe("a page arranged by the template", () => {
     rememberTemplate("backOffice", null, "backOffice");
     expect(document.documentElement.getAttribute(SIDEBAR_FOLD_ATTRIBUTE)).toBeNull();
     rememberTemplates({});
+  });
+
+  it("puts the page's own menu places on the root while it is on show, over the look's, and takes them off when it goes", () => {
+    const root = document.documentElement;
+    const look = parseLook({ theme: "ticket", menus: { tabMenu: "row", actionMenu: "top", sidebar: "left" } });
+    applyLook(root, look, "light");
+    expect(root.getAttribute("data-fc-tab-menu")).toBe("row");
+    const standard = standardTemplate("staff");
+    rememberTemplates({
+      staff: {
+        ...standard,
+        menus: "free",
+        pages: { ...standard.pages, list: { ...standard.pages.list!, menus: { tabMenu: "band", actionMenu: "bottom", sidebar: "left" } } },
+      },
+    });
+    const { unmount } = render(
+      <Arranged kind="staff" page="list">
+        <ul />
+      </Arranged>,
+    );
+    // The list page's places: the tab menu back in the band, the action menu at the bottom.
+    expect(root.hasAttribute("data-fc-tab-menu")).toBe(false);
+    expect(root.getAttribute("data-fc-action-menu")).toBe("bottom");
+    // Laying the look on the root again keeps them.
+    applyLook(root, look, "dark");
+    expect(root.getAttribute("data-fc-action-menu")).toBe("bottom");
+    unmount();
+    expect(root.getAttribute("data-fc-tab-menu")).toBe("row");
+    expect(root.hasAttribute("data-fc-action-menu")).toBe(false);
+    // A form page says nothing of its own, so the look's places hold; with the menus locked the list page's places count for nothing.
+    const form = render(
+      <Arranged kind="staff" page="form">
+        <ul />
+      </Arranged>,
+    );
+    expect(root.getAttribute("data-fc-tab-menu")).toBe("row");
+    form.unmount();
+    rememberTemplate("staff", { ...liveTemplate("staff")!, menus: "locked" });
+    const list = render(
+      <Arranged kind="staff" page="list">
+        <ul />
+      </Arranged>,
+    );
+    expect(root.getAttribute("data-fc-tab-menu")).toBe("row");
+    expect(root.hasAttribute("data-fc-action-menu")).toBe(false);
+    list.unmount();
+    rememberTemplates({});
+    applyLook(root, null, "light");
+    expect(root.hasAttribute("data-fc-tab-menu")).toBe(false);
   });
 });

@@ -245,7 +245,9 @@ function NewArranged({
     setError(null);
     try {
       const source = templates.find((s) => s.id === from);
-      const template: Template = source ? { kind: source.kind, sidebar: source.sidebar, pages: source.pages } : standardTemplate(kind);
+      const template: Template = source
+        ? { kind: source.kind, sidebar: source.sidebar, menus: source.menus ?? "locked", pages: source.pages }
+        : standardTemplate(kind);
       const r = await api<{ template: SavedTemplate }>("/kitchen/templates", { method: "POST", body: { ...template, name } });
       onMade(r.template.id);
     } catch (e) {

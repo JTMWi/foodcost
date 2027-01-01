@@ -173,10 +173,11 @@ describe("the Templates gallery", () => {
     expect(server.sent("/kitchen/templates").at(-1)?.body).toEqual({
       kind: "backOffice",
       sidebar: "open",
+      menus: "locked",
       pages: {
-        list: { filters: [], body: ["search", "filterRow", "content"], sidePanel: [], foot: [] },
-        form: { filters: [], body: ["content"], sidePanel: [], foot: [] },
-        detail: { filters: [], body: ["figuresStrip", "content"], sidePanel: [], foot: [] },
+        list: { filters: [], body: ["search", "filterRow", "content"], sidePanel: [], foot: [], menus: null },
+        form: { filters: [], body: ["content"], sidePanel: [], foot: [], menus: null },
+        detail: { filters: [], body: ["figuresStrip", "content"], sidePanel: [], foot: [], menus: null },
       },
       name: "Plain",
     });
@@ -192,6 +193,7 @@ describe("the Templates gallery", () => {
     expect(again.server.sent("/kitchen/templates").at(-1)?.body).toEqual({
       kind: "backOffice",
       sidebar: "folded",
+      menus: "locked",
       pages: tidy.pages,
       name: "Rail two",
     });
