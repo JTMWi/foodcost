@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Actions, Body, Button, FilterChips, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { EmptyState, Actions, Body, Button, FilterChips, Line, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
 import { api, ApiError, type StockView } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { money, parseNumber, qty } from "../format.ts";
@@ -244,7 +244,7 @@ function ItemsSection({
       <Actions>
         <Button onClick={() => open(null)}>{t("setup.addItem")}</Button>
       </Actions>
-      {items && items.length === 0 ? <p className="fc-muted">{t("setup.nothingYet")}</p> : null}
+      {items && items.length === 0 ? <EmptyState>{t("setup.nothingYet")}</EmptyState> : null}
       {(items ?? []).map((i) => (
         <div key={i.id}>
           <Line
@@ -302,7 +302,7 @@ function SuppliersSection({ vendors, busy, run, currency }: { vendors: Vendor[];
       <Actions>
         <Button onClick={() => setForm({ id: null, name: "", minimum: "" })}>{t("setup.addSupplier")}</Button>
       </Actions>
-      {vendors.length === 0 ? <p className="fc-muted">{t("setup.nothingYet")}</p> : null}
+      {vendors.length === 0 ? <EmptyState>{t("setup.nothingYet")}</EmptyState> : null}
       {vendors.map((v) => (
         <div key={v.id}>
           <Line
@@ -366,7 +366,7 @@ function PlacesSection({ stock, siteId, busy, run }: { stock: StockView | null; 
       <Actions>
         <Button onClick={() => setForm({ id: null, name: "" })}>{t("setup.addPlace")}</Button>
       </Actions>
-      {stock && stock.locations.length === 0 ? <p className="fc-muted">{t("setup.nothingYet")}</p> : null}
+      {stock && stock.locations.length === 0 ? <EmptyState>{t("setup.nothingYet")}</EmptyState> : null}
       {(stock?.locations ?? []).map((l) => (
         <div key={l.id}>
           <Line label={<strong>{l.name}</strong>} value="" />
