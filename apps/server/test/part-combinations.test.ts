@@ -90,13 +90,16 @@ describe("every combination of the switches", () => {
     expect([...new Set(PROBES.flatMap((p) => p.parts))].sort()).toEqual(PARTS.filter((p) => p !== "inventory").sort());
   });
 
-  it("refuses the 8,192 with food costing and shift planning both off, and changes nothing", async () => {
-    const before = await (await server.call("/apps", server.owner)).json();
-    const refused = every().filter((c) => !c.kitchen && !c.shifts);
-    expect(refused).toHaveLength(8192);
-    for (const c of refused) expect((await server.call("/apps", server.owner, "PUT", c)).status, words(c)).toBe(400);
-    expect(await (await server.call("/apps", server.owner)).json()).toEqual(before);
-  });
+  // In sixteen tests of 512, so that none comes near the time limit of one test.
+  for (let part = 0; part < 16; part++)
+    it(`refuses the 8,192 with food costing and shift planning both off, and changes nothing (part ${part + 1} of 16)`, async () => {
+      const before = await (await server.call("/apps", server.owner)).json();
+      const all = every().filter((c) => !c.kitchen && !c.shifts);
+      expect(all).toHaveLength(8192);
+      const refused = all.slice(part * 512, part * 512 + 512);
+      for (const c of refused) expect((await server.call("/apps", server.owner, "PUT", c)).status, words(c)).toBe(400);
+      expect(await (await server.call("/apps", server.owner)).json()).toEqual(before);
+    });
 
   // In three hundred and eighty-four tests, so that none comes near the time limit of one test.
   for (const [kitchen, shifts, floor, quotes, requests, mealplan, foodsafety, loyalty, online] of [true, false]
