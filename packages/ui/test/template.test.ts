@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   BLOCK_SLOTS,
   BLOCKS,
+  GRID_COLUMNS,
+  GRID_ROWS,
+  GRID_WIDTHS,
   SIDEBAR_FOLD_ATTRIBUTE,
+  WIDE_ATTRIBUTE,
   SLOTS,
   TEMPLATE_KINDS,
   TEMPLATE_PAGES,
@@ -11,9 +15,13 @@ import {
   hasTemplatePages,
   pageMenus,
   parseTemplate,
+  placeProperties,
+  standardPlaces,
   standardTemplate,
   templateFor,
   templateProblems,
+  withPlaces,
+  type Arrangement,
   type Template,
 } from "../src/index";
 
@@ -99,6 +107,81 @@ describe("the template of a kind of screen", () => {
     expect(parseTemplate({ ...standard, menus: "loose" })?.menus).toBe("locked");
     expect(pageMenus(null, "list")).toBeNull();
     expect(templateProblems(free!)).toEqual([]);
+  });
+
+  /* Regions on the coarse grid (fourth step): a place in whole cells per width, no overlap, drawn as custom properties. */
+  it("places the regions on the grid of a width, keeps them inside it and apart, and leaves a width alone without places", () => {
+    expect(GRID_WIDTHS).toEqual(["phone", "tablet", "desk"]);
+    expect(GRID_COLUMNS).toEqual({ phone: 1, tablet: 8, desk: 12 });
+    const t = standardTemplate("backOffice");
+    const list = t.pages.list!;
+    // The standard places of every width pass, and a width without places is not a problem.
+    for (const width of GRID_WIDTHS) {
+      const placed = withPlaces(list, width, standardPlaces(width));
+      expect(templateProblems({ ...t, pages: { ...t.pages, list: placed } })).toEqual([]);
+      expect(Object.keys(placed.places!)).toEqual([width]);
+      // Taken off again, the field goes with it, so a template nobody dragged compares equal to one that was put back.
+      expect(withPlaces(placed, width, null)).toEqual(list);
+      expect("places" in withPlaces(placed, width, null)).toBe(false);
+    }
+    const desk = standardPlaces("desk");
+    const broken: Arrangement = withPlaces(list, "desk", {
+      ...desk,
+      // The foot runs past the last column and lands on the body's row.
+      foot: { col: 2, span: 12, row: 2, rows: 1 },
+      // The side panel runs past the last row.
+      sidePanel: { col: 10, span: 3, row: GRID_ROWS, rows: 2 },
+    });
+    expect(templateProblems({ ...t, pages: { ...t.pages, list: broken } })).toEqual([
+      { page: "list", problem: "placeOutside", slot: "sidePanel", width: "desk" },
+      { page: "list", problem: "placeOutside", slot: "foot", width: "desk" },
+      { page: "list", problem: "placesOverlap", slot: "body", other: "foot", width: "desk" },
+    ]);
+    // Half a cell, or a place before the first, is outside too.
+    const half = withPlaces(list, "phone", { ...standardPlaces("phone"), foot: { col: 1, span: 1, row: 4.5, rows: 1 } });
+    expect(templateProblems({ ...t, pages: { ...t.pages, list: half } }).map((p) => p.problem)).toEqual(["placeOutside"]);
+    const zero = withPlaces(list, "tablet", { ...standardPlaces("tablet"), filters: { col: 0, span: 8, row: 1, rows: 1 } });
+    expect(templateProblems({ ...t, pages: { ...t.pages, list: zero } }).map((p) => p.problem)).toEqual(["placeOutside"]);
+  });
+
+  it("reads the places a server answered, dropping a width that is not whole, and draws them as custom properties", () => {
+    const standard = standardTemplate("staff");
+    const read = parseTemplate({
+      ...standard,
+      pages: {
+        ...standard.pages,
+        list: {
+          ...standard.pages.list,
+          places: { desk: standardPlaces("desk"), tablet: { ...standardPlaces("tablet"), foot: { col: "1" } }, tv: {} },
+        },
+      },
+    });
+    expect(read?.pages.list?.places).toEqual({ desk: standardPlaces("desk") });
+    expect("places" in read!.pages.form!).toBe(false);
+    // The properties: the grid's columns and rows on the container (the body's rows take the room that is left), the cells on each region.
+    const props = placeProperties("desk", {
+      ...standardPlaces("desk"),
+      body: { col: 1, span: 9, row: 2, rows: 2 },
+      foot: { col: 1, span: 12, row: 4, rows: 1 },
+    });
+    expect(props.container).toEqual({ "--fc-arr-cols": "12", "--fc-arr-tracks": "auto minmax(0, 1fr) minmax(0, 1fr) auto" });
+    expect(props.regions.sidePanel).toEqual({ "--fc-arr-col": "10", "--fc-arr-span": "3", "--fc-arr-row": "2", "--fc-arr-rows": "1" });
+    expect(props.regions.foot["--fc-arr-row"]).toBe("4");
+    expect(placeProperties("phone", standardPlaces("phone")).container).toEqual({
+      "--fc-arr-cols": "1",
+      "--fc-arr-tracks": "auto minmax(0, 1fr) auto auto",
+    });
+  });
+
+  it("widens the pages to a tablet's width only while some page has places for one", () => {
+    const el = document.createElement("div");
+    const t = standardTemplate("backOffice");
+    applyTemplate(el, { ...t, pages: { ...t.pages, detail: withPlaces(t.pages.detail!, "tablet", standardPlaces("tablet")) } });
+    expect(el.getAttribute(WIDE_ATTRIBUTE)).toBe("tablet");
+    applyTemplate(el, { ...t, pages: { ...t.pages, detail: withPlaces(t.pages.detail!, "desk", standardPlaces("desk")) } });
+    expect(el.hasAttribute(WIDE_ATTRIBUTE)).toBe(false);
+    applyTemplate(el, null);
+    expect(el.hasAttribute(WIDE_ATTRIBUTE)).toBe(false);
   });
 
   it("lays the sidebar's fold on the page as an attribute, and takes it off again", () => {
