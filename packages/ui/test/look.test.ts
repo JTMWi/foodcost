@@ -32,20 +32,28 @@ describe("a business's look on the page", () => {
   });
 
   it("reads the kitchen display's choices, and gives a display the standard ones where a look has none", () => {
-    expect(parseLook({ theme: "ticket", kitchen: { layout: "list", columns: 3, first: "dishes", text: "larger" } })?.kitchen).toEqual({
+    expect(
+      parseLook({ theme: "ticket", kitchen: { layout: "list", columns: 3, first: "dishes", text: "larger", hide: ["note", "guests"] } })
+        ?.kitchen,
+    ).toEqual({
       layout: "list",
       columns: 3,
       first: "dishes",
       text: "larger",
+      hide: ["guests", "note"],
     });
-    expect(parseLook({ theme: "ticket", kitchen: { layout: "tiles", columns: 9 } })?.kitchen).toEqual({
+    // A name the list lacks is dropped, and what is not a list hides nothing.
+    expect(parseLook({ theme: "ticket", kitchen: { layout: "tiles", columns: 9, hide: "note" } })?.kitchen).toEqual({
       layout: "cards",
       columns: null,
       first: "order",
       text: "normal",
+      hide: [],
     });
-    expect(kitchenLookOf(null)).toEqual({ layout: "cards", columns: null, first: "order", text: "normal" });
-    expect(kitchenLookOf(parseLook({ theme: "ticket" }))).toEqual({ layout: "cards", columns: null, first: "order", text: "normal" });
+    expect(parseLook({ theme: "ticket", kitchen: { hide: ["price", "others"] } })?.kitchen?.hide).toEqual(["others"]);
+    const standard = { layout: "cards", columns: null, first: "order", text: "normal", hide: [] };
+    expect(kitchenLookOf(null)).toEqual(standard);
+    expect(kitchenLookOf(parseLook({ theme: "ticket" }))).toEqual(standard);
   });
 
   it("reads where the menus stand, gives the standard places where a look has none, and marks a moved menu on the page", () => {

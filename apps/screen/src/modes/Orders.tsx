@@ -221,12 +221,12 @@ function Tickets({ look }: { look: OrderLook }) {
                 <p className="sc-chips">
                   <span className={`sc-chip sc-chip--${state.status}`}>{statusWords(state.status)}</span>
                   {o.kind ? (
-                    <span className={`sc-chip sc-chip--${o.kind}`}>
+                    <span className={`sc-chip sc-kind sc-chip--${o.kind}`}>
                       {o.kind === "takeout" ? t("tickets.takeout") : t("tickets.dineIn")}
                     </span>
                   ) : null}
                 </p>
-                <p className="sc-small">
+                <p className="sc-small sc-ticket__times">
                   {t("tickets.booked", { time: time(o.at) })}
                   {Number.isFinite(accepted) ? ` · ${t("tickets.accepted", { time: time(accepted) })}` : ""}
                 </p>
@@ -256,9 +256,12 @@ function Tickets({ look }: { look: OrderLook }) {
                             <strong>{t("tickets.line", { qty, name: l.name })}</strong>
                           )}
                           {l.addons?.length ? (
-                            <span> · {t("tickets.with", { addons: l.addons.map((a) => a.name).join(", ") })}</span>
+                            <span className="sc-line__extra">
+                              {" "}
+                              · {t("tickets.with", { addons: l.addons.map((a) => a.name).join(", ") })}
+                            </span>
                           ) : null}
-                          {l.note ? <span> · {l.note}</span> : null}
+                          {l.note ? <span className="sc-line__extra"> · {l.note}</span> : null}
                           {l.extraMinutes && !l.doneAt && !l.outAt ? (
                             <span className="sc-small"> · {t("tickets.extraWait", { count: l.extraMinutes })}</span>
                           ) : null}
@@ -559,7 +562,7 @@ function Tickets({ look }: { look: OrderLook }) {
           <p className="sc-small">{t("tickets.upcomingHint")}</p>
           <div className={ticketsClass(look.kitchen)}>
             {data.upcoming.map((o) => (
-              <article key={o.id} className="sc-ticket sc-ticket--parked">
+              <article key={o.id} className={`${ticketClass(look.kitchen)} sc-ticket--parked`}>
                 <h3>{o.label}</h3>
                 <p className="sc-small">{t("tickets.wantedAt", { time: o.readyAt ? time(o.readyAt) : "" })}</p>
                 {o.note ? <p>{o.note}</p> : null}
@@ -569,8 +572,10 @@ function Tickets({ look }: { look: OrderLook }) {
                     .map((l) => (
                       <li key={l.id}>
                         <strong>{t("tickets.line", { qty: l.qty, name: l.name })}</strong>
-                        {l.addons?.length ? <span> · {t("tickets.with", { addons: l.addons.map((a) => a.name).join(", ") })}</span> : null}
-                        {l.note ? <span> · {l.note}</span> : null}
+                        {l.addons?.length ? (
+                          <span className="sc-line__extra"> · {t("tickets.with", { addons: l.addons.map((a) => a.name).join(", ") })}</span>
+                        ) : null}
+                        {l.note ? <span className="sc-line__extra"> · {l.note}</span> : null}
                       </li>
                     ))}
                 </ul>

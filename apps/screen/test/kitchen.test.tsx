@@ -134,6 +134,32 @@ describe("a kitchen display", () => {
     expect(third.container.querySelector(".sc-ticket")?.className).toBe("sc-ticket sc-ticket--new");
   });
 
+  it("leaves the details out of a card that the business's look hides, and only those", async () => {
+    const order = {
+      ...ticket("o1", "Table 4", "Penne", "accepted"),
+      kind: "dine_in",
+      guests: 3,
+      note: "Birthday",
+      lines: [{ ...ticket("o1", "Table 4", "Penne", "accepted").lines[0], note: "no cheese", addons: [{ id: "x", name: "Bacon" }] }],
+    };
+    fakeServer({
+      "GET /config": {
+        body: { ...config({ shows: "orders" }).body, look: { theme: "ticket", kitchen: { hide: ["guests", "kind", "addons"] } } },
+      },
+      "GET /tickets": tickets([order]),
+    });
+    const { container } = render(<App />);
+    expect(await screen.findByText("1 × Penne")).toBeTruthy();
+    const card = container.querySelector(".sc-ticket")!;
+    expect(card.className).toBe("sc-ticket sc-ticket--hide-guests sc-ticket--hide-kind sc-ticket--hide-addons");
+    // The words are still there for the style sheet to hide: nothing less is sent, and the note is shown as before.
+    expect(card.querySelector(".sc-guests")?.textContent).toBe("3 guests");
+    expect(card.querySelector(".sc-kind")).not.toBeNull();
+    expect(card.querySelectorAll(".sc-line__extra")).toHaveLength(2);
+    expect(card.querySelector(".sc-ticket__times")).not.toBeNull();
+    expect(card.querySelector(".sc-note")?.textContent).toBe("Birthday");
+  });
+
   it("shows a status chip, the minutes since booking (red when overdue) and the order's note in a box of its own", async () => {
     const late = { ...ticket("o2", "Table 9", "Steak", "accepted"), at: Date.now() - 30 * 60_000, note: "No mushrooms" };
     fakeServer({

@@ -108,6 +108,7 @@ export { providerOnly, signInMethodsOf, type SignInMethods } from "./sign-in-met
 export { BACK_OFFICE_TWO_STEP, entrantsWithoutTwoStep, getBackOfficeTwoStep, hasTwoStep, setBackOfficeTwoStep } from "./backoffice.ts";
 export {
   ACTION_MENU_PLACES,
+  KITCHEN_CARD_PARTS,
   KITCHEN_COLUMNS,
   KITCHEN_FIRSTS,
   KITCHEN_LAYOUTS,
@@ -131,6 +132,7 @@ export {
   removeSavedLook,
   saveSavedLook,
   setLook,
+  type KitchenCardPart,
   type KitchenLook,
   type Look,
   type LookPair,

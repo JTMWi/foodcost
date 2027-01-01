@@ -990,6 +990,19 @@ body .fc-screen {
   border-radius: var(--fc-radius-control);
 }
 /* The sample page is drawn at its natural width and shrunk to the box (the box takes the shrunk height through the CSSOM). */
+/* The tick boxes for what a card shows, two to a row where there is room. */
+.bo-lookpage__parts {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 4px 16px;
+}
+.bo-lookpage__parts > legend {
+  font-weight: 700;
+  margin-bottom: 6px;
+}
 .bo-lookpage__fit {
   position: relative;
   overflow: hidden;
@@ -1180,6 +1193,42 @@ body .fc-screen {
 .bo-kds__buttons {
   display: flex;
   gap: 8px;
+}
+.bo-kds__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bo-kds__guests {
+  margin-inline-start: auto;
+  font-weight: 700;
+}
+.bo-kds__kind--takeout {
+  background: var(--fc-ink);
+  border-color: var(--fc-ink);
+  color: var(--fc-paper);
+}
+.bo-kds__times,
+.bo-kds__others,
+.bo-kds__extra {
+  font-size: 13px;
+  font-weight: 400;
+}
+.bo-kds__note {
+  border: 2px dashed var(--fc-ink);
+  border-inline-start: 8px solid var(--fc-attention);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-weight: 700;
+}
+/* The details a card leaves out (the display hides the same ones). */
+.bo-kds__order--hide-guests .bo-kds__guests,
+.bo-kds__order--hide-note > .bo-kds__note,
+.bo-kds__order--hide-kind .bo-kds__kind,
+.bo-kds__order--hide-times > .bo-kds__times,
+.bo-kds__order--hide-addons .bo-kds__extra,
+.bo-kds__order--hide-others > .bo-kds__others {
+  display: none;
 }
 /* What a card shows first. */
 .bo-kds__order--first-time .bo-kds__age {
