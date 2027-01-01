@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
  */
 
 const ROOT = join(import.meta.dirname, "../../..");
-const APPS_MOVED = ["admin", "shifts", "inventory"];
+const APPS_MOVED = ["admin", "shifts", "inventory", "rentout"];
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

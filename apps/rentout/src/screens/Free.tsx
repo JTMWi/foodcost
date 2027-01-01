@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Actions, Body, Button, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
+import { EmptyState, Actions, Body, Button, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
 import { api, type Free } from "../api.ts";
 import en from "../locales/en/free.json";
 import { dayOfMoment, momentOf } from "./times.ts";
@@ -51,7 +51,7 @@ export function FreeCheck() {
           </Actions>
         </form>
         {error ? <Notice tone="error">{error}</Notice> : null}
-        {result && result.length === 0 ? <p>{t("free.none")}</p> : null}
+        {result && result.length === 0 ? <EmptyState>{t("free.none")}</EmptyState> : null}
         {result && result.length > 0 ? (
           <ul className="fc-lines">
             {result.map((r) => (
