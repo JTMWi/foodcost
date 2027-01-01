@@ -102,3 +102,18 @@ A look ([0047](0047-look-per-business.md)) says what a business's pages look lik
   properties, upload and download of a .css file), which is the second part. Not in this step: a sheet for the till, and a
   contrast check of what the sheet does.
 
+## Amendment, 1 January 2027: the checked style sheet (seventh step, second part)
+
+- The template editor (Back office and Staff screens; the till has no such section) has a section "Style sheet": a text
+  area for the sheet, checked with `readCss` on every keystroke. Each problem stands in the editor's Checks list with its
+  line and what to change (words per kind of problem in `templateEditor.json`), and Save and Save as a copy are refused
+  while one is there, like a broken arrangement. The text goes with the template (`css`, left out when empty) through the
+  same routes; the gallery's "Create new template" as a copy keeps it.
+- The sample page shows the sheet while it keeps every rule: `printCss(rules, ".bo-sample")` puts the sample page's class in
+  front of every selector and the text is adopted as a constructed style sheet (`apps/admin/src/screens/css-preview.ts`,
+  the CSSOM again), taken off when the text is emptied, breaks a rule, or the editor is left; never in high contrast.
+- Under the text: "Load a .css file" replaces the text with the file's (checked like typed text, refused over `CSS_MAX`),
+  "Download the style sheet" saves it as `<template name>.css`, and two folds list the published names, each with a line
+  that says what it is, the pseudo-classes, and the allowed properties, so a sheet can be written from the page alone.
+- Not built: a sheet for the till, a contrast check of what the sheet does, and colour pickers or any help beyond the lists.
+

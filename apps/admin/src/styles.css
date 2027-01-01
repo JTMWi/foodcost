@@ -1594,6 +1594,38 @@ body .fc-screen {
   padding-left: 18px;
 }
 
+/* The template's style sheet (seventh step): the text as code, and the folded reference lists under it. */
+.bo-editor__css {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 180px;
+  padding: 10px 12px;
+  border: 1px solid var(--fc-border);
+  border-radius: var(--fc-radius);
+  background: var(--fc-surface);
+  color: var(--fc-ink);
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  tab-size: 2;
+  resize: vertical;
+}
+.bo-editor__ref ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+}
+.bo-editor__ref li + li {
+  margin-top: 4px;
+}
+.bo-editor__props {
+  margin: 0;
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
 /* Regions on the coarse grid in the editor (ADR 0050, fourth step, second part): the sample page draws the grid as the real page does
    (`.fc-arr--placed`, shared sheet); here each region has a grip at its top left and a handle at its bottom right, an empty region is a
    dashed box with its name, and while one is picked up the columns show through. The shrunk desk sample repeats the desk paddings. */

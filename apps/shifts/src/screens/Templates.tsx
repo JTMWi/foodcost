@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Line, TextField, textsOf } from "@foodcost/ui";
+import { EmptyState, Button, Line, TextField, textsOf } from "@foodcost/ui";
 import { TwoTap } from "../form.tsx";
 import type { Template } from "../roster.ts";
 import en from "../locales/en/roster.json";
@@ -60,7 +60,7 @@ export function TemplatesPanel({
   return (
     <details className="sh-filters sh-noprint">
       <summary>{t(words.summary)}</summary>
-      {templates.length === 0 ? <p className="fc-muted">{t(words.none)}</p> : null}
+      {templates.length === 0 ? <EmptyState>{t(words.none)}</EmptyState> : null}
       {templates.map((tpl) => (
         <div key={tpl.id} className="sh-template">
           <Line label={tpl.name} value={t("roster.shifts", { count: tpl.shifts })} />

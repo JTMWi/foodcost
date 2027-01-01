@@ -214,6 +214,7 @@ GET /online/pages: owner admin manager front_of_house rental_staff cook kitchen_
 GET /open-on: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /options: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 GET /orders/at-till: owner admin manager front_of_house cook kitchen_help chef
+GET /orders/board: owner admin manager front_of_house cook kitchen_help chef
 GET /orders/history: owner admin manager front_of_house cook kitchen_help chef
 GET /orders/menu: owner admin manager front_of_house cook kitchen_help chef
 GET /orders/notices: owner admin manager front_of_house cook kitchen_help chef

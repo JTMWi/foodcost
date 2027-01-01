@@ -66,6 +66,7 @@ describe("add-ons when booking", () => {
           courses: [],
         },
       },
+      "GET /kitchen/orders/board": { body: { orders: [] } },
       "GET /kitchen/orders/open": {
         body: {
           orders: [

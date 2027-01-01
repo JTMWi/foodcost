@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, ButtonLink, Notice, productName, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
+import { EmptyState, Actions, Body, Button, ButtonLink, Notice, productName, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
 import { api, problemOf } from "../api.ts";
 import { addDays, mondayOf } from "../days.ts";
 import { day as plainDay } from "../form.tsx";
@@ -110,7 +110,7 @@ export function DimonaLines({
       ) : (
         <>
           {missing.length > 0 ? <Notice>{t("dimona.missingNumbers", { names: missing.join(", ") })}</Notice> : null}
-          {data.lines.length === 0 ? <p>{t(staffId ? "dimona.nothingForPerson" : "dimona.nothing")}</p> : null}
+          {data.lines.length === 0 ? <EmptyState>{t(staffId ? "dimona.nothingForPerson" : "dimona.nothing")}</EmptyState> : null}
           {data.lines.map((l) => {
             const shortKey = {
               filed: "dimona.unmarkShort",

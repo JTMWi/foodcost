@@ -89,6 +89,18 @@ describe("the wait time screen", () => {
     expect((await wall()).map((o) => o.name)).not.toContain("Anna");
   });
 
+  it("lists the orders on the screen for staff, with no dish and no price, until they are handed over", async () => {
+    const id = (await json(await book("Takeaway staff list", { kind: "takeout" }))).id as string;
+    const r = await both.call(`/orders/board?siteId=${ids.site}`, both.owner);
+    expect(r.status).toBe(200);
+    const orders = (await json<{ orders: Record<string, unknown>[] }>(r)).orders;
+    expect(orders.map((o) => o.id)).toContain(id);
+    for (const o of orders) expect(Object.keys(o).sort()).toEqual(["extraMinutes", "id", "name", "number", "since", "state"]);
+    expect((await both.call(`/orders/${id}/handed-over?siteId=${ids.site}`, both.owner, "POST")).status).toBe(200);
+    const after = (await json<{ orders: { id: string }[] }>(await both.call(`/orders/board?siteId=${ids.site}`, both.owner))).orders;
+    expect(after.map((o) => o.id)).not.toContain(id);
+  });
+
   it("can show numbers only", async () => {
     const numbers = await paired("board", { showNames: false });
     const list = (await json<{ orders: { name: string | null }[] }>(await screen("/board", numbers))).orders;

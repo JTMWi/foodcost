@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo, type ChangeEvent } from "react";
 import {
   Actions,
   BLOCKS,
@@ -53,6 +53,16 @@ import {
 } from "@foodcost/ui";
 import { api, ApiError, errorText } from "../api.ts";
 import en from "../locales/en/templateEditor.json";
+import {
+  ALLOWED_PROPERTIES,
+  CSS_MAX,
+  PSEUDO_CLASSES,
+  PUBLISHED_CLASSES,
+  printCss,
+  readCss,
+  type PublishedClass,
+} from "@foodcost/template-css";
+import { useCssPreview } from "./css-preview.ts";
 import gallery from "../locales/en/templates.json";
 import { Fitted, STANDARD_LOOK, type Sample, type SampleWidth } from "./LookSamples.tsx";
 import { movingWords, slotOf, type MenuName, type Moving } from "./look-move.tsx";
@@ -90,7 +100,75 @@ const DEVICES: Record<TemplateKind, SampleWidth[]> = {
   till: ["desk", "tablet", "phone"],
 };
 // A template saved before the lock existed has no `menus`: it is locked, as the server reads it.
-const templateOf = (s: Template): Template => ({ kind: s.kind, sidebar: s.sidebar, menus: s.menus ?? "locked", pages: s.pages });
+const templateOf = (s: Template): Template => ({
+  kind: s.kind,
+  sidebar: s.sidebar,
+  menus: s.menus ?? "locked",
+  pages: s.pages,
+  ...(s.css ? { css: s.css } : {}),
+});
+/** What each published class name is, for the list under the style sheet (seventh step). */
+const classWords = (): Record<PublishedClass, string> => ({
+  "fc-screen": t("templateEditor.cls.fc-screen"),
+  "fc-app": t("templateEditor.cls.fc-app"),
+  "fc-body": t("templateEditor.cls.fc-body"),
+  "fc-skip": t("templateEditor.cls.fc-skip"),
+  "fc-backlink": t("templateEditor.cls.fc-backlink"),
+  "fc-header": t("templateEditor.cls.fc-header"),
+  "fc-header__row": t("templateEditor.cls.fc-header__row"),
+  "fc-header__kicker": t("templateEditor.cls.fc-header__kicker"),
+  "fc-header__title": t("templateEditor.cls.fc-header__title"),
+  "fc-header__action-menu": t("templateEditor.cls.fc-header__action-menu"),
+  "fc-tab-menu": t("templateEditor.cls.fc-tab-menu"),
+  "fc-view-menu": t("templateEditor.cls.fc-view-menu"),
+  "fc-sidebar": t("templateEditor.cls.fc-sidebar"),
+  "fc-arr": t("templateEditor.cls.fc-arr"),
+  "fc-arr__filters": t("templateEditor.cls.fc-arr__filters"),
+  "fc-arr__main": t("templateEditor.cls.fc-arr__main"),
+  "fc-arr__panel": t("templateEditor.cls.fc-arr__panel"),
+  "fc-arr__foot": t("templateEditor.cls.fc-arr__foot"),
+  "fc-arr__block": t("templateEditor.cls.fc-arr__block"),
+  "fc-block": t("templateEditor.cls.fc-block"),
+  "fc-button": t("templateEditor.cls.fc-button"),
+  "fc-button--secondary": t("templateEditor.cls.fc-button--secondary"),
+  "fc-chip": t("templateEditor.cls.fc-chip"),
+  "fc-chips": t("templateEditor.cls.fc-chips"),
+  "fc-togglechips": t("templateEditor.cls.fc-togglechips"),
+  "fc-field": t("templateEditor.cls.fc-field"),
+  "fc-field__hint": t("templateEditor.cls.fc-field__hint"),
+  "fc-field__error": t("templateEditor.cls.fc-field__error"),
+  "fc-check": t("templateEditor.cls.fc-check"),
+  "fc-actions": t("templateEditor.cls.fc-actions"),
+  "fc-row": t("templateEditor.cls.fc-row"),
+  "fc-line": t("templateEditor.cls.fc-line"),
+  "fc-line--total": t("templateEditor.cls.fc-line--total"),
+  "fc-line__label": t("templateEditor.cls.fc-line__label"),
+  "fc-line__value": t("templateEditor.cls.fc-line__value"),
+  "fc-line__sub": t("templateEditor.cls.fc-line__sub"),
+  "fc-figure": t("templateEditor.cls.fc-figure"),
+  "fc-figure__value": t("templateEditor.cls.fc-figure__value"),
+  "fc-figure__caption": t("templateEditor.cls.fc-figure__caption"),
+  "fc-meter": t("templateEditor.cls.fc-meter"),
+  "fc-meter__track": t("templateEditor.cls.fc-meter__track"),
+  "fc-meter__fill": t("templateEditor.cls.fc-meter__fill"),
+  "fc-mark": t("templateEditor.cls.fc-mark"),
+  "fc-notice": t("templateEditor.cls.fc-notice"),
+  "fc-notice--error": t("templateEditor.cls.fc-notice--error"),
+  "fc-toast": t("templateEditor.cls.fc-toast"),
+  "fc-empty": t("templateEditor.cls.fc-empty"),
+  "fc-lead": t("templateEditor.cls.fc-lead"),
+  "fc-muted": t("templateEditor.cls.fc-muted"),
+  "fc-h2": t("templateEditor.cls.fc-h2"),
+  "fc-sub-h": t("templateEditor.cls.fc-sub-h"),
+  "fc-details": t("templateEditor.cls.fc-details"),
+  "fc-iconlink": t("templateEditor.cls.fc-iconlink"),
+  "fc-taplink": t("templateEditor.cls.fc-taplink"),
+  "fc-linkline": t("templateEditor.cls.fc-linkline"),
+  "bo-main": t("templateEditor.cls.bo-main"),
+  "bo-cards": t("templateEditor.cls.bo-cards"),
+  "bo-card": t("templateEditor.cls.bo-card"),
+  "bo-panel": t("templateEditor.cls.bo-panel"),
+});
 const samePlaces = (a: MenuPlaces, b: MenuPlaces) => a.tabMenu === b.tabMenu && a.actionMenu === b.actionMenu && a.sidebar === b.sidebar;
 const same = (a: Template | null, b: Template | null) => JSON.stringify(a && templateOf(a)) === JSON.stringify(b && templateOf(b));
 
@@ -173,6 +251,13 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
   const regions = REGIONS[kind];
   const arrangement: Arrangement = draft.pages[page] ?? standardTemplate(kind).pages[page]!;
   const problems = templateProblems(draft);
+  // The style sheet (seventh step): checked as typed, shown on the sample page scoped to it while it keeps every rule.
+  const cssText = draft.css ?? "";
+  const cssReading = useMemo(() => readCss(cssText), [cssText]);
+  const cssProblems = cssReading.problems;
+  useCssPreview(
+    cssText && cssProblems.length === 0 && appearance.mode !== "contrast" && !isTill ? printCss(cssReading.rules, ".bo-sample") : "",
+  );
   const names = blockNames();
   const slots = slotNames();
   const pages = pageNames();
@@ -184,6 +269,31 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
     setDirty(true);
     setHistory((h) => [...h.slice(-29), draft]);
     setDraft(next);
+  }
+  function changeCss(text: string) {
+    const { css: _old, ...rest } = draft;
+    change(text ? { ...rest, css: text } : rest);
+  }
+  async function loadCss(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const text = await file.text();
+    if (text.length > CSS_MAX) {
+      setError(t("templateEditor.cssTooBig", { max: CSS_MAX }));
+      return;
+    }
+    setError(null);
+    changeCss(text);
+  }
+  function downloadCss() {
+    const blob = new Blob([cssText], { type: "text/css" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(name || t("templateEditor.standardName")).replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase()}.css`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
   function changePage(edit: (a: Arrangement) => Arrangement) {
     change({ ...draft, pages: { ...draft.pages, [page]: edit(arrangement) } });
@@ -374,7 +484,7 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
   }
   /** Keeps the draft in the library under its name and answers the saved template. */
   async function keep(as: { id: string | null; name: string }): Promise<SavedTemplate> {
-    if (problems.length) throw new Error(t("templateEditor.fixFirst"));
+    if (problems.length || cssProblems.length) throw new Error(t("templateEditor.fixFirst"));
     const sent = { ...templateOf(draft), name: as.name };
     const r = as.id
       ? await api<{ template: SavedTemplate }>(`/kitchen/templates/${as.id}`, { method: "PUT", body: sent })
@@ -435,6 +545,27 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
     tablet: t("templateEditor.onTablet"),
     desk: t("templateEditor.onDesk"),
   };
+  const cssProblemWords = () =>
+    cssProblems.map((p) => {
+      const v = { line: p.line, detail: p.detail, max: CSS_MAX };
+      return p.problem === "tooBig"
+        ? t("templateEditor.problemCssTooBig", v)
+        : p.problem === "syntax"
+          ? t("templateEditor.problemCssSyntax", v)
+          : p.problem === "atRule"
+            ? t("templateEditor.problemCssAtRule", v)
+            : p.problem === "mediaQuery"
+              ? t("templateEditor.problemCssMediaQuery", v)
+              : p.problem === "selector"
+                ? t("templateEditor.problemCssSelector", v)
+                : p.problem === "name"
+                  ? t("templateEditor.problemCssName", v)
+                  : p.problem === "pseudo"
+                    ? t("templateEditor.problemCssPseudo", v)
+                    : p.problem === "property"
+                      ? t("templateEditor.problemCssProperty", v)
+                      : t("templateEditor.problemCssValue", v);
+    });
   const problemWords = () =>
     problems.map((p) => {
       const v = {
@@ -698,15 +829,62 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                   </section>
                 </>
               )}
+              {isTill ? null : (
+                <section aria-labelledby="editor-css">
+                  <h2 className="fc-h2" id="editor-css">
+                    {t("templateEditor.css")}
+                  </h2>
+                  <p className="fc-line__sub">{t("templateEditor.cssHint")}</p>
+                  <textarea
+                    className="bo-editor__css"
+                    aria-labelledby="editor-css"
+                    value={cssText}
+                    rows={10}
+                    spellCheck={false}
+                    onChange={(e) => changeCss(e.target.value)}
+                  />
+                  <p className="fc-line__sub">{t("templateEditor.cssLength", { count: cssText.length, max: CSS_MAX })}</p>
+                  <div className="fc-field">
+                    <label htmlFor="editor-css-file">{t("templateEditor.cssFile")}</label>
+                    <input id="editor-css-file" type="file" accept=".css,text/css" onChange={(e) => void loadCss(e)} />
+                    <span className="fc-field__hint">{t("templateEditor.cssFileHint")}</span>
+                  </div>
+                  {cssText ? (
+                    <Actions>
+                      <Button variant="secondary" onClick={downloadCss} disabled={busy}>
+                        {t("templateEditor.cssDownload")}
+                      </Button>
+                    </Actions>
+                  ) : null}
+                  <details className="fc-details bo-editor__ref">
+                    <summary>{t("templateEditor.cssNames")}</summary>
+                    <p className="fc-line__sub">
+                      {t("templateEditor.cssNamesHint", { list: PSEUDO_CLASSES.map((s) => `:${s}`).join(", ") })}
+                    </p>
+                    <ul>
+                      {PUBLISHED_CLASSES.map((n) => (
+                        <li key={n}>
+                          <code>.{n}</code> {classWords()[n]}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                  <details className="fc-details bo-editor__ref">
+                    <summary>{t("templateEditor.cssProperties")}</summary>
+                    <p className="fc-line__sub">{t("templateEditor.cssPropertiesHint")}</p>
+                    <p className="bo-editor__props">{ALLOWED_PROPERTIES.join(", ")}</p>
+                  </details>
+                </section>
+              )}
               <section aria-labelledby="editor-checks">
                 <h2 className="fc-h2" id="editor-checks">
                   {t("templateEditor.checks")}
                 </h2>
-                {problems.length === 0 ? (
+                {problems.length === 0 && cssProblems.length === 0 ? (
                   <p className="fc-line__sub">{t("templateEditor.allFine")}</p>
                 ) : (
                   <ul className="bo-editor__problems">
-                    {problemWords().map((w) => (
+                    {[...problemWords(), ...cssProblemWords()].map((w) => (
                       <li key={w}>{w}</li>
                     ))}
                   </ul>
