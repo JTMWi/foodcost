@@ -1,8 +1,21 @@
-import { BLOCK_SLOTS, SLOTS, textsOf, type Arrangement, type BlockName, type SlotName, type TemplatePage } from "@foodcost/ui";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import {
+  BLOCK_SLOTS,
+  SLOTS,
+  layPlaces,
+  textsOf,
+  type Arrangement,
+  type BlockName,
+  type GridWidth,
+  type Places,
+  type SlotName,
+  type TemplatePage,
+} from "@foodcost/ui";
 import en from "../locales/en/templateEditor.json";
 import look from "../locales/en/look.json";
 import { ActionMenu, Field, Row, Tabs, type Sample } from "./LookSamples.tsx";
 import { Grip } from "./look-move.tsx";
+import { cellAt } from "./region-move.ts";
 
 const t = textsOf("admin", en);
 const tl = textsOf("admin", look);
@@ -43,10 +56,35 @@ export interface BlockMoving {
   /** Let go on a slot (appended there), or on none (only put down where it was). */
   drop: (slot: SlotName | null) => void;
 }
+/** A cell of the grid, counted from 1. */
+export interface Cell {
+  col: number;
+  row: number;
+}
+/**
+ * The regions moved and resized on the coarse grid (fourth step, second part). The editor keeps the places drawn (`places`: a
+ * lifted copy while one is moved, else the width's saved ones, null = as always) and is told in cells what the pointer does.
+ */
+export interface RegionMoving {
+  places: Places | null;
+  picked: SlotName | null;
+  pick: (slot: SlotName | null) => void;
+  /** The grip dragged over a cell: the region's top left corner would go there. */
+  dragOver: (slot: SlotName, cell: Cell) => void;
+  /** The grip let go on a cell, or nowhere (`null`: put down where it was). */
+  dragEnd: (slot: SlotName, cell: Cell | null) => void;
+  /** The corner handle dragged over a cell: the region's bottom right corner would go there. */
+  sizeOver: (slot: SlotName, cell: Cell) => void;
+  sizeEnd: (slot: SlotName, cell: Cell | null) => void;
+  /** The arrow keys on the corner handle: one cell wider or narrower, taller or shorter. */
+  sizeKey: (slot: SlotName, dSpan: number, dRows: number) => void;
+}
 export interface Editing {
   moving: BlockMoving;
   /** The menus' own grips: the Look page's `Sample`; none while the menus are locked. */
   sample?: Sample;
+  /** The regions' grips and corner handles. */
+  regions?: RegionMoving;
 }
 
 /** The slot under a point of the screen, if there is one. */
@@ -56,9 +94,21 @@ export function blockSlotAt(x: number, y: number): SlotName | null {
   return (SLOTS as readonly string[]).includes(name ?? "") ? (name as SlotName) : null;
 }
 
-export function ArrangedPage({ page, arrangement, editing }: { page: TemplatePage; arrangement: Arrangement; editing?: Editing }) {
+export function ArrangedPage({
+  page,
+  arrangement,
+  width,
+  editing,
+}: {
+  page: TemplatePage;
+  arrangement: Arrangement;
+  /** The grid width the page is drawn at (the device chosen in the editor, the gallery's width). */
+  width: GridWidth;
+  editing?: Editing;
+}) {
   const sample = editing?.sample;
   const panel = arrangement.sidePanel.length > 0 || editing?.moving.block;
+  const places = editing?.regions ? editing.regions.places : (arrangement.places?.[width] ?? null);
   return (
     <>
       <header className={page === "form" ? "fc-header" : "fc-header fc-header--action-menu"}>
@@ -78,15 +128,175 @@ export function ArrangedPage({ page, arrangement, editing }: { page: TemplatePag
           </ActionMenu>
         </>
       )}
-      <SlotView slot="filters" page={page} blocks={arrangement.filters} editing={editing} className="fc-arr__filters" />
-      <div className={panel ? "fc-arr__main fc-arr__main--panel" : "fc-arr__main"}>
-        <SlotView slot="body" page={page} blocks={arrangement.body} editing={editing} className="fc-body" as="main" />
-        {panel ? (
-          <SlotView slot="sidePanel" page={page} blocks={arrangement.sidePanel} editing={editing} className="fc-arr__panel" as="aside" />
-        ) : null}
-      </div>
-      <SlotView slot="foot" page={page} blocks={arrangement.foot} editing={editing} className="fc-arr__foot" as="footer" />
+      {editing?.regions || places ? (
+        <RegionGrid page={page} arrangement={arrangement} width={width} places={places} editing={editing} />
+      ) : (
+        <>
+          <SlotView slot="filters" page={page} blocks={arrangement.filters} editing={editing} className="fc-arr__filters" />
+          <div className={panel ? "fc-arr__main fc-arr__main--panel" : "fc-arr__main"}>
+            <SlotView slot="body" page={page} blocks={arrangement.body} editing={editing} className="fc-body" as="main" />
+            {panel ? (
+              <SlotView
+                slot="sidePanel"
+                page={page}
+                blocks={arrangement.sidePanel}
+                editing={editing}
+                className="fc-arr__panel"
+                as="aside"
+              />
+            ) : null}
+          </div>
+          <SlotView slot="foot" page={page} blocks={arrangement.foot} editing={editing} className="fc-arr__foot" as="footer" />
+        </>
+      )}
     </>
+  );
+}
+
+const REGION_TAG: Record<SlotName, "div" | "main" | "aside" | "footer"> = {
+  filters: "div",
+  body: "main",
+  sidePanel: "aside",
+  foot: "footer",
+};
+const REGION_CLASS: Record<SlotName, string> = {
+  filters: "fc-arr__region fc-arr__filters",
+  body: "fc-arr__region fc-body",
+  sidePanel: "fc-arr__region fc-arr__panel",
+  foot: "fc-arr__region fc-arr__foot",
+};
+
+/**
+ * The four regions on the grid of a width, as the real page draws them (`Arranged`: one grid, the places as custom properties
+ * through the CSSOM; without places the style sheet draws the old layout from the same four regions). In the editor every
+ * region has a grip at its top left and a corner handle at its bottom right, and a region with no blocks is drawn as a dashed
+ * box with its name, so it can still be moved; the editor draws this grid whether or not the width has places yet, so a grip
+ * keeps its element (and the pointer) when the first drag gives the width its places.
+ */
+function RegionGrid({
+  page,
+  arrangement,
+  width,
+  places,
+  editing,
+}: {
+  page: TemplatePage;
+  arrangement: Arrangement;
+  width: GridWidth;
+  places: Places | null;
+  editing?: Editing;
+}) {
+  const grid = useRef<HTMLDivElement>(null);
+  const regions = useRef<Partial<Record<SlotName, HTMLElement | null>>>({});
+  useLayoutEffect(() => layPlaces(grid.current, regions.current, width, places), [width, places]);
+  const moving = editing?.regions;
+  const slots = slotNames();
+  const cell = (x: number, y: number) => cellAt(grid.current!, width, x, y);
+  return (
+    <div
+      ref={grid}
+      className={["fc-arr", places ? "fc-arr--placed" : "", moving ? "bo-regions" : "", moving?.picked ? "bo-regions--active" : ""]
+        .filter(Boolean)
+        .join(" ")}
+      data-width={width}
+    >
+      {SLOTS.map((slot) => (
+        <SlotView
+          key={slot}
+          slot={slot}
+          page={page}
+          blocks={arrangement[slot]}
+          editing={editing}
+          className={REGION_CLASS[slot]}
+          as={REGION_TAG[slot]}
+          always
+          hold={(el) => {
+            regions.current[slot] = el;
+          }}
+          tools={
+            moving ? (
+              <>
+                <Grip
+                  label={t("templateEditor.moveRegion", { region: slots[slot] })}
+                  grip={`region:${slot}`}
+                  moves={{
+                    picked: moving.picked === slot,
+                    pick: () => moving.pick(moving.picked === slot ? null : slot),
+                    dragOver: (x, y) => moving.dragOver(slot, cell(x, y)),
+                    dragEnd: (p) => moving.dragEnd(slot, p ? cell(p.x, p.y) : null),
+                  }}
+                />
+                <CornerHandle slot={slot} label={t("templateEditor.resizeRegion", { region: slots[slot] })} moving={moving} cell={cell} />
+              </>
+            ) : null
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
+/** A pointer has to travel this far before it is a drag and not a shaky tap. */
+const SLOP = 6;
+
+/** The handle at a region's bottom right corner: dragged, the corner follows the pointer by whole cells; the arrow keys do the same. */
+function CornerHandle({
+  slot,
+  label,
+  moving,
+  cell,
+}: {
+  slot: SlotName;
+  label: string;
+  moving: RegionMoving;
+  cell: (x: number, y: number) => Cell;
+}) {
+  const down = useRef<{ x: number; y: number; dragging: boolean } | null>(null);
+  return (
+    <button
+      type="button"
+      className="bo-region__corner"
+      aria-label={label}
+      data-corner={slot}
+      onPointerDown={(e) => {
+        if (e.button !== 0 || !e.isPrimary) return;
+        down.current = { x: e.clientX, y: e.clientY, dragging: false };
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // An old browser without pointer capture still has the arrow keys.
+        }
+      }}
+      onPointerMove={(e) => {
+        const d = down.current;
+        if (!d) return;
+        if (!d.dragging) {
+          if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < SLOP) return;
+          d.dragging = true;
+        }
+        moving.sizeOver(slot, cell(e.clientX, e.clientY));
+      }}
+      onPointerUp={(e) => {
+        const d = down.current;
+        down.current = null;
+        if (!d?.dragging) return;
+        moving.sizeEnd(slot, cell(e.clientX, e.clientY));
+      }}
+      onPointerCancel={() => {
+        const d = down.current;
+        down.current = null;
+        if (d?.dragging) moving.sizeEnd(slot, null);
+      }}
+      onKeyDown={(e) => {
+        const d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
+        if (!d) return;
+        e.preventDefault();
+        e.stopPropagation();
+        moving.sizeKey(slot, d[0]!, d[1]!);
+      }}
+    >
+      <span aria-hidden="true">◢</span>
+    </button>
   );
 }
 
@@ -97,6 +307,9 @@ function SlotView({
   editing,
   className,
   as: Tag = "div",
+  always = false,
+  hold,
+  tools,
 }: {
   slot: SlotName;
   page: TemplatePage;
@@ -104,15 +317,28 @@ function SlotView({
   editing?: Editing;
   className: string;
   as?: "div" | "main" | "aside" | "footer";
+  /** Drawn even with nothing in it (a region on the grid keeps its cell). */
+  always?: boolean;
+  hold?: (el: HTMLElement | null) => void;
+  /** The region's own grip and corner handle, drawn first. */
+  tools?: ReactNode;
 }) {
   const moving = editing?.moving;
   const picked = moving?.block ?? null;
   const target = picked !== null && !blocks.includes(picked);
   const allowed = picked !== null && BLOCK_SLOTS[picked].includes(slot);
-  if (blocks.length === 0 && !target) return null;
+  if (blocks.length === 0 && !target && !always) return null;
   const names = blockNames();
+  const empty = blocks.length === 0 && !target;
   return (
-    <Tag className={className} data-block-slot={editing ? slot : undefined}>
+    <Tag
+      ref={hold}
+      className={tools ? (empty ? `${className} bo-region bo-region--empty` : `${className} bo-region`) : className}
+      data-block-slot={editing ? slot : undefined}
+      data-region={always ? slot : undefined}
+      data-name={tools && empty ? slotNames()[slot] : undefined}
+    >
+      {tools}
       {blocks.map((b) => (
         <div key={b} className="fc-arr__block" data-block={b}>
           {moving ? (

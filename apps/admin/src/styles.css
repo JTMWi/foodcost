@@ -1632,3 +1632,73 @@ body .fc-screen {
   margin: 0;
   padding-left: 18px;
 }
+
+/* Regions on the coarse grid in the editor (ADR 0050, fourth step, second part): the sample page draws the grid as the real page does
+   (`.fc-arr--placed`, shared sheet); here each region has a grip at its top left and a handle at its bottom right, an empty region is a
+   dashed box with its name, and while one is picked up the columns show through. The shrunk desk sample repeats the desk paddings. */
+.bo-regions > .bo-region {
+  position: relative;
+  min-height: 44px;
+}
+.bo-regions > .bo-region--empty {
+  outline: 1px dashed var(--fc-ink-muted);
+  outline-offset: -1px;
+}
+.bo-regions > .bo-region--empty::after {
+  content: attr(data-name);
+  display: block;
+  padding: 10px 44px;
+  color: var(--fc-ink-muted);
+  font-size: 13px;
+}
+.bo-regions > .bo-region > .bo-grip {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  z-index: 3;
+  margin: 0;
+  background: var(--fc-paper);
+}
+.bo-region__corner {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  z-index: 3;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px dashed currentColor;
+  border-radius: var(--fc-radius-control);
+  background: var(--fc-paper);
+  color: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.bo-region__corner:focus-visible {
+  border-style: solid;
+  background: var(--fc-ink);
+  color: var(--fc-paper);
+}
+.bo-regions--active {
+  background-image: linear-gradient(to right, var(--fc-rule) 1px, transparent 1px);
+  background-size: calc(100% / var(--fc-arr-cols, 1)) 100%;
+}
+.bo-sample--desk .fc-arr {
+  padding: 0 32px;
+}
+.bo-sample--desk .fc-arr > .fc-arr__filters,
+.bo-sample--desk .fc-arr > .fc-arr__foot,
+.bo-sample--desk .fc-arr > .fc-body {
+  padding-left: 0;
+  padding-right: 0;
+  max-width: none;
+}
+.bo-sample--desk .fc-arr > .fc-arr__panel {
+  flex: none;
+  margin: 16px 0;
+  padding: 16px;
+  border: var(--fc-border) solid var(--fc-rule);
+  border-radius: var(--fc-radius-control);
+}
