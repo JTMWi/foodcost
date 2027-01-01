@@ -44,5 +44,12 @@
   "bookOrder.boardOn": "Afficher cette commande",
   "bookOrder.boardOff": "Ne pas afficher cette commande",
   "bookOrder.boardName": "Prénom pour l'écran (facultatif)",
-  "bookOrder.boardNameHint": "Seul le premier mot s'affiche. Sans prénom, le client attend sous un numéro."
+  "bookOrder.boardNameHint": "Seul le premier mot s'affiche. Sans prénom, le client attend sous un numéro.",
+  "bookOrder.onBoard": "Sur l'écran d'attente",
+  "bookOrder.boardNumber": "N° {{number}}",
+  "bookOrder.board_received": "Commande reçue",
+  "bookOrder.board_preparing": "En préparation",
+  "bookOrder.board_ready": "Prête à retirer",
+  "bookOrder.handedOver": "Remise",
+  "bookOrder.handedOverNamed": "Remise : {{who}}"
 }

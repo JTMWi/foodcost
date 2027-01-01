@@ -12,6 +12,7 @@ import {
   parkedOrders,
   releaseOrder,
   handOver,
+  boardOrders,
   setBoard,
 } from "@foodcost/stock";
 import { type Env, type Kit } from "./route-kit.ts";
@@ -70,6 +71,12 @@ export function kitchenOrderRoutes(app: Hono<Env>, k: Kit) {
     if (!allowed(c, "order", "read")) return refuse(c);
     const siteId = c.req.query("siteId") ?? "";
     return c.json({ orders: await run(c, (s) => parkedOrders(s, { siteId })), now: Date.now() });
+  });
+  // The orders on the wait time screen that nobody gave to the guest yet (a number or a first name and a state, no dishes), oldest first.
+  app.get("/orders/board", async (c) => {
+    if (!allowed(c, "order", "read")) return refuse(c);
+    const siteId = c.req.query("siteId") ?? "";
+    return c.json({ orders: await run(c, (s) => boardOrders(s, { siteId, readyMinutes: 120 })) });
   });
   app.post("/orders", async (c) => {
     if (!allowed(c, "order", "book")) return refuse(c);
