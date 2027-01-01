@@ -23,8 +23,9 @@ const warm: Saved = {
   button: null,
   kitchen: null,
   menus: null,
+  sizes: null,
 };
-const values = ({ theme, density, font, corners, band, button, kitchen, menus }: Saved): Look => ({
+const values = ({ theme, density, font, corners, band, button, kitchen, menus, sizes }: Saved): Look => ({
   theme,
   density,
   font,
@@ -33,6 +34,7 @@ const values = ({ theme, density, font, corners, band, button, kitchen, menus }:
   button,
   kitchen,
   menus,
+  sizes,
 });
 
 /** A template the business saved: the standard staff arrangement with the help line under the action menu of the list page. */

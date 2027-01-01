@@ -37,7 +37,8 @@ const BUDGETS = [
   // 157 kB on 2027-01-01: it stood at 156.4: the pages follow the business's template (ADR 0050, third step): the store of the live templates and the page part `Arranged` (about 0.5 kB, in every app that has list pages) tipped it over 156. Shifts 112 for the same reason.
   // Stock app 122 kB on 2027-01-01: it stood at 121.0 and the menus per page (ADR 0050, third step, third part: the page on show and its places on the root, about 0.3 kB) tipped it over 121.
   // 2027-01-01, regions on the coarse grid (ADR 0050, fourth step, first part): reading a width's places, their checks and the page part drawing the regions in one grid with the width's custom properties (about 1.2 kB, in every app that has list pages): web 158, Stock app 123, shifts 113, admin 110.
-  { app: "apps/web", kB: 158 },
+  // 2027-01-01, sizes as named values (ADR 0047 amendment): reading a look's sizes and setting their three attributes on the root (about 0.2 kB, in every app) tipped web over 158, RentOut over 97 and admin over 111: web 159, RentOut 98, admin 112.
+  { app: "apps/web", kB: 159 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   // 112 kB on 2026-12-17: it stood at 111.0 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
   // 113 kB on 2026-12-18: the walk order of a stocktake (about 0.4 kB) tipped it over 112.
@@ -64,7 +65,7 @@ const BUDGETS = [
   // The rental app (RentOut, ADR 0044), 2026-12-22: a home screen and the shared look; its screens will be fetched on first use.
   // 95 kB on 2026-12-27 (phase 1): the routes, the menu bar and the shared form fields; the screens themselves are fetched on first use.
   // 96 kB on 2026-12-27: the look of the business (ADR 0047): reading it, laying it on the page and the fonts it may name (about 0.6 kB, in every app) tipped it over 95.
-  { app: "apps/rentout", kB: 97 },
+  { app: "apps/rentout", kB: 98 },
   // The back office (ADR 0029), 2026-12-13: the hub and the first-script screens; the rest is fetched on first use.
   // 96 kB on 2026-12-14: it stood at 95.0 and one more link in the hub (supplier price changes, two short texts) tipped it over.
   // 97 kB on 2026-12-16: it stood at 96.1 and the same shared language code tipped it over.
@@ -80,7 +81,7 @@ const BUDGETS = [
   // 108 kB on 2026-12-31: it stood at 107.0 and the template of the back office (ADR 0050: reading it after sign-in and setting the sidebar's fold, about 0.9 kB of shared rules) tipped it over; the Templates gallery and the editor are fetched on first use.
   // 109 kB on 2026-12-31: it stood at 107.9 and the pages following the template (ADR 0050, third step: the live templates' store and the shared page part, which the bundler keeps with the first script because five screens share it, about 0.4 kB) tipped it over.
   // 111 kB on 2027-01-01: it stood at 110.0 and the regions in the editor (ADR 0050, fourth step, second part: the fit check and the laying of places shared with the page part, about 0.3 kB in every app) tipped it over 110.
-  { app: "apps/admin", kB: 111 },
+  { app: "apps/admin", kB: 112 },
   // The screens app (ADR 0029): a TV loads this and nothing else; React and the shared words are most of it.
   // 93 kB on 2026-12-14: it was at 92.0 and three shared words (Dine in, Takeaway, Delivery) for the price columns tipped it over; the menu views themselves are fetched on first use.
   // 94 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file (the texts themselves are fetched on first use).

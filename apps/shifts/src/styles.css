@@ -14,7 +14,7 @@ body {
   margin: 10px 0;
 }
 .sh-filters summary {
-  min-height: 44px;
+  min-height: var(--fc-control);
   display: flex;
   align-items: center;
   cursor: pointer;
@@ -37,12 +37,12 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: var(--fc-control);
   margin-top: 6px;
   border: 1px dashed var(--fc-rule, currentColor);
   border-radius: var(--fc-radius, 6px);
   color: inherit;
-  font-size: 14px;
+  font-size: calc(14px * var(--fc-text));
   text-decoration: none;
 }
 .sh-week {
@@ -76,7 +76,7 @@ body {
     display: none;
   }
   .sh-week:not(.sh-week--day) .fc-line__value {
-    font-size: 13px;
+    font-size: calc(13px * var(--fc-text));
   }
 }
 @media print {
@@ -100,7 +100,7 @@ body {
 /* What is special about a day: a public holiday, or fewer people than the site needs. */
 .sh-mark {
   margin: 4px 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--fc-text));
   font-weight: 600;
 }
 .sh-mark--short::before,
@@ -121,7 +121,7 @@ body {
   margin-bottom: 4px;
 }
 .sh-month__head {
-  font-size: 12px;
+  font-size: calc(12px * var(--fc-text));
   font-weight: 700;
   text-align: center;
 }
@@ -135,7 +135,7 @@ body {
   border-radius: var(--fc-radius, 6px);
   color: inherit;
   text-decoration: none;
-  font-size: 11px;
+  font-size: calc(11px * var(--fc-text));
   overflow: hidden;
 }
 .sh-cell--outside {
@@ -146,10 +146,10 @@ body {
 }
 .sh-cell__day {
   font-weight: 700;
-  font-size: 13px;
+  font-size: calc(13px * var(--fc-text));
 }
 .sh-cell__count {
-  font-size: 16px;
+  font-size: calc(16px * var(--fc-text));
   font-weight: 700;
 }
 .sh-cell__mark {
@@ -246,7 +246,7 @@ body {
 .sh-taskmark {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--fc-control);
   margin: 0 8px 8px 0;
   padding: 0 14px;
   border: var(--fc-border) solid var(--fc-ink);
@@ -274,7 +274,7 @@ body {
 .sh-grip {
   flex: none;
   width: 44px;
-  min-height: 44px;
+  min-height: var(--fc-control);
   padding: 0;
   border: 0;
   border-radius: var(--fc-radius, 6px);
@@ -314,7 +314,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: var(--fc-control);
   margin-top: 6px;
   padding: 0 12px;
   width: 100%;
@@ -355,7 +355,7 @@ body {
 }
 .sh-movebar__what {
   margin: 0 0 6px;
-  font-size: 14px;
+  font-size: calc(14px * var(--fc-text));
 }
 .sh-movebar__places {
   display: flex;
@@ -430,7 +430,7 @@ body {
   align-items: center;
   justify-content: center;
   width: 44px;
-  height: 44px;
+  height: var(--fc-control);
   background: var(--sh-pos);
   border: 2px solid transparent;
   cursor: pointer;
@@ -497,7 +497,7 @@ body {
   margin: 4px 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: calc(13px * var(--fc-text));
 }
 .sh-labour__markups {
   margin-top: 8px;

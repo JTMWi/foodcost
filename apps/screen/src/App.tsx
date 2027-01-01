@@ -48,7 +48,8 @@ export function App() {
     try {
       const c = await ask<Config>("/config");
       setConfig(c);
-      rememberLook(c.look);
+      // The sizes of a look are for the apps: a kitchen display has its own text size in the look's kitchen choices.
+      rememberLook(c.look && typeof c.look === "object" ? { ...(c.look as object), sizes: null } : c.look);
       followDeviceLanguage(typeof c.config?.language === "string" ? c.config.language : null);
       setPairing(null);
       setOffline(false);

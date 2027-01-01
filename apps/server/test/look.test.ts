@@ -10,6 +10,9 @@ import {
   KITCHEN_FIRSTS,
   KITCHEN_LAYOUTS,
   KITCHEN_TEXTS,
+  LOOK_CONTROL_SIZES,
+  LOOK_PAGE_WIDTHS,
+  LOOK_TEXT_SIZES,
   LOOK_CORNERS,
   LOOK_DENSITIES,
   LOOK_FONTS,
@@ -30,6 +33,9 @@ import {
   KITCHEN_FIRSTS as UI_KFIRSTS,
   KITCHEN_LAYOUTS as UI_KLAYOUTS,
   KITCHEN_TEXTS as UI_KTEXTS,
+  LOOK_CONTROL_SIZES as UI_CONTROL_SIZES,
+  LOOK_PAGE_WIDTHS as UI_PAGE_WIDTHS,
+  LOOK_TEXT_SIZES as UI_TEXT_SIZES,
   LOOK_CORNERS as UI_CORNERS,
   LOOK_FONTS as UI_FONTS,
   SIDEBAR_PLACES as UI_SIDEBAR_PLACES,
@@ -112,6 +118,7 @@ const look = {
   button: null,
   kitchen: { layout: "cards", columns: 3, first: "time", text: "normal", hide: ["times"] },
   menus: { tabMenu: "row", actionMenu: "bottom", sidebar: "left" },
+  sizes: { text: "normal", controls: "large", width: "normal" },
 };
 
 /* The look of a business (ADR 0047): one for everyone, set in the back office, read by every app. */
@@ -129,6 +136,9 @@ describe("the look of a business", () => {
     expect([...TAB_MENU_PLACES]).toEqual([...UI_TAB_PLACES]);
     expect([...ACTION_MENU_PLACES]).toEqual([...UI_ACTION_PLACES]);
     expect([...SIDEBAR_PLACES]).toEqual([...UI_SIDEBAR_PLACES]);
+    expect([...LOOK_TEXT_SIZES]).toEqual([...UI_TEXT_SIZES]);
+    expect([...LOOK_CONTROL_SIZES]).toEqual([...UI_CONTROL_SIZES]);
+    expect([...LOOK_PAGE_WIDTHS]).toEqual([...UI_PAGE_WIDTHS]);
   });
 
   it("is in the backup file, read by every app in the app only, and changed only behind the back office door", () => {
