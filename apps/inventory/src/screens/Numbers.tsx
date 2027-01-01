@@ -1,6 +1,7 @@
 import { recipesOn } from "../recipes.ts";
 import { useEffect, useState } from "react";
 import {
+  EmptyState,
   Actions,
   Body,
   ButtonLink,
@@ -134,7 +135,7 @@ function Worth({ currency, group }: { currency: string; group: StockGroupChoice 
                   value={i.valueCents == null ? t("numbers.noPrice") : money(i.valueCents, currency)}
                 />
               ))}
-              {l.items.length === 0 ? <p className="fc-muted">{t("numbers.nothingKeptHere")}</p> : null}
+              {l.items.length === 0 ? <EmptyState>{t("numbers.nothingKeptHere")}</EmptyState> : null}
             </div>
           ))}
         </section>
@@ -271,7 +272,7 @@ function Usage({ currency, group }: { currency: string; group: StockGroupChoice 
               }
             />
           ))}
-          {u.items.length === 0 ? <p className="fc-muted">{t("numbers.noItemWasCountedInBoth")}</p> : null}
+          {u.items.length === 0 ? <EmptyState>{t("numbers.noItemWasCountedInBoth")}</EmptyState> : null}
           {u.notInBoth.length ? (
             <p className="fc-muted">{t("numbers.countedInOnlyOneOfThe", { names: u.notInBoth.map((x) => x.name).join(", ") })}</p>
           ) : null}
@@ -349,7 +350,7 @@ function Waste({ currency, group }: { currency: string; group: StockGroupChoice 
               ))}
             </div>
           ))}
-          {w.reasons.length === 0 ? <p className="fc-muted">{t("numbers.nothingWasThrownAwayInThese")}</p> : null}
+          {w.reasons.length === 0 ? <EmptyState>{t("numbers.nothingWasThrownAwayInThese")}</EmptyState> : null}
           <Actions>
             <ButtonLink href={csv(t("numbers.wasteFromTo", { from, to }), group)} download>
               {t("numbers.downloadAsASpreadsheetCsv")}
