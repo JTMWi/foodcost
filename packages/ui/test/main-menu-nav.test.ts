@@ -55,7 +55,9 @@ describe("the main menus drawn by an app", () => {
     expect(links.map((l) => l.app)).toEqual(["admin"]);
     expect(appLinksFor("admin", { may: (a) => a !== "backoffice", apps })).toEqual([]);
     // The back office keeps its own entry, pointing to the Overview; the others do not link to themselves.
-    expect(appLinksFor("admin", { may: () => true, apps }).map((l) => `${l.label}:${l.href}`)).toEqual(["mainMenu.appBackOffice:/admin/#home"]);
+    expect(appLinksFor("admin", { may: () => true, apps }).map((l) => `${l.label}:${l.href}`)).toEqual([
+      "mainMenu.appBackOffice:/admin/#home",
+    ]);
     expect(appLinksFor("shifts", { may: () => true, apps }).map((l) => l.app)).toEqual(["admin"]);
     expect(
       appLinksFor("web", { may: (a) => a !== "backoffice", apps: { kitchen: false, shifts: false, rental: true } }).map((l) => l.app),
