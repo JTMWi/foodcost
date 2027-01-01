@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, Line, Notice, SelectField, TextField, copyText, textsOf } from "@foodcost/ui";
+import { EmptyState, Button, Line, Notice, SelectField, TextField, copyText, textsOf } from "@foodcost/ui";
 import { api, problemOf } from "../api.ts";
 import { dayName, today } from "../days.ts";
 import { timesOf, type ToldShift } from "../mine.ts";
@@ -317,7 +317,7 @@ export function SwapAnswers() {
         </Notice>
       ) : null}
       {said ? <Notice toast>{said}</Notice> : null}
-      {data && data.taken.length === 0 ? <p className="fc-muted">{t("swaps.answerNothing")}</p> : null}
+      {data && data.taken.length === 0 ? <EmptyState>{t("swaps.answerNothing")}</EmptyState> : null}
       {data && data.open.length > 0 ? <p className="fc-muted">{t("swaps.answerWaiting", { count: data.open.length })}</p> : null}
       {data?.taken.map((v) => (
         <div key={v.id} className="sh-template">

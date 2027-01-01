@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Body, Button, Line, LinkLine, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
+import { EmptyState, Actions, Body, Button, Line, LinkLine, Notice, ScreenHeader, TextField, textsOf } from "@foodcost/ui";
 import { api, changesPeople, problemOf, type Position } from "../api.ts";
 import type { Company } from "../App.tsx";
 import { Check, TwoTap } from "../form.tsx";
@@ -107,7 +107,9 @@ export function PositionList({ company, go }: { company: Company; go: (path: str
           <p>{t("positions.loading")}</p>
         ) : (
           <>
-            {positions.length === 0 ? <p>{edits ? t("positions.noPositionsYetAddYourOwn") : t("positions.noPositionsYet")}</p> : null}
+            {positions.length === 0 ? (
+              <EmptyState>{edits ? t("positions.noPositionsYetAddYourOwn") : t("positions.noPositionsYet")}</EmptyState>
+            ) : null}
             {positions.map((p) => {
               const sub = p.archived ? t("positions.archived") : undefined;
               const value = t("positions.people", { count: p.people });
