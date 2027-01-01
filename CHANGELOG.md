@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Back office entry in the back office
+
+- The sidebar's "Back office" entry is now also there on the back office's own pages (Overview, Floors and screens, Accounting, Management and the rest), and leads to the Overview.
+
 ## Next: One empty-list line in the back office
 
 - When a list in the back office has nothing in it (no bills, no menus, no tills, no backups yet and so on), the sentence is the shared empty-list line, with the same spacing on every page.
