@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import { EmptyState, Actions, Button, Line, Notice, RecordGate, SelectField, TextField, textsOf, useRecord } from "@foodcost/ui";
+import { EmptyState, Actions, Button, Line, Notice, RecordGate, SelectField, TextField, textsOf, useRecord, Chip } from "@foodcost/ui";
 import { api } from "../api.ts";
 import en from "../locales/en/bookBank.json";
 
@@ -161,9 +161,9 @@ export function Bank({ canWrite }: { canWrite: boolean }) {
             ["ignored", t("bookBank.showIgnored")],
           ] as const
         ).map(([id, label]) => (
-          <button key={id} type="button" className="fc-chip" aria-pressed={show === id} onClick={() => setShow(id)}>
+          <Chip key={id} pressed={show === id} onClick={() => setShow(id)}>
             {label}
-          </button>
+          </Chip>
         ))}
       </div>
       <RecordGate record={lines}>

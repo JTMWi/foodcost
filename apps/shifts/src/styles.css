@@ -523,12 +523,10 @@ body {
   margin-bottom: 14px;
 }
 .sh-free__table {
-  border-collapse: collapse;
   font-size: 0.85rem;
 }
 .sh-free__table th,
 .sh-free__table td {
-  padding: 4px 8px;
   border: 1px solid var(--fc-line);
   text-align: center;
   white-space: nowrap;

@@ -12,6 +12,7 @@ import {
   TextField,
   textsOf,
   useRecord,
+  Chip,
 } from "@foodcost/ui";
 import { api, may } from "../api.ts";
 import en from "../locales/en/kitchenPlan.json";
@@ -400,9 +401,9 @@ function Unplaced({ siteId, list, canWrite, change }: { siteId: string; list: Un
       )}
       <div className="fc-chips">
         {list.map((u) => (
-          <button key={`${u.kind}-${u.id}`} type="button" className="fc-chip" disabled={!canWrite} onClick={() => void place(u)}>
+          <Chip key={`${u.kind}-${u.id}`} disabled={!canWrite} onClick={() => void place(u)}>
             {u.kind === "station" ? t("kitchenPlan.placeStation", { name: u.name }) : t("kitchenPlan.placeStorage", { name: u.name })}
-          </button>
+          </Chip>
         ))}
       </div>
     </section>
@@ -423,9 +424,9 @@ function ScreensToPlace({ list, canWrite, change }: { list: ScreenSpot[]; canWri
       <p className="fc-line__sub">{t("kitchenPlan.screensHint")}</p>
       <div className="fc-chips">
         {list.map((sc) => (
-          <button key={sc.id} type="button" className="fc-chip" disabled={!canWrite} onClick={() => void place(sc)}>
+          <Chip key={sc.id} disabled={!canWrite} onClick={() => void place(sc)}>
             {t("kitchenPlan.placeScreen", { name: sc.name })}
-          </button>
+          </Chip>
         ))}
       </div>
     </section>

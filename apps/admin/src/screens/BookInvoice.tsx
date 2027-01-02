@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Actions, Button, Notice, RecordGate, TextField, textsOf, useRecord } from "@foodcost/ui";
+import { Actions, Button, Notice, RecordGate, TextField, textsOf, useRecord, DataTable } from "@foodcost/ui";
 import { api } from "../api.ts";
 import en from "../locales/en/bookInvoice.json";
 
@@ -124,7 +124,7 @@ function Paper({ d }: { d: Doc }) {
         {d.customer.address ? <div className="bo-invoice__lines">{d.customer.address}</div> : null}
         {d.customer.vatNumber ? <div>{t("bookInvoice.vatNumber", { number: d.customer.vatNumber })}</div> : null}
       </section>
-      <table className="bo-invoice__table">
+      <DataTable className="bo-invoice__table">
         <thead>
           <tr>
             <th scope="col">{t("bookInvoice.description")}</th>
@@ -141,8 +141,8 @@ function Paper({ d }: { d: Doc }) {
             </tr>
           ))}
         </tbody>
-      </table>
-      <table className="bo-invoice__table">
+      </DataTable>
+      <DataTable className="bo-invoice__table">
         <tbody>
           {d.vat.map((v) => (
             <tr key={v.code}>
@@ -175,7 +175,7 @@ function Paper({ d }: { d: Doc }) {
             </>
           ) : null}
         </tbody>
-      </table>
+      </DataTable>
       {d.note ? <p>{d.note}</p> : null}
       {credit ? <p>{t("bookInvoice.creditNote", { name: d.customer.name })}</p> : null}
       {!credit && d.seller.iban ? <p>{t("bookInvoice.payTo", { iban: d.seller.iban, number: d.number })}</p> : null}

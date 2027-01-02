@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { secureConnection, textsOf } from "@foodcost/ui";
+import { secureConnection, textsOf, Chip } from "@foodcost/ui";
 import en from "./locales/en/cooking.json";
 
 const t = textsOf("web", en);
@@ -62,8 +62,8 @@ export function KeepScreenOn() {
   if (state === "no") return null;
   if (state === "plain") return <span className="fc-line__sub">{t("cooking.keepScreenOnNeedsSecure")}</span>;
   return (
-    <button type="button" className="fc-chip" aria-pressed={cooking.on} onClick={() => cooking.set(!cooking.on)}>
+    <Chip pressed={cooking.on} onClick={() => cooking.set(!cooking.on)}>
       {cooking.on ? t("cooking.screenStaysOn") : t("cooking.keepScreenOn")}
-    </button>
+    </Chip>
   );
 }

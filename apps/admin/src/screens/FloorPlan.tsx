@@ -21,6 +21,7 @@ import {
   TextField,
   textsOf,
   useRecord,
+  Chip,
 } from "@foodcost/ui";
 import { api, may } from "../api.ts";
 import en from "../locales/en/floor.json";
@@ -652,9 +653,8 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                       {t("floor.drawRoom")}
                     </Button>
                   ) : null}
-                  <button
-                    type="button"
-                    className="fc-chip bo-palette__item"
+                  <Chip
+                    className="bo-palette__item"
                     onClick={() => {
                       // A bar is a long table with its stools in a row: reshaped by its corners like any table, its seats counted for reservations.
                       const names = new Set(plan.tables.map((x) => x.name.toLowerCase()));
@@ -672,13 +672,12 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                     }}
                   >
                     {t("floor.addBar")}
-                  </button>
+                  </Chip>
                   {PALETTE.map((kind) => (
-                    <button
+                    <Chip
                       key={kind}
-                      type="button"
-                      className="fc-chip bo-palette__item"
-                      aria-label={t("floor.paletteAdd", { name: itemName(kind) })}
+                      className="bo-palette__item"
+                      label={t("floor.paletteAdd", { name: itemName(kind) })}
                       onClick={() =>
                         void change(async () => {
                           const made = await floor("POST /floor/items", { body: { siteId: site.id, room: "dining", kind } });
@@ -688,11 +687,10 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                       }
                     >
                       {itemName(kind)}
-                    </button>
+                    </Chip>
                   ))}
-                  <button
-                    type="button"
-                    className="fc-chip bo-palette__item"
+                  <Chip
+                    className="bo-palette__item"
                     onClick={() =>
                       void change(async () => {
                         const y = clamp(300 + plan.walls.length * 60, 0, 1000);
@@ -712,7 +710,7 @@ function SiteFloor({ site, canWrite }: { site: Site; canWrite: boolean }) {
                     }
                   >
                     {t("floor.paletteWall")}
-                  </button>
+                  </Chip>
                 </aside>
               ) : null}
               <div ref={room} className="bo-floor" role="group" aria-label={t("floor.plan", { site: site.name })}>

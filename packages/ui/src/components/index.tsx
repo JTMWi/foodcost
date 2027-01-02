@@ -493,6 +493,52 @@ export function EmptyState({ children, action }: { children: ReactNode; action?:
   );
 }
 
+/** A small choice: a pill button that can be pressed (a filter, a kind to add). One look, focus ring and touch size for every such button. */
+export function Chip({
+  pressed,
+  onClick,
+  disabled,
+  className,
+  label,
+  children,
+}: {
+  /** Leave out for a button that is not a toggle. */
+  pressed?: boolean;
+  onClick: () => void;
+  disabled?: boolean;
+  className?: string;
+  /** Words for a screen reader when the visible words are not enough. */
+  label?: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className={className ? `fc-chip ${className}` : "fc-chip"}
+      aria-pressed={pressed}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** A button that reads as a link: an action inside a sentence or a bar ("Send now", "OK"). */
+export function LinkButton({ onClick, disabled, children }: { onClick: () => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <button type="button" className="fc-linkbutton" disabled={disabled} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+/** A table of figures or names. The spacing and the collapsed borders are shared; a screen adds its own class for what is special. */
+export function DataTable({ className, children }: { className?: string; children: ReactNode }) {
+  return <table className={className ? `fc-table ${className}` : "fc-table"}>{children}</table>;
+}
+
 /** A list row that opens something: the whole row is the link. */
 export function LinkLine({
   href,

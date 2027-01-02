@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Meter, parseDecimal, ToggleChips } from "../src/components";
+import { Chip, DataTable, LinkButton, Meter, parseDecimal, ToggleChips } from "../src/components";
 
 describe("Meter", () => {
   const text = (value: number, target: number) => renderToStaticMarkup(<Meter label="Food cost" value={value} target={target} />);
@@ -35,5 +35,23 @@ describe("ToggleChips", () => {
     expect(one).toMatch(/<legend>Contains<\/legend>/);
     expect(one.match(/aria-pressed="true"/g)).toHaveLength(1);
     expect(one).toMatch(/aria-pressed="true"[^>]*>Eggs/);
+  });
+});
+
+describe("Chip, LinkButton and DataTable", () => {
+  it("draw the shared classes, and a chip is pressed only when it says so", () => {
+    const chip = renderToStaticMarkup(
+      <Chip pressed onClick={() => {}} className="bo-palette__item">
+        Wall
+      </Chip>,
+    );
+    expect(chip).toContain('class="fc-chip bo-palette__item"');
+    expect(chip).toContain('aria-pressed="true"');
+    expect(chip).toContain('type="button"');
+    expect(renderToStaticMarkup(<Chip onClick={() => {}}>Plain</Chip>)).not.toContain("aria-pressed");
+    expect(renderToStaticMarkup(<LinkButton onClick={() => {}}>Send now</LinkButton>)).toContain('class="fc-linkbutton"');
+    expect(renderToStaticMarkup(<DataTable className="bo-invoice__table">{null}</DataTable>)).toContain(
+      'class="fc-table bo-invoice__table"',
+    );
   });
 });

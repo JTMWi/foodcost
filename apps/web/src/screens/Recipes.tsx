@@ -23,6 +23,7 @@ import {
   couldNotTellIfSaved,
   unitShort,
   type PagePart,
+  Chip,
 } from "@foodcost/ui";
 import { newStep, PhotoEditor, PhotoGallery, StepPhoto, StepsEditor, type StepDraft } from "./Photos.tsx";
 import {
@@ -380,21 +381,11 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
           />
           <div className="fc-chips">
             {[0.5, 2, 3].map((m) => (
-              <button
-                key={m}
-                type="button"
-                className="fc-chip"
-                aria-pressed={want === qty(r.servings * m)}
-                onClick={() => setWant(qty(r.servings * m))}
-              >
+              <Chip key={m} pressed={want === qty(r.servings * m)} onClick={() => setWant(qty(r.servings * m))}>
                 {t("recipes.times", { factor: qty(m) })}
-              </button>
+              </Chip>
             ))}
-            {want !== qty(r.servings) ? (
-              <button type="button" className="fc-chip" onClick={() => setWant(null)}>
-                {t("recipes.backToTheSavedAmounts")}
-              </button>
-            ) : null}
+            {want !== qty(r.servings) ? <Chip onClick={() => setWant(null)}>{t("recipes.backToTheSavedAmounts")}</Chip> : null}
           </div>
         </div>
         {totals?.incompleteLines ? (
@@ -413,11 +404,7 @@ export function RecipeDetail({ id, currency, role, go }: { id: string; currency:
           <Suspense fallback={null}>
             <KeepScreenOn />
           </Suspense>
-          {ticks.count ? (
-            <button type="button" className="fc-chip" onClick={ticks.clear}>
-              {t("recipes.clearTicks")}
-            </button>
-          ) : null}
+          {ticks.count ? <Chip onClick={ticks.clear}>{t("recipes.clearTicks")}</Chip> : null}
         </div>
         <IngredientFold title={t("recipes.ingredients", { count: r.lines.length })} gaps={r.lines.map((l) => l.gaps)}>
           {(showNutrition) =>
