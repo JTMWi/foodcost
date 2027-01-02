@@ -26,6 +26,7 @@
   "notifications.orderdue": "Une commande qui doit partir aujourd'hui",
   "notifications.allergen": "Des ingrédients dont les allergènes demandent un second regard",
   "notifications.quote": "Un client a répondu à un devis",
+  "notifications.foodsafety": "Une température était hors des limites",
   "notifications.saved": "Enregistré.",
   "notifications.notSaved": "Impossible d'enregistrer. Réessaie."
 }

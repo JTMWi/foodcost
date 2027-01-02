@@ -12,6 +12,7 @@
   "notify.orderdue": "Une commande qui doit partir aujourd'hui",
   "notify.allergen": "Des ingrédients dont les allergènes demandent un second regard",
   "notify.quote": "Un client a répondu à un devis",
+  "notify.foodsafety": "Une température était hors des limites",
   "notify.news": "Une annonce de mon manager",
   "notify.saved": "Enregistré.",
   "notify.notSaved": "Impossible d'enregistrer. Vérifie la connexion et réessaie.",

@@ -5,8 +5,8 @@ import { api, ApiError } from "../api.ts";
 import en from "../locales/en/notifications.json";
 
 const t = textsOf("web", en);
-type Kind = "backup" | "orderdue" | "allergen" | "quote";
-const KINDS: Kind[] = ["backup", "orderdue", "allergen", "quote"];
+type Kind = "backup" | "orderdue" | "allergen" | "quote" | "foodsafety";
+const KINDS: Kind[] = ["backup", "orderdue", "allergen", "quote", "foodsafety"];
 interface Device {
   id: string;
   label: string;
@@ -145,6 +145,7 @@ export function Notifications() {
     orderdue: t("notifications.orderdue"),
     allergen: t("notifications.allergen"),
     quote: t("notifications.quote"),
+    foodsafety: t("notifications.foodsafety"),
   };
   const offered = KINDS.filter((k) => choices?.offered.push.includes(k));
   return (
