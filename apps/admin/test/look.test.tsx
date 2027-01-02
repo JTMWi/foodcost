@@ -24,9 +24,10 @@ const warm: Saved = {
   button: null,
   kitchen: null,
   menus: null,
+  sizes: null,
 };
 const cool: Saved = { ...warm, id: "l-cool", name: "Cool counter", theme: "ticket", band: null };
-const values = ({ theme, density, font, corners, band, button, kitchen, menus }: Saved): Look => ({
+const values = ({ theme, density, font, corners, band, button, kitchen, menus, sizes }: Saved): Look => ({
   theme,
   density,
   font,
@@ -35,6 +36,7 @@ const values = ({ theme, density, font, corners, band, button, kitchen, menus }:
   button,
   kitchen,
   menus,
+  sizes,
 });
 
 const show = (looks: Saved[], live: unknown) => {
@@ -113,6 +115,7 @@ describe("the Look page", () => {
       button: null,
       kitchen: null,
       menus: null,
+      sizes: null,
       name: "Summer terrace",
     });
     expect(server.sent("/kitchen/look").filter((c) => c.method === "PUT")).toHaveLength(0);
@@ -288,6 +291,34 @@ describe("the Look page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByText("Saved. Everyone sees the change the next time a page loads.");
     expect(server.sent("/kitchen/looks/l-warm").at(-1)?.body).toMatchObject({ menus: null });
+  });
+});
+
+describe("sizes as named values", () => {
+  it("lets the text, the buttons and the page width be chosen, marks them on the sample page, and saves them with the look", async () => {
+    const server = show([warm], values(warm));
+    await screen.findByRole("list");
+    const sizes = screen.getByRole("group", { name: "Sizes" });
+    const samples = screen.getByRole("group", { name: "Preview" });
+    const page = () => samples.querySelector(".bo-sample")!;
+    expect(page().hasAttribute("data-fc-text")).toBe(false);
+    fireEvent.click(within(within(sizes).getByRole("group", { name: "Text" })).getByRole("button", { name: "Larger" }));
+    fireEvent.click(within(within(sizes).getByRole("group", { name: "Page width at a desk" })).getByRole("button", { name: "Wide" }));
+    expect(page().getAttribute("data-fc-text")).toBe("larger");
+    expect(page().getAttribute("data-fc-width")).toBe("wide");
+    expect(page().hasAttribute("data-fc-controls")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Saved. Everyone sees the change the next time a page loads.");
+    expect(server.sent("/kitchen/looks/l-warm").at(-1)?.body).toMatchObject({
+      sizes: { text: "larger", controls: "normal", width: "wide" },
+    });
+    // Back to the standard sizes: the look says nothing about them again.
+    fireEvent.click(within(within(sizes).getByRole("group", { name: "Text" })).getByRole("button", { name: "Normal" }));
+    fireEvent.click(within(within(sizes).getByRole("group", { name: "Page width at a desk" })).getByRole("button", { name: "Normal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Saved. Everyone sees the change the next time a page loads.");
+    expect(server.sent("/kitchen/looks/l-warm").at(-1)?.body).toMatchObject({ sizes: null });
+    expect(page().hasAttribute("data-fc-text")).toBe(false);
   });
 });
 

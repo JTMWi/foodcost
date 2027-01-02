@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { applyLook, kitchenLookOf, lookProperties, menuPlacesOf, parseLook } from "../src/look";
+import { applyLook, kitchenLookOf, lookProperties, lookSizesOf, menuPlacesOf, parseLook } from "../src/look";
 
 /* The look of a business (ADR 0047) as the screens apply it: custom properties over the starting look's tokens. */
 describe("a business's look on the page", () => {
@@ -16,6 +16,7 @@ describe("a business's look on the page", () => {
       button: null,
       kitchen: null,
       menus: null,
+      sizes: null,
     });
     expect(
       parseLook({ theme: "label", density: "compact", font: "system", corners: "square", band: { color: "#000000", text: "#FFFFFF" } }),
@@ -28,6 +29,7 @@ describe("a business's look on the page", () => {
       button: null,
       kitchen: null,
       menus: null,
+      sizes: null,
     });
   });
 
@@ -77,6 +79,24 @@ describe("a business's look on the page", () => {
     applyLook(el, parseLook({ theme: "ticket" }), "light");
     expect(el.hasAttribute("data-fc-tab-menu")).toBe(false);
     expect(el.hasAttribute("data-fc-action-menu")).toBe(false);
+  });
+
+  it("reads the sizes, gives the standard ones where a look has none, and marks a size that is not standard on the page", () => {
+    expect(parseLook({ theme: "ticket", sizes: { text: "larger", controls: "large", width: "wide" } })?.sizes).toEqual({
+      text: "larger",
+      controls: "large",
+      width: "wide",
+    });
+    expect(parseLook({ theme: "ticket", sizes: { text: "huge" } })?.sizes).toEqual({ text: "normal", controls: "normal", width: "normal" });
+    expect(lookSizesOf(null)).toEqual({ text: "normal", controls: "normal", width: "normal" });
+    const el = document.createElement("div");
+    applyLook(el, parseLook({ theme: "ticket", sizes: { text: "large", width: "wide" } }), "light");
+    expect(el.getAttribute("data-fc-text")).toBe("large");
+    expect(el.getAttribute("data-fc-controls")).toBeNull();
+    expect(el.getAttribute("data-fc-width")).toBe("wide");
+    applyLook(el, parseLook({ theme: "ticket" }), "light");
+    expect(el.hasAttribute("data-fc-text")).toBe(false);
+    expect(el.hasAttribute("data-fc-width")).toBe(false);
   });
 
   it("sets only what the business chose, and no colours in high contrast", () => {

@@ -13,12 +13,16 @@ import {
   KITCHEN_LAYOUTS,
   KITCHEN_STANDARD,
   KITCHEN_TEXTS,
+  LOOK_CONTROL_SIZES,
   LOOK_CORNERS,
   LOOK_FONT_NAMES,
   LOOK_FONTS,
+  LOOK_PAGE_WIDTHS,
+  LOOK_TEXT_SIZES,
   MENUS_STANDARD,
   Notice,
   SIDEBAR_PLACES,
+  SIZES_STANDARD,
   ScreenHeader,
   TAB_MENU_PLACES,
   TextField,
@@ -42,6 +46,7 @@ import {
   type LookCorners,
   type LookFont,
   type LookPair,
+  type LookSizes,
   type Mode,
 } from "@foodcost/ui";
 import { api, ApiError, errorText } from "../api.ts";
@@ -59,7 +64,7 @@ const START_PAIR: Record<"band" | "button", LookPair> = {
   band: { color: "#2b4c3f", text: "#ffffff" },
   button: { color: "#2b4c3f", text: "#ffffff" },
 };
-const LOOK_KEYS: (keyof Look)[] = ["theme", "density", "font", "corners", "band", "button", "kitchen", "menus"];
+const LOOK_KEYS: (keyof Look)[] = ["theme", "density", "font", "corners", "band", "button", "kitchen", "menus", "sizes"];
 /** Only the look's values: a saved look also carries its id and name. */
 const lookOf = (l: Look): Look => Object.fromEntries(LOOK_KEYS.map((k) => [k, l[k]])) as unknown as Look;
 const same = (a: Look | null, b: Look | null) => JSON.stringify(a && lookOf(a)) === JSON.stringify(b && lookOf(b));
@@ -436,6 +441,7 @@ export function LookScreen({ open: openId, page }: { open?: string; page?: Sampl
                     ...LOOK_CORNERS.map((c) => ({ value: c, label: cornerNames()[c] })),
                   ]}
                 />
+                <SizesChoice sizes={draft.sizes} onChange={(sizes) => change({ sizes })} />
                 <MenusChoice menus={draft.menus} onChange={(menus) => change({ menus })} />
                 <KitchenChoice kitchen={draft.kitchen} onChange={(kitchen) => change({ kitchen })} />
                 <div className="fc-field">
@@ -524,6 +530,68 @@ function MenusChoice({ menus, onChange }: { menus: MenuPlaces | null; onChange: 
         options={SIDEBAR_PLACES.map((p) => ({ value: p, label: sideNames()[p] }))}
       />
     </fieldset>
+  );
+}
+
+/**
+ * Sizes as named values: the text, the buttons and rows, and the width of a page at a desk. The standard three are kept as none,
+ * so a look that chose nothing here changes nothing.
+ */
+function SizesChoice({ sizes, onChange }: { sizes: LookSizes | null; onChange: (sizes: LookSizes | null) => void }) {
+  const z = sizes ?? SIZES_STANDARD;
+  const set = (patch: Partial<LookSizes>) => {
+    const next = { ...z, ...patch };
+    const standard = next.text === "normal" && next.controls === "normal" && next.width === "normal";
+    onChange(standard ? null : next);
+  };
+  const textNames = (): Record<LookSizes["text"], string> => ({
+    normal: t("look.kdsNormal"),
+    large: t("look.kdsLarge"),
+    larger: t("look.kdsLarger"),
+  });
+  const controlNames = (): Record<LookSizes["controls"], string> => ({ normal: t("look.kdsNormal"), large: t("look.kdsLarge") });
+  const widthNames = (): Record<LookSizes["width"], string> => ({ normal: t("look.kdsNormal"), wide: t("look.sizesWide") });
+  return (
+    <fieldset className="bo-lookpage__kitchen">
+      <legend className="fc-h2">{t("look.sizes")}</legend>
+      <p className="fc-line__sub">{t("look.sizesIntro")}</p>
+      <SizeRow label={t("look.sizesText")}>
+        <FilterChips<LookSizes["text"]>
+          label={t("look.sizesText")}
+          value={z.text}
+          onChange={(text) => set({ text })}
+          options={LOOK_TEXT_SIZES.map((v) => ({ value: v, label: textNames()[v] }))}
+        />
+      </SizeRow>
+      <SizeRow label={t("look.sizesControls")}>
+        <FilterChips<LookSizes["controls"]>
+          label={t("look.sizesControls")}
+          value={z.controls}
+          onChange={(controls) => set({ controls })}
+          options={LOOK_CONTROL_SIZES.map((v) => ({ value: v, label: controlNames()[v] }))}
+        />
+      </SizeRow>
+      <SizeRow label={t("look.sizesWidth")}>
+        <FilterChips<LookSizes["width"]>
+          label={t("look.sizesWidth")}
+          value={z.width}
+          onChange={(width) => set({ width })}
+          options={LOOK_PAGE_WIDTHS.map((v) => ({ value: v, label: widthNames()[v] }))}
+        />
+      </SizeRow>
+    </fieldset>
+  );
+}
+
+/** One row of the sizes: its name in front of the chips (the chips carry the same name for a screen reader). */
+function SizeRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="bo-lookpage__sizerow">
+      <span className="bo-lookpage__sizename" aria-hidden="true">
+        {label}
+      </span>
+      {children}
+    </div>
   );
 }
 

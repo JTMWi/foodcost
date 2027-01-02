@@ -5,21 +5,39 @@
 
 :root {
   --fc-space: 1;
+  /* Sizes as named values (ADR 0047, amendment of 1 Jan 2027): a look sets these through data-fc-text, data-fc-controls and data-fc-width. */
+  --fc-text: 1;
+  --fc-control: 44px;
+  --fc-page: 840px;
+  --fc-form: 720px;
   /* The type scale and the touch size: every font size in px and every 44 px target reads these (test: sizes.test.ts). */
-  --fc-text-2xs: 11px;
-  --fc-text-xs: 12px;
-  --fc-text-sm: 13px;
-  --fc-text-md: 14px;
-  --fc-text-lg: 15px;
-  --fc-text-xl: 16px;
-  --fc-text-2xl: 18px;
-  --fc-text-3xl: 20px;
-  --fc-text-4xl: 22px;
-  --fc-text-5xl: 28px;
-  --fc-touch: 44px;
+  --fc-text-2xs: calc(11px * var(--fc-text));
+  --fc-text-xs: calc(12px * var(--fc-text));
+  --fc-text-sm: calc(13px * var(--fc-text));
+  --fc-text-md: calc(14px * var(--fc-text));
+  --fc-text-lg: calc(15px * var(--fc-text));
+  --fc-text-xl: calc(16px * var(--fc-text));
+  --fc-text-2xl: calc(18px * var(--fc-text));
+  --fc-text-3xl: calc(20px * var(--fc-text));
+  --fc-text-4xl: calc(22px * var(--fc-text));
+  --fc-text-5xl: calc(28px * var(--fc-text));
+  --fc-touch: var(--fc-control);
 }
 [data-fc-density="compact"] {
   --fc-space: 0.72;
+}
+[data-fc-text="large"] {
+  --fc-text: 1.12;
+}
+[data-fc-text="larger"] {
+  --fc-text: 1.25;
+}
+[data-fc-controls="large"] {
+  --fc-control: 52px;
+}
+[data-fc-width="wide"] {
+  --fc-page: 1100px;
+  --fc-form: 900px;
 }
 
 .fc-app {
@@ -66,7 +84,7 @@
 /* Header: the black ribbon. It has one height on every page: the small line above the title keeps its space when a page has none,
    and a long title is cut short instead of wrapping. */
 .fc-header {
-  --fc-title-size: clamp(32px, 9vw, 44px);
+  --fc-title-size: clamp(calc(32px * var(--fc-text)), 9vw, calc(44px * var(--fc-text)));
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -190,7 +208,7 @@
 .fc-button {
   display: block;
   width: 100%;
-  min-height: 48px;
+  min-height: calc(var(--fc-control) + 4px);
   padding: 14px;
   border-radius: var(--fc-radius-control);
   font: 700 17px var(--fc-font-body);
@@ -235,7 +253,7 @@ label.fc-button {
 .fc-field textarea {
   font: 500 17px var(--fc-font-body);
   color: var(--fc-ink);
-  min-height: 48px;
+  min-height: calc(var(--fc-control) + 4px);
   box-sizing: border-box;
   padding: 10px 12px;
   border: var(--fc-border) solid var(--fc-ink);
@@ -256,7 +274,7 @@ label.fc-button {
   font: 600 14px var(--fc-font-body);
   color: var(--fc-ink);
   min-width: 64px;
-  min-height: 48px;
+  min-height: calc(var(--fc-control) + 4px);
   padding: 0 12px;
   border: var(--fc-border) solid var(--fc-ink);
   border-radius: var(--fc-radius-control);
@@ -267,7 +285,7 @@ label.fc-button {
 .fc-field select {
   font: 500 17px var(--fc-font-body);
   color: var(--fc-ink);
-  min-height: 48px;
+  min-height: calc(var(--fc-control) + 4px);
   padding: 10px 12px;
   border: var(--fc-border) solid var(--fc-ink);
   border-radius: var(--fc-radius-control);
@@ -651,7 +669,7 @@ label.fc-button {
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
-  min-height: 40px;
+  min-height: calc(var(--fc-control) - 4px);
   padding: 6px 12px;
   border-radius: var(--fc-radius-control);
   font: 600 14px var(--fc-font-body);
@@ -802,7 +820,7 @@ label.fc-button {
   font-family: var(--fc-font-display);
   font-style: italic;
   font-weight: 400;
-  font-size: 17px;
+  font-size: calc(17px * var(--fc-text));
 }
 [data-fc-theme="menu"] .fc-figure {
   justify-content: center;
@@ -1212,7 +1230,7 @@ label.fc-button {
   /* Lists and detail pages stop at a width a row can be followed across: a name and its price far apart are hard to read. */
   .fc-screen--desk .fc-body {
     width: 100%;
-    max-width: 840px;
+    max-width: var(--fc-page);
     box-sizing: border-box;
     padding-left: 32px;
     padding-right: 32px;
@@ -1222,7 +1240,7 @@ label.fc-button {
   .fc-screen--desk .fc-body > .fc-notice,
   .fc-screen--desk .fc-body > p,
   .fc-screen--desk .fc-body > .fc-arr__block > p {
-    max-width: 720px;
+    max-width: var(--fc-form);
   }
   /* The slots of a template at a desk (ADR 0050): the filters and the foot at the page's margin, the side panel beside the body. */
   .fc-screen--desk .fc-arr__filters,
@@ -1369,12 +1387,12 @@ label.fc-button {
   padding-bottom: 6px;
 }
 [data-fc-compact] .fc-header__action-menu .fc-button {
-  min-height: 40px;
+  min-height: calc(var(--fc-control) - 4px);
   padding: 4px 12px;
   font-size: var(--fc-text-md);
 }
 [data-fc-compact] .fc-tab-menu a {
-  min-height: 40px;
+  min-height: calc(var(--fc-control) - 4px);
   padding: 6px 10px;
   font-size: var(--fc-text-sm);
 }
@@ -1383,7 +1401,7 @@ label.fc-button {
   padding-bottom: 6px;
 }
 [data-fc-compact] .fc-view-menu a {
-  min-height: 40px;
+  min-height: calc(var(--fc-control) - 4px);
   padding: 4px 12px;
   font-size: var(--fc-text-sm);
 }
