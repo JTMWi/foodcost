@@ -97,7 +97,7 @@ const readyOf = (id: string): Template | null => {
 const DEVICES: Record<TemplateKind, SampleWidth[]> = {
   backOffice: ["desk", "tablet"],
   staff: ["phone", "tablet"],
-  customer: [],
+  customer: ["desk", "tablet", "phone"],
   till: ["desk", "tablet", "phone"],
 };
 // A template saved before the lock existed has no `menus`: it is locked, as the server reads it.
@@ -257,6 +257,9 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
   // The till's order screen has no blocks and no menus: only its three regions move (sixth step). A ready-made arrangement of the
   // till is named as the gallery names it.
   const isTill = kind === "till";
+  // The wait time screen is like the till's order screen: no blocks, no menus, no sidebar, only regions on the grid.
+  const isBoard = kind === "customer";
+  const regionsOnly = isTill || isBoard;
   const readyName = isTill ? tg(`templates.${readyTillOf(id)}`) : null;
   const regions = REGIONS[kind];
   const arrangement: Arrangement = draft.pages[page] ?? standardTemplate(kind).pages[page]!;
@@ -266,7 +269,7 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
   const cssReading = useMemo(() => readCss(cssText), [cssText]);
   const cssProblems = cssReading.problems;
   useCssPreview(
-    cssText && cssProblems.length === 0 && appearance.mode !== "contrast" && !isTill ? printCss(cssReading.rules, ".bo-sample") : "",
+    cssText && cssProblems.length === 0 && appearance.mode !== "contrast" && !regionsOnly ? printCss(cssReading.rules, ".bo-sample") : "",
   );
   const names = blockNames();
   const slots = slotNames();
@@ -687,8 +690,8 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                   leave.onChange();
                 }}
               />
-              {isTill ? (
-                <p className="fc-field__hint">{t("templateEditor.tillRegions")}</p>
+              {regionsOnly ? (
+                <p className="fc-field__hint">{isBoard ? t("templateEditor.boardRegions") : t("templateEditor.tillRegions")}</p>
               ) : (
                 <>
                   <FilterChips<SidebarFold>
@@ -728,7 +731,7 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                 </h2>
                 {savedPlaces ? (
                   <p className="fc-line__sub">
-                    {isTill
+                    {regionsOnly
                       ? t("templateEditor.tillRegionsOwn", { device: deviceOn[gridWidth], count: GRID_COLUMNS[gridWidth] })
                       : t("templateEditor.regionsOwn", { device: deviceOn[gridWidth], count: GRID_COLUMNS[gridWidth] })}{" "}
                     <Chip
@@ -742,12 +745,14 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                   </p>
                 ) : (
                   <p className="fc-field__hint">
-                    {isTill
-                      ? t("templateEditor.tillRegionsStandard", { device: deviceOn[gridWidth] })
+                    {regionsOnly
+                      ? isBoard
+                        ? t("templateEditor.boardRegionsStandard", { device: deviceOn[gridWidth] })
+                        : t("templateEditor.tillRegionsStandard", { device: deviceOn[gridWidth] })
                       : t("templateEditor.regionsAsAlways", { device: deviceOn[gridWidth], count: GRID_COLUMNS[gridWidth] })}
                   </p>
                 )}
-                {isTill ? (
+                {regionsOnly ? (
                   <ul className="bo-editor__blocks">
                     {regions.map((r) => (
                       <li key={r} className="bo-editor__block">
@@ -758,7 +763,7 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                   </ul>
                 ) : null}
               </section>
-              {isTill ? null : (
+              {regionsOnly ? null : (
                 <>
                   <section aria-labelledby="editor-add">
                     <h2 className="fc-h2" id="editor-add">
@@ -820,7 +825,7 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                   </section>
                 </>
               )}
-              {isTill ? null : (
+              {regionsOnly ? null : (
                 <section aria-labelledby="editor-css">
                   <h2 className="fc-h2" id="editor-css">
                     {t("templateEditor.css")}
@@ -936,7 +941,7 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                 fold={draft.sidebar}
                 menus={sample ? arrangement.menus : null}
                 sample={sample}
-                noSidebar={isTill}
+                noSidebar={regionsOnly}
                 live
               >
                 <ArrangedPage
