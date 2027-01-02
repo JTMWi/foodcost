@@ -37,6 +37,7 @@ const BUDGETS = [
   // 157 kB on 2027-01-01: it stood at 156.4: the pages follow the business's template (ADR 0050, third step): the store of the live templates and the page part `Arranged` (about 0.5 kB, in every app that has list pages) tipped it over 156. Shifts 112 for the same reason.
   // Stock app 122 kB on 2027-01-01: it stood at 121.0 and the menus per page (ADR 0050, third step, third part: the page on show and its places on the root, about 0.3 kB) tipped it over 121.
   // 2027-01-01, regions on the coarse grid (ADR 0050, fourth step, first part): reading a width's places, their checks and the page part drawing the regions in one grid with the width's custom properties (about 1.2 kB, in every app that has list pages): web 158, Stock app 123, shifts 113, admin 110.
+  // 2027-01-01, sizes as named values (ADR 0047 amendment): reading a look's sizes and setting their three attributes on the root (about 0.2 kB, in every app) tipped web over 158, RentOut over 97 and admin over 111: web 159, RentOut 98, admin 112.
   // 2027-01-02, the wait time screen in the template file (ADR 0050, eighth step, first part): its page, three regions and checks (about 0.3 kB in every app that reads templates), and the screen app draws them: web 159, admin 112, screen 98.
   // 2027-01-02, shared Chip, LinkButton and DataTable in packages/ui (uniform look step 5): shifts 114 (0.1 kB over).
   { app: "apps/web", kB: 159 },
@@ -49,7 +50,8 @@ const BUDGETS = [
   // 119 kB on 2026-12-27: the shared required-field code (next, #384) and the sidebar block "Other apps" (this branch) together passed 118.
   // 120 kB on 2026-12-27: the look of the business (ADR 0047): reading it, laying it on the page and the fonts it may name (about 0.6 kB, in every app) tipped it over 119.
   // 121 kB on 2026-12-29: it stood at 119.9 and the places of the menus in a look (ADR 0047, amendment "movable menus", about 0.2 kB in every app) tipped it over 120.
-  { app: "apps/inventory", kB: 123 },
+  // 2027-01-02, sizes as named values (ADR 0047 amendment) on top of the shared Chip, LinkButton and DataTable: it stood at 123.0 on 123, which CI has read as over before: 124.
+  { app: "apps/inventory", kB: 124 },
   // 94 kB on 2026-12-11 with people, positions and sites; the roster will be fetched on first use when it comes.
   // 102 kB on 2026-12-13: the greeting and the clock, hours and counters on Home (the numbers themselves are fetched after the first screen).
   // 103 kB on 2026-12-14: it was at 101.96 and the switch that hides the Dimona list (about 40 bytes on Home and the roster) tipped it over.
@@ -62,6 +64,7 @@ const BUDGETS = [
   // 110 kB on 2026-12-27: the shared required-field code (next, #384) and the sidebar block "Other apps" (this branch) together passed 109.
   // 111 kB on 2026-12-29: the same preload code (`later.ts`) as in every app; it stood at 110.0.
   // 111 kB on 2026-12-29: it stood at 110.0 and the kitchen display choices of a look (ADR 0047, amendment of 29 Dec): the four lists and reading them (about 0.2 kB, in every app) tipped it over 110.
+  // 2027-01-02, sizes as named values (ADR 0047 amendment) and the wait time screen in the template file (ADR 0050, eighth step) together: shifts stood at 113.0 on 113 and the screen app at 98.1 on 98: shifts 114, screen 99.
   { app: "apps/shifts", kB: 114 },
   // The rental app (RentOut, ADR 0044), 2026-12-22: a home screen and the shared look; its screens will be fetched on first use.
   // 95 kB on 2026-12-27 (phase 1): the routes, the menu bar and the shared form fields; the screens themselves are fetched on first use.
@@ -89,7 +92,8 @@ const BUDGETS = [
   // 94 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file (the texts themselves are fetched on first use).
   // 96 kB on 2026-12-19: the light/dark look button on a kitchen display, its saved choice and its two words (about 0.3 kB) tipped it over.
   // 97 kB on 2026-12-29: it stood at 96.0 and the kitchen display choices of a look (ADR 0047, amendment of 29 Dec): the four lists and reading them (about 0.2 kB, in every app) tipped it over 96, together with the classes the display gives its orders.
-  { app: "apps/screen", kB: 98 },
+  // 2027-01-02, sizes as named values (ADR 0047 amendment) and the wait time screen in the template file (ADR 0050, eighth step) together: shifts stood at 113.0 on 113 and the screen app at 98.1 on 98: shifts 114, screen 99.
+  { app: "apps/screen", kB: 99 },
 ];
 
 let failed = false;

@@ -467,6 +467,7 @@ function NewTemplate({ looks, onMade, onCancel }: { looks: SavedLook[]; onMade: 
     button: l.button,
     kitchen: l.kitchen,
     menus: l.menus,
+    sizes: l.sizes,
   });
   async function make() {
     setBusy(true);

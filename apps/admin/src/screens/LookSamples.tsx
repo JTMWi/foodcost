@@ -30,6 +30,7 @@ export const STANDARD_LOOK: Look = {
   button: null,
   kitchen: null,
   menus: null,
+  sizes: null,
 };
 /** The width each sample is drawn at before it is shrunk to fit the box: a phone, a desk window with the sidebar at the left, a kitchen TV. */
 const NATURAL_WIDTH: Record<SampleWidth, number> = { phone: 390, tablet: 820, desk: 1040, tv: 1280 };

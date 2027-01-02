@@ -566,7 +566,7 @@ body {
   font-weight: 600;
 }
 .fc-undo .fc-button {
-  min-height: 40px;
+  min-height: calc(var(--fc-control) - 4px);
 }
 .fc-undo__close {
   flex: none;
@@ -615,7 +615,7 @@ body {
   /* A button is as wide as its row unless told otherwise: here it sits beside the words. */
   flex: none;
   width: auto;
-  min-height: 40px;
+  min-height: calc(var(--fc-control) - 4px);
 }
 .fc-changes__undone .fc-line__label {
   text-decoration: line-through;

@@ -62,7 +62,7 @@ body .fc-screen {
   .fc-body .fc-field,
   .fc-body > .fc-notice,
   .fc-body > p {
-    max-width: 720px;
+    max-width: var(--fc-form);
   }
   .fc-actions {
     display: flex;
@@ -978,7 +978,7 @@ body .fc-screen {
   grid-column: 1 / -1;
 }
 .bo-lookpage__colours input[type="color"] {
-  min-height: 48px;
+  min-height: calc(var(--fc-control) + 4px);
   padding: 4px;
   width: 100%;
   background: var(--fc-field);
@@ -994,6 +994,18 @@ body .fc-screen {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 4px 16px;
+}
+/* A row of the sizes: its name, then the chips; the name above them on a narrow page. */
+.bo-lookpage__sizerow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+.bo-lookpage__sizename {
+  min-width: 180px;
+  font-weight: 700;
 }
 .bo-lookpage__parts > legend {
   font-weight: 700;
@@ -1450,7 +1462,7 @@ body .fc-screen {
   align-items: baseline;
   padding: 16px 20px;
   margin: -28px -36px 20px;
-  font-size: 28px;
+  font-size: var(--fc-text-5xl);
   background: var(--fc-header);
   color: var(--fc-on-header);
 }
@@ -1465,7 +1477,7 @@ body .fc-screen {
 }
 .bo-menutv__column h2 {
   font-family: var(--fc-font-display, var(--fc-font-body));
-  font-size: 26px;
+  font-size: calc(26px * var(--fc-text));
   margin: 0 0 8px;
 }
 .bo-menutv .fc-line {

@@ -41,6 +41,13 @@ export const KITCHEN_CARD_PARTS = ["guests", "note", "kind", "times", "addons", 
 export const TAB_MENU_PLACES = ["band", "row"] as const;
 export const ACTION_MENU_PLACES = ["top", "bottom"] as const;
 export const SIDEBAR_PLACES = ["left", "bottom"] as const;
+/**
+ * Sizes as named values (amendment of 1 Jan 2027): the text (one scale for every size the style sheets name), the buttons and rows
+ * (the height a finger needs), and the width of a page at a desk. The first value of each list is the standard one.
+ */
+export const LOOK_TEXT_SIZES = ["normal", "large", "larger"] as const;
+export const LOOK_CONTROL_SIZES = ["normal", "large"] as const;
+export const LOOK_PAGE_WIDTHS = ["normal", "wide"] as const;
 /** Text against its background: WCAG AA for normal text. A pair under it is refused, never saved. */
 export const LOOK_MIN_CONTRAST = 4.5;
 
@@ -56,6 +63,16 @@ export type KitchenCardPart = (typeof KITCHEN_CARD_PARTS)[number];
 export type TabMenuPlace = (typeof TAB_MENU_PLACES)[number];
 export type ActionMenuPlace = (typeof ACTION_MENU_PLACES)[number];
 export type SidebarPlace = (typeof SIDEBAR_PLACES)[number];
+export type LookTextSize = (typeof LOOK_TEXT_SIZES)[number];
+export type LookControlSize = (typeof LOOK_CONTROL_SIZES)[number];
+export type LookPageWidth = (typeof LOOK_PAGE_WIDTHS)[number];
+
+/** The sizes of a look; every field has the standard value when the business chose nothing. */
+export interface LookSizes {
+  text: LookTextSize;
+  controls: LookControlSize;
+  width: LookPageWidth;
+}
 
 /** Where the three menus of a page stand; every field has the standard place when the business chose nothing. */
 export interface MenuPlaces {
@@ -95,6 +112,8 @@ export interface Look {
   kitchen: KitchenLook | null;
   /** Where the menus stand on every page; null = the standard places. */
   menus: MenuPlaces | null;
+  /** The text, button and page sizes; null = the standard ones. */
+  sizes: LookSizes | null;
 }
 
 /** A look kept under a name, so a business can hold several and start one from another. */
@@ -202,6 +221,20 @@ function menus(v: unknown): MenuPlaces | null {
   return standard ? null : out;
 }
 
+/** The sizes, or null when every one is standard (an object with nothing chosen is null too). */
+function sizes(v: unknown): LookSizes | null {
+  if (v == null) return null;
+  if (typeof v !== "object") throw new InputError("Send the sizes as an object.", "sizes");
+  const o = v as Record<string, unknown>;
+  const out: LookSizes = {
+    text: oneOf(LOOK_TEXT_SIZES, o.text ?? "normal", "sizesText", "a text size"),
+    controls: oneOf(LOOK_CONTROL_SIZES, o.controls ?? "normal", "sizesControls", "a size for buttons and rows"),
+    width: oneOf(LOOK_PAGE_WIDTHS, o.width ?? "normal", "sizesWidth", "a page width"),
+  };
+  const standard = out.text === "normal" && out.controls === "normal" && out.width === "normal";
+  return standard ? null : out;
+}
+
 /** What someone sent as the business's look, checked; throws `InputError` with the field that is wrong. */
 export function cleanLook(input: unknown): Look {
   if (!input || typeof input !== "object") throw new InputError("Send the look as an object.", "theme");
@@ -215,6 +248,7 @@ export function cleanLook(input: unknown): Look {
     button: pair(o.button, "button", "button"),
     kitchen: kitchen(o.kitchen),
     menus: menus(o.menus),
+    sizes: sizes(o.sizes),
   };
 }
 
