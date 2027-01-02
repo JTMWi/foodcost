@@ -21,5 +21,7 @@
   "apps.accounting": "Boekhouding (de boeken)",
   "apps.accountingHint": "Dubbele boekhouding met een rekeningstelsel, dagboeken en boekjaren, in de back office onder Boeken. Uit tot je ze aanzet. Uitzetten verbergt de boeken en sluit hun routes; wat geschreven werd blijft.",
   "apps.screens": "Winkelschermen",
-  "apps.screensHint": "Gekoppelde schermen: keuken- en prepschermen, kaarten op schermen, afbeeldingen en de klokkiosk. Uitzetten sluit ze; elk scherm blijft gekoppeld en zegt dat het uitstaat."
+  "apps.screensHint": "Gekoppelde schermen: keuken- en prepschermen, kaarten op schermen, afbeeldingen en de klokkiosk. Uitzetten sluit ze; elk scherm blijft gekoppeld en zegt dat het uitstaat.",
+  "apps.foodsafety": "Voedselveiligheid (uitbreiding voor voorraad)",
+  "apps.foodsafetyHint": "Registraties voor het FAVV, te beginnen met temperatuurcontroles van koelkasten, diepvriezers en warme gerechten, wat vandaag nog moet en wat je deed bij een meting buiten de grenzen. Aan tot je het uitzet; vereist voorraad. Uitzetten verbergt het en sluit de routes; wat is ingevuld blijft bewaard. Het helpt je registraties bij te houden, maar vervangt je eigen autocontrolegids niet."
 }

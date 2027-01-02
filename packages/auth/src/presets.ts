@@ -60,6 +60,8 @@ export const PRESETS: readonly Preset[] = [
   small("invite_people", ["people.invite", "staff.read"]),
   small("handle_rentals", ["rental.read", "rental.write", "rental.handover"]),
   small("set_rental_prices", ["rental.read", "rental.price"]),
+  small("check_temperatures", ["foodsafety.read", "foodsafety.write"]),
+  small("set_up_food_safety", ["foodsafety.read", "foodsafety.write", "foodsafety.setup"]),
   small("plan_meals", ["mealplan.read", "mealplan.write", "recipe.read"]),
   small("handle_requests", ["request.read", "request.write", "price.read", "recipe.read"]),
 ];

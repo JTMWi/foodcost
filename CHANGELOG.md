@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Food safety, temperature checks (first part)
+
+- A new optional part, "Food safety" (back office, Apps; an add-on of Stock, on until switched off). Places to check (a fridge, a freezer, hot food) with limits and how often they are checked, readings typed by a person, corrections that keep the first figure, and an issue that wants a word about what was done when a reading is outside its limits. Only the server side is in: the screens come next.
+- A business records "only what is wrong" (the start) or every reading, and chooses how many months readings are kept. New rights: see, record and correct, set up.
 ## Next: Templates for the wait time screen
 - The kind "Customer screens" now has a page of its own in the template file, `board` (the wait time screen), with three regions: Received, Being prepared and Ready for pickup. They stand on the same coarse grid as the other pages (phone 1, tablet 8, desk 12 columns by 6 rows), each with a minimum size, and a page with no blocks. A screen paired for the wait time screen gets the business's customer template with its settings (`GET /screen/config` answers `template`) and draws the columns where it puts them; with none saved it draws as before. The editor for this page and the style sheet for it follow in the next changes; the gallery's two older customer entries still open the Look page.
 

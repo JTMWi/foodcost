@@ -135,5 +135,10 @@
   "roles.preset_handleOrders": "Peut voir les commandes du jour et marquer l'une comme renvoyée par un client",
   "roles.preset_frontOfHouse": "Salle",
   "roles.built_frontOfHouse": "Salle",
-  "roles.partsOff": "Les droits des parties désactivées pour cette entreprise ne sont pas affichés. Un rôle les garde, et ils réapparaissent quand la partie est activée (Applis)."
+  "roles.partsOff": "Les droits des parties désactivées pour cette entreprise ne sont pas affichés. Un rôle les garde, et ils réapparaissent quand la partie est activée (Applis).",
+  "roles.switch_foodsafetyRead": "Voir les points de contrôle, les contrôles et les mesures de sécurité alimentaire",
+  "roles.switch_foodsafetyWrite": "Enregistrer et corriger des mesures, clôturer des écarts",
+  "roles.switch_foodsafetySetup": "Configurer les points, les limites et la façon de conserver les enregistrements",
+  "roles.preset_checkTemperatures": "Peut enregistrer les contrôles de température",
+  "roles.preset_setUpFoodSafety": "Peut configurer les contrôles de sécurité alimentaire"
 }

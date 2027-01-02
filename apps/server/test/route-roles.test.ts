@@ -57,6 +57,7 @@ beforeAll(async () => {
         quotes: true,
         requests: true,
         mealplan: true,
+        foodsafety: true,
         rental: true,
         templates: true,
       })

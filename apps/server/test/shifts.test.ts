@@ -62,6 +62,7 @@ describe("an install for food costing", () => {
       quotes: false,
       requests: false,
       mealplan: false,
+      foodsafety: true,
       online: false,
       templates: false,
       loyalty: true,
@@ -94,6 +95,7 @@ describe("an install for food costing", () => {
       quotes: false,
       requests: false,
       mealplan: false,
+      foodsafety: true,
       online: false,
       templates: false,
       loyalty: true,
@@ -117,6 +119,7 @@ describe("an install for food costing", () => {
       quotes: false,
       requests: false,
       mealplan: false,
+      foodsafety: false,
       online: false,
       templates: false,
       loyalty: true,
@@ -150,6 +153,7 @@ describe("an install for food costing", () => {
       quotes: false,
       requests: false,
       mealplan: false,
+      foodsafety: true,
       online: false,
       templates: false,
       loyalty: true,
@@ -161,8 +165,8 @@ describe("an install for food costing", () => {
     expect(log.filter((e) => e.kind === "apps.changed").map((e) => e.detail)).toEqual(
       expect.arrayContaining([
         { shifts: true },
-        { kitchen: false, stock: false, inventory: false, till: false },
-        { kitchen: true, stock: true, inventory: true, till: true },
+        { kitchen: false, stock: false, inventory: false, till: false, foodsafety: false },
+        { kitchen: true, stock: true, inventory: true, till: true, foodsafety: true },
       ]),
     );
   });
@@ -190,6 +194,7 @@ describe("an install for shift planning alone", () => {
       quotes: false,
       requests: false,
       mealplan: false,
+      foodsafety: false,
       online: false,
       templates: false,
       loyalty: false,

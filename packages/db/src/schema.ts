@@ -2374,6 +2374,53 @@ export interface StockLevelsTable {
   estimated: number;
 }
 
+/** A thing a business measures the temperature of (a fridge, a freezer, hot food on hold) and the limits it must keep. */
+export interface TempPointsTable {
+  id: string;
+  company_id: string;
+  site_id: string;
+  name: string;
+  name_key: string;
+  kind: string;
+  min_c: number | null;
+  max_c: number | null;
+  checks_per_day: number;
+  position: number;
+  archived_at: number | null;
+  created_at: number;
+}
+/** What was measured: typed by a person or sent by a sensor. A correction keeps the first figure in `previous_celsius`. */
+export interface TempReadingsTable {
+  id: string;
+  company_id: string;
+  point_id: string;
+  celsius: number;
+  at: number;
+  /** The site's local day of `at`, ISO date. */
+  day: string;
+  source: string;
+  device_id: string | null;
+  user_id: string | null;
+  note: string | null;
+  out_of_range: number;
+  previous_celsius: number | null;
+  edited_at: number | null;
+  edited_by: string | null;
+  recorded_at: number;
+}
+/** A reading out of limit and what was done about it. Keeps its own figure and time, so the reading may be removed later. */
+export interface TempIssuesTable {
+  id: string;
+  company_id: string;
+  point_id: string;
+  reading_id: string | null;
+  celsius: number;
+  reading_at: number;
+  opened_at: number;
+  action: string | null;
+  closed_at: number | null;
+  closed_by: string | null;
+}
 export interface Database {
   companies: CompaniesTable;
   company_settings: CompanySettingsTable;
@@ -2508,6 +2555,9 @@ export interface Database {
   cookbook_recipes: CookbookRecipesTable;
   meal_slots: MealSlotsTable;
   meal_plan_entries: MealPlanEntriesTable;
+  temp_points: TempPointsTable;
+  temp_readings: TempReadingsTable;
+  temp_issues: TempIssuesTable;
   shopping_lists: ShoppingListsTable;
   shopping_list_lines: ShoppingListLinesTable;
   kitchen_orders: KitchenOrdersTable;

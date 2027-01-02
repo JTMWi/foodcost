@@ -99,6 +99,7 @@ export function AppsScreen({ onChanged }: { onChanged: () => void }) {
         {choice("accounting", t("apps.accounting"), t("apps.accountingHint"))}
         {apps?.kitchen ? choice("quotes", t("apps.quotes"), t("apps.quotesHint")) : null}
         {apps?.kitchen ? choice("requests", t("apps.requests"), t("apps.requestsHint")) : null}
+        {apps?.stock !== false ? choice("foodsafety", t("apps.foodsafety"), t("apps.foodsafetyHint")) : null}
         {apps?.kitchen ? choice("mealplan", t("apps.mealplan"), t("apps.mealplanHint")) : null}
         {apps?.kitchen && apps.stock !== false ? choice("online", t("apps.online"), t("apps.onlineHint")) : null}
         {choice("floor", t("apps.floor"), t("apps.floorHint"))}

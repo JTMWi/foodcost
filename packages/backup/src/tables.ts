@@ -1122,6 +1122,11 @@ export const NOT_BACKED_UP: Record<Exclude<CompanyTable, BackupTable>, string> =
   partner_orders:
     "the record of orders a partner booked belongs to this server; the orders themselves are kitchen orders, which no backup holds",
   partner_deliveries: "messages to partners waiting to go out or already sent belong to the server; a restore must not send old ones again",
+  temp_points:
+    "the places a business measures are not in the backup file until the restore of food safety records is built (phase 2 of the plan), which must bring readings back only into their own business and only what is gone",
+  temp_readings:
+    "readings are records the FAVV may ask to see; until their restore is built they stay with the server's own copies (the nightly copy of the database holds them)",
+  temp_issues: "issues and what was done about them are records kept with the readings; they go into the backup file together with them",
   push_outbox: "a notification waiting to go out or already sent belongs to the server; a restore must not send old ones again",
   task_repeats:
     "a repeat rule is a setting of the running business, and a restore into another business has no site or task of the same ids to point it at; the tasks it already made are in the backup with the tasks part",

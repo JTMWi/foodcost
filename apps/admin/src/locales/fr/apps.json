@@ -21,5 +21,7 @@
   "apps.accounting": "Comptabilité (les livres)",
   "apps.accountingHint": "Une comptabilité en partie double avec plan comptable, journaux et exercices, dans le back office sous Livres comptables. Désactivée jusqu'à ce que tu l'actives. La désactiver masque les livres et ferme leurs accès ; ce qui a été écrit reste.",
   "apps.screens": "Écrans du magasin",
-  "apps.screensHint": "Écrans associés : affichages de cuisine et de mise en place, menus sur écrans, images et kiosque de pointage. Les désactiver les ferme ; chaque écran reste associé et indique qu'il est désactivé."
+  "apps.screensHint": "Écrans associés : affichages de cuisine et de mise en place, menus sur écrans, images et kiosque de pointage. Les désactiver les ferme ; chaque écran reste associé et indique qu'il est désactivé.",
+  "apps.foodsafety": "Sécurité alimentaire (extension du stock)",
+  "apps.foodsafetyHint": "Enregistrements pour l'AFSCA, en commençant par les contrôles de température des frigos, congélateurs et plats chauds, ce qui reste à faire aujourd'hui et ce qui a été fait quand une mesure sort des limites. Activé jusqu'à ce que vous le désactiviez ; nécessite le stock. Le désactiver le masque et ferme ses routes ; ce qui a été écrit reste. Cela aide à tenir vos enregistrements mais ne remplace pas votre propre guide d'autocontrôle."
 }
