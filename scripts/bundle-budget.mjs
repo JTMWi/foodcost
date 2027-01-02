@@ -38,6 +38,7 @@ const BUDGETS = [
   // Stock app 122 kB on 2027-01-01: it stood at 121.0 and the menus per page (ADR 0050, third step, third part: the page on show and its places on the root, about 0.3 kB) tipped it over 121.
   // 2027-01-01, regions on the coarse grid (ADR 0050, fourth step, first part): reading a width's places, their checks and the page part drawing the regions in one grid with the width's custom properties (about 1.2 kB, in every app that has list pages): web 158, Stock app 123, shifts 113, admin 110.
   // 2027-01-02, the wait time screen in the template file (ADR 0050, eighth step, first part): its page, three regions and checks (about 0.3 kB in every app that reads templates), and the screen app draws them: web 159, admin 112, screen 98.
+  // 2027-01-02, shared Chip, LinkButton and DataTable in packages/ui (uniform look step 5): shifts 114 (0.1 kB over).
   { app: "apps/web", kB: 159 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   // 112 kB on 2026-12-17: it stood at 111.0 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).
@@ -61,7 +62,7 @@ const BUDGETS = [
   // 110 kB on 2026-12-27: the shared required-field code (next, #384) and the sidebar block "Other apps" (this branch) together passed 109.
   // 111 kB on 2026-12-29: the same preload code (`later.ts`) as in every app; it stood at 110.0.
   // 111 kB on 2026-12-29: it stood at 110.0 and the kitchen display choices of a look (ADR 0047, amendment of 29 Dec): the four lists and reading them (about 0.2 kB, in every app) tipped it over 110.
-  { app: "apps/shifts", kB: 113 },
+  { app: "apps/shifts", kB: 114 },
   // The rental app (RentOut, ADR 0044), 2026-12-22: a home screen and the shared look; its screens will be fetched on first use.
   // 95 kB on 2026-12-27 (phase 1): the routes, the menu bar and the shared form fields; the screens themselves are fetched on first use.
   // 96 kB on 2026-12-27: the look of the business (ADR 0047): reading it, laying it on the page and the fonts it may name (about 0.6 kB, in every app) tipped it over 95.
