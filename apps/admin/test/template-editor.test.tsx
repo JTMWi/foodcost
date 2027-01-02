@@ -313,7 +313,7 @@ describe("the template editor", () => {
       const area = screen.getByRole("textbox", { name: "Style sheet" }) as HTMLTextAreaElement;
       expect(area.value).toBe(".fc-header { background: #123456; }");
       // The sample page shows it, scoped to itself.
-      expect(adopted()).toEqual([".bo-sample .fc-header {\n  background: #123456;\n}"]);
+      await vi.waitFor(() => expect(adopted()).toEqual([".bo-sample .fc-header {\n  background: #123456;\n}"]));
       expect(screen.getByText("Everything in order.")).toBeTruthy();
       // A rule on a name that is not published is named with its line, the preview comes off and a save is refused.
       fireEvent.change(area, { target: { value: ".fc-header { background: #123456; }\n.fc-secret { color: red; }" } });
