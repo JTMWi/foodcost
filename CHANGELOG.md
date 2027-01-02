@@ -7,6 +7,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - Under Management, Look, a fieldset "Sizes": the text (normal, large, larger), the buttons and rows (normal, large) and the width of a page at a desk (normal, wide), for every page of every app. The kitchen display keeps its own text size. Standard sizes change nothing.
 
+## Next: One desk breakpoint in the back office
+
+- The back office now switches to its desk layout at 1100 px wide, like every other app, instead of at 860 px (lists and cards use the width, forms stay a column) and 900 px (the floor plan and the Look page put their side panel beside the page). On a window between 860 and 1100 px the pages now stay in the narrower column. A test allows only 700, 1100 and 1500 px for wider layouts.
+
 ## Next: Editor for the wait time screen
 
 - Management, Templates, Customer screens has a new template, "Wait time screen", drawn from its data in your look, and "Open in the editor" opens it on the page `board`. In the editor each of the three columns (Received, Being prepared, Ready for pickup) has a grip and a corner handle, on a desk, tablet or phone grid, with the same refusals as the till's order screen (a column that is too small, outside the grid or on another one). "Save as a copy" keeps the places under a name. The style sheet section for this kind follows.

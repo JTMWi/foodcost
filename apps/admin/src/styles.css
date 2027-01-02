@@ -44,7 +44,7 @@ body .fc-screen {
 .bo-card--look {
   border-left: 6px solid var(--fc-bad);
 }
-@media (min-width: 860px) {
+@media (min-width: 1100px) {
   .fc-header,
   .fc-header__action-menu {
     padding-left: 32px;
@@ -391,7 +391,7 @@ body .fc-screen {
   border: 2px dashed var(--fc-ink);
   border-radius: 50%;
 }
-@media (min-width: 900px) {
+@media (min-width: 1100px) {
   .bo-floor-stage {
     grid-template-columns: 160px minmax(0, 720px);
     align-items: start;
@@ -908,7 +908,7 @@ body .fc-screen {
   gap: 24px;
   grid-template-columns: minmax(0, 1fr);
 }
-@media (min-width: 900px) {
+@media (min-width: 1100px) {
   .bo-lookpage {
     grid-template-columns: minmax(0, 620px) minmax(320px, 1fr);
     align-items: start;
