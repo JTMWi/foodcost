@@ -767,6 +767,17 @@ export const BODY = {
   "PUT /texts": obj({ part: str, language: str, key: str, text: any }),
   "PUT /home-layout": obj({ order: strings, hidden: strings }),
   "PUT /look": obj({ theme: str, density: str, font: str, corners: str, band: any, button: any, kitchen: any, menus: any, sizes: any }),
+  "PUT /look/:kind": obj({
+    theme: str,
+    density: str,
+    font: str,
+    corners: str,
+    band: any,
+    button: any,
+    kitchen: any,
+    menus: any,
+    sizes: any,
+  }),
   "POST /looks": obj({
     name: str,
     theme: str,

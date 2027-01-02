@@ -47,6 +47,13 @@ John wants customers' systems to look very different from each other, while ever
 - The Look page gets the fieldset "Sizes" with three rows of chips.
 - Not in this step: spacing beyond the density, the kitchen display's sizes (they are its own), a size per kind of screen.
 
+## Amendment, 2 January 2027: a look per kind of screen
+
+- A business may give a **kind of screen a look of its own** (`LOOK_KINDS` in both packages, kept in step by the same server test): the back office (what owners, admins and managers open at a desk), the staff screens (the phone, Stock and shift apps, RentOut, and a clock kiosk), the kitchen displays (the kitchen and prep displays) and the customer screens (a TV with a menu, a display or pictures, and the wait time board). The till has its own files and no look here. A kind's own look is the company setting `ui.look.<kind>` (`lookKindSetting`, in the backup as base), checked by `cleanLook` like the business's; a kind without one follows the business's look `ui.look`, and with none of either the standard look. `getLookFor(scope, kind)` is the one rule that says what a kind gets; `getKindLooks` lists the kinds' own for the page; `screenLookKind(mode)` says which kind a paired screen is by what it shows.
+- The server resolves it, never a screen: `/api/me` keeps `look` (the business's) and answers `looks` with the resolved look of the back office and of the staff screens, and every app remembers the one of its kind through `lookOfKind(company, kind)` (`@foodcost/ui`, which falls back to `look` for an older server); `GET /screen/config` answers the look of the screen's kind in the same `look` field, so the screen app is untouched. Routes `PUT`/`DELETE /look/:kind` and `GET /look/kinds` (`settings write`, behind the back office door, in the app only).
+- On the Look page the fieldset "Use for one kind of screen" under the form names the four kinds with the look each follows and a button per kind ("Use for the kitchen displays", or "Follow the business's look again" for the kind that follows the look on the form); the list marks the looks the kinds follow beside "Live", and saving a look a kind follows sends it to that kind again, as for the live look. "Use for the business" and "Back to the standard look" keep their meaning: the business's look is what every kind without one of its own gets.
+- Not in this step: a look per screen or per site, and a look per person (the next step).
+
 ## Consequences
 
 - One customer's system can already differ from another's in colours, font, shape and spacing without a line of code per customer.

@@ -57,6 +57,10 @@ export interface MenuPlaces {
 export const MENUS_STANDARD: MenuPlaces = { tabMenu: "band", actionMenu: "top", sidebar: "left" };
 /** The attributes the pages' style sheet reads for a menu that is not in its standard place (set by `applyLook`). */
 /** Sizes as named values (ADR 0047, amendment of 1 Jan 2027): the same lists as `packages/auth/src/look.ts`. */
+/** The kinds of screen a business may give a look of their own (ADR 0047, amendment of 2 January 2027); the same list as `@foodcost/auth`. */
+export const LOOK_KINDS = ["backOffice", "staff", "kitchen", "customer"] as const;
+export type LookKind = (typeof LOOK_KINDS)[number];
+
 export const LOOK_TEXT_SIZES = ["normal", "large", "larger"] as const;
 export const LOOK_CONTROL_SIZES = ["normal", "large"] as const;
 export const LOOK_PAGE_WIDTHS = ["normal", "wide"] as const;
@@ -155,6 +159,17 @@ const menusOf = (v: unknown): MenuPlaces | null => {
 };
 /** Where a look puts the menus, the standard places where it chose nothing. */
 export const menuPlacesOf = (look: Look | null | undefined): MenuPlaces => look?.menus ?? MENUS_STANDARD;
+
+/**
+ * The look an app follows from `/api/me`'s business: the resolved look of its kind (`looks.<kind>`, its own or the business's) where
+ * the server answers one, else the business's `look` (an older server). Raw: the caller hands it to `rememberLook`.
+ */
+export function lookOfKind(company: unknown, kind: LookKind): unknown {
+  if (!company || typeof company !== "object") return null;
+  const c = company as { look?: unknown; looks?: unknown };
+  const looks = c.looks && typeof c.looks === "object" ? (c.looks as Record<string, unknown>) : null;
+  return looks && kind in looks ? looks[kind] : (c.look ?? null);
+}
 
 /** Reads a look as the server answered it; anything that is not one is null (the standard look). */
 export function parseLook(raw: unknown): Look | null {

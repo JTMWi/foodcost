@@ -1,5 +1,15 @@
 import type { Hono } from "hono";
-import { cleanLook, getLook, listSavedLooks, removeSavedLook, saveSavedLook, setLook } from "@foodcost/auth";
+import {
+  cleanLook,
+  cleanLookKind,
+  getKindLooks,
+  getLook,
+  listSavedLooks,
+  removeSavedLook,
+  saveSavedLook,
+  setLook,
+  setLookFor,
+} from "@foodcost/auth";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -10,6 +20,11 @@ import { type Env, type Kit } from "./route-kit.ts";
  *
  * `/looks` is the business's library: looks kept under a name (`saveSavedLook`), from which the live one is chosen on the
  * page by sending it to `PUT /look`. All of it is `settings write` and behind the door too; nothing there changes what anyone sees.
+ *
+ * A look per kind of screen (amendment of 2 January 2027): `PUT`/`DELETE /look/:kind` give the back office, the staff screens, the
+ * kitchen displays or the customer screens a look of their own, or let that kind follow the business's look again; `GET /look/kinds`
+ * lists the kinds' own looks for the page. What a kind really gets is resolved by the server (`getLookFor`): `/api/me` answers it as
+ * `looks` beside `look`, and a paired screen gets its kind's on `/screen/config`.
  */
 export function lookRoutes(app: Hono<Env>, k: Kit) {
   const { allowed, refuse, run, body, log } = k;
@@ -27,6 +42,27 @@ export function lookRoutes(app: Hono<Env>, k: Kit) {
     await run(c, (s) => setLook(s, null));
     await log(c, "look.changed", { theme: null });
     return c.json({ look: null });
+  });
+
+  app.get("/look/kinds", async (c) => {
+    if (!allowed(c, "settings", "write")) return refuse(c);
+    return c.json({ kinds: await run(c, getKindLooks) });
+  });
+  app.put("/look/:kind", async (c) => {
+    if (!allowed(c, "settings", "write")) return refuse(c);
+    const kind = cleanLookKind(c.req.param("kind"));
+    const look = cleanLook(await body<unknown>(c));
+    await run(c, (s) => setLookFor(s, kind, look));
+    await log(c, "look.changed", { kind, theme: look.theme });
+    return c.json({ kind, look });
+  });
+  /** The kind follows the business's look again. */
+  app.delete("/look/:kind", async (c) => {
+    if (!allowed(c, "settings", "write")) return refuse(c);
+    const kind = cleanLookKind(c.req.param("kind"));
+    await run(c, (s) => setLookFor(s, kind, null));
+    await log(c, "look.changed", { kind, theme: null });
+    return c.json({ kind, look: null });
   });
 
   app.get("/looks", async (c) => {

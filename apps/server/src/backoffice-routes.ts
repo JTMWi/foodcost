@@ -8,7 +8,7 @@ import { type Env, type Kit } from "./route-kit.ts";
  * turn two-step sign-in on is the sign-in service's own, so nobody is locked out of setting it up.
  */
 const BACK_OFFICE =
-  /^\/(backoffice|team|roles|screens|stations|tills|books|menus|menu-schedules|menu-logo|looks|templates|security-log|server-settings|clock\/rules|clock\/my-address|push\/settings|partners)(\/|$)/;
+  /^\/(backoffice|team|roles|screens|stations|tills|books|menus|menu-schedules|menu-logo|look\/kinds|looks|templates|security-log|server-settings|clock\/rules|clock\/my-address|push\/settings|partners)(\/|$)/;
 const BACK_OFFICE_WRITES = /^\/(options|apps|look|template)(\/|$)/;
 
 export function behindTheDoor(method: string, path: string): boolean {

@@ -2,15 +2,22 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { InputError, withCompany, type Db } from "@foodcost/db";
 import { TARGETS } from "@foodcost/db/testing";
 import {
+  LOOK_KINDS,
   cleanLook,
+  cleanLookKind,
+  getKindLooks,
   getLook,
+  getLookFor,
+  lookKindSetting,
   listSavedLooks,
   LOOK_MIN_CONTRAST,
   LOOKS_MAX,
   lookContrast,
   removeSavedLook,
   saveSavedLook,
+  screenLookKind,
   setLook,
+  setLookFor,
 } from "../src/index.ts";
 
 /* The look of a business (ADR 0047): settings only, checked before they are saved, one per business. */
@@ -130,6 +137,19 @@ describe("checking a look", () => {
     expect(cleanLook({ theme: "ticket", menus: { tabMenu: "band", actionMenu: "top", sidebar: "left" } }).menus).toBeNull();
   });
 
+  /* A look per kind of screen (amendment of 2 January 2027). */
+  it("knows the four kinds of screen, and which kind a paired screen is by what it shows", () => {
+    expect([...LOOK_KINDS]).toEqual(["backOffice", "staff", "kitchen", "customer"]);
+    for (const kind of LOOK_KINDS) expect(cleanLookKind(kind)).toBe(kind);
+    expect(lookKindSetting("kitchen")).toBe("ui.look.kitchen");
+    expect(() => cleanLookKind("till")).toThrow(InputError);
+    expect(() => cleanLookKind(undefined)).toThrow(InputError);
+    expect(screenLookKind("kitchen")).toBe("kitchen");
+    expect(screenLookKind("prep")).toBe("kitchen");
+    expect(screenLookKind("clock")).toBe("staff");
+    for (const mode of ["menu", "display", "pictures", "board", "other", null]) expect(screenLookKind(mode)).toBe("customer");
+  });
+
   it("refuses a colour pair that is too faint to read, and says what the contrast is", () => {
     expect(lookContrast("#000000", "#ffffff")).toBeCloseTo(21, 0);
     expect(lookContrast("#777777", "#ffffff")).toBeLessThan(LOOK_MIN_CONTRAST);
@@ -180,6 +200,28 @@ for (const target of TARGETS) {
         await setLook(s, null);
         expect(await getLook(s)).toBeNull();
       });
+    });
+
+    it("gives a kind of screen a look of its own, and lets it follow the business's look where it has none", async () => {
+      await withCompany(db, "a", async (s) => {
+        expect(await getKindLooks(s)).toEqual({ backOffice: null, staff: null, kitchen: null, customer: null });
+        for (const kind of LOOK_KINDS) expect(await getLookFor(s, kind)).toBeNull();
+        await setLook(s, cleanLook(fine), 10);
+        for (const kind of LOOK_KINDS) expect(await getLookFor(s, kind)).toEqual(fine);
+        await setLookFor(s, "kitchen", cleanLook({ theme: "ticket" }), 11);
+        expect((await getLookFor(s, "kitchen"))?.theme).toBe("ticket");
+        expect((await getLookFor(s, "staff"))?.theme).toBe("menu");
+        expect((await getKindLooks(s)).kitchen?.theme).toBe("ticket");
+        expect((await getKindLooks(s)).staff).toBeNull();
+        // The business's own look is untouched, and another business sees nothing of it.
+        expect((await getLook(s))?.theme).toBe("menu");
+        await setLookFor(s, "kitchen", null);
+        expect((await getLookFor(s, "kitchen"))?.theme).toBe("menu");
+        await setLook(s, null);
+      });
+      await withCompany(db, "b", async (s) =>
+        expect(await getKindLooks(s)).toEqual({ backOffice: null, staff: null, kitchen: null, customer: null }),
+      );
     });
 
     it("treats a saved value that no longer passes the check as none, never an error", async () => {

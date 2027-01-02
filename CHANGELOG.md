@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: A look per kind of screen
+
+- A look per kind of screen (ADR 0047 amendment): on the Look page a saved look can be used for the back office, the staff screens, the kitchen displays or the customer screens alone, with "Use for one kind of screen"; a kind without a look of its own follows the business's look as before.
+
 ## Next: Sizes in a look
 
 - Under Management, Look, a fieldset "Sizes": the text (normal, large, larger), the buttons and rows (normal, large) and the width of a page at a desk (normal, wide), for every page of every app. The kitchen display keeps its own text size. Standard sizes change nothing.

@@ -17,6 +17,7 @@ import {
   productName,
   LanguageChoice,
   rememberAccess,
+  lookOfKind,
   rememberLook,
   rememberTemplates,
   Screen,
@@ -146,7 +147,7 @@ function startedState(): State {
   if (!known || !company || !entersBackOffice(company.role)) return { kind: "loading" };
   setNumberFormat(company.numberFormat);
   rememberAccess(company.role, company.permissions, company.roles, company.plan);
-  rememberLook(company.look);
+  rememberLook(lookOfKind(company, "backOffice"));
   rememberTemplates(company.templates, "backOffice");
   return known;
 }
@@ -162,7 +163,7 @@ export function App() {
       if (!company) return setState({ kind: "nocompany" });
       setNumberFormat(company.numberFormat);
       rememberAccess(company.role, company.permissions, company.roles, company.plan);
-      rememberLook(company.look);
+      rememberLook(lookOfKind(company, "backOffice"));
       rememberTemplates(company.templates, "backOffice");
       if (!entersBackOffice(company.role)) return setState({ kind: "denied" });
       // The server decides who enters; the screens only follow.

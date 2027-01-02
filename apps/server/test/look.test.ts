@@ -11,6 +11,7 @@ import {
   KITCHEN_LAYOUTS,
   KITCHEN_TEXTS,
   LOOK_CONTROL_SIZES,
+  LOOK_KINDS,
   LOOK_PAGE_WIDTHS,
   LOOK_TEXT_SIZES,
   LOOK_CORNERS,
@@ -34,6 +35,7 @@ import {
   KITCHEN_LAYOUTS as UI_KLAYOUTS,
   KITCHEN_TEXTS as UI_KTEXTS,
   LOOK_CONTROL_SIZES as UI_CONTROL_SIZES,
+  LOOK_KINDS as UI_KINDS,
   LOOK_PAGE_WIDTHS as UI_PAGE_WIDTHS,
   LOOK_TEXT_SIZES as UI_TEXT_SIZES,
   LOOK_CORNERS as UI_CORNERS,
@@ -139,6 +141,7 @@ describe("the look of a business", () => {
     expect([...LOOK_TEXT_SIZES]).toEqual([...UI_TEXT_SIZES]);
     expect([...LOOK_CONTROL_SIZES]).toEqual([...UI_CONTROL_SIZES]);
     expect([...LOOK_PAGE_WIDTHS]).toEqual([...UI_PAGE_WIDTHS]);
+    expect([...LOOK_KINDS]).toEqual([...UI_KINDS]);
   });
 
   it("is in the backup file, read by every app in the app only, and changed only behind the back office door", () => {
@@ -212,5 +215,87 @@ describe("the look of a business", () => {
     expect(await (await call("/kitchen/look", cook)).json()).toEqual({ look: null });
     expect((await call(`/kitchen/looks/${saved.id}`, owner, "DELETE")).status).toBe(200);
     expect(await (await call("/kitchen/looks", owner)).json()).toEqual({ looks: [] });
+  });
+});
+
+/* A look per kind of screen (amendment of 2 January 2027): a kind follows its own look where it has one, else the business's. */
+describe("a look per kind of screen", () => {
+  const screenCall = (path: string, cookie: string, method = "GET", body?: unknown) =>
+    app.request(`${BASE}/api/screen${path}`, {
+      method,
+      headers: { cookie, origin: BASE, ...(body ? { "content-type": "application/json" } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  const pairScreen = async (mode: string) => {
+    const p = (await (await screenCall("/pair", "", "POST")).json()) as { code: string; secret: string };
+    const sites = (await (await call("/kitchen/sites", owner)).json()) as { id: string }[];
+    const made = await call("/kitchen/screens", owner, "POST", { code: p.code, siteId: sites[0]!.id, name: mode, mode, config: {} });
+    expect(made.status, await made.clone().text()).toBe(201);
+    return cookies((await screenCall("/pair/poll", "", "POST", { secret: p.secret })).headers);
+  };
+  const other = { ...look, theme: "ticket", band: null, kitchen: null, menus: null, sizes: null };
+
+  it("keeps each kind's own look in the backup, behind the back office door, in the app only", () => {
+    for (const kind of LOOK_KINDS) expect(BACKED_UP_SETTINGS).toContain(`ui.look.${kind}`);
+    expect(APP_ONLY.test("/look/kinds")).toBe(true);
+    expect(APP_ONLY.test("/look/kitchen")).toBe(true);
+    expect(behindTheDoor("GET", "/api/kitchen/look/kinds")).toBe(true);
+    expect(behindTheDoor("PUT", "/api/kitchen/look/kitchen")).toBe(true);
+    expect(behindTheDoor("DELETE", "/api/kitchen/look/staff")).toBe(true);
+  });
+
+  it("gives one kind its own look for settings writers, answers each kind's look on /api/me, and lets the kind follow the business again", async () => {
+    expect((await call("/kitchen/look/kinds", cook)).status).toBe(403);
+    expect((await call("/kitchen/look/backOffice", cook, "PUT", other)).status).toBe(403);
+    expect(await (await call("/kitchen/look/kinds", owner)).json()).toEqual({
+      kinds: { backOffice: null, staff: null, kitchen: null, customer: null },
+    });
+    expect((await call("/kitchen/look", owner, "PUT", look)).status).toBe(200);
+    let me = (await (await call("/me", cook)).json()).activeCompany;
+    expect(me.look).toEqual(look);
+    expect(me.looks).toEqual({ backOffice: look, staff: look });
+    const put = await call("/kitchen/look/backOffice", owner, "PUT", other);
+    expect(put.status).toBe(200);
+    expect(await put.json()).toEqual({ kind: "backOffice", look: other });
+    expect((await call("/kitchen/look/till", owner, "PUT", other)).status).toBe(400);
+    expect((await call("/kitchen/look/backOffice", owner, "PUT", { theme: "neon" })).status).toBe(400);
+    me = (await (await call("/me", cook)).json()).activeCompany;
+    // The business's look stays what it was; the back office gets its own, the staff screens the business's.
+    expect(me.look).toEqual(look);
+    expect(me.looks).toEqual({ backOffice: other, staff: look });
+    expect((await (await call("/kitchen/look/kinds", owner)).json()).kinds).toEqual({
+      backOffice: other,
+      staff: null,
+      kitchen: null,
+      customer: null,
+    });
+    expect((await call("/kitchen/look/backOffice", owner, "DELETE")).status).toBe(200);
+    expect((await call("/kitchen/look/backOffice", cook, "DELETE")).status).toBe(403);
+    me = (await (await call("/me", cook)).json()).activeCompany;
+    expect(me.looks).toEqual({ backOffice: look, staff: look });
+    await call("/kitchen/look", owner, "DELETE");
+  });
+
+  it("hands a paired screen the look of its kind: the kitchen displays, the clock kiosk as a staff screen, the rest as customer screens", async () => {
+    const kitchen = await pairScreen("kitchen");
+    const prep = await pairScreen("prep");
+    const clock = await pairScreen("clock");
+    const menu = await pairScreen("menu");
+    const lookOf = async (cookie: string) => ((await (await screenCall("/config", cookie)).json()) as { look: unknown }).look;
+    for (const cookie of [kitchen, prep, clock, menu]) expect(await lookOf(cookie)).toBeNull();
+    expect((await call("/kitchen/look", owner, "PUT", look)).status).toBe(200);
+    for (const cookie of [kitchen, prep, clock, menu]) expect(await lookOf(cookie)).toEqual(look);
+    expect((await call("/kitchen/look/kitchen", owner, "PUT", other)).status).toBe(200);
+    expect(await lookOf(kitchen)).toEqual(other);
+    expect(await lookOf(prep)).toEqual(other);
+    expect(await lookOf(clock)).toEqual(look);
+    expect(await lookOf(menu)).toEqual(look);
+    expect((await call("/kitchen/look/customer", owner, "PUT", other)).status).toBe(200);
+    expect((await call("/kitchen/look/staff", owner, "PUT", other)).status).toBe(200);
+    expect(await lookOf(menu)).toEqual(other);
+    expect(await lookOf(clock)).toEqual(other);
+    for (const kind of LOOK_KINDS) await call(`/kitchen/look/${kind}`, owner, "DELETE");
+    expect(await lookOf(kitchen)).toEqual(look);
+    await call("/kitchen/look", owner, "DELETE");
   });
 });

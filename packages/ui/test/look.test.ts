@@ -1,9 +1,20 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { applyLook, kitchenLookOf, lookProperties, lookSizesOf, menuPlacesOf, parseLook } from "../src/look";
+import { applyLook, kitchenLookOf, LOOK_KINDS, lookOfKind, lookProperties, lookSizesOf, menuPlacesOf, parseLook } from "../src/look";
 
 /* The look of a business (ADR 0047) as the screens apply it: custom properties over the starting look's tokens. */
 describe("a business's look on the page", () => {
+  it("takes the look of the app's kind of screen from the business, and the business's look from an older server", () => {
+    expect([...LOOK_KINDS]).toEqual(["backOffice", "staff", "kitchen", "customer"]);
+    const own = { theme: "ticket" };
+    const business = { theme: "menu" };
+    expect(lookOfKind({ look: business, looks: { backOffice: own, staff: null } }, "backOffice")).toBe(own);
+    // Resolved by the server: null for the kind means the standard look, even while the business's field holds one.
+    expect(lookOfKind({ look: business, looks: { backOffice: own, staff: null } }, "staff")).toBeNull();
+    expect(lookOfKind({ look: business }, "staff")).toBe(business);
+    expect(lookOfKind(null, "staff")).toBeNull();
+  });
+
   it("reads what the server answered and drops what is not a look", () => {
     expect(parseLook(null)).toBeNull();
     expect(parseLook({ theme: "neon" })).toBeNull();
