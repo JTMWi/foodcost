@@ -4,6 +4,7 @@ import {
   collectPairing,
   getCompanyApps,
   getLook,
+  getTemplate,
   placeKeyOfToken,
   startPairing,
   verifyDeviceToken,
@@ -123,13 +124,15 @@ export function screenRoutes(
   app.get("/config", async (c) => {
     const d = c.get("screen");
     // The business's look (ADR 0047) comes with the settings, so a TV or kitchen display follows the business's colours and font.
-    const { site, look } = await withCompany(db, d.companyId, async (s) => ({
+    const { site, look, template } = await withCompany(db, d.companyId, async (s) => ({
       site: (await listSites(s)).find((x) => x.id === d.siteId) ?? null,
       look: await getLook(s),
+      // The wait time screen follows the business's template for customer screens (ADR 0050, eighth step): its columns and its style sheet.
+      template: d.mode === "board" ? await getTemplate(s, "customer") : null,
     }));
     // A prep display may offer "Start receiving orders" only where there are orders to receive.
     const canOrders = d.mode === "prep" ? await appOn(d, "kitchen") : undefined;
-    return c.json({ name: d.name, mode: d.mode, siteName: site?.name ?? "", config: d.config, now: now(), canOrders, look });
+    return c.json({ name: d.name, mode: d.mode, siteName: site?.name ?? "", config: d.config, now: now(), canOrders, look, template });
   });
 
   /**

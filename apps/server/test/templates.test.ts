@@ -15,6 +15,8 @@ import {
   TEMPLATE_PAGES,
   TEMPLATE_SETTINGS,
   TEMPLATE_SLOTS,
+  BOARD_MIN,
+  BOARD_REGIONS,
   TILL_MIN,
   TILL_REGIONS,
   cleanTemplate,
@@ -31,6 +33,8 @@ import {
   GRID_COLUMNS as UI_COLUMNS,
   GRID_ROWS as UI_ROWS,
   GRID_WIDTHS as UI_WIDTHS,
+  BOARD_MIN as UI_BOARD_MIN,
+  BOARD_REGIONS as UI_BOARD_REGIONS,
   TILL_MIN as UI_TILL_MIN,
   TILL_REGIONS as UI_TILL_REGIONS,
   MENU_LOCKS as UI_LOCKS,
@@ -160,6 +164,8 @@ describe("the template of a kind of screen", () => {
     expect([...GRID_WIDTHS]).toEqual([...UI_WIDTHS]);
     expect(GRID_COLUMNS).toEqual(UI_COLUMNS);
     expect(GRID_ROWS).toBe(UI_ROWS);
+    expect([...BOARD_REGIONS]).toEqual([...UI_BOARD_REGIONS]);
+    expect(BOARD_MIN).toEqual(UI_BOARD_MIN);
     expect([...TILL_REGIONS]).toEqual([...UI_TILL_REGIONS]);
     expect(TILL_MIN).toEqual(UI_TILL_MIN);
     // The till contract carries the same grid and minimum sizes, so a till may count on them.
@@ -236,7 +242,7 @@ describe("the template of a kind of screen", () => {
       expect(j.error).toContain(words);
     };
     const pages = template.pages;
-    await refused({ ...template, kind: "customer" }, "kind", "not built yet");
+    await refused({ ...template, kind: "customer" }, "pages.board", "wait time screen");
     await refused({ ...template, sidebar: "hidden" }, "sidebar", "sidebar");
     await refused({ ...template, menus: "loose" }, "menus", "locked or free");
     await refused({ ...template, pages: { ...pages, form: { ...pages.form, menus: { tabMenu: "floating" } } } }, "pages.form", "tab menu");

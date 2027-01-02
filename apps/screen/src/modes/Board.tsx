@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { textsOf } from "@foodcost/ui";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { BOARD_REGIONS, layPlaces, textsOf, useLiveTemplate, type GridWidth } from "@foodcost/ui";
 import type { Config } from "../api.ts";
 import { alarm, soundReady, unlockSound } from "./alarm.ts";
 import { useAnswer } from "./poll.ts";
@@ -16,7 +16,21 @@ interface BoardOrder {
   since: number;
   extraMinutes: number;
 }
-const COLUMNS: State[] = ["received", "preparing", "ready"];
+const COLUMNS: State[] = [...BOARD_REGIONS];
+/** The device width the template's places are for: a TV or a big tablet is the desk, a tablet the middle, else a phone (as `Arranged` reads it). */
+function widthNow(): GridWidth {
+  if (typeof window === "undefined") return "desk";
+  return window.innerWidth >= 1100 ? "desk" : window.innerWidth >= 700 ? "tablet" : "phone";
+}
+function useGridWidth(): GridWidth {
+  const [width, setWidth] = useState<GridWidth>(widthNow);
+  useEffect(() => {
+    const on = () => setWidth(widthNow());
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  return width;
+}
 const heading = (state: State): string =>
   state === "received" ? t("board.received") : state === "preparing" ? t("board.preparing") : t("board.ready");
 
@@ -54,13 +68,29 @@ export function Board({ config }: { config: Config }) {
   }, [data, key, sound, volume]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = COLUMNS.filter((c) => c !== "received" || showReceived);
+  // Where the business's template puts the three columns at this width (ADR 0050, eighth step); none saved = the screen's own layout.
+  const template = useLiveTemplate("customer");
+  const width = useGridWidth();
+  const places = template?.pages.board?.columns?.[width] ?? null;
+  const grid = useRef<HTMLDivElement | null>(null);
+  const columnEls = useRef<Partial<Record<State, HTMLElement | null>>>({});
+  useLayoutEffect(() => {
+    layPlaces(grid.current, columnEls.current, width, places, BOARD_REGIONS, "ready");
+  }, [places, width, shown.length]);
   return (
     <main className={`sc sc-board sc-board--size-${size}`} aria-label={config.name}>
-      <div className={`sc-board__columns sc-board__columns--${shown.length}`}>
+      <div ref={grid} className={`sc-board__columns sc-board__columns--${shown.length}${places ? " sc-board__columns--placed" : ""}`}>
         {shown.map((state) => {
           const here = orders.filter((o) => o.state === state).sort((a, b) => a.since - b.since);
           return (
-            <section key={state} className={`sc-board__column sc-board__column--${state}`} aria-labelledby={`board-${state}`}>
+            <section
+              key={state}
+              ref={(el) => {
+                columnEls.current[state] = el;
+              }}
+              className={`sc-board__column sc-board__column--${state}${places ? " sc-board__column--placed" : ""}`}
+              aria-labelledby={`board-${state}`}
+            >
               <h2 id={`board-${state}`}>{heading(state)}</h2>
               {here.length ? (
                 <ul className="sc-board__list">

@@ -16,7 +16,7 @@ export type TemplateKind = (typeof TEMPLATE_KINDS)[number];
 export const TEMPLATE_PAGES: Record<TemplateKind, readonly string[]> = {
   backOffice: ["list", "form", "detail"],
   staff: ["list", "form", "detail"],
-  customer: [],
+  customer: ["board"],
   till: ["order"],
 };
 export const TEMPLATE_SLOTS = ["filters", "body", "sidePanel", "foot"] as const;
@@ -33,6 +33,18 @@ export const TILL_MIN: Record<GridWidth, Record<TillRegion, { span: number; rows
   desk: { products: { span: 4, rows: 2 }, ticket: { span: 3, rows: 2 }, pay: { span: 2, rows: 1 } },
 };
 export type TillPlaces = Record<TillRegion, TemplatePlace>;
+/**
+ * The wait time screen (eighth step) has no blocks either: its regions are its three columns, and a template says where each
+ * stands per width (`TemplateArrangement.columns`). None may shrink under its minimum (`BOARD_MIN`), so whose turn it is stays on show.
+ */
+export const BOARD_REGIONS = ["received", "preparing", "ready"] as const;
+export type BoardRegion = (typeof BOARD_REGIONS)[number];
+export const BOARD_MIN: Record<GridWidth, Record<BoardRegion, { span: number; rows: number }>> = {
+  phone: { received: { span: 1, rows: 1 }, preparing: { span: 1, rows: 1 }, ready: { span: 1, rows: 1 } },
+  tablet: { received: { span: 2, rows: 2 }, preparing: { span: 2, rows: 2 }, ready: { span: 2, rows: 2 } },
+  desk: { received: { span: 3, rows: 2 }, preparing: { span: 3, rows: 2 }, ready: { span: 3, rows: 2 } },
+};
+export type BoardPlaces = Record<BoardRegion, TemplatePlace>;
 export const TEMPLATE_BLOCKS = ["content", "search", "filterRow", "figuresStrip", "helpLine", "actionRow"] as const;
 export type TemplateSlot = (typeof TEMPLATE_SLOTS)[number];
 export type TemplateBlock = (typeof TEMPLATE_BLOCKS)[number];
@@ -80,6 +92,8 @@ export interface TemplateArrangement extends Record<TemplateSlot, TemplateBlock[
   places?: Partial<Record<GridWidth, TemplatePlaces>>;
   /** The till's order screen only: where its three regions stand per width; a width left out draws as the till's preset does. */
   regions?: Partial<Record<GridWidth, TillPlaces>>;
+  /** The wait time screen only: where its three columns stand per width; a width left out draws as the screen always did. */
+  columns?: Partial<Record<GridWidth, BoardPlaces>>;
 }
 export interface Template {
   kind: TemplateKind;
@@ -95,7 +109,13 @@ export interface SavedTemplate extends Template {
   updatedAt: number;
 }
 
-const PAGE_WORDS: Record<string, string> = { list: "list page", form: "form page", detail: "detail page", order: "order screen" };
+const PAGE_WORDS: Record<string, string> = {
+  list: "list page",
+  form: "form page",
+  detail: "detail page",
+  order: "order screen",
+  board: "wait time screen",
+};
 const BLOCK_WORDS: Record<TemplateBlock, string> = {
   content: "the page's own content",
   search: "the search box",
@@ -110,7 +130,14 @@ const SLOT_WORDS: Record<TemplateSlot, string> = {
   sidePanel: "the side panel",
   foot: "the foot",
 };
-const REGION_WORDS: Record<TillRegion, string> = { products: "the product grid", ticket: "the ticket", pay: "the pay buttons" };
+const REGION_WORDS: Record<TillRegion | BoardRegion, string> = {
+  products: "the product grid",
+  ticket: "the ticket",
+  pay: "the pay buttons",
+  received: "the received column",
+  preparing: "the being prepared column",
+  ready: "the ready for pickup column",
+};
 
 /** What someone sent as a template, checked; throws `InputError` with the field that is wrong. */
 export function cleanTemplate(input: unknown): Template {
@@ -142,13 +169,23 @@ export function cleanTemplate(input: unknown): Template {
     if (!p || typeof p !== "object") throw new InputError(`The ${PAGE_WORDS[page]} is missing from the template.`, field);
     const slots = p as Record<string, unknown>;
     const a: TemplateArrangement = { filters: [], body: [], sidePanel: [], foot: [], menus: pageMenusOf(slots.menus, page, field) };
+    if (page === "board") {
+      // The wait time screen: no blocks in any slot, only the places of its three columns.
+      for (const slot of TEMPLATE_SLOTS) {
+        if (Array.isArray(slots[slot]) && (slots[slot] as unknown[]).length > 0)
+          throw new InputError("The wait time screen has no blocks: only its columns move.", field);
+      }
+      const columns = regionsOf(slots.columns, page, field, BOARD_REGIONS, BOARD_MIN);
+      pages[page] = columns ? { ...a, columns } : a;
+      continue;
+    }
     if (page === "order") {
       // The till's order screen: no blocks in any slot, only the places of its three regions.
       for (const slot of TEMPLATE_SLOTS) {
         if (Array.isArray(slots[slot]) && (slots[slot] as unknown[]).length > 0)
           throw new InputError("The till's order screen has no blocks: only its regions move.", field);
       }
-      const regions = regionsOf(slots.regions, page, field);
+      const regions = regionsOf(slots.regions, page, field, TILL_REGIONS, TILL_MIN);
       pages[page] = regions ? { ...a, regions } : a;
       continue;
     }
@@ -259,12 +296,18 @@ function placesOf(v: unknown, page: string, field: string): Partial<Record<GridW
   return Object.keys(out).length > 0 ? out : null;
 }
 
-/** The till's regions per width: every width named has a whole-number place inside the grid for each, not under its minimum size, and no two overlap. */
-function regionsOf(v: unknown, page: string, field: string): Partial<Record<GridWidth, TillPlaces>> | null {
+/** The regions of a page with no blocks (the till's three, the wait time screen's three columns) per width: every width named has a whole-number place inside the grid for each, not under its minimum size, and no two overlap. */
+function regionsOf<R extends TillRegion | BoardRegion>(
+  v: unknown,
+  page: string,
+  field: string,
+  names: readonly R[],
+  minima: Record<GridWidth, Record<R, { span: number; rows: number }>>,
+): Partial<Record<GridWidth, Record<R, TemplatePlace>>> | null {
   if (v == null) return null;
   if (typeof v !== "object") throw new InputError(`Send the places of the regions on the ${PAGE_WORDS[page]} as an object.`, field);
   const o = v as Record<string, unknown>;
-  const out: Partial<Record<GridWidth, TillPlaces>> = {};
+  const out: Partial<Record<GridWidth, Record<R, TemplatePlace>>> = {};
   for (const width of GRID_WIDTHS) {
     const raw = o[width];
     if (raw == null) continue;
@@ -272,8 +315,8 @@ function regionsOf(v: unknown, page: string, field: string): Partial<Record<Grid
     if (typeof raw !== "object")
       throw new InputError(`Send the places on ${WIDTH_WORDS[width]} for the ${PAGE_WORDS[page]} as an object.`, field);
     const byRegion = raw as Record<string, unknown>;
-    const places = {} as TillPlaces;
-    for (const region of TILL_REGIONS) {
+    const places = {} as Record<R, TemplatePlace>;
+    for (const region of names) {
       const p = byRegion[region];
       const place = p && typeof p === "object" ? (p as Record<string, unknown>) : null;
       const col = place?.col;
@@ -293,7 +336,7 @@ function regionsOf(v: unknown, page: string, field: string): Partial<Record<Grid
           field,
         );
       }
-      const min = TILL_MIN[width][region];
+      const min = minima[width][region];
       if (span < min.span || rows < min.rows) {
         throw new InputError(
           `On ${WIDTH_WORDS[width]}, ${REGION_WORDS[region]} of the ${PAGE_WORDS[page]} needs at least ${min.span === 1 ? "1 column" : `${min.span} columns`} and ${min.rows === 1 ? "1 row" : `${min.rows} rows`}.`,
@@ -302,13 +345,13 @@ function regionsOf(v: unknown, page: string, field: string): Partial<Record<Grid
       }
       places[region] = { col, span, row, rows };
     }
-    for (let i = 0; i < TILL_REGIONS.length; i += 1) {
-      for (let j = i + 1; j < TILL_REGIONS.length; j += 1) {
-        const a = places[TILL_REGIONS[i]!];
-        const b = places[TILL_REGIONS[j]!];
+    for (let i = 0; i < names.length; i += 1) {
+      for (let j = i + 1; j < names.length; j += 1) {
+        const a = places[names[i]!];
+        const b = places[names[j]!];
         if (a.col < b.col + b.span && b.col < a.col + a.span && a.row < b.row + b.rows && b.row < a.row + a.rows) {
           throw new InputError(
-            `On ${WIDTH_WORDS[width]}, ${REGION_WORDS[TILL_REGIONS[i]!]} and ${REGION_WORDS[TILL_REGIONS[j]!]} of the ${PAGE_WORDS[page]} overlap.`,
+            `On ${WIDTH_WORDS[width]}, ${REGION_WORDS[names[i]!]} and ${REGION_WORDS[names[j]!]} of the ${PAGE_WORDS[page]} overlap.`,
             field,
           );
         }

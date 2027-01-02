@@ -168,6 +168,15 @@ const classWords = (): Record<PublishedClass, string> => ({
   "bo-cards": t("templateEditor.cls.bo-cards"),
   "bo-card": t("templateEditor.cls.bo-card"),
   "bo-panel": t("templateEditor.cls.bo-panel"),
+  "sc-board": t("templateEditor.cls.sc-board"),
+  "sc-board__columns": t("templateEditor.cls.sc-board__columns"),
+  "sc-board__column": t("templateEditor.cls.sc-board__column"),
+  "sc-board__column--ready": t("templateEditor.cls.sc-board__column--ready"),
+  "sc-board__list": t("templateEditor.cls.sc-board__list"),
+  "sc-board__order": t("templateEditor.cls.sc-board__order"),
+  "sc-board__who": t("templateEditor.cls.sc-board__who"),
+  "sc-board__number": t("templateEditor.cls.sc-board__number"),
+  "sc-board__note": t("templateEditor.cls.sc-board__note"),
 });
 const samePlaces = (a: MenuPlaces, b: MenuPlaces) => a.tabMenu === b.tabMenu && a.actionMenu === b.actionMenu && a.sidebar === b.sidebar;
 const same = (a: Template | null, b: Template | null) => JSON.stringify(a && templateOf(a)) === JSON.stringify(b && templateOf(b));

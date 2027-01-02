@@ -348,6 +348,39 @@ describe("what a hub sends", () => {
     expect(JSON.stringify(await json(await both.call(`/orders/open?siteId=${ids.site}`, both.owner)))).toContain("Table 10");
   });
 
+  it("an order the till puts on the wait time screen gets a number and the guest's first name, and one that does not stays off it", async () => {
+    const on: OrderSent = {
+      ...sampleOrderSent,
+      eventId: uuid(60),
+      orderId: uuid(61),
+      label: "Counter 3",
+      at: Date.now() - 1000,
+      board: true,
+      boardName: "Lotte Peeters",
+      lines: [{ lineId: uuid(62), productId: ids.steak!, quantity: 1, note: null }],
+    };
+    const off: OrderSent = {
+      ...on,
+      eventId: uuid(63),
+      orderId: uuid(64),
+      label: "Table 12",
+      board: undefined,
+      boardName: undefined,
+      lines: [{ lineId: uuid(65), productId: ids.steak!, quantity: 1, note: null }],
+    };
+    expect(await send(on)).toEqual([{ eventId: uuid(60), status: "recorded", reason: null }]);
+    expect(await send(off)).toEqual([{ eventId: uuid(63), status: "recorded", reason: null }]);
+    const listed = (
+      await json<{ orders: { id: string; name: string | null; number: number | null }[] }>(
+        await both.call(`/orders/board?siteId=${ids.site}`, both.owner),
+      )
+    ).orders;
+    const mine = listed.find((o) => o.id === uuid(61))!;
+    expect(mine).toMatchObject({ name: "Lotte" });
+    expect(mine.number).toBeGreaterThan(0);
+    expect(listed.map((o) => o.id)).not.toContain(uuid(64));
+  });
+
   it("a refund is kept as a figure too and books nothing as sold", async () => {
     const refund: SaleClosed = {
       ...sampleSaleClosed,

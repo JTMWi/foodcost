@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { followDeviceLanguage, productName, rememberLook, textsOf } from "@foodcost/ui";
+import { followDeviceLanguage, productName, rememberLook, rememberTemplates, textsOf } from "@foodcost/ui";
 import { ask, Offline, SwitchedOff, Unpaired, type Config } from "./api.ts";
 import { Display } from "./modes/Display.tsx";
 import { Kitchen } from "./modes/Kitchen.tsx";
@@ -49,6 +49,7 @@ export function App() {
       const c = await ask<Config>("/config");
       setConfig(c);
       rememberLook(c.look);
+      rememberTemplates({ customer: c.template ?? null }, "customer");
       followDeviceLanguage(typeof c.config?.language === "string" ? c.config.language : null);
       setPairing(null);
       setOffline(false);

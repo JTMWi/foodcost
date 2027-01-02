@@ -117,3 +117,19 @@ A look ([0047](0047-look-per-business.md)) says what a business's pages look lik
   that says what it is, the pseudo-classes, and the allowed properties, so a sheet can be written from the page alone.
 - Not built: a sheet for the till, a contrast check of what the sheet does, and colour pickers or any help beyond the lists.
 
+
+## Amendment, 2 January 2027: the wait time screen (eighth step, first part)
+
+John's choice of 2 January 2027 ("Columns plus style sheet"): the template of the kind customer controls the wait time screen's
+three columns and may carry the checked style sheet.
+
+- The kind `customer` gets the page `board` in `TEMPLATE_PAGES` (`packages/ui/src/template.ts`, `packages/auth/src/template.ts`, kept in step by
+  `apps/server/test/templates.test.ts`). It has no blocks and no slots: `Arrangement.columns` per grid width holds the three regions
+  `BOARD_REGIONS` (received, preparing, ready) as `Place` cells, with minimum sizes `BOARD_MIN` (phone 1 x 1 each, tablet 2 x 2, desk 3 x 2),
+  all three present, inside the grid and never overlapping (`templateProblems`, `cleanTemplate`). The standard places are `standardBoardPlaces`.
+- `GET /screen/config` of a screen in mode `board` answers `template` (the business's live customer template or null). The screen app
+  remembers it with `rememberTemplates({ customer }, "customer")` beside `rememberLook`; `Board.tsx` reads the width (desk from 1100 px,
+  tablet from 700 px, else phone) and lays the columns with `layPlaces` through custom properties set by the CSSOM (CSP stays 'self').
+  A column left out by the screen's own setting (`showReceived`) stays out where it stood. No template, no change: the screen's own layout.
+- The published class names gain the wait time screen's (`sc-board...`), declared by the screen app's style sheet; `published-names.test.ts` reads it.
+- Not in this part: the editor for the page and the style sheet section for the kind customer.

@@ -78,6 +78,9 @@ async function orderSent(scope: CompanyScope, from: TillSource, e: OrderSent, no
       now: Math.min(e.at, now),
       // A round wanted later is parked; one whose time came while the till was offline is simply made now.
       readyAt: e.readyAt != null && e.readyAt > now ? e.readyAt : undefined,
+      // On the wait time screen only when the till said so (contract 0.16.0).
+      board: e.board === true,
+      boardName: e.board === true ? (e.boardName ?? null) : null,
     });
   } catch (err) {
     if (err instanceof InputError) return refused(e.eventId, err.message);
