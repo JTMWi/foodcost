@@ -5,11 +5,23 @@
 
 :root {
   --fc-space: 1;
-  /* Sizes as named values (ADR 0047, amendment of 1 Jan 2027): every size a style sheet names is one of these times a fixed number. */
+  /* Sizes as named values (ADR 0047, amendment of 1 Jan 2027): a look sets these through data-fc-text, data-fc-controls and data-fc-width. */
   --fc-text: 1;
   --fc-control: 44px;
   --fc-page: 840px;
   --fc-form: 720px;
+  /* The type scale and the touch size: every font size in px and every 44 px target reads these (test: sizes.test.ts). */
+  --fc-text-2xs: calc(11px * var(--fc-text));
+  --fc-text-xs: calc(12px * var(--fc-text));
+  --fc-text-sm: calc(13px * var(--fc-text));
+  --fc-text-md: calc(14px * var(--fc-text));
+  --fc-text-lg: calc(15px * var(--fc-text));
+  --fc-text-xl: calc(16px * var(--fc-text));
+  --fc-text-2xl: calc(18px * var(--fc-text));
+  --fc-text-3xl: calc(20px * var(--fc-text));
+  --fc-text-4xl: calc(22px * var(--fc-text));
+  --fc-text-5xl: calc(28px * var(--fc-text));
+  --fc-touch: var(--fc-control);
 }
 [data-fc-density="compact"] {
   --fc-space: 0.72;
@@ -33,7 +45,7 @@
   background: var(--fc-surround);
   color: var(--fc-ink);
   font-family: var(--fc-font-body);
-  font-size: calc(16px * var(--fc-text));
+  font-size: var(--fc-text-xl);
   line-height: 1.4;
   -webkit-text-size-adjust: 100%;
   display: flex;
@@ -83,7 +95,7 @@
   padding: calc(18px * var(--fc-space)) 20px calc(12px * var(--fc-space));
 }
 .fc-header__kicker {
-  font-size: calc(14px * var(--fc-text));
+  font-size: var(--fc-text-md);
   line-height: 20px;
   opacity: 0.85;
 }
@@ -116,7 +128,7 @@
   font-variant-numeric: tabular-nums;
 }
 .fc-figure__caption {
-  font-size: calc(15px * var(--fc-text));
+  font-size: var(--fc-text-lg);
   line-height: 1.3;
   padding-bottom: 4px;
 }
@@ -137,7 +149,7 @@
 }
 .fc-line__sub {
   display: block;
-  font-size: calc(13px * var(--fc-text));
+  font-size: var(--fc-text-sm);
   color: var(--fc-ink-muted);
 }
 .fc-line__leader {
@@ -154,7 +166,7 @@
   font-weight: 700;
 }
 .fc-line--total .fc-line__value {
-  font-size: calc(22px * var(--fc-text));
+  font-size: var(--fc-text-4xl);
 }
 
 /* Status mark: a dot shown by themes that use it; text always carries the meaning */
@@ -178,7 +190,7 @@
 
 /* Missing value */
 .fc-missing {
-  font-size: calc(14px * var(--fc-text));
+  font-size: var(--fc-text-md);
   font-weight: 600;
   background: var(--fc-attention);
   color: var(--fc-on-attention);
@@ -187,7 +199,7 @@
   white-space: nowrap;
 }
 .fc-delta--bad {
-  font-size: calc(13px * var(--fc-text));
+  font-size: var(--fc-text-sm);
   font-weight: 700;
   color: var(--fc-bad);
 }
@@ -234,7 +246,7 @@ label.fc-button {
   margin-bottom: 12px;
 }
 .fc-field label {
-  font-size: calc(13px * var(--fc-text));
+  font-size: var(--fc-text-sm);
   font-weight: 600;
 }
 .fc-field input,
@@ -283,16 +295,16 @@ label.fc-button {
   position: absolute;
   top: 0;
   right: 0;
-  font-size: calc(12px * var(--fc-text));
+  font-size: var(--fc-text-xs);
   color: var(--fc-ink-muted);
 }
 .fc-field__error {
-  font-size: calc(14px * var(--fc-text));
+  font-size: var(--fc-text-md);
   font-weight: 700;
   color: var(--fc-bad);
 }
 .fc-field__hint {
-  font-size: calc(13px * var(--fc-text));
+  font-size: var(--fc-text-sm);
   color: var(--fc-ink-muted);
 }
 .fc-field input[aria-invalid="true"],
@@ -358,13 +370,13 @@ label.fc-button {
 }
 .fc-toast__close {
   flex: none;
-  min-width: 44px;
-  min-height: var(--fc-control);
+  min-width: var(--fc-touch);
+  min-height: var(--fc-touch);
   margin: -10px 0;
   border: 0;
   background: none;
   color: inherit;
-  font-size: calc(22px * var(--fc-text));
+  font-size: var(--fc-text-4xl);
   line-height: 1;
   cursor: pointer;
 }
@@ -407,7 +419,7 @@ label.fc-button {
   min-width: 0;
 }
 .fc-togglechips legend {
-  font-size: calc(13px * var(--fc-text));
+  font-size: var(--fc-text-sm);
   font-weight: 600;
   padding: 0;
   margin-bottom: 6px;
@@ -419,7 +431,7 @@ label.fc-button {
   margin: 0 0 6px;
 }
 .fc-chip {
-  min-height: var(--fc-control);
+  min-height: var(--fc-touch);
   padding: 8px 14px;
   border-radius: var(--fc-radius-pill);
   border: var(--fc-border) solid var(--fc-ink);
@@ -474,15 +486,15 @@ label.fc-button {
   background: var(--fc-bad);
 }
 .fc-meter__label {
-  font-size: calc(14px * var(--fc-text));
+  font-size: var(--fc-text-md);
   font-weight: 600;
 }
 .fc-meter__side {
   text-align: right;
-  font-size: calc(15px * var(--fc-text));
+  font-size: var(--fc-text-lg);
 }
 .fc-meter__note {
-  font-size: calc(13px * var(--fc-text));
+  font-size: var(--fc-text-sm);
   color: var(--fc-ink-muted);
   margin-top: 6px;
 }
@@ -494,8 +506,8 @@ label.fc-button {
   gap: 6px;
 }
 .fc-stepper button {
-  width: 44px;
-  height: var(--fc-control);
+  width: var(--fc-touch);
+  height: var(--fc-touch);
   border-radius: var(--fc-radius-control);
   border: var(--fc-border) solid var(--fc-ink);
   background: var(--fc-field);
@@ -504,7 +516,7 @@ label.fc-button {
   cursor: pointer;
 }
 .fc-stepper input {
-  min-width: 44px;
+  min-width: var(--fc-touch);
   max-width: 7em;
   box-sizing: content-box;
   padding: 4px 2px;
@@ -516,7 +528,7 @@ label.fc-button {
   font-family: var(--fc-font-numbers);
   font-stretch: var(--fc-number-stretch);
   font-weight: 700;
-  font-size: calc(22px * var(--fc-text));
+  font-size: var(--fc-text-4xl);
   font-variant-numeric: tabular-nums;
 }
 
@@ -533,8 +545,8 @@ label.fc-button {
   flex: 1;
   text-align: center;
   padding: 12px 0 14px;
-  min-height: var(--fc-control);
-  font-size: calc(13px * var(--fc-text));
+  min-height: var(--fc-touch);
+  font-size: var(--fc-text-sm);
   font-weight: 600;
   text-decoration: none;
   color: var(--fc-ink-muted);
@@ -559,8 +571,8 @@ label.fc-button {
 .fc-tab-menu a {
   flex: none;
   padding: 8px 12px;
-  min-height: calc(var(--fc-control) - 4px);
-  font-size: calc(14px * var(--fc-text));
+  min-height: 40px;
+  font-size: var(--fc-text-md);
   font-weight: 600;
   text-decoration: none;
   color: var(--fc-ink-muted);
@@ -778,7 +790,7 @@ label.fc-button {
   margin-left: 0;
   font-family: var(--fc-font-numbers);
   font-weight: 500;
-  font-size: calc(18px * var(--fc-text));
+  font-size: var(--fc-text-2xl);
   font-variant-numeric: oldstyle-nums tabular-nums;
 }
 [data-fc-theme="menu"] .fc-line--total {
@@ -819,7 +831,7 @@ label.fc-button {
   border-radius: 0;
   background: transparent;
   font-family: var(--fc-font-display);
-  font-size: calc(18px * var(--fc-text));
+  font-size: var(--fc-text-2xl);
 }
 [data-fc-theme="menu"] .fc-meter__track {
   height: 6px;
@@ -881,7 +893,7 @@ label.fc-button {
   .fc-sidebar a,
   [data-fc-theme] .fc-sidebar a {
     padding: 4px 0;
-    min-height: var(--fc-control);
+    min-height: var(--fc-touch);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -891,8 +903,8 @@ label.fc-button {
 /* Small links inside text get a tap target of 44px */
 .fc-tap {
   display: inline-block;
-  min-height: var(--fc-control);
-  line-height: var(--fc-control);
+  min-height: var(--fc-touch);
+  line-height: var(--fc-touch);
 }
 
 /* Ingredients with gaps: one row each, a tag per kind of gap (shape and words, not colour alone) */
@@ -920,10 +932,10 @@ label.fc-button {
 .fc-taplink {
   display: inline-flex;
   align-items: center;
-  min-height: var(--fc-control);
+  min-height: var(--fc-touch);
 }
 .fc-gap {
-  font-size: calc(13px * var(--fc-text));
+  font-size: var(--fc-text-sm);
   padding: 2px 8px;
   color: var(--fc-ink);
   background: transparent;
@@ -969,9 +981,9 @@ label.fc-button {
 }
 .fc-header__action-menu .fc-button {
   width: auto;
-  min-height: var(--fc-control);
+  min-height: var(--fc-touch);
   padding: 8px 14px;
-  font-size: calc(15px * var(--fc-text));
+  font-size: var(--fc-text-lg);
 }
 [data-fc-theme="label"] .fc-header__action-menu {
   padding: 10px 22px;
@@ -991,8 +1003,8 @@ label.fc-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 44px;
-  min-height: var(--fc-control);
+  min-width: var(--fc-touch);
+  min-height: var(--fc-touch);
   color: inherit;
   border-radius: 50%;
 }
@@ -1049,8 +1061,8 @@ label.fc-button {
 }
 .fc-arrange__grip {
   flex: 0 0 44px;
-  width: 44px;
-  height: var(--fc-control);
+  width: var(--fc-touch);
+  height: var(--fc-touch);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1099,7 +1111,7 @@ label.fc-button {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: var(--fc-control);
+  min-height: var(--fc-touch);
   padding: 0 4px;
 }
 .fc-arrange__show input {
@@ -1107,8 +1119,8 @@ label.fc-button {
   height: 22px;
 }
 .fc-arrange__move {
-  min-width: 44px;
-  min-height: var(--fc-control);
+  min-width: var(--fc-touch);
+  min-height: var(--fc-touch);
   padding: 0 10px;
   font: inherit;
   color: var(--fc-ink);
@@ -1180,7 +1192,7 @@ label.fc-button {
     text-align: left;
     min-height: 0;
     padding: 7px 12px;
-    font-size: calc(15px * var(--fc-text));
+    font-size: var(--fc-text-lg);
     border-radius: var(--fc-radius-control);
   }
   .fc-screen--desk > .fc-sidebar a[aria-current="page"] {
@@ -1261,19 +1273,19 @@ label.fc-button {
   display: flex;
   gap: 10px;
   align-items: center;
-  min-height: var(--fc-control);
+  min-height: var(--fc-touch);
 }
 .fc-check__hint {
   display: block;
   opacity: 0.7;
-  font-size: calc(14px * var(--fc-text));
+  font-size: var(--fc-text-md);
 }
 /* The way back from a screen opened out of a list */
 .fc-backlink {
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
-  min-height: var(--fc-control);
+  min-height: var(--fc-touch);
   margin-bottom: 4px;
   color: var(--fc-ink);
   font: 600 15px var(--fc-font-body);
@@ -1282,7 +1294,7 @@ label.fc-button {
 .fc-backlink::before {
   content: "\2039";
   margin-right: 8px;
-  font-size: calc(22px * var(--fc-text));
+  font-size: var(--fc-text-4xl);
   line-height: 1;
 }
 .fc-backlink:hover {
@@ -1350,7 +1362,7 @@ label.fc-button {
 }
 [data-fc-compact] .fc-header__title {
   margin: 0;
-  font-size: calc(20px * var(--fc-text));
+  font-size: var(--fc-text-3xl);
   line-height: 1.2;
 }
 [data-fc-compact] .fc-header__action-menu {
@@ -1360,12 +1372,12 @@ label.fc-button {
 [data-fc-compact] .fc-header__action-menu .fc-button {
   min-height: calc(var(--fc-control) - 4px);
   padding: 4px 12px;
-  font-size: calc(14px * var(--fc-text));
+  font-size: var(--fc-text-md);
 }
 [data-fc-compact] .fc-tab-menu a {
   min-height: calc(var(--fc-control) - 4px);
   padding: 6px 10px;
-  font-size: calc(13px * var(--fc-text));
+  font-size: var(--fc-text-sm);
 }
 [data-fc-compact] .fc-view-menu {
   padding-top: 6px;
@@ -1374,7 +1386,7 @@ label.fc-button {
 [data-fc-compact] .fc-view-menu a {
   min-height: calc(var(--fc-control) - 4px);
   padding: 4px 12px;
-  font-size: calc(13px * var(--fc-text));
+  font-size: var(--fc-text-sm);
 }
 /* On a monitor there is room: the shrinking is slight and the small line above the title stays. */
 @media (min-width: 1100px) {
@@ -1386,7 +1398,7 @@ label.fc-button {
     display: block;
   }
   [data-fc-compact] .fc-header__title {
-    font-size: calc(28px * var(--fc-text));
+    font-size: var(--fc-text-5xl);
   }
 }
 
@@ -1472,8 +1484,8 @@ label.fc-button {
     flex: 1;
     text-align: center;
     padding: 12px 0 14px;
-    min-height: var(--fc-control);
-    font-size: calc(13px * var(--fc-text));
+    min-height: var(--fc-touch);
+    font-size: var(--fc-text-sm);
     border-radius: 0;
   }
   [data-fc-sidebar="bottom"] .fc-screen--desk > .fc-sidebar a[data-desk="only"] {
@@ -1529,7 +1541,7 @@ label.fc-button {
 }
 .fc-muted {
   opacity: 0.7;
-  font-size: calc(14px * var(--fc-text));
+  font-size: var(--fc-text-md);
 }
 .fc-block {
   display: block;
@@ -1541,7 +1553,7 @@ label.fc-button {
   margin: 16px 0;
 }
 .fc-details > summary {
-  min-height: var(--fc-control);
+  min-height: var(--fc-touch);
   display: flex;
   align-items: center;
   font-weight: 700;
@@ -1601,7 +1613,7 @@ label.fc-button {
     justify-content: center;
     border-radius: 50%;
     background: color-mix(in srgb, var(--fc-ink) 8%, var(--fc-paper));
-    font-size: calc(15px * var(--fc-text));
+    font-size: var(--fc-text-lg);
     font-weight: 700;
   }
   [data-fc-sidebar-fold="folded"] .fc-screen--desk > .fc-sidebar a[aria-current="page"]::before {
@@ -1614,7 +1626,7 @@ label.fc-button {
     box-shadow: 4px 0 16px rgb(0 0 0 / 0.12);
   }
   [data-fc-sidebar-fold="folded"] .fc-screen--desk > .fc-sidebar:is(:hover, :focus-within) a {
-    font-size: calc(15px * var(--fc-text));
+    font-size: var(--fc-text-lg);
   }
 }
 @media (min-width: 1100px) and (max-width: 1399px) {
@@ -1646,7 +1658,7 @@ label.fc-button {
     justify-content: center;
     border-radius: 50%;
     background: color-mix(in srgb, var(--fc-ink) 8%, var(--fc-paper));
-    font-size: calc(15px * var(--fc-text));
+    font-size: var(--fc-text-lg);
     font-weight: 700;
   }
   [data-fc-sidebar-fold="auto"] .fc-screen--desk > .fc-sidebar a[aria-current="page"]::before {
@@ -1659,7 +1671,7 @@ label.fc-button {
     box-shadow: 4px 0 16px rgb(0 0 0 / 0.12);
   }
   [data-fc-sidebar-fold="auto"] .fc-screen--desk > .fc-sidebar:is(:hover, :focus-within) a {
-    font-size: calc(15px * var(--fc-text));
+    font-size: var(--fc-text-lg);
   }
 }
 

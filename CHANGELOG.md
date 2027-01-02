@@ -7,6 +7,9 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - Under Management, Look, a fieldset "Sizes": the text (normal, large, larger), the buttons and rows (normal, large) and the width of a page at a desk (normal, wide), for every page of every app. The kitchen display keeps its own text size. Standard sizes change nothing.
 
+## Next: One type scale and one touch size
+
+- Font sizes in pixels and the 44 px touch target are now written once, as `--fc-text-2xs` to `--fc-text-5xl` and `--fc-touch` at the top of the shared style sheet, and every app reads them. Nothing looks different today; a business's look or a template's style sheet can now reach them. A test refuses a new hand-written size.
 
 ## Next: Food safety, temperature checks (push and clean-up)
 

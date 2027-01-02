@@ -16,13 +16,13 @@ body {
   margin: 0 0 12px;
   border: var(--fc-border) dashed var(--fc-ink);
   border-radius: var(--fc-radius-control);
-  font-size: calc(14px * var(--fc-text));
+  font-size: var(--fc-text-md);
 }
 .inv-link {
   background: none;
   border: 0;
   padding: 8px 0;
-  min-height: var(--fc-control);
+  min-height: var(--fc-touch);
   font: 700 14px var(--fc-font-body);
   color: var(--fc-ink);
   text-decoration: underline;
