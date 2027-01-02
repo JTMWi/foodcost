@@ -37,6 +37,7 @@ const AREA_PART: Record<string, (apps: Apps) => boolean> = {
   stock: (a) => a.kitchen && a.stock !== false,
   books: (a) => a.accounting === true,
   floor: (a) => a.floor !== false,
+  foodsafety: (a) => (a.kitchen ? a.stock !== false : a.stock === true) && a.foodsafety !== false,
   rental: (a) => a.rental === true,
   quote: (a) => a.kitchen && a.quotes === true,
   request: (a) => a.kitchen && a.requests === true,
@@ -110,6 +111,13 @@ export function groupsFor({ role, apps, keeper }: Who): Group[] {
         ...((may("device", "read") || may("menu", "write")) && apps.kitchen && apps.till !== false ? [here("till")] : []),
         ...(may("clock", "correct") && apps.shifts ? [here("clockRules")] : []),
       ],
+    },
+    {
+      id: "foodSafety",
+      entries:
+        may("foodsafety", "setup") && (apps.kitchen ? apps.stock !== false : apps.stock === true) && apps.foodsafety !== false
+          ? [here("foodSafety")]
+          : [],
     },
     { id: "floor", entries: may("floor", "read") && apps.floor !== false ? [here("floorPlan"), here("kitchenPlan")] : [] },
     { id: "quotes", entries: may("quote", "read") && apps.kitchen && apps.quotes === true ? [here("quotes")] : [] },

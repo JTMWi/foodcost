@@ -44,6 +44,8 @@ describe("the menus of the stock app", () => {
       "Production:#plans",
       "Places and items:/#stock/setup",
       "Numbers:#numbers",
+      "Temperatures:#temperatures",
+      "Food safety:/admin/#foodSafety",
       "Settings:/#settings/stock",
     ]);
     expect(within(row).getByRole("link", { name: "Production" }).getAttribute("aria-current")).toBe("page");

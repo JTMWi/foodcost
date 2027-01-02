@@ -241,6 +241,8 @@
   "menuTab.production": "Production",
   "menuTab.places": "Places and items",
   "menuTab.numbers": "Numbers",
+  "menuTab.temperatures": "Temperatures",
+  "menuTab.foodSafety": "Food safety",
   "menuTab.barcodeServices": "Barcode services",
   "menuTab.kitchenOrders": "Kitchen order",
   "menuTab.till": "Till: products",

@@ -13,6 +13,7 @@ describe("what the back office offers", () => {
       "access: team, roles",
       "staff: people, positions, sites, labour",
       "screens: screens, stations, menus, till, clockRules",
+      "foodSafety: foodSafety",
       "floor: floorPlan, kitchenPlan",
       "loyalty: loyalty",
       "business: business, look, templates, apps, notifications, texts",
@@ -23,6 +24,13 @@ describe("what the back office offers", () => {
     expect(ids("owner")).toEqual(all);
     expect(ids("admin")).toEqual(all);
     expect(ids("owner", apps, true).at(-1)).toBe("data: backups, changes, supplierPrices, server");
+  });
+
+  it("shows Food safety to whoever sets it up, only while Stock and the part are on", () => {
+    expect(ids("owner")).toContain("foodSafety: foodSafety");
+    expect(ids("owner", { ...apps, foodsafety: false }).some((g) => g.startsWith("foodSafety"))).toBe(false);
+    expect(ids("owner", { ...apps, stock: false }).some((g) => g.startsWith("foodSafety"))).toBe(false);
+    expect(ids("viewer").some((g) => g.startsWith("foodSafety"))).toBe(false);
   });
 
   it("shows Price requests only where the part is on and food costing is on", () => {

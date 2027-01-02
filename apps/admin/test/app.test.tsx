@@ -200,6 +200,8 @@ describe("the template editor", () => {
       "GET /me": { body: me("manager", ["backoffice.enter", "staff.read"]) },
       "GET /kitchen/backoffice": { body: { ok: true } },
       "GET /kitchen/apps": { body: apps },
+      // the first screen's editor may still be loading its live template when the second server replaces the first
+      "GET /kitchen/template": { body: { template: null } },
     });
     show();
     expect(await screen.findByRole("heading", { name: "Back office" })).toBeTruthy();

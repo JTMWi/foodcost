@@ -17,4 +17,4 @@ A food business in Belgium keeps records for the FAVV (AFSCA). The FAVV's own br
 
 ## Not built yet
 
-Phase 1 part 2: the screens (the Stock app's Temperatures, the back office's Food safety pages), the Home block, the push for an open issue, the job that removes old readings (`pruneReadings`), the restore and the backup part. Later phases 2 to 4 and the sensors.
+Phase 1 part 2 (the screens) is built; still not built: the Home block, the push for an open issue, the job that removes old readings (`pruneReadings`), the restore and the backup part. Later phases 2 to 4 and the sensors.
