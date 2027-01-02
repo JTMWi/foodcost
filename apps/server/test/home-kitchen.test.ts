@@ -52,7 +52,7 @@ afterAll(async () => {
 const home = async (who = owner) => ((await (await call("/kitchen/home?hours=24", who)).json()) as { kitchen: any }).kitchen; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /** An owner may see the two parts that are empty when there is nothing: the answer says so, for arranging Home. */
-const may = { sold: true, suppliers: true };
+const may = { sold: true, suppliers: true, temperatures: true };
 
 describe("GET /kitchen/home", () => {
   it("hides every part while there is nothing to count", async () => {
@@ -62,6 +62,7 @@ describe("GET /kitchen/home", () => {
       sold: null,
       suppliers: null,
       orderBy: null,
+      temperatures: null,
       may,
     });
   });
@@ -109,6 +110,7 @@ describe("GET /kitchen/home", () => {
       sold: { entries: 1, dishes: 3 },
       suppliers: null,
       orderBy: null,
+      temperatures: null,
       may,
     });
     expect(text).not.toMatch(/price|cents|total|payment/i);

@@ -515,6 +515,21 @@ export async function dueNow(scope: CompanyScope, siteId: string, now = Date.now
   return out;
 }
 
+/**
+ * What Home says about temperatures: how many places still want a check today (on each site's own clock) and how many issues are open. Counts only:
+ * never a place, a figure or a site. Null where there is nothing to tell.
+ */
+export async function temperaturesHome(scope: CompanyScope, now = Date.now()): Promise<{ due: number; open: number } | null> {
+  const points = await listPoints(scope);
+  if (!points.length) return null;
+  let due = 0;
+  for (const siteId of new Set(points.map((p) => p.siteId))) {
+    due += (await dueNow(scope, siteId, now)).filter((r) => r.due).length;
+  }
+  const open = (await listIssues(scope, { open: true, limit: 2000 })).length;
+  return due + open > 0 ? { due, open } : null;
+}
+
 /** Removes readings older than the retention time. An issue keeps its own figure and time, so it stays. Returns how many were removed. */
 export async function pruneReadings(scope: CompanyScope, now = Date.now()): Promise<number> {
   const { keepMonthsNow } = await getSettings(scope);

@@ -109,6 +109,7 @@ export function Home({
                 sold: "#stock/orders",
                 suppliers: "#prices/supplier-prices",
                 quotes: "/admin/#quotes",
+                temperatures: "/inventory/#temperatures",
               }}
             />
           </Suspense>

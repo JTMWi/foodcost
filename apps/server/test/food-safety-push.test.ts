@@ -65,6 +65,19 @@ describe("food safety pushes", () => {
     expect(await queueKitchenPushes(i.db, "kitchen", Date.now() + 2 * 3600_000)).toBe(0);
   });
 
+  it("is on Home as two counts, and only for whoever may see food safety", async () => {
+    const home = await json<{ kitchen: { temperatures: { due: number; open: number } | null; may: { temperatures?: boolean } } }>(
+      await i.call("/home", i.owner),
+    );
+    expect(home.kitchen.may.temperatures).toBe(true);
+    expect(home.kitchen.temperatures).toEqual({ due: 0, open: 2 });
+    expect(JSON.stringify(home)).not.toMatch(/Secret Fridge/);
+    expect((await i.call("/apps", i.owner, "PUT", { foodsafety: false })).status).toBe(200);
+    const off = await json<{ kitchen: { may: { temperatures?: boolean } } | null }>(await i.call("/home", i.owner));
+    expect(off.kitchen?.may.temperatures).toBeUndefined();
+    expect((await i.call("/apps", i.owner, "PUT", { foodsafety: true })).status).toBe(200);
+  });
+
   it("removes readings past the months kept, and keeps the issues", async () => {
     expect(await pruneAllReadings(i.db, "kitchen")).toBe(0);
     const later = Date.now() + 400 * 24 * 3600_000;
