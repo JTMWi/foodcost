@@ -65,7 +65,8 @@ const BUDGETS = [
   // The rental app (RentOut, ADR 0044), 2026-12-22: a home screen and the shared look; its screens will be fetched on first use.
   // 95 kB on 2026-12-27 (phase 1): the routes, the menu bar and the shared form fields; the screens themselves are fetched on first use.
   // 96 kB on 2026-12-27: the look of the business (ADR 0047): reading it, laying it on the page and the fonts it may name (about 0.6 kB, in every app) tipped it over 95.
-  { app: "apps/rentout", kB: 97 },
+  // 98 kB on 2027-01-02: it stood at 97.0 and the two food safety tab names in packages/ui/src/locales/en.json and the menu rule (ADR 0051, about 0.1 kB, in every app) tipped it over 97.
+  { app: "apps/rentout", kB: 98 },
   // The back office (ADR 0029), 2026-12-13: the hub and the first-script screens; the rest is fetched on first use.
   // 96 kB on 2026-12-14: it stood at 95.0 and one more link in the hub (supplier price changes, two short texts) tipped it over.
   // 97 kB on 2026-12-16: it stood at 96.1 and the same shared language code tipped it over.
