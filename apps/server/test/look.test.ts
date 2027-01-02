@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   ACTION_MENU_PLACES,
   createAuth,
+  KITCHEN_CARD_PARTS,
   KITCHEN_COLUMNS,
   KITCHEN_FIRSTS,
   KITCHEN_LAYOUTS,
@@ -24,6 +25,7 @@ import { BACKED_UP_SETTINGS } from "@foodcost/backup";
 import { DENSITIES, THEMES } from "../../../packages/ui/src/tokens.ts";
 import {
   ACTION_MENU_PLACES as UI_ACTION_PLACES,
+  KITCHEN_CARD_PARTS as UI_KPARTS,
   KITCHEN_COLUMNS as UI_KCOLUMNS,
   KITCHEN_FIRSTS as UI_KFIRSTS,
   KITCHEN_LAYOUTS as UI_KLAYOUTS,
@@ -108,7 +110,7 @@ const look = {
   corners: "soft",
   band: { color: "#1f3d2b", text: "#ffffff" },
   button: null,
-  kitchen: { layout: "cards", columns: 3, first: "time", text: "normal" },
+  kitchen: { layout: "cards", columns: 3, first: "time", text: "normal", hide: ["times"] },
   menus: { tabMenu: "row", actionMenu: "bottom", sidebar: "left" },
 };
 
@@ -123,6 +125,7 @@ describe("the look of a business", () => {
     expect([...KITCHEN_COLUMNS]).toEqual([...UI_KCOLUMNS]);
     expect([...KITCHEN_FIRSTS]).toEqual([...UI_KFIRSTS]);
     expect([...KITCHEN_TEXTS]).toEqual([...UI_KTEXTS]);
+    expect([...KITCHEN_CARD_PARTS]).toEqual([...UI_KPARTS]);
     expect([...TAB_MENU_PLACES]).toEqual([...UI_TAB_PLACES]);
     expect([...ACTION_MENU_PLACES]).toEqual([...UI_ACTION_PLACES]);
     expect([...SIDEBAR_PLACES]).toEqual([...UI_SIDEBAR_PLACES]);

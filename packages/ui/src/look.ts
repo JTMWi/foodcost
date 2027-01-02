@@ -18,10 +18,13 @@ export const KITCHEN_LAYOUTS = ["cards", "list"] as const;
 export const KITCHEN_COLUMNS = [2, 3, 4, 5, 6] as const;
 export const KITCHEN_FIRSTS = ["order", "time", "dishes"] as const;
 export const KITCHEN_TEXTS = ["normal", "large", "larger"] as const;
+/** The details of an order's card a look may hide (amendment of 1 Jan 2027); the name, status and dishes are always shown. */
+export const KITCHEN_CARD_PARTS = ["guests", "note", "kind", "times", "addons", "others"] as const;
 export type KitchenLayout = (typeof KITCHEN_LAYOUTS)[number];
 export type KitchenColumns = (typeof KITCHEN_COLUMNS)[number];
 export type KitchenFirst = (typeof KITCHEN_FIRSTS)[number];
 export type KitchenText = (typeof KITCHEN_TEXTS)[number];
+export type KitchenCardPart = (typeof KITCHEN_CARD_PARTS)[number];
 export interface KitchenLook {
   /** One card per order, or one row per order. */
   layout: KitchenLayout;
@@ -30,9 +33,11 @@ export interface KitchenLook {
   /** What a card shows first: the order's name, how long it has waited, or its dishes. */
   first: KitchenFirst;
   text: KitchenText;
+  /** The details a card leaves out, in the order of `KITCHEN_CARD_PARTS`; empty = every detail is shown. */
+  hide: KitchenCardPart[];
 }
 /** What a kitchen display does by itself. */
-export const KITCHEN_STANDARD: KitchenLook = { layout: "cards", columns: null, first: "order", text: "normal" };
+export const KITCHEN_STANDARD: KitchenLook = { layout: "cards", columns: null, first: "order", text: "normal", hide: [] };
 /** Where the menus stand (amendment of 29 Dec 2026): the same lists as `packages/auth/src/look.ts`, the first value the standard place. */
 export const TAB_MENU_PLACES = ["band", "row"] as const;
 export const ACTION_MENU_PLACES = ["top", "bottom"] as const;
@@ -112,6 +117,7 @@ const kitchenOf = (v: unknown): KitchenLook | null => {
     columns: (KITCHEN_COLUMNS as readonly number[]).includes(n) ? (n as KitchenColumns) : null,
     first: pick(KITCHEN_FIRSTS, o.first) ?? "order",
     text: pick(KITCHEN_TEXTS, o.text) ?? "normal",
+    hide: Array.isArray(o.hide) ? KITCHEN_CARD_PARTS.filter((part) => (o.hide as unknown[]).includes(part)) : [],
   };
 };
 /** The kitchen display's choices of a look, filled in with the standard ones where nothing was chosen. */

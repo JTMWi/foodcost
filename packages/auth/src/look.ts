@@ -28,6 +28,12 @@ export const KITCHEN_COLUMNS = [2, 3, 4, 5, 6] as const;
 export const KITCHEN_FIRSTS = ["order", "time", "dishes"] as const;
 export const KITCHEN_TEXTS = ["normal", "large", "larger"] as const;
 /**
+ * The details of an order's card a look may hide (amendment of 1 Jan 2027): the number of guests, the order's note, the dine-in or
+ * takeout chip, the booked and accepted times, the add-ons and notes of the dishes, and the line with the other stations' dishes.
+ * What is not hidden is shown as the display does by itself; the name of the order, its status and its dishes are always shown.
+ */
+export const KITCHEN_CARD_PARTS = ["guests", "note", "kind", "times", "addons", "others"] as const;
+/**
  * Where the menus stand (amendment of 29 Dec 2026, movable menus): the tab menu in the band or as a row under it, the action menu
  * under the band (at the top) or at the bottom of the page, and the sidebar at the left of a desk window or as the bottom bar there
  * too (on a phone the sidebar is always the bottom bar). The first value of each list is the standard place.
@@ -46,6 +52,7 @@ export type KitchenLayout = (typeof KITCHEN_LAYOUTS)[number];
 export type KitchenColumns = (typeof KITCHEN_COLUMNS)[number];
 export type KitchenFirst = (typeof KITCHEN_FIRSTS)[number];
 export type KitchenText = (typeof KITCHEN_TEXTS)[number];
+export type KitchenCardPart = (typeof KITCHEN_CARD_PARTS)[number];
 export type TabMenuPlace = (typeof TAB_MENU_PLACES)[number];
 export type ActionMenuPlace = (typeof ACTION_MENU_PLACES)[number];
 export type SidebarPlace = (typeof SIDEBAR_PLACES)[number];
@@ -63,6 +70,8 @@ export interface KitchenLook {
   columns: KitchenColumns | null;
   first: KitchenFirst;
   text: KitchenText;
+  /** The details a card leaves out, in the order of `KITCHEN_CARD_PARTS`; empty = every detail is shown. */
+  hide: KitchenCardPart[];
 }
 
 /** A background and the text on it, both #rrggbb. */
@@ -160,9 +169,23 @@ function kitchen(v: unknown): KitchenLook | null {
     columns,
     first: oneOf(KITCHEN_FIRSTS, o.first ?? "order", "kitchenFirst", "what a card shows first"),
     text: oneOf(KITCHEN_TEXTS, o.text ?? "normal", "kitchenText", "a text size"),
+    hide: hidden(o.hide),
   };
-  const standard = out.layout === "cards" && out.columns === null && out.first === "order" && out.text === "normal";
+  const standard =
+    out.layout === "cards" && out.columns === null && out.first === "order" && out.text === "normal" && out.hide.length === 0;
   return standard ? null : out;
+}
+
+/** The details a card leaves out: names from the list only, each once, in the list's order. */
+function hidden(v: unknown): KitchenCardPart[] {
+  if (v == null) return [];
+  if (!Array.isArray(v)) throw new InputError("Send the details a card leaves out as a list.", "kitchenHide");
+  for (const part of v) {
+    if (!(KITCHEN_CARD_PARTS as readonly unknown[]).includes(part)) {
+      throw new InputError("Choose the details a card leaves out from the list.", "kitchenHide");
+    }
+  }
+  return KITCHEN_CARD_PARTS.filter((part) => v.includes(part));
 }
 
 /** Where the menus stand, or null when every one is in its standard place (an object with nothing chosen is null too). */
