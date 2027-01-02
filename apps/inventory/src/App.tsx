@@ -40,6 +40,7 @@ import { recipesOn, setRecipes } from "./recipes.ts";
 
 const Setup = later(() => import("./screens/Setup.tsx").then((m) => m.Setup));
 const Plans = later(() => import("./screens/Plans.tsx").then((m) => m.Plans));
+const Temperatures = later(() => import("./screens/Temperatures.tsx").then((m) => m.Temperatures));
 const Numbers = later(() => import("./screens/Numbers.tsx").then((m) => m.Numbers));
 
 const t = textsOf("inventory", en);
@@ -153,7 +154,7 @@ export function App() {
   function chrome(part: "top" | "bar") {
     if (state.kind !== "ready") return null;
     const [section = "home"] = path.split("/");
-    if (!["home", "orders", "plans", "numbers", "items", "setup"].includes(section)) return null;
+    if (!["home", "orders", "plans", "numbers", "temperatures", "items", "setup"].includes(section)) return null;
     const menus = menusForRole(state.me.activeCompany.role, { kitchen: true, shifts: false, ...state.apps } as MenuApps);
     const here = standingIn(menus, "inventory", path);
     const role = state.me.activeCompany.role;
@@ -240,6 +241,12 @@ export function App() {
       return (
         <Suspense fallback={null}>
           <Plans company={company} />
+        </Suspense>
+      );
+    if (section === "temperatures" && state.apps.foodsafety !== false)
+      return (
+        <Suspense fallback={null}>
+          <Temperatures company={company} />
         </Suspense>
       );
     if (section === "orders") return <Orders company={company} go={go} />;

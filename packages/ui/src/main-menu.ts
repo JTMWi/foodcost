@@ -46,6 +46,8 @@ export interface MenuApps {
   till?: boolean;
   accounting?: boolean;
   floor?: boolean;
+  /** Food safety records, an add-on of stock (ADR 0051). Not said = on. */
+  foodsafety?: boolean;
   quotes?: boolean;
   requests?: boolean;
   loyalty?: boolean;
@@ -136,6 +138,12 @@ export function mainMenusFor({ may, apps, keeper, allergens }: MenuWho): MainMen
         ),
         when(may("stock", "setup"), web("places", "menuTab.places", "stock/setup")),
         when(inventoryOn && may("report", "read"), stockApp("numbers", "menuTab.numbers", "numbers")),
+        // Food safety (ADR 0051): the daily round is in the Stock app, the places and limits in the back office.
+        when(
+          inventoryOn && apps.foodsafety !== false && may("foodsafety", "read"),
+          stockApp("temperatures", "menuTab.temperatures", "temperatures"),
+        ),
+        when(apps.foodsafety !== false && may("foodsafety", "setup"), admin("foodSafety", "menuTab.foodSafety", "foodSafety")),
         settingsTab("stock", [when(manages, web("barcodeServices", "menuTab.barcodeServices", "stock/barcode-services"))]),
       ])
     : null;

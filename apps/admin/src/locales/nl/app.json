@@ -71,5 +71,8 @@
   "app.menus": "Kaarten op schermen",
   "app.menusHint": "Maak je kaart op voor een tv: een stijl, kleuren, een lettertype en je logo, met uren voor lunch en diner.",
   "app.invite": "Iemand uitnodigen",
-  "app.inviteHint": "Nodig iemand uit met een link. Ze komen in de lijst met mensen en vullen hun eigen gegevens in."
+  "app.inviteHint": "Nodig iemand uit met een link. Ze komen in de lijst met mensen en vullen hun eigen gegevens in.",
+  "app.group_foodSafety": "Voedselveiligheid",
+  "app.foodSafety": "Voedselveiligheid",
+  "app.foodSafetyHint": "De koelkasten, diepvriezers en warme gerechten die je controleert, hun grenzen en de metingen die medewerkers noteerden."
 }

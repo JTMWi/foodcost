@@ -6,6 +6,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 ## Next: Editor for the wait time screen
 - Management, Templates, Customer screens has a new template, "Wait time screen", drawn from its data in your look, and "Open in the editor" opens it on the page `board`. In the editor each of the three columns (Received, Being prepared, Ready for pickup) has a grip and a corner handle, on a desk, tablet or phone grid, with the same refusals as the till's order screen (a column that is too small, outside the grid or on another one). "Save as a copy" keeps the places under a name. The style sheet section for this kind follows.
 
+## Next: Food safety, temperature checks (screens)
+
+- The Stock app has a "Temperatures" screen (Stock menu, for whoever may see food safety): what is due at the site, a big box for each figure (a comma or a point), and, when a reading is outside its limit, a place to write what was done before the issue is closed. It needs signal: a reading is a record with a time, so it is not queued for later, and a try again is recorded once.
+- The back office has a "Food safety" page (Stock menu, for whoever sets it up): add, change or stop checking a place (starting limits for a fridge, a freezer and hot food), choose the way of working and the months readings are kept, see the latest readings, show only those outside their limit, correct a reading (the first figure stays beside the new one) and download them as a spreadsheet. The words are in English, Dutch and French and say "check with your food safety guide".
+- Not in yet: the Home block, the push for an open issue, removing old readings, the restore of these records and thermometers that send readings by themselves.
+
 ## Next: Food safety, temperature checks (first part)
 
 - A new optional part, "Food safety" (back office, Apps; an add-on of Stock, on until switched off). Places to check (a fridge, a freezer, hot food) with limits and how often they are checked, readings typed by a person, corrections that keep the first figure, and an issue that wants a word about what was done when a reading is outside its limits. Only the server side is in: the screens come next.

@@ -120,6 +120,24 @@ describe("main menus follow what is switched on", () => {
   });
 });
 
+describe("food safety (ADR 0051)", () => {
+  const tabs = (apps: MenuApps, may: (a: string, b: string) => boolean = everything) =>
+    mainMenusFor({ may, apps, keeper: false, allergens: false })
+      .find((m) => m.id === "stock")
+      ?.tabs.map((t) => t.id) ?? [];
+  it("puts the daily round and the setup under Stock while the part is on", () => {
+    expect(tabs(ALL)).toEqual(expect.arrayContaining(["temperatures", "foodSafety"]));
+  });
+  it("leaves both out when the part is off, and the setup out for someone who only records", () => {
+    expect(tabs({ ...ALL, foodsafety: false })).not.toEqual(expect.arrayContaining(["temperatures"]));
+    expect(tabs({ ...ALL, foodsafety: false })).not.toEqual(expect.arrayContaining(["foodSafety"]));
+    const cook = (a: string, b: string) => a === "foodsafety" && b !== "setup";
+    const list = tabs(ALL, (a, b) => cook(a, b) || (a === "stock" && b === "count"));
+    expect(list).toContain("temperatures");
+    expect(list).not.toContain("foodSafety");
+  });
+});
+
 describe("every setting of the switches", () => {
   const flags = [
     "kitchen",
