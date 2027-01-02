@@ -18,7 +18,7 @@ export type HookKind = (typeof HOOK_KINDS)[number];
 export interface HookOffer {
   id: string;
   kind: HookKind;
-  /** What the person at the till sees on the button, such as "Hotel room" or "Loyalty card". */
+  /** What the person at the till sees on the button, such as "Company account" or "Loyalty card". */
   label: string;
   /** True: the owner wants an answer. A hub does not go on without one (a payment offers other ways instead). */
   mustAnswer: boolean;
@@ -120,7 +120,7 @@ export const hookAnswerSchema: Schema = {
 
 export const sampleHookOffers: HookOffer[] = [
   { id: "hook-loyalty", kind: "discount", label: "Loyalty card", mustAnswer: false },
-  { id: "hook-room", kind: "payment", label: "Hotel room", mustAnswer: true },
+  { id: "hook-room", kind: "payment", label: "Company account", mustAnswer: true },
 ];
 
 export const sampleHookAsk: HookAsk = {
