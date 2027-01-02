@@ -134,6 +134,11 @@ GET /confirm-password: owner admin manager front_of_house rental_staff cook kitc
 GET /cookbooks: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /dimona: owner admin manager
 GET /floor: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /food-safety/due: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /food-safety/issues: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /food-safety/points: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /food-safety/readings: owner admin manager front_of_house cook kitchen_help chef viewer
+GET /food-safety/settings: owner admin manager front_of_house cook kitchen_help chef viewer
 GET /groups: owner admin manager viewer
 GET /history: owner admin manager viewer
 GET /history/saves: owner admin manager viewer
@@ -413,6 +418,10 @@ POST /floor/marks: owner admin manager
 POST /floor/tables: owner admin manager
 POST /floor/walls: owner admin manager
 POST /floor/zones: owner admin manager
+POST /food-safety/issues/:id/close: owner admin manager front_of_house cook kitchen_help chef
+POST /food-safety/points: owner admin manager
+POST /food-safety/points/:id/archive: owner admin manager
+POST /food-safety/readings: owner admin manager front_of_house cook kitchen_help chef
 POST /groups: owner admin manager
 POST /history/:batchId/undo: owner admin manager
 POST /images: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
@@ -608,6 +617,9 @@ PUT /cookbooks/:id: owner admin manager chef
 PUT /cookbooks/order: owner admin manager chef
 PUT /floor/scale: owner admin manager
 PUT /floor/zones/:id/tables: owner admin manager
+PUT /food-safety/points/:id: owner admin manager
+PUT /food-safety/readings/:id: owner admin manager front_of_house cook kitchen_help chef
+PUT /food-safety/settings: owner admin manager
 PUT /home-layout: owner admin manager front_of_house rental_staff cook kitchen_help chef viewer
 PUT /import/settings: owner admin
 PUT /invoices/settings: owner admin

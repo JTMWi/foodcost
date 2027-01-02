@@ -44,5 +44,7 @@
   "apps.licenceCode": "Licence code",
   "apps.licenceCodeHint": "The code you received, starting with FCTP1. It is checked here on this server; nothing is sent anywhere.",
   "apps.enterCode": "Enter the code",
-  "apps.entering": "Checking…"
+  "apps.entering": "Checking…",
+  "apps.foodsafety": "Food safety (add-on for stock)",
+  "apps.foodsafetyHint": "Records for the food safety authority (FAVV): starting with temperature checks of fridges, freezers and hot food, what is due today, and what was done when a reading is out of limit. On until you switch it off; needs stock. Turning it off hides it and closes its routes; what was written stays. It helps you keep your records; it does not replace your own food safety guide."
 }

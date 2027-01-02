@@ -32,6 +32,7 @@ const appWords = () => ({
   quotes: t("overview.app_quotes"),
   requests: t("overview.app_requests"),
   mealplan: t("overview.app_mealplan"),
+  foodsafety: t("overview.app_foodsafety"),
   online: t("overview.app_online"),
 });
 const join = (parts: string[]) => parts.filter(Boolean).join(" · ");
@@ -125,6 +126,7 @@ export async function loadStatus(entries: string[], apps: Apps, now = Date.now()
         "quotes",
         "requests",
         "mealplan",
+        "foodsafety",
         "online",
       ] as const
     )

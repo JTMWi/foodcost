@@ -32,5 +32,6 @@
   "overview.app_shifts": "shiftplanning",
   "overview.app_tasks": "taken",
   "overview.labourNone": "Nog geen verkoop van vorige week, dus geen aandeel",
-  "overview.labourShare": "Vorige week waren de lonen {{share}} % van de verkoop"
+  "overview.labourShare": "Vorige week waren de lonen {{share}} % van de verkoop",
+  "overview.app_foodsafety": "voedselveiligheid"
 }

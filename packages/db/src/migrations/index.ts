@@ -122,6 +122,7 @@ import { shoppingLists } from "./0118-shopping-lists.ts";
 import { partners } from "./0119-partners.ts";
 import { partnerTokens } from "./0120-partner-tokens.ts";
 import { waitBoard } from "./0121-wait-board.ts";
+import { foodSafety } from "./0122-food-safety.ts";
 
 /**
  * On SQLite Kysely runs a migration's statements one by one, outside a transaction: one that fails half-way
@@ -265,6 +266,7 @@ export function migrations(kind: DbKind): Record<string, Migration> {
     "0119-partners": partners(kind),
     "0120-partner-tokens": partnerTokens(kind),
     "0121-wait-board": waitBoard(kind),
+    "0122-food-safety": foodSafety(kind),
   });
 }
 

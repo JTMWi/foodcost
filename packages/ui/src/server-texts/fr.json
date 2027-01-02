@@ -923,5 +923,19 @@
   "Some of those positions are outside the ones you plan for. Ask an owner.": "Certains de ces postes sont en dehors de ceux que tu planifies. Demande à un propriétaire.",
   "Shift planning is switched off, so there are no people to add them to.": "La planification est désactivée : il n'y a pas de liste de personnes où les ajouter.",
   "Nothing to save: send at least one detail.": "Rien à enregistrer : envoie au moins une information.",
-  "Too many tries. Wait a minute and try again.": "Trop d'essais. Attends une minute et réessaie."
+  "Too many tries. Wait a minute and try again.": "Trop d'essais. Attends une minute et réessaie.",
+  "A reading can be at most 7 days old.": "Une mesure peut avoir au plus 7 jours.",
+  "A reading can't be from the future.": "Une mesure ne peut pas venir du futur.",
+  "Choose fridge, freezer, hot food or other.": "Choisissez frigo, congélateur, plats chauds ou autre.",
+  "Choose to record only what is wrong, or every reading.": "Choisissez de n'enregistrer que ce qui ne va pas, ou chaque mesure.",
+  "Choose what you measured.": "Choisissez ce que vous avez mesuré.",
+  "Choose when it was measured.": "Choisissez quand la mesure a été faite.",
+  "Give it a name of 1 to 40 characters.": "Donnez-lui un nom de 1 à 40 caractères.",
+  "That issue isn't here any more.": "Cet écart n'existe plus.",
+  "That place is not in use any more.": "Ce point de contrôle n'est plus utilisé.",
+  "That place isn't here any more.": "Ce point de contrôle n'existe plus.",
+  "That reading isn't here any more.": "Cette mesure n'existe plus.",
+  "The lowest limit can't be above the highest.": "La limite basse ne peut pas dépasser la limite haute.",
+  "This site already has one with that name.": "Ce site en a déjà un avec ce nom.",
+  "Write what you did about it.": "Écrivez ce que vous avez fait."
 }

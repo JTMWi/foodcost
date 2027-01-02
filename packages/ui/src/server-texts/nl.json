@@ -923,5 +923,19 @@
   "Some of those positions are outside the ones you plan for. Ask an owner.": "Sommige van die functies vallen buiten de functies die je plant. Vraag het aan een eigenaar.",
   "Shift planning is switched off, so there are no people to add them to.": "Planning staat uit, dus er zijn geen mensen om hen aan toe te voegen.",
   "Nothing to save: send at least one detail.": "Er is niets om op te slaan: stuur minstens één gegeven mee.",
-  "Too many tries. Wait a minute and try again.": "Te veel pogingen. Wacht een minuut en probeer het opnieuw."
+  "Too many tries. Wait a minute and try again.": "Te veel pogingen. Wacht een minuut en probeer het opnieuw.",
+  "A reading can be at most 7 days old.": "Een meting mag hoogstens 7 dagen oud zijn.",
+  "A reading can't be from the future.": "Een meting kan niet uit de toekomst komen.",
+  "Choose fridge, freezer, hot food or other.": "Kies koelkast, diepvriezer, warme gerechten of iets anders.",
+  "Choose to record only what is wrong, or every reading.": "Kies om alleen op te schrijven wat niet klopt, of elke meting.",
+  "Choose what you measured.": "Kies wat je gemeten hebt.",
+  "Choose when it was measured.": "Kies wanneer er gemeten is.",
+  "Give it a name of 1 to 40 characters.": "Geef het een naam van 1 tot 40 tekens.",
+  "That issue isn't here any more.": "Deze afwijking bestaat niet meer.",
+  "That place is not in use any more.": "Dit controlepunt wordt niet meer gebruikt.",
+  "That place isn't here any more.": "Dit controlepunt bestaat niet meer.",
+  "That reading isn't here any more.": "Deze meting bestaat niet meer.",
+  "The lowest limit can't be above the highest.": "De laagste grens kan niet boven de hoogste liggen.",
+  "This site already has one with that name.": "Deze vestiging heeft er al een met die naam.",
+  "Write what you did about it.": "Schrijf op wat je eraan gedaan hebt."
 }
