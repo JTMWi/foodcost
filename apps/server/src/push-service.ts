@@ -16,7 +16,7 @@ import {
 
 import { queueNotClockedIn, queueShiftReminders } from "@foodcost/roster";
 import { queueLateTaskPushes } from "@foodcost/tasks";
-import { queueBackupPushes, queueOrderDuePushes } from "./kitchen-pushes.ts";
+import { queueBackupPushes, queueFoodSafetyPushes, queueOrderDuePushes } from "./kitchen-pushes.ts";
 import { queueReturnsDuePushes } from "./rental-pushes.ts";
 
 type Log = (what: string, detail?: unknown) => void;
@@ -57,7 +57,11 @@ export async function queueKitchenPushes(db: Db, startApp: StartApp, now = Date.
     // An order is due only where stock is kept (ADR 0034): stock is off whenever food costing is.
     if (!state.on || !state.apps.stock) continue;
     const people = await noticePeople(db, id);
-    queued += await withCompany(db, id, (s) => queueOrderDuePushes(s, people.orderers, now));
+    queued += await withCompany(db, id, async (s) => {
+      let n = await queueOrderDuePushes(s, people.orderers, now);
+      if (state.apps.foodsafety) n += await queueFoodSafetyPushes(s, people.foodSafety, now);
+      return n;
+    });
   }
   return queued;
 }

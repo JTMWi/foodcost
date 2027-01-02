@@ -27,6 +27,7 @@ import { startPartnerSender } from "./partner-service.ts";
 import { startPushSender } from "./push-service.ts";
 import { startTaskRepeats } from "./task-repeat-service.ts";
 import { startLoyaltyExpiry } from "./loyalty-service.ts";
+import { startReadingPruning } from "./food-safety-service.ts";
 import { parseTrustedProxies } from "./client-ip.ts";
 import { dataFolderProblem } from "./data-folder.ts";
 import { mergeSettings, readSettingsFile, settingsPath, writeSettingsFile, type Env, type Source } from "./settings-file.ts";
@@ -336,6 +337,7 @@ async function start(env: Env, source: Record<string, Source>, replaced: Record<
   startTaskRepeats(db, startApp, log);
   startAllergenRefresh(db, log);
   startLoyaltyExpiry(db, startApp, log);
+  startReadingPruning(db, startApp, log);
   // The stored Open Food Facts extract sits in the data folder, beside the database (or in data/ with PostgreSQL).
   startOffExtract(env, resolve(env.DATABASE_URL ? "data" : dirname(env.SQLITE_PATH?.trim() || "data/foodcost.db"), "off-extract.db"), log);
   startNightlyBackups({ db, dir: backups.dir, sealer, keep: backups.keep }, backups.time, log);
