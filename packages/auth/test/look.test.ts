@@ -23,6 +23,7 @@ const fine = {
   button: null,
   kitchen: { layout: "cards", columns: 3, first: "time", text: "large", hide: ["note", "others"] },
   menus: { tabMenu: "row", actionMenu: "top", sidebar: "bottom" },
+  sizes: { text: "large", controls: "normal", width: "wide" },
 };
 
 describe("checking a look", () => {
@@ -37,6 +38,7 @@ describe("checking a look", () => {
       button: null,
       kitchen: null,
       menus: null,
+      sizes: null,
     });
     // Colours are kept in lower case, so two spellings of one colour compare equal.
     expect(cleanLook({ theme: "label", button: { color: "#FFFFFF", text: "#17191B" } }).button).toEqual({
@@ -71,6 +73,10 @@ describe("checking a look", () => {
     expect(field({ theme: "ticket", kitchen: { text: "huge" } })).toBe("kitchenText");
     expect(field({ theme: "ticket", kitchen: { hide: "note" } })).toBe("kitchenHide");
     expect(field({ theme: "ticket", kitchen: { hide: ["price"] } })).toBe("kitchenHide");
+    expect(field({ theme: "ticket", sizes: "large" })).toBe("sizes");
+    expect(field({ theme: "ticket", sizes: { text: "huge" } })).toBe("sizesText");
+    expect(field({ theme: "ticket", sizes: { controls: "tiny" } })).toBe("sizesControls");
+    expect(field({ theme: "ticket", sizes: { width: "narrow" } })).toBe("sizesWidth");
     expect(field({ theme: "ticket", menus: "row" })).toBe("menus");
     expect(field({ theme: "ticket", menus: { tabMenu: "ceiling" } })).toBe("menusTabMenu");
     expect(field({ theme: "ticket", menus: { actionMenu: "left" } })).toBe("menusActionMenu");
@@ -103,6 +109,14 @@ describe("checking a look", () => {
     });
     expect(cleanLook({ theme: "ticket", kitchen: { hide: [] } }).kitchen).toBeNull();
     expect(cleanLook({ theme: "ticket", kitchen: {} }).kitchen).toBeNull();
+    // The sizes the same way: filled in, and the standard three together are none.
+    expect(cleanLook({ theme: "ticket", sizes: { controls: "large" } }).sizes).toEqual({
+      text: "normal",
+      controls: "large",
+      width: "normal",
+    });
+    expect(cleanLook({ theme: "ticket", sizes: {} }).sizes).toBeNull();
+    expect(cleanLook({ theme: "ticket", sizes: { text: "normal", controls: "normal", width: "normal" } }).sizes).toBeNull();
     expect(cleanLook({ theme: "ticket", kitchen: { layout: "cards", columns: null, first: "order", text: "normal" } }).kitchen).toBeNull();
   });
 

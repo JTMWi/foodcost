@@ -109,6 +109,9 @@ export { BACK_OFFICE_TWO_STEP, entrantsWithoutTwoStep, getBackOfficeTwoStep, has
 export {
   ACTION_MENU_PLACES,
   KITCHEN_CARD_PARTS,
+  LOOK_CONTROL_SIZES,
+  LOOK_PAGE_WIDTHS,
+  LOOK_TEXT_SIZES,
   KITCHEN_COLUMNS,
   KITCHEN_FIRSTS,
   KITCHEN_LAYOUTS,
@@ -136,6 +139,7 @@ export {
   type KitchenLook,
   type Look,
   type LookPair,
+  type LookSizes,
   type MenuPlaces,
   type SavedLook,
 } from "./look.ts";

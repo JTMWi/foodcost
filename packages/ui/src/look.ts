@@ -56,6 +56,25 @@ export interface MenuPlaces {
 /** The standard places. */
 export const MENUS_STANDARD: MenuPlaces = { tabMenu: "band", actionMenu: "top", sidebar: "left" };
 /** The attributes the pages' style sheet reads for a menu that is not in its standard place (set by `applyLook`). */
+/** Sizes as named values (ADR 0047, amendment of 1 Jan 2027): the same lists as `packages/auth/src/look.ts`. */
+export const LOOK_TEXT_SIZES = ["normal", "large", "larger"] as const;
+export const LOOK_CONTROL_SIZES = ["normal", "large"] as const;
+export const LOOK_PAGE_WIDTHS = ["normal", "wide"] as const;
+export type LookTextSize = (typeof LOOK_TEXT_SIZES)[number];
+export type LookControlSize = (typeof LOOK_CONTROL_SIZES)[number];
+export type LookPageWidth = (typeof LOOK_PAGE_WIDTHS)[number];
+export interface LookSizes {
+  text: LookTextSize;
+  controls: LookControlSize;
+  width: LookPageWidth;
+}
+export const SIZES_STANDARD: LookSizes = { text: "normal", controls: "normal", width: "normal" };
+/** The attribute on the page's root for a size that is not the standard one; the style sheet's custom properties follow it. */
+export const SIZE_ATTRIBUTES: Record<keyof LookSizes, string> = {
+  text: "data-fc-text",
+  controls: "data-fc-controls",
+  width: "data-fc-width",
+};
 export const MENU_ATTRIBUTES: Record<keyof MenuPlaces, string> = {
   tabMenu: "data-fc-tab-menu",
   actionMenu: "data-fc-action-menu",
@@ -77,6 +96,8 @@ export interface Look {
   kitchen: KitchenLook | null;
   /** Where the menus stand; null = the standard places. */
   menus: MenuPlaces | null;
+  /** The text, button and page sizes; null = the standard ones. */
+  sizes: LookSizes | null;
 }
 
 /** The families the apps ship, by font id; `system` is the device's own. */
@@ -150,8 +171,21 @@ export function parseLook(raw: unknown): Look | null {
     button: pairOf(o.button),
     kitchen: kitchenOf(o.kitchen),
     menus: menusOf(o.menus),
+    sizes: sizesOf(o.sizes),
   };
 }
+
+const sizesOf = (v: unknown): LookSizes | null => {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  return {
+    text: pick(LOOK_TEXT_SIZES, o.text) ?? "normal",
+    controls: pick(LOOK_CONTROL_SIZES, o.controls) ?? "normal",
+    width: pick(LOOK_PAGE_WIDTHS, o.width) ?? "normal",
+  };
+};
+/** The sizes of a look, filled in with the standard ones where nothing was chosen. */
+export const lookSizesOf = (look: Look | null | undefined): LookSizes => look?.sizes ?? SIZES_STANDARD;
 
 /** The properties a look lays over the starting look's tokens. Empty for the standard look, and no colours in high contrast. */
 export const LOOK_PROPERTIES = [
@@ -208,7 +242,8 @@ export const shownMenuPlaces = (look: Look | null | undefined): MenuPlaces => pa
 
 /**
  * Lays the look on an element (the page, or a preview box) and takes off what an earlier look set: the custom properties, and
- * one attribute per menu that is not in its standard place (`MENU_ATTRIBUTES`), which the style sheet draws; no script moves a menu.
+ * one attribute per menu that is not in its standard place (`MENU_ATTRIBUTES`) and per size that is not the standard one
+ * (`SIZE_ATTRIBUTES`), which the style sheet draws; no script moves a menu or sets a size.
  * On the page's root the page's own places (`setPageMenus`) win over the look's.
  */
 export function applyLook(el: HTMLElement, look: Look | null, mode: Mode): void {
@@ -224,5 +259,10 @@ export function applyLook(el: HTMLElement, look: Look | null, mode: Mode): void 
   for (const menu of Object.keys(MENU_ATTRIBUTES) as (keyof MenuPlaces)[]) {
     if (places[menu] === MENUS_STANDARD[menu]) el.removeAttribute(MENU_ATTRIBUTES[menu]);
     else el.setAttribute(MENU_ATTRIBUTES[menu], places[menu]);
+  }
+  const sizes = lookSizesOf(look);
+  for (const size of Object.keys(SIZE_ATTRIBUTES) as (keyof LookSizes)[]) {
+    if (sizes[size] === SIZES_STANDARD[size]) el.removeAttribute(SIZE_ATTRIBUTES[size]);
+    else el.setAttribute(SIZE_ATTRIBUTES[size], sizes[size]);
   }
 }

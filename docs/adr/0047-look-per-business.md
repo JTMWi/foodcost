@@ -40,6 +40,13 @@ John wants customers' systems to look very different from each other, while ever
 - The display draws it with classes alone (`ticketClass` adds `sc-ticket--hide-<part>`; the rules in the screen app's own style sheet hide that part), so nothing less is sent to the screen and the per-screen switches of the back office (the other stations' line, the timer numbers) keep working beside it. The Look page's fieldset "Kitchen display" gets a tick box per detail under "A card shows", and the sample TV draws the details and hides the unticked ones the same way.
 - Not in this step: the order of the details beyond "A card shows first", the words of a status, and a look per screen.
 
+## Amendment, 1 January 2027: sizes as named values
+
+- A look may set three **sizes** (`Look.sizes`, `LookSizes` in both packages, lists `LOOK_TEXT_SIZES` normal, large, larger; `LOOK_CONTROL_SIZES` normal, large; `LOOK_PAGE_WIDTHS` normal, wide; kept in step by the same server test; the standard three together are null): the text, the buttons and rows (the height a finger needs), and the width of a page at a desk.
+- The style sheets no longer hold those sizes as fixed numbers: every font size is a step of the type scale (`--fc-text-2xs` to `--fc-text-5xl`, each its pixel size times `--fc-text`), a 44 px control is `var(--fc-touch)`, which reads `var(--fc-control)` (40 and 48 px four less and four more), the page at a desk is `var(--fc-page)` and a form `var(--fc-form)`, in the shared sheet and the apps' own (the phone, Stock, shift and back office apps; the screen app keeps its own sizes, and the kitchen display its own text size in `kitchen`, so its `rememberLook` drops `sizes`). `applyLook` puts one attribute per size that is not standard on the page's root (`data-fc-text`, `data-fc-controls`, `data-fc-width`, `SIZE_ATTRIBUTES`) and the rules at the top of `packages/ui/src/styles.css` set the properties (text 1.12 and 1.25, controls 52 px, page 1100 px and form 900 px); a sample box on the Look page gets the same attributes. The band's title size scales with the text, so the band stays the same height on every page.
+- The Look page gets the fieldset "Sizes" with three rows of chips.
+- Not in this step: spacing beyond the density, the kitchen display's sizes (they are its own), a size per kind of screen.
+
 ## Consequences
 
 - One customer's system can already differ from another's in colours, font, shape and spacing without a line of code per customer.
