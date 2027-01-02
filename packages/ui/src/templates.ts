@@ -24,6 +24,7 @@ export const STANDARD_TEMPLATES: readonly StandardTemplate[] = [
   { id: "kitchenDisplay", kind: "staff" },
   { id: "menuTv", kind: "customer" },
   { id: "guestPage", kind: "customer" },
+  { id: "waitBoard", kind: "customer" },
   { id: "tillGrid", kind: "till" },
   { id: "tillTicketTop", kind: "till" },
   { id: "tillFocus", kind: "till" },

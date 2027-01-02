@@ -3,6 +3,9 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Editor for the wait time screen
+- Management, Templates, Customer screens has a new template, "Wait time screen", drawn from its data in your look, and "Open in the editor" opens it on the page `board`. In the editor each of the three columns (Received, Being prepared, Ready for pickup) has a grip and a corner handle, on a desk, tablet or phone grid, with the same refusals as the till's order screen (a column that is too small, outside the grid or on another one). "Save as a copy" keeps the places under a name. The style sheet section for this kind follows.
+
 ## Next: One type scale and one touch size
 
 - Font sizes in pixels and the 44 px touch target are now written once, as `--fc-text-2xs` to `--fc-text-5xl` and `--fc-touch` at the top of the shared style sheet, and every app reads them. Nothing looks different today; a business's look or a template's style sheet can now reach them. A test refuses a new hand-written size.
