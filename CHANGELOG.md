@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Food safety, temperature checks (push and clean-up)
+
+- A reading outside its limits is told by push to whoever records temperatures (a new kind, "A temperature was outside its limits", a tick box on the notification screens): once for each issue, within half an hour, and only that there is one, never the place or the figure. Readings older than the months the business keeps them are now removed by a job every six hours (issues keep their own figure and time).
+- Not in yet: the Home block, the restore of these records and thermometers that send readings by themselves.
+
 ## Next: Food safety, temperature checks (screens)
 
 - The Stock app has a "Temperatures" screen (Stock menu, for whoever may see food safety): what is due at the site, a big box for each figure (a comma or a point), and, when a reading is outside its limit, a place to write what was done before the issue is closed. It needs signal: a reading is a record with a time, so it is not queued for later, and a try again is recorded once.

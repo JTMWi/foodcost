@@ -60,6 +60,8 @@ export interface NoticePeople {
   tillManagers: string[];
   /** Who may write rentals (`rental write`): they hear which returns are due and which are late. */
   renters: string[];
+  /** Who records temperatures (`foodsafety write`): they hear when a reading was out of its limits. */
+  foodSafety: string[];
 }
 /**
  * The people the timed notifications go to, read in one go before a company transaction: who plans the roster, who
@@ -80,6 +82,7 @@ export async function noticePeople(db: Db, companyId: string): Promise<NoticePeo
     senders: [],
     tillManagers: [],
     renters: [],
+    foodSafety: [],
   };
   for (const r of rows) {
     const access = accessFor(r.role, stored);
@@ -92,6 +95,7 @@ export async function noticePeople(db: Db, companyId: string): Promise<NoticePeo
     if (access.has("quote", "send")) out.senders.push(r.userId);
     if (access.has("device", "write")) out.tillManagers.push(r.userId);
     if (access.has("rental", "write")) out.renters.push(r.userId);
+    if (access.has("foodsafety", "write")) out.foodSafety.push(r.userId);
   }
   return out;
 }
