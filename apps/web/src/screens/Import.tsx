@@ -12,6 +12,7 @@ import {
   ToggleChips,
   textsOf,
   useToast,
+  DataTable,
 } from "@foodcost/ui";
 import { api, ApiError, organizesCookbooks } from "../api.ts";
 import { imageUrl } from "./Photos.tsx";
@@ -651,7 +652,7 @@ function NutritionTable({
   return (
     <div className="fc-nutblocks">
       {blocks.map((block, bi) => (
-        <table key={bi} className="fc-nuttable">
+        <DataTable key={bi} className="fc-nuttable">
           <thead>
             <tr>
               <th scope="col">{t("import.ingredient")}</th>
@@ -672,7 +673,7 @@ function NutritionTable({
               );
             })}
           </tbody>
-        </table>
+        </DataTable>
       ))}
     </div>
   );

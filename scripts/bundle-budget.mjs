@@ -39,6 +39,7 @@ const BUDGETS = [
   // 2027-01-01, regions on the coarse grid (ADR 0050, fourth step, first part): reading a width's places, their checks and the page part drawing the regions in one grid with the width's custom properties (about 1.2 kB, in every app that has list pages): web 158, Stock app 123, shifts 113, admin 110.
   // 2027-01-01, sizes as named values (ADR 0047 amendment): reading a look's sizes and setting their three attributes on the root (about 0.2 kB, in every app) tipped web over 158, RentOut over 97 and admin over 111: web 159, RentOut 98, admin 112.
   // 2027-01-02, the wait time screen in the template file (ADR 0050, eighth step, first part): its page, three regions and checks (about 0.3 kB in every app that reads templates), and the screen app draws them: web 159, admin 112, screen 98.
+  // 2027-01-02, shared Chip, LinkButton and DataTable in packages/ui (uniform look step 5): shifts 114 (0.1 kB over).
   { app: "apps/web", kB: 159 },
   // 83 kB on 2026-12-10; 103 kB with the words in catalogues.
   // 112 kB on 2026-12-17: it stood at 111.0 and the French folder adds one loader line per catalogue file to the list of languages (the texts themselves are fetched on first use).

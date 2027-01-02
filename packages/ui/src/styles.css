@@ -440,6 +440,23 @@ label.fc-button {
   font: 600 14px var(--fc-font-body);
   cursor: pointer;
 }
+.fc-linkbutton {
+  background: none;
+  border: 0;
+  padding: 8px 0;
+  min-height: var(--fc-touch);
+  font: 700 14px var(--fc-font-body);
+  color: var(--fc-ink);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.fc-table {
+  border-collapse: collapse;
+}
+.fc-table th,
+.fc-table td {
+  padding: 4px 8px;
+}
 .fc-chip[aria-pressed="true"] {
   background: var(--fc-action);
   border-color: var(--fc-action);

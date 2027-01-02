@@ -683,14 +683,12 @@ body {
   margin: 8px 0;
 }
 .fc-nuttable {
-  border-collapse: collapse;
   min-width: 200px;
   flex: 0 1 260px;
 }
 .fc-nuttable th,
 .fc-nuttable td {
   text-align: left;
-  padding: 4px 8px;
   border-bottom: 1px solid var(--fc-track);
   font-weight: normal;
 }

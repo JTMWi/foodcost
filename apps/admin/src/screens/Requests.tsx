@@ -14,6 +14,8 @@ import {
   TextField,
   textsOf,
   useRecord,
+  DataTable,
+  Chip,
 } from "@foodcost/ui";
 import { api, may } from "../api.ts";
 import en from "../locales/en/requests.json";
@@ -128,13 +130,13 @@ export function RequestsScreen({ role = "owner" }: { role?: string }) {
                 <>
                   {rows!.length === 0 ? <EmptyState>{t("requests.empty")}</EmptyState> : null}
                   {rows!.map((r) => (
-                    <button key={r.id} type="button" className="fc-chip" onClick={() => setOpen(r.id)}>
+                    <Chip key={r.id} onClick={() => setOpen(r.id)}>
                       <Line
                         label={t("requests.listLine", { number: r.number, title: r.title })}
                         sub={t("requests.listSub", { status: statusWord(r.status), answered: r.answeredCount, suppliers: r.supplierCount })}
                         value={r.replyBy ?? ""}
                       />
-                    </button>
+                    </Chip>
                   ))}
                 </>
               )}
@@ -528,7 +530,7 @@ function Suppliers({
                       <p>{p.to.name}</p>
                       {p.neededBy ? <p>{t("requests.pageNeeded", { day: p.neededBy })}</p> : null}
                       {p.replyBy ? <p>{t("requests.pageReply", { day: p.replyBy })}</p> : null}
-                      <table className="bo-request__table">
+                      <DataTable className="bo-request__table">
                         <tbody>
                           {p.lines.map((l, i) => (
                             <tr key={i}>
@@ -538,7 +540,7 @@ function Suppliers({
                             </tr>
                           ))}
                         </tbody>
-                      </table>
+                      </DataTable>
                       {p.note ? <p>{p.note}</p> : null}
                     </div>
                     {canWrite ? (
@@ -954,7 +956,7 @@ function Compare({ r, canWrite, canOrder, canPrice }: { r: Full; canWrite: boole
                 {error}
               </Notice>
             ) : null}
-            <table className="bo-request__table">
+            <DataTable className="bo-request__table">
               <thead>
                 <tr>
                   <th>{t("requests.colLine")}</th>
@@ -1011,7 +1013,7 @@ function Compare({ r, canWrite, canOrder, canPrice }: { r: Full; canWrite: boole
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
             {c!.suppliers.map((s) => (
               <Line
                 key={s.vendorId}
