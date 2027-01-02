@@ -86,7 +86,8 @@ const BUDGETS = [
   // 108 kB on 2026-12-31: it stood at 107.0 and the template of the back office (ADR 0050: reading it after sign-in and setting the sidebar's fold, about 0.9 kB of shared rules) tipped it over; the Templates gallery and the editor are fetched on first use.
   // 109 kB on 2026-12-31: it stood at 107.9 and the pages following the template (ADR 0050, third step: the live templates' store and the shared page part, which the bundler keeps with the first script because five screens share it, about 0.4 kB) tipped it over.
   // 111 kB on 2027-01-01: it stood at 110.0 and the regions in the editor (ADR 0050, fourth step, second part: the fit check and the laying of places shared with the page part, about 0.3 kB in every app) tipped it over 110.
-  { app: "apps/admin", kB: 112 },
+  // 2027-01-02, a look per kind of screen (ADR 0047 amendment): taking the look of the app's kind from /api/me (`lookOfKind`, about 0.1 kB, in every app) put the back office at 112.0 on 112, which CI has read as over before: 113.
+  { app: "apps/admin", kB: 113 },
   // The screens app (ADR 0029): a TV loads this and nothing else; React and the shared words are most of it.
   // 93 kB on 2026-12-14: it was at 92.0 and three shared words (Dine in, Takeaway, Delivery) for the price columns tipped it over; the menu views themselves are fetched on first use.
   // 94 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file (the texts themselves are fetched on first use).

@@ -39,11 +39,15 @@ const values = ({ theme, density, font, corners, band, button, kitchen, menus, s
   sizes,
 });
 
-const show = (looks: Saved[], live: unknown) => {
+const NO_KINDS = { backOffice: null, staff: null, kitchen: null, customer: null };
+const show = (looks: Saved[], live: unknown, kinds: Record<string, unknown> = NO_KINDS) => {
   let n = 0;
   const server = fakeServer({
     "GET /kitchen/looks": { body: { looks } },
     "GET /kitchen/look": { body: { look: live } },
+    "GET /kitchen/look/kinds": { body: { kinds } },
+    "PUT /kitchen/look/kitchen": (call) => ({ body: { kind: "kitchen", look: call.body } }),
+    "DELETE /kitchen/look/kitchen": { body: { kind: "kitchen", look: null } },
     "PUT /kitchen/look": (call) => ({ body: { look: call.body } }),
     "DELETE /kitchen/look": { body: { look: null } },
     "POST /kitchen/looks": (call) => ({ status: 201, body: { look: { ...(call.body as object), id: `new-${++n}`, updatedAt: 9 } } }),
@@ -136,6 +140,54 @@ describe("the Look page", () => {
     // The Live mark moved; the changed look went up once more under its own id, not as a new one.
     expect(within(within(list).getByText("Summer terrace").closest("li")!).getByText("Live")).toBeTruthy();
     expect(server.sent("/kitchen/looks").filter((c) => c.method === "POST")).toHaveLength(1);
+  });
+
+  /* A look per kind of screen (amendment of 2 January 2027). */
+  it("gives one kind of screen a look of its own, marks it in the list, sends a change there too, and lets the kind follow the business again", async () => {
+    const server = show([warm, cool], values(warm), { ...NO_KINDS, kitchen: values(cool) });
+    const list = await screen.findByRole("list");
+    const coolRow = within(list).getByText("Cool counter").closest("li")!;
+    expect(within(coolRow).getByText("Kitchen displays")).toBeTruthy();
+    expect(within(list).getByText("Live").closest("li")!.textContent).toContain("Warm bistro");
+    const kinds = screen.getByRole("group", { name: "Use for one kind of screen" });
+    expect(within(kinds).getByText("Follows Cool counter")).toBeTruthy();
+    expect(within(kinds).getAllByText("Follows the business's look")).toHaveLength(3);
+    // The open look (Warm bistro) goes to the kitchen displays instead.
+    fireEvent.click(within(kinds).getByRole("button", { name: "Use for the kitchen displays" }));
+    await screen.findByText("Kitchen displays: this look is in use there. Everyone sees it the next time such a page loads.");
+    expect(
+      server
+        .sent("/kitchen/look/kitchen")
+        .filter((c) => c.method === "PUT")
+        .at(-1)?.body,
+    ).toEqual(values(warm));
+    expect(within(within(list).getByText("Warm bistro").closest("li")!).getByText("Kitchen displays")).toBeTruthy();
+    expect(within(coolRow).queryByText("Kitchen displays")).toBeNull();
+    expect(
+      screen.getByText("In use for: Kitchen displays. Saving it changes what those screens show at their next page load."),
+    ).toBeTruthy();
+    // A saved change of that look goes to the kitchen displays again, beside the live look.
+    fireEvent.click(within(screen.getByRole("group", { name: "Corners" })).getByRole("button", { name: "Square" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Saved. Everyone sees the change the next time a page loads.");
+    expect(
+      server
+        .sent("/kitchen/look/kitchen")
+        .filter((c) => c.method === "PUT")
+        .at(-1)?.body,
+    ).toMatchObject({ corners: "square" });
+    expect(
+      server
+        .sent("/kitchen/look")
+        .filter((c) => c.method === "PUT")
+        .at(-1)?.body,
+    ).toMatchObject({ corners: "square" });
+    // Back to the business's look for that kind: the mark goes, the business's look is untouched.
+    fireEvent.click(within(kinds).getByRole("button", { name: "Follow the business's look again" }));
+    await screen.findByText("Kitchen displays: follows the business's look again.");
+    expect(server.sent("/kitchen/look/kitchen").filter((c) => c.method === "DELETE")).toHaveLength(1);
+    expect(within(list).queryByText("Kitchen displays")).toBeNull();
+    expect(server.sent("/kitchen/look").filter((c) => c.method === "DELETE")).toHaveLength(0);
   });
 
   it("refuses to save a colour pair too faint to read, and says what the contrast is", async () => {

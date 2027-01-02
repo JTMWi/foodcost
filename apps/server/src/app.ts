@@ -11,6 +11,7 @@ import {
   defaultProductName,
   getCompanyApps,
   getLook,
+  getLookFor,
   getTemplate,
   invitationInfo,
   loadAccess,
@@ -407,6 +408,8 @@ export function createApp({
               ...(await withCompany(db, active.id, async (s) => ({
                 numberFormat: await getNumberFormat(s),
                 look: await getLook(s),
+                // What each kind of screen gets (amendment of 2 January 2027): its own look where it has one, else the business's.
+                looks: { backOffice: await getLookFor(s, "backOffice"), staff: await getLookFor(s, "staff") },
                 // The live templates of the kinds with pages (ADR 0050): the pages follow them, null = the standard one.
                 templates: { backOffice: await getTemplate(s, "backOffice"), staff: await getTemplate(s, "staff") },
               }))),

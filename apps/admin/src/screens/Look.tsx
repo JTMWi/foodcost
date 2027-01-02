@@ -17,6 +17,7 @@ import {
   LOOK_CORNERS,
   LOOK_FONT_NAMES,
   LOOK_FONTS,
+  LOOK_KINDS,
   LOOK_PAGE_WIDTHS,
   LOOK_TEXT_SIZES,
   MENUS_STANDARD,
@@ -45,6 +46,7 @@ import {
   type MenuPlaces,
   type LookCorners,
   type LookFont,
+  type LookKind,
   type LookPair,
   type LookSizes,
   type Mode,
@@ -81,6 +83,19 @@ const textNames = (): Record<KitchenText, string> => ({
   large: t("look.kdsLarge"),
   larger: t("look.kdsLarger"),
 });
+const kindNames = (): Record<LookKind, string> => ({
+  backOffice: t("look.kindBackOffice"),
+  staff: t("look.kindStaff"),
+  kitchen: t("look.kindKitchen"),
+  customer: t("look.kindCustomer"),
+});
+const kindButtons = (): Record<LookKind, string> => ({
+  backOffice: t("look.useForBackOffice"),
+  staff: t("look.useForStaff"),
+  kitchen: t("look.useForKitchen"),
+  customer: t("look.useForCustomer"),
+});
+const NO_KIND_IDS: Record<LookKind, string | null> = { backOffice: null, staff: null, kitchen: null, customer: null };
 const partNames = (): Record<KitchenCardPart, string> => ({
   guests: t("look.kdsGuests"),
   note: t("look.kdsNote"),
@@ -102,12 +117,16 @@ interface SavedLook extends Look {
  * one of them (or a new one) and the samples beside it show whole pages in it. Save keeps it in the library; "Use for the
  * business" makes it the live look everyone gets. Owners and admins (`settings write`). A look file can be loaded into the
  * form and downloaded from it. The Templates gallery opens a saved look here by its id (`open`) on one of the sample pages (`page`).
+ * A kind of screen (the back office, the staff screens, the kitchen displays, the customer screens) may follow a look of its own
+ * instead ("Use for..." under the form, amendment of 2 January 2027); the list marks which look each kind follows.
  */
 export function LookScreen({ open: openId, page }: { open?: string; page?: SamplePage }) {
   const [looks, setLooks] = useState<SavedLook[] | undefined>(undefined);
   const [live, setLive] = useState<Look | null>(null);
   /** The saved look the live one came from, when it still matches one. */
   const [liveId, setLiveId] = useState<string | null>(null);
+  /** Per kind of screen, the saved look it follows of its own (null = it follows the business's look). */
+  const [kindIds, setKindIds] = useState<Record<LookKind, string | null>>(NO_KIND_IDS);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [draft, setDraft] = useState<Look>(STANDARD_LOOK);
@@ -122,13 +141,23 @@ export function LookScreen({ open: openId, page }: { open?: string; page?: Sampl
   const leave = useLeaveWarning();
 
   useEffect(() => {
-    Promise.all([api<{ looks: SavedLook[] }>("/kitchen/looks"), api<{ look: unknown }>("/kitchen/look")]).then(
-      ([a, b]) => {
+    Promise.all([
+      api<{ looks: SavedLook[] }>("/kitchen/looks"),
+      api<{ look: unknown }>("/kitchen/look"),
+      api<{ kinds: Record<LookKind, unknown> }>("/kitchen/look/kinds"),
+    ]).then(
+      ([a, b, c]) => {
         const liveLook = parseLook(b.look);
         const from = liveLook ? (a.looks.find((l) => same(l, liveLook)) ?? null) : null;
         setLooks(a.looks);
         setLive(liveLook);
         setLiveId(from?.id ?? null);
+        const ids = { ...NO_KIND_IDS };
+        for (const kind of LOOK_KINDS) {
+          const own = parseLook(c.kinds[kind]);
+          ids[kind] = own ? (a.looks.find((l) => same(l, own))?.id ?? null) : null;
+        }
+        setKindIds(ids);
         // Start on the look asked for, else the live look, else the first saved one, else a fresh one.
         const asked = openId ? a.looks.find((l) => l.id === openId) : undefined;
         const start = asked ?? from ?? a.looks[0] ?? null;
@@ -209,14 +238,39 @@ export function LookScreen({ open: openId, page }: { open?: string; page?: Sampl
     rememberLook(look);
   }
 
+  /** Gives one kind of screen a saved look of its own. The back office is this page: it follows at once. */
+  async function goLiveFor(kind: LookKind, saved: SavedLook) {
+    const r = await api<{ look: unknown }>(`/kitchen/look/${kind}`, { method: "PUT", body: lookOf(saved) });
+    setKindIds((ids) => ({ ...ids, [kind]: saved.id }));
+    if (kind === "backOffice") rememberLook(parseLook(r.look));
+  }
+  /** The kind follows the business's look again. */
+  const followBusiness = (kind: LookKind) =>
+    attempt(async () => {
+      await api(`/kitchen/look/${kind}`, { method: "DELETE" });
+      setKindIds((ids) => ({ ...ids, [kind]: null }));
+      if (kind === "backOffice") rememberLook(live);
+      setNote(t("look.kindFollows", { kind: kindNames()[kind] }));
+    });
+  const giveTo = (kind: LookKind) =>
+    attempt(async () => {
+      const saved = await keep({ id: editingId, name });
+      await goLiveFor(kind, saved);
+      setNote(t("look.kindUses", { kind: kindNames()[kind] }));
+    });
+
   const save = () =>
     attempt(async () => {
       const wasLive = editingId !== null && editingId === liveId;
+      const kindsOfIt = editingId === null ? [] : LOOK_KINDS.filter((kind) => kindIds[kind] === editingId);
       const saved = await keep({ id: editingId, name });
+      // A look a kind of screen follows goes out to that kind again, like the live one.
+      for (const kind of kindsOfIt) await goLiveFor(kind, saved);
       if (wasLive) {
         await goLive(saved);
         setNote(t("look.savedLive"));
-      } else setNote(t("look.savedToList"));
+      } else if (kindsOfIt.length > 0) setNote(t("look.savedLive"));
+      else setNote(t("look.savedToList"));
     });
   const saveCopy = () =>
     attempt(async () => {
@@ -244,6 +298,7 @@ export function LookScreen({ open: openId, page }: { open?: string; page?: Sampl
       const rest = (looks ?? []).filter((l) => l.id !== id);
       setLooks(rest);
       if (liveId === id) setLiveId(null);
+      setKindIds((ids) => Object.fromEntries(LOOK_KINDS.map((kind) => [kind, ids[kind] === id ? null : ids[kind]])) as typeof ids);
       if (editingId === id) {
         const next = rest[0];
         if (next) open(next);
@@ -279,6 +334,7 @@ export function LookScreen({ open: openId, page }: { open?: string; page?: Sampl
 
   const editing = editingId ? (looks ?? []).find((l) => l.id === editingId) : undefined;
   const isLive = editingId !== null && editingId === liveId;
+  const kindsUsingIt = editingId === null ? [] : LOOK_KINDS.filter((kind) => kindIds[kind] === editingId);
 
   return (
     <>
@@ -325,6 +381,11 @@ export function LookScreen({ open: openId, page }: { open?: string; page?: Sampl
                         <span className="fc-line__sub">{THEME_INFO[l.theme].name}</span>
                       </button>
                       {l.id === liveId ? <span className="bo-lookpage__live">{t("look.live")}</span> : null}
+                      {LOOK_KINDS.filter((kind) => kindIds[kind] === l.id).map((kind) => (
+                        <span key={kind} className="bo-lookpage__live">
+                          {kindNames()[kind]}
+                        </span>
+                      ))}
                       {confirmDelete === l.id ? (
                         <Button variant="secondary" disabled={busy} onClick={() => void remove(l.id)}>
                           {t("look.reallyDelete")}
@@ -377,6 +438,11 @@ export function LookScreen({ open: openId, page }: { open?: string; page?: Sampl
               >
                 <h2 className="fc-h2">{editing ? t("look.editing", { name: editing.name }) : t("look.newOne")}</h2>
                 {isLive ? <p className="fc-line__sub">{t("look.editingLive")}</p> : null}
+                {kindsUsingIt.length > 0 ? (
+                  <p className="fc-line__sub">
+                    {t("look.editingKinds", { kinds: kindsUsingIt.map((kind) => kindNames()[kind]).join(", ") })}
+                  </p>
+                ) : null}
                 <TextField
                   label={t("look.name")}
                   value={name}
@@ -473,6 +539,32 @@ export function LookScreen({ open: openId, page }: { open?: string; page?: Sampl
                     </Button>
                   ) : null}
                 </Actions>
+                <fieldset className="bo-lookpage__kitchen">
+                  <legend className="fc-h2">{t("look.kinds")}</legend>
+                  <p className="fc-line__sub">{t("look.kindsIntro")}</p>
+                  <div className="bo-lookpage__kinds">
+                    {LOOK_KINDS.map((kind) => {
+                      const followed = kindIds[kind] === null ? null : (looks.find((l) => l.id === kindIds[kind]) ?? null);
+                      return (
+                        <div key={kind} className="bo-lookpage__kind">
+                          <span className="bo-lookpage__sizename">{kindNames()[kind]}</span>
+                          <span className="fc-line__sub">
+                            {followed ? t("look.kindFollowsLook", { name: followed.name }) : t("look.kindFollowsBusiness")}
+                          </span>
+                          {kindIds[kind] !== null && kindIds[kind] === editingId ? (
+                            <Button variant="secondary" onClick={() => void followBusiness(kind)} disabled={busy}>
+                              {t("look.stopUsingFor")}
+                            </Button>
+                          ) : (
+                            <Button variant="secondary" onClick={() => void giveTo(kind)} disabled={busy || !!faint}>
+                              {kindButtons()[kind]}
+                            </Button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </fieldset>
               </form>
             </div>
             <div className="bo-lookpage__side">

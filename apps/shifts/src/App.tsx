@@ -18,6 +18,7 @@ import {
   openBarItem,
   productName,
   rememberAccess,
+  lookOfKind,
   rememberLook,
   rememberTemplates,
   Screen,
@@ -95,7 +96,7 @@ function startedState(): State {
   const company = known?.me?.activeCompany;
   if (!known || !company || !known.apps.shifts) return { kind: "loading" };
   rememberAccess(company.role, company.permissions, company.roles, company.plan);
-  rememberLook(company.look);
+  rememberLook(lookOfKind(company, "staff"));
   rememberTemplates(company.templates, "staff");
   return { kind: "ready", me: known.me, apps: known.apps };
 }
@@ -109,7 +110,7 @@ export function App() {
       const me = await api<Me>("/me");
       if (!me.activeCompany) return setState({ kind: "nocompany" });
       rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles, me.activeCompany.plan);
-      rememberLook(me.activeCompany.look);
+      rememberLook(lookOfKind(me.activeCompany, "staff"));
       rememberTemplates(me.activeCompany.templates, "staff");
       const apps = await api<Apps>("/kitchen/apps");
       if (apps.shifts) rememberStart("shifts", { me, apps });

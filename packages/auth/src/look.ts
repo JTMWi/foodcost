@@ -14,6 +14,16 @@ export const LOOKS_SETTING = "ui.looks";
 export const LOOKS_MAX = 20;
 export const LOOK_NAME_MAX = 40;
 
+/**
+ * A look per kind of screen (amendment of 2 January 2027): the back office, the staff screens (the phone, Stock and shift apps, a
+ * clock kiosk), the kitchen and prep displays, and the customer screens (a TV with a menu, pictures or the wait time board). A kind
+ * with a look of its own is kept as "ui.look.<kind>"; a kind without one follows the business's look (`LOOK_SETTING`). The till has
+ * its own files and no look here. The list must match `LOOK_KINDS` in `packages/ui/src/look.ts`.
+ */
+export const LOOK_KINDS = ["backOffice", "staff", "kitchen", "customer"] as const;
+export type LookKind = (typeof LOOK_KINDS)[number];
+export const lookKindSetting = (kind: LookKind) => `${LOOK_SETTING}.${kind}`;
+
 /** The ready-made looks a business starts from. */
 export const LOOK_THEMES = ["ticket", "label", "menu"] as const;
 export const LOOK_DENSITIES = ["comfortable", "compact"] as const;
@@ -252,28 +262,65 @@ export function cleanLook(input: unknown): Look {
   };
 }
 
-/** The business's look, or null while it follows the standard one. A saved value that no longer passes the check is treated as none. */
-export async function getLook(scope: CompanyScope): Promise<Look | null> {
-  const row = await scope.selectFrom("company_settings").select("value").where("key", "=", LOOK_SETTING).executeTakeFirst();
-  if (!row?.value) return null;
+const readLook = (value: string | null | undefined): Look | null => {
+  if (!value) return null;
   try {
-    return cleanLook(JSON.parse(row.value));
+    return cleanLook(JSON.parse(value));
   } catch {
     return null;
   }
+};
+async function readLookSetting(scope: CompanyScope, key: string): Promise<Look | null> {
+  const row = await scope.selectFrom("company_settings").select("value").where("key", "=", key).executeTakeFirst();
+  return readLook(row?.value);
 }
-
-/** Saves the look; `null` goes back to the standard one. */
-export async function setLook(scope: CompanyScope, look: Look | null, now = Date.now()): Promise<void> {
+async function writeLookSetting(scope: CompanyScope, key: string, look: Look | null, now: number): Promise<void> {
   if (!look) {
-    await scope.deleteFrom("company_settings").where("key", "=", LOOK_SETTING).execute();
+    await scope.deleteFrom("company_settings").where("key", "=", key).execute();
     return;
   }
   const value = JSON.stringify({ v: 1, ...look });
   await scope
-    .insertInto("company_settings", { key: LOOK_SETTING, value, updated_at: now })
+    .insertInto("company_settings", { key, value, updated_at: now })
     .onConflict((oc) => oc.columns(["company_id", "key"]).doUpdateSet({ value, updated_at: now }))
     .execute();
+}
+
+/** The business's look, or null while it follows the standard one. A saved value that no longer passes the check is treated as none. */
+export const getLook = (scope: CompanyScope): Promise<Look | null> => readLookSetting(scope, LOOK_SETTING);
+/** Saves the look; `null` goes back to the standard one. */
+export const setLook = (scope: CompanyScope, look: Look | null, now = Date.now()): Promise<void> =>
+  writeLookSetting(scope, LOOK_SETTING, look, now);
+
+/** A kind of screen as someone sent it; throws `InputError` for a name that is not one. */
+export function cleanLookKind(v: unknown): LookKind {
+  if (typeof v === "string" && (LOOK_KINDS as readonly string[]).includes(v)) return v as LookKind;
+  throw new InputError("Choose a kind of screen: the back office, staff screens, kitchen displays or customer screens.", "kind");
+}
+
+/** The look of one kind of screen: its own where the business gave it one, else the business's look, else null (the standard one). */
+export async function getLookFor(scope: CompanyScope, kind: LookKind): Promise<Look | null> {
+  return (await readLookSetting(scope, lookKindSetting(kind))) ?? (await getLook(scope));
+}
+/** The looks the kinds have of their own (null = that kind follows the business's look), for the Look page; one read. */
+export async function getKindLooks(scope: CompanyScope): Promise<Record<LookKind, Look | null>> {
+  const rows = await scope
+    .selectFrom("company_settings")
+    .select(["key", "value"])
+    .where("key", "in", LOOK_KINDS.map(lookKindSetting))
+    .execute();
+  const byKey = new Map(rows.map((r) => [r.key, r.value]));
+  return Object.fromEntries(LOOK_KINDS.map((kind) => [kind, readLook(byKey.get(lookKindSetting(kind)))])) as Record<LookKind, Look | null>;
+}
+/** Gives one kind of screen a look of its own, or (null) lets it follow the business's look again. */
+export const setLookFor = (scope: CompanyScope, kind: LookKind, look: Look | null, now = Date.now()): Promise<void> =>
+  writeLookSetting(scope, lookKindSetting(kind), look, now);
+
+/** Which kind of screen a paired screen is, by what it shows: the kitchen and prep displays, the clock kiosk as a staff screen, the rest for customers. */
+export function screenLookKind(mode: string | null | undefined): LookKind {
+  if (mode === "kitchen" || mode === "prep") return "kitchen";
+  if (mode === "clock") return "staff";
+  return "customer";
 }
 
 /** A name for a saved look: 1 to `LOOK_NAME_MAX` characters once trimmed. */

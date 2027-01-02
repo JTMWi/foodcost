@@ -16,6 +16,7 @@ import {
   openBarItem,
   productName,
   rememberAccess,
+  lookOfKind,
   rememberLook,
   rememberTemplates,
   Screen,
@@ -72,7 +73,7 @@ export function App() {
       setCompany(me.activeCompany.id, me.user.id);
       setNumberFormat(me.activeCompany.numberFormat);
       rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles, me.activeCompany.plan);
-      rememberLook(me.activeCompany.look);
+      rememberLook(lookOfKind(me.activeCompany, "staff"));
       rememberTemplates(me.activeCompany.templates, "staff");
       keep("all", LAST, me);
       const apps = await api<Record<string, boolean> & { inventory: boolean }>("/kitchen/apps");
@@ -91,7 +92,7 @@ export function App() {
         setCompany(me.activeCompany.id, me.user.id);
         setNumberFormat(me.activeCompany.numberFormat);
         rememberAccess(me.activeCompany.role, me.activeCompany.permissions, me.activeCompany.roles, me.activeCompany.plan);
-        rememberLook(me.activeCompany.look);
+        rememberLook(lookOfKind(me.activeCompany, "staff"));
         rememberTemplates(me.activeCompany.templates, "staff");
         const apps = cached<Record<string, boolean> & { inventory: boolean }>(me.activeCompany.id, "apps");
         setRecipes(apps ?? undefined);

@@ -3,8 +3,9 @@ import { getCookie, setCookie } from "hono/cookie";
 import {
   collectPairing,
   getCompanyApps,
-  getLook,
+  getLookFor,
   getTemplate,
+  screenLookKind,
   placeKeyOfToken,
   startPairing,
   verifyDeviceToken,
@@ -123,10 +124,11 @@ export function screenRoutes(
   /** The screen's own settings, read every 30 to 60 seconds so a change in the back office reaches it by itself. */
   app.get("/config", async (c) => {
     const d = c.get("screen");
-    // The business's look (ADR 0047) comes with the settings, so a TV or kitchen display follows the business's colours and font.
+    // The look of this kind of screen (ADR 0047, amendment of 2 January 2027: a kitchen display, a staff screen or a customer screen)
+    // comes with the settings, so the screen follows the business's colours and font, or the ones chosen for screens like it.
     const { site, look, template } = await withCompany(db, d.companyId, async (s) => ({
       site: (await listSites(s)).find((x) => x.id === d.siteId) ?? null,
-      look: await getLook(s),
+      look: await getLookFor(s, screenLookKind(d.mode)),
       // The wait time screen follows the business's template for customer screens (ADR 0050, eighth step): its columns and its style sheet.
       template: d.mode === "board" ? await getTemplate(s, "customer") : null,
     }));
