@@ -176,6 +176,28 @@ describe("a kitchen display", () => {
     expect(container.querySelector(".sc-note")?.textContent).toBe("No mushrooms");
   });
 
+  it("lists the orders that are ready for pickup by number or name and lets a cook hand one over", async () => {
+    const answer = tickets([ticket("o1", "Table 4", "Penne")]);
+    const server = fakeServer({
+      "GET /config": config({ shows: "orders" }),
+      "GET /tickets": {
+        body: {
+          ...answer.body,
+          pickup: [
+            { id: "b1", number: 7, name: null, since: 1 },
+            { id: "b2", number: 8, name: "Anna", since: 2 },
+          ],
+        },
+      },
+      "POST /tickets/b1/handed-over": { body: { ok: true } },
+    });
+    render(<App />);
+    expect(await screen.findByText("Ready for pickup")).toBeTruthy();
+    expect(screen.getByText("Anna")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Handed over: No. 7" }));
+    await waitFor(() => expect(server.sent("/tickets/b1/handed-over")).toHaveLength(1));
+  });
+
   it("says so when new orders wait behind another tab, and counts a parked order from when it turned normal", async () => {
     const now = Date.now();
     // Booked two days ago for today: its minutes count from when it showed up (2 minutes ago), so it is not late.

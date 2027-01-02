@@ -89,6 +89,22 @@ describe("the wait time screen", () => {
     expect((await wall()).map((o) => o.name)).not.toContain("Anna");
   });
 
+  it("shows a ready order on the kitchen display as ready for pickup, and hands it over from there", async () => {
+    const id = (await json(await book("Takeaway pickup", { kind: "takeout" }))).id as string;
+    const pickup = async () =>
+      (await json<{ pickup: Record<string, unknown>[] }>(await screen("/tickets", ids.kitchen!))).pickup.filter((o) => o.id === id);
+    expect(await pickup()).toEqual([]);
+    expect((await screen(`/tickets/${id}/accept`, ids.kitchen!, "POST")).status).toBe(200);
+    expect((await screen(`/tickets/${id}/done`, ids.kitchen!, "POST", {})).status).toBe(200);
+    const ready = await pickup();
+    expect(ready).toHaveLength(1);
+    expect(Object.keys(ready[0]!).sort()).toEqual(["id", "name", "number", "since"]);
+    expect((await screen(`/tickets/${id}/handed-over`, ids.kitchen!, "POST")).status).toBe(200);
+    expect(await pickup()).toEqual([]);
+    expect((await wall()).map((o) => o.id)).not.toContain(id);
+    expect((await screen(`/tickets/${id}/handed-over`, ids.board!, "POST")).status).toBe(403);
+  });
+
   it("lists the orders on the screen for staff, with no dish and no price, until they are handed over", async () => {
     const id = (await json(await book("Takeaway staff list", { kind: "takeout" }))).id as string;
     const r = await both.call(`/orders/board?siteId=${ids.site}`, both.owner);
