@@ -101,5 +101,11 @@
   "tickets.helpDone": "Tap Done on each dish when it is ready to go. When all your dishes are done, the card says Ready.",
   "tickets.helpLate": "A red time means the order has waited longer than its dishes should take.",
   "tickets.helpFix": "Something wrong? Tap Correct to change the order, or Tell front of house.",
-  "tickets.howServed": "how to serve"
+  "tickets.howServed": "how to serve",
+  "tickets.pickup": "Ready for pickup",
+  "tickets.pickupHint": "Give the order to the guest, then tap Handed over. It leaves the wait time screen.",
+  "tickets.pickupNumber": "No. {{number}}",
+  "tickets.pickupNone": "An order",
+  "tickets.handedOver": "Handed over",
+  "tickets.handedOverNamed": "Handed over: {{who}}"
 }

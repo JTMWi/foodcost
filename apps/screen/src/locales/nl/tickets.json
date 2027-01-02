@@ -96,5 +96,11 @@
   "tickets.helpDone": "Tik op Klaar bij elk gerecht als het weg kan. Zijn al jouw gerechten klaar, dan staat er Gereed op de kaart.",
   "tickets.helpLate": "Een rode tijd betekent dat de bestelling langer wacht dan de gerechten nodig hebben.",
   "tickets.helpFix": "Klopt er iets niet? Tik op Corrigeren om de bestelling te wijzigen, of op Zeg het aan de zaal.",
-  "tickets.howServed": "zo serveren"
+  "tickets.howServed": "zo serveren",
+  "tickets.pickup": "Klaar om af te halen",
+  "tickets.pickupHint": "Geef de bestelling aan de gast en tik dan op Overhandigd. Ze verdwijnt van het wachttijdscherm.",
+  "tickets.pickupNumber": "Nr. {{number}}",
+  "tickets.pickupNone": "Een bestelling",
+  "tickets.handedOver": "Overhandigd",
+  "tickets.handedOverNamed": "Overhandigd: {{who}}"
 }

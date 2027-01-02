@@ -8,6 +8,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A new optional part, "Food safety" (back office, Apps; an add-on of Stock, on until switched off). Places to check (a fridge, a freezer, hot food) with limits and how often they are checked, readings typed by a person, corrections that keep the first figure, and an issue that wants a word about what was done when a reading is outside its limits. Only the server side is in: the screens come next.
 - A business records "only what is wrong" (the start) or every reading, and chooses how many months readings are kept. New rights: see, record and correct, set up.
 
+## Next: Handed over on the kitchen display
+- A kitchen display shows "Ready for pickup" under its orders: the orders on the wait time screen that are all made, each by number or first name. A cook taps "Handed over" when the order is given to the guest, and it leaves the wait time screen (`POST /screen/tickets/:id/handed-over`; `GET /screen/tickets` answers `pickup`, with no dish, price or table).
+
+## Next: Handed over on the phone
+
 ## Next: Tab menu on the Security page
 
 - The back office's Security page has its tab menu again, drawn like on every other page; its "Back to the back office" link is gone, since the tab menu shows where you are.
