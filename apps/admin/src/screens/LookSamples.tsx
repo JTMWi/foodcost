@@ -381,25 +381,61 @@ interface SampleOrder {
   age: number;
   late?: boolean;
   status: "new" | "cooking" | "ready";
-  dishes: string[];
+  /** Each dish, with an add-on or a note on the second line of the pair. */
+  dishes: [string, string?][];
+  guests?: number;
+  kind?: "dineIn" | "takeout";
+  note?: string;
+  /** Whether the card says when it was accepted too (a new order was not). */
+  accepted?: boolean;
+  /** The line with what the other stations make for the same course. */
+  others?: boolean;
 }
 
 /**
- * A kitchen display with four open orders, drawn the way the look says: cards or rows, how many across, what comes first and the
- * text size. A sketch in the back office's own classes (the display's style sheet is not loaded here); the real display follows
+ * A kitchen display with four open orders, drawn the way the look says: cards or rows, how many across, what comes first, the
+ * text size and which details a card shows. A sketch in the back office's own classes (the display's style sheet is not loaded here); the real display follows
  * the same choices through `ticketsClass` and `ticketClass`.
  */
 export function KitchenPage({ kitchen }: { kitchen: KitchenLook }) {
   const orders = (): SampleOrder[] => [
-    { label: t("look.kdsTable", { n: 4 }), age: 2, status: "new", dishes: [t("look.kdsDish1"), t("look.kdsDish2")] },
+    {
+      label: t("look.kdsTable", { n: 4 }),
+      age: 2,
+      status: "new",
+      dishes: [[t("look.kdsDish1")], [t("look.kdsDish2"), t("look.kdsSampleAddon")]],
+      guests: 2,
+      kind: "dineIn",
+    },
     {
       label: t("look.kdsTable", { n: 7 }),
       age: 9,
       status: "cooking",
-      dishes: [t("look.kdsDish3"), t("look.kdsDish1"), t("look.kdsDish4")],
+      dishes: [[t("look.kdsDish3")], [t("look.kdsDish1")], [t("look.kdsDish4")]],
+      guests: 4,
+      kind: "dineIn",
+      note: t("look.kdsSampleNote"),
+      accepted: true,
+      others: true,
     },
-    { label: t("look.kdsTakeaway"), age: 14, late: true, status: "cooking", dishes: [t("look.kdsDish2")] },
-    { label: t("look.kdsTable", { n: 2 }), age: 5, status: "ready", dishes: [t("look.kdsDish4"), t("look.kdsDish3")] },
+    {
+      label: t("look.kdsTakeaway"),
+      age: 14,
+      late: true,
+      status: "cooking",
+      dishes: [[t("look.kdsDish2")]],
+      kind: "takeout",
+      accepted: true,
+    },
+    {
+      label: t("look.kdsTable", { n: 2 }),
+      age: 5,
+      status: "ready",
+      dishes: [[t("look.kdsDish4")], [t("look.kdsDish3")]],
+      guests: 3,
+      kind: "dineIn",
+      accepted: true,
+    },
   ];
   const statusName = (s: SampleOrder["status"]) =>
     s === "new" ? t("look.kdsNew") : s === "cooking" ? t("look.kdsCooking") : t("look.kdsReady");
@@ -411,6 +447,17 @@ export function KitchenPage({ kitchen }: { kitchen: KitchenLook }) {
   ]
     .filter(Boolean)
     .join(" ");
+  const card = (o: SampleOrder) =>
+    [
+      "bo-kds__order",
+      `bo-kds__order--first-${kitchen.first}`,
+      o.status === "new" ? "bo-kds__order--new" : "",
+      ...kitchen.hide.map((part) => `bo-kds__order--hide-${part}`),
+    ]
+      .filter(Boolean)
+      .join(" ");
+  // The sample's clock: the order was booked its age ago, and accepted a minute later.
+  const clock = (minutesAgo: number) => `${11 + Math.floor((40 - minutesAgo) / 60)}:${String((40 - minutesAgo) % 60).padStart(2, "0")}`;
   return (
     <main className="bo-kds">
       <header className="bo-kds__head">
@@ -426,20 +473,35 @@ export function KitchenPage({ kitchen }: { kitchen: KitchenLook }) {
       </header>
       <div className={grid}>
         {orders().map((o) => (
-          <article
-            key={o.label}
-            className={`bo-kds__order bo-kds__order--first-${kitchen.first}${o.status === "new" ? " bo-kds__order--new" : ""}`}
-          >
+          <article key={o.label} className={card(o)}>
             <div className="bo-kds__top">
               <h3>{o.label}</h3>
+              {o.guests ? <span className="bo-kds__guests">{t("look.kdsSampleGuests", { count: o.guests })}</span> : null}
               <span className={o.late ? "bo-kds__age bo-kds__age--late" : "bo-kds__age"}>{t("look.kdsMinutes", { count: o.age })}</span>
             </div>
-            <p className={`bo-kds__status bo-kds__status--${o.status}`}>{statusName(o.status)}</p>
+            <p className="bo-kds__chips">
+              <span className={`bo-kds__status bo-kds__status--${o.status}`}>{statusName(o.status)}</span>
+              {o.kind ? (
+                <span className={`bo-kds__status bo-kds__kind bo-kds__kind--${o.kind}`}>
+                  {o.kind === "takeout" ? t("look.kdsSampleTakeout") : t("look.kdsSampleDineIn")}
+                </span>
+              ) : null}
+            </p>
+            <p className="bo-kds__times">
+              {o.accepted
+                ? t("look.kdsSampleTimes", { booked: clock(o.age), accepted: clock(o.age - 1) })
+                : t("look.kdsSampleBooked", { booked: clock(o.age) })}
+            </p>
+            {o.note ? <p className="bo-kds__note">{o.note}</p> : null}
             <ul className="bo-kds__dishes">
-              {o.dishes.map((d) => (
-                <li key={d}>{d}</li>
+              {o.dishes.map(([d, extra]) => (
+                <li key={d}>
+                  {d}
+                  {extra ? <span className="bo-kds__extra"> · {extra}</span> : null}
+                </li>
               ))}
             </ul>
+            {o.others ? <p className="bo-kds__others">{t("look.kdsSampleOthers")}</p> : null}
             <p className="bo-kds__buttons">
               <span className="fc-button">{o.status === "new" ? t("look.kdsAccept") : t("look.kdsDone")}</span>
             </p>

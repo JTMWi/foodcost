@@ -4,7 +4,7 @@ import type { Config } from "../api.ts";
 /**
  * What a kitchen display follows when it draws its orders: the switches the back office set on this screen (both on unless
  * switched off) and the business's look for kitchen displays (ADR 0047, amendment of 29 Dec 2026: cards or a list, how many
- * across, what a card shows first, the text size). Kept apart from the orders page so the screen's first script can read it
+ * across, what a card shows first, the text size, the details a card leaves out). Kept apart from the orders page so the screen's first script can read it
  * without fetching that page.
  */
 export interface OrderLook {
@@ -28,4 +28,7 @@ export const ticketsClass = (k: KitchenLook): string =>
   ]
     .filter(Boolean)
     .join(" ");
-export const ticketClass = (k: KitchenLook): string => (k.first === "order" ? "sc-ticket" : `sc-ticket sc-ticket--first-${k.first}`);
+export const ticketClass = (k: KitchenLook): string =>
+  ["sc-ticket", k.first === "order" ? "" : `sc-ticket--first-${k.first}`, ...k.hide.map((part) => `sc-ticket--hide-${part}`)]
+    .filter(Boolean)
+    .join(" ");

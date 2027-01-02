@@ -34,6 +34,12 @@ John wants customers' systems to look very different from each other, while ever
 - On the Look page the sample pages are the editor: each menu has a grip (`look-move.tsx`: `MenuGrip`, `Slot`). Dragged with the pointer, the grip is let go on the other place, drawn as a dashed box while the menu is picked up; tapped or pressed, the menu is picked up and the box holds a button that puts it there; Escape puts it down. The chips under "Menus" on the form make the same change, so the places are also set without dragging. The sample pages are no longer `inert` (they hold only grips; the TV still is), and they carry the place attributes on their own root, so the rules match "inside an element with the attribute" rather than "on the page".
 - Not in this step: a left sidebar on a phone (a rail), the main menu as a row at the top of the page, moving the filters or the search, and per-screen places.
 
+## Amendment, 1 January 2027: which details a card shows
+
+- A look may say which **details an order's card leaves out** on a kitchen display (`KitchenLook.hide`, names from `KITCHEN_CARD_PARTS` in both packages: the number of guests, the order's note, the dine-in or takeout chip, the booked and accepted times, the add-ons and notes on a dish, and the line with what the other stations make for the same course; kept in the list's order, each once; empty = every detail is shown, and with the four other choices standard the whole `kitchen` is null). The order's name, its status, its age and its dishes are always shown.
+- The display draws it with classes alone (`ticketClass` adds `sc-ticket--hide-<part>`; the rules in the screen app's own style sheet hide that part), so nothing less is sent to the screen and the per-screen switches of the back office (the other stations' line, the timer numbers) keep working beside it. The Look page's fieldset "Kitchen display" gets a tick box per detail under "A card shows", and the sample TV draws the details and hides the unticked ones the same way.
+- Not in this step: the order of the details beyond "A card shows first", the words of a status, and a look per screen.
+
 ## Consequences
 
 - One customer's system can already differ from another's in colours, font, shape and spacing without a line of code per customer.

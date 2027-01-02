@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: A look says which details a kitchen card shows
+
+- Under Management, Look, the fieldset "Kitchen display" has tick boxes "A card shows": the number of guests, the order's note, dine in or takeout, when it was booked and accepted, add-ons and notes on a dish, and what the other stations make for the same course. An unticked detail is left off the cards of every kitchen display; the sample TV shows the result. All ticked is the standard and changes nothing.
+
 ## Next: Handed over on the kitchen display
 - A kitchen display shows "Ready for pickup" under its orders: the orders on the wait time screen that are all made, each by number or first name. A cook taps "Handed over" when the order is given to the guest, and it leaves the wait time screen (`POST /screen/tickets/:id/handed-over`; `GET /screen/tickets` answers `pickup`, with no dish, price or table).
 

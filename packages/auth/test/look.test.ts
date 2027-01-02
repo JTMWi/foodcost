@@ -21,7 +21,7 @@ const fine = {
   corners: "round",
   band: { color: "#1f3d2b", text: "#ffffff" },
   button: null,
-  kitchen: { layout: "cards", columns: 3, first: "time", text: "large" },
+  kitchen: { layout: "cards", columns: 3, first: "time", text: "large", hide: ["note", "others"] },
   menus: { tabMenu: "row", actionMenu: "top", sidebar: "bottom" },
 };
 
@@ -69,6 +69,8 @@ describe("checking a look", () => {
     expect(field({ theme: "ticket", kitchen: { columns: 9 } })).toBe("kitchenColumns");
     expect(field({ theme: "ticket", kitchen: { first: "price" } })).toBe("kitchenFirst");
     expect(field({ theme: "ticket", kitchen: { text: "huge" } })).toBe("kitchenText");
+    expect(field({ theme: "ticket", kitchen: { hide: "note" } })).toBe("kitchenHide");
+    expect(field({ theme: "ticket", kitchen: { hide: ["price"] } })).toBe("kitchenHide");
     expect(field({ theme: "ticket", menus: "row" })).toBe("menus");
     expect(field({ theme: "ticket", menus: { tabMenu: "ceiling" } })).toBe("menusTabMenu");
     expect(field({ theme: "ticket", menus: { actionMenu: "left" } })).toBe("menusActionMenu");
@@ -81,6 +83,7 @@ describe("checking a look", () => {
       columns: null,
       first: "order",
       text: "large",
+      hide: [],
     });
     // Columns may come as a number or as the text of one, and only as many as the list allows.
     expect(cleanLook({ theme: "ticket", kitchen: { columns: "4" } }).kitchen).toEqual({
@@ -88,7 +91,17 @@ describe("checking a look", () => {
       columns: 4,
       first: "order",
       text: "normal",
+      hide: [],
     });
+    // The details a card leaves out come in the list's order, each once; hiding alone is a choice too.
+    expect(cleanLook({ theme: "ticket", kitchen: { hide: ["others", "guests", "others"] } }).kitchen).toEqual({
+      layout: "cards",
+      columns: null,
+      first: "order",
+      text: "normal",
+      hide: ["guests", "others"],
+    });
+    expect(cleanLook({ theme: "ticket", kitchen: { hide: [] } }).kitchen).toBeNull();
     expect(cleanLook({ theme: "ticket", kitchen: {} }).kitchen).toBeNull();
     expect(cleanLook({ theme: "ticket", kitchen: { layout: "cards", columns: null, first: "order", text: "normal" } }).kitchen).toBeNull();
   });

@@ -4,8 +4,10 @@ import {
   Actions,
   Arranged,
   Button,
+  Check,
   DENSITIES,
   FilterChips,
+  KITCHEN_CARD_PARTS,
   KITCHEN_COLUMNS,
   KITCHEN_FIRSTS,
   KITCHEN_LAYOUTS,
@@ -29,6 +31,7 @@ import {
   textsOf,
   useAppearance,
   useLeaveWarning,
+  type KitchenCardPart,
   type KitchenColumns,
   type KitchenFirst,
   type KitchenLayout,
@@ -72,6 +75,14 @@ const textNames = (): Record<KitchenText, string> => ({
   normal: t("look.kdsNormal"),
   large: t("look.kdsLarge"),
   larger: t("look.kdsLarger"),
+});
+const partNames = (): Record<KitchenCardPart, string> => ({
+  guests: t("look.kdsGuests"),
+  note: t("look.kdsNote"),
+  kind: t("look.kdsKind"),
+  times: t("look.kdsTimes"),
+  addons: t("look.kdsAddons"),
+  others: t("look.kdsOthers"),
 });
 
 /** A look the business keeps under a name (`SavedLook` in `@foodcost/auth`). */
@@ -578,16 +589,20 @@ function PairChoice({
 }
 
 /**
- * How a kitchen display draws its orders: cards or a list, how many across, what a card shows first and the text size. The
+ * How a kitchen display draws its orders: cards or a list, how many across, what a card shows first, the text size and which details
+ * a card shows (a tick box per detail; unticked = hidden on the display). The
  * standard choices are kept as none, so a look that chose nothing here changes nothing on a display.
  */
 function KitchenChoice({ kitchen, onChange }: { kitchen: KitchenLook | null; onChange: (kitchen: KitchenLook | null) => void }) {
   const k = kitchen ?? KITCHEN_STANDARD;
   const set = (patch: Partial<KitchenLook>) => {
     const next = { ...k, ...patch };
-    const standard = next.layout === "cards" && next.columns === null && next.first === "order" && next.text === "normal";
+    const standard =
+      next.layout === "cards" && next.columns === null && next.first === "order" && next.text === "normal" && next.hide.length === 0;
     onChange(standard ? null : next);
   };
+  const show = (part: KitchenCardPart, on: boolean) =>
+    set({ hide: KITCHEN_CARD_PARTS.filter((p) => (p === part ? !on : k.hide.includes(p))) });
   return (
     <fieldset className="bo-lookpage__kitchen">
       <legend className="fc-h2">{t("look.kds")}</legend>
@@ -618,6 +633,12 @@ function KitchenChoice({ kitchen, onChange }: { kitchen: KitchenLook | null; onC
         onChange={(text) => set({ text })}
         options={KITCHEN_TEXTS.map((x) => ({ value: x, label: textNames()[x] }))}
       />
+      <fieldset className="bo-lookpage__parts">
+        <legend>{t("look.kdsShows")}</legend>
+        {KITCHEN_CARD_PARTS.map((part) => (
+          <Check key={part} label={partNames()[part]} checked={!k.hide.includes(part)} onChange={(on) => show(part, on)} />
+        ))}
+      </fieldset>
     </fieldset>
   );
 }

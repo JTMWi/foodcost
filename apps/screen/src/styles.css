@@ -800,6 +800,16 @@ body {
   opacity: 0.6;
 }
 
+/* The details a card leaves out by the business's look (ADR 0047, amendment of 1 Jan 2027): hidden, never sent less. */
+.sc-ticket--hide-guests .sc-guests,
+.sc-ticket--hide-note > .sc-note,
+.sc-ticket--hide-kind .sc-kind,
+.sc-ticket--hide-times > .sc-ticket__times,
+.sc-ticket--hide-addons .sc-line__extra,
+.sc-ticket--hide-others > .sc-others {
+  display: none;
+}
+
 /* The time the other stations still need for the same course: a bar that empties, green, then amber, then red. */
 .sc-others {
   display: grid;

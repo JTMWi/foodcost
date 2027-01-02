@@ -209,8 +209,20 @@ describe("the Look page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByText("Saved. Everyone sees the change the next time a page loads.");
     expect(server.sent("/kitchen/looks/l-warm").at(-1)?.body).toMatchObject({
-      kitchen: { layout: "list", columns: 3, first: "time", text: "large" },
+      kitchen: { layout: "list", columns: 3, first: "time", text: "large", hide: [] },
     });
+    // Which details a card shows: unticked is left out on the sample TV (and on the display), in the list's order.
+    expect(within(samples).getByText("No nuts at the table")).toBeTruthy();
+    fireEvent.click(within(kds).getByRole("checkbox", { name: "The order's note" }));
+    fireEvent.click(within(kds).getByRole("checkbox", { name: "The number of guests" }));
+    expect(samples.querySelectorAll(".bo-kds__order--hide-guests.bo-kds__order--hide-note")).toHaveLength(4);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Saved. Everyone sees the change the next time a page loads.");
+    expect(server.sent("/kitchen/looks/l-warm").at(-1)?.body).toMatchObject({
+      kitchen: { layout: "list", columns: 3, first: "time", text: "large", hide: ["guests", "note"] },
+    });
+    fireEvent.click(within(kds).getByRole("checkbox", { name: "The order's note" }));
+    fireEvent.click(within(kds).getByRole("checkbox", { name: "The number of guests" }));
     // Back to the standard choices: the look says nothing about the display again.
     fireEvent.click(within(within(kds).getByRole("group", { name: "Orders as" })).getByRole("button", { name: "Cards" }));
     fireEvent.click(within(within(kds).getByRole("group", { name: "Cards across" })).getByRole("button", { name: "As many as fit" }));
