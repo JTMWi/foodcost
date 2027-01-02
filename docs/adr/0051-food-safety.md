@@ -17,4 +17,4 @@ A food business in Belgium keeps records for the FAVV (AFSCA). The FAVV's own br
 
 ## Not built yet
 
-Phase 1 part 2 (the screens) is built; still not built: the Home block, the restore and the backup part. Built since: the push for an open issue (kind `foodsafety`, `queueFoodSafetyPushes` in `kitchen-pushes.ts`, to `noticePeople(...).foodSafety` = `foodsafety write`, counts only) and the job `food-safety-service.ts` that calls `pruneReadings` every six hours. Later phases 2 to 4 and the sensors.
+Phase 1 part 2 (the screens) is built; still not built: the restore and the backup part. The Home block `temperatures` is built (counts only, `temperaturesHome`). Built since: the push for an open issue (kind `foodsafety`, `queueFoodSafetyPushes` in `kitchen-pushes.ts`, to `noticePeople(...).foodSafety` = `foodsafety write`, counts only) and the job `food-safety-service.ts` that calls `pruneReadings` every six hours. Later phases 2 to 4 and the sensors.

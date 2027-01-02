@@ -32,5 +32,6 @@
   "arrange.blockOrders": "Commandes",
   "arrange.blockSold": "Vendu aujourd'hui",
   "arrange.blockSupplierPrices": "Prix des fournisseurs",
-  "arrange.blockQuotes": "Devis"
+  "arrange.blockQuotes": "Devis",
+  "arrange.blockTemperatures": "Températures"
 }

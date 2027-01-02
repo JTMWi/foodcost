@@ -32,5 +32,6 @@
   "arrange.blockOrders": "Bestellingen",
   "arrange.blockSold": "Vandaag verkocht",
   "arrange.blockSupplierPrices": "Leveranciersprijzen",
-  "arrange.blockQuotes": "Offertes"
+  "arrange.blockQuotes": "Offertes",
+  "arrange.blockTemperatures": "Temperaturen"
 }

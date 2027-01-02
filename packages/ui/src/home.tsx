@@ -41,6 +41,7 @@ export interface HomeLinks {
   sold?: string;
   suppliers?: string;
   quotes?: string;
+  temperatures?: string;
 }
 // The arranging screen is fetched when someone asks for it.
 const ArrangeHome = lazy(() => import("./home-arrange"));
@@ -204,7 +205,7 @@ function plannerBlocks(data: PlannerData, links: HomeLinks): Drawn {
  * never a price (ADR 0013). A part with nothing in it is not drawn.
  */
 function kitchenBlocks(data: KitchenData, links: HomeLinks): Drawn {
-  const { low, orders, sold, suppliers, quotes } = data;
+  const { low, orders, sold, suppliers, quotes, temperatures } = data;
   const reminders = (data.orderBy ?? []).map((r) => (
     <LinkLine
       key={r.vendorId}
@@ -286,6 +287,19 @@ function kitchenBlocks(data: KitchenData, links: HomeLinks): Drawn {
           }
         />
       ) : null,
+    temperatures:
+      temperatures && links.temperatures ? (
+        <LinkLine
+          href={links.temperatures}
+          label={
+            temperatures.open > 0
+              ? t("home.temperaturesOpen", { count: temperatures.open })
+              : t("home.temperaturesDue", { count: temperatures.due })
+          }
+          value=""
+          sub={temperatures.open > 0 && temperatures.due > 0 ? t("home.temperaturesDue", { count: temperatures.due }) : undefined}
+        />
+      ) : null,
   };
 }
 
@@ -320,6 +334,7 @@ export function availableBlocks(sources: HomeSources, links: HomeLinks): HomeBlo
     sold: kitchen != null && (kitchen.may?.sold ?? kitchen.sold != null),
     "supplier-prices": kitchen != null && !!links.suppliers && (kitchen.may?.suppliers ?? kitchen.suppliers != null),
     quotes: kitchen != null && !!links.quotes && !!kitchen.may?.quotes,
+    temperatures: kitchen != null && !!links.temperatures && !!kitchen.may?.temperatures,
   };
   return HOME_DEFAULT.filter((id) => has[id]);
 }

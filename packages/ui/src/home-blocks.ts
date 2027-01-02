@@ -16,6 +16,7 @@ export const HOME_DEFAULT = [
   "sold",
   "supplier-prices",
   "quotes",
+  "temperatures",
   "hours",
   "student",
   "extra-days",

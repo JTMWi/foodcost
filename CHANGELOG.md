@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Food safety, temperature checks (Home block)
+
+- Home has a block "Temperatures" for whoever may see food safety (while stock and food safety are on): how many temperatures were outside their limits and are not closed, or how many checks are due today, with a link to the Temperatures screen. Counts only, never a place or a figure. It can be moved or hidden like the other blocks.
+
 ## Next: Sizes in a look
 
 - Under Management, Look, a fieldset "Sizes": the text (normal, large, larger), the buttons and rows (normal, large) and the width of a page at a desk (normal, wide), for every page of every app. The kitchen display keeps its own text size. Standard sizes change nothing.

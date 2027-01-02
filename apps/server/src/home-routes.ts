@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import { getCompanyApps, type StartApp } from "@foodcost/auth";
 import { kitchenHome } from "@foodcost/stock";
 import { quotesHome } from "@foodcost/quotes";
+import { temperaturesHome } from "@foodcost/foodsafety";
 import { type Env, type Kit } from "./route-kit.ts";
 
 /**
@@ -21,7 +22,9 @@ export function homeRoutes(app: Hono<Env>, k: Kit, startApp: StartApp = "kitchen
     const suppliers = allowed(c, "report", "read") && allowed(c, "price", "read") && allowed(c, "cost", "read");
     // Quotes (ADR 0038): counts for who may read them, while the part is on.
     const quotesOn = apps.quotes && allowed(c, "quote", "read");
-    if (!may.stock && !may.sold && !suppliers && !quotesOn) return c.json({ kitchen: null });
+    // Temperatures (ADR 0051): how many checks are due and how many issues are open, for whoever may see them, while the part is on.
+    const temperaturesOn = stockOn && apps.foodsafety && allowed(c, "foodsafety", "read");
+    if (!may.stock && !may.sold && !suppliers && !quotesOn && !temperaturesOn) return c.json({ kitchen: null });
     // The phone says how many hours the day has had, so "today" is the person's own day.
     const hours = Math.min(Math.max(Math.ceil(Number(c.req.query("hours")) || 12), 1), 24);
     const kitchen = await run(c, (s) => kitchenHome(s, { ...may, suppliers, hours }));
@@ -29,9 +32,15 @@ export function homeRoutes(app: Hono<Env>, k: Kit, startApp: StartApp = "kitchen
     const asked = c.req.query("today") ?? "";
     const today = /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : new Date().toISOString().slice(0, 10);
     const quotes = quotesOn ? await run(c, (s) => quotesHome(s, today)) : null;
+    const temperatures = temperaturesOn ? await run(c, (s) => temperaturesHome(s)) : null;
     // "Sold" and "suppliers" are empty both when there is nothing and when the person may not see them, so say which they may arrange on Home.
     return c.json({
-      kitchen: { ...kitchen, ...(quotesOn ? { quotes } : {}), may: { sold: may.sold, suppliers, ...(quotesOn ? { quotes: true } : {}) } },
+      kitchen: {
+        ...kitchen,
+        ...(quotesOn ? { quotes } : {}),
+        ...(temperaturesOn ? { temperatures } : {}),
+        may: { sold: may.sold, suppliers, ...(quotesOn ? { quotes: true } : {}), ...(temperaturesOn ? { temperatures: true } : {}) },
+      },
     });
   });
 }
