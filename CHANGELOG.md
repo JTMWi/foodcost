@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Tab menu on the Security page
+
+- The back office's Security page has its tab menu again, drawn like on every other page; its "Back to the back office" link is gone, since the tab menu shows where you are.
+
 ## Next: One empty-list line in RentOut
 
 - When a list in RentOut has nothing in it (no items, bookings, customers, damage notes), the sentence is the shared empty-list line, the same as in the other apps.

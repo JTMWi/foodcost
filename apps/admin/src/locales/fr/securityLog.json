@@ -1,5 +1,4 @@
 {
-  "securityLog.backToYou": "Retour au back office",
   "securityLog.signedIn": "Connecté",
   "securityLog.passwordRightWaitingForTheTwo": "Mot de passe correct, en attente du code de connexion en deux étapes",
   "securityLog.wrongPassword": "Mauvais mot de passe",
