@@ -12,6 +12,7 @@
   "notify.orderdue": "An order that has to go out today",
   "notify.allergen": "Ingredients whose allergens need a second look",
   "notify.quote": "A customer answered a quote",
+  "notify.foodsafety": "A temperature was outside its limits",
   "notify.news": "An announcement from my manager",
   "notify.saved": "Saved.",
   "notify.notSaved": "That could not be saved. Check the connection and try again.",

@@ -12,6 +12,7 @@
   "notify.orderdue": "Een bestelling die vandaag weg moet",
   "notify.allergen": "Ingrediënten waarvan de allergenen een tweede blik nodig hebben",
   "notify.quote": "Een klant heeft op een offerte geantwoord",
+  "notify.foodsafety": "Een temperatuur viel buiten de grenzen",
   "notify.news": "Een mededeling van mijn manager",
   "notify.saved": "Bewaard.",
   "notify.notSaved": "Dat kon niet bewaard worden. Controleer de verbinding en probeer opnieuw.",

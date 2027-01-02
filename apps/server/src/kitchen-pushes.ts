@@ -4,6 +4,7 @@ import type { CompanyScope, Db } from "@foodcost/db";
 import { withCompany } from "@foodcost/db";
 import { queuePush, S } from "@foodcost/push";
 import { said } from "@foodcost/roster";
+import { listIssues } from "@foodcost/foodsafety";
 import { orderReminders } from "@foodcost/stock";
 
 /*
@@ -170,4 +171,36 @@ export async function tellAllergenCheckers(db: Db, companyId: string, count: num
   if (count <= 0) return 0;
   const people = await noticePeople(db, companyId);
   return withCompany(db, companyId, (s) => queueAllergenPushes(s, people.checkers, count, at));
+}
+
+/**
+ * "A temperature was outside its limits" to the people who record temperatures (`foodsafety write`), once for each issue that was opened within the
+ * last half hour and is still open (a reading from a screen or, later, a sensor). It says only that there is one: never the place or the figure
+ * (the Temperatures screen says that).
+ */
+export async function queueFoodSafetyPushes(scope: CompanyScope, recorders: string[], now = Date.now()): Promise<number> {
+  if (recorders.length === 0) return 0;
+  let n = 0;
+  for (const issue of await listIssues(scope, { open: true, limit: 50 })) {
+    if (now < issue.openedAt || now - issue.openedAt >= FRESH_MS) continue;
+    for (const userId of recorders) {
+      const queued = await queuePush(
+        scope,
+        {
+          userId,
+          kind: "foodsafety",
+          ...said(
+            S("Temperature out of range"),
+            S("A temperature was outside its limits. Open Temperatures to see which place and what to do."),
+          ),
+          url: "/inventory/#temperatures",
+          tag: "foodsafety",
+          key: `foodsafety:${issue.id}:${userId}`,
+        },
+        now,
+      );
+      if (queued) n++;
+    }
+  }
+  return n;
 }
