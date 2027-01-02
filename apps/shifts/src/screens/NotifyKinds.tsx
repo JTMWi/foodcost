@@ -6,7 +6,19 @@ import en from "../locales/en/notify.json";
 
 const t = textsOf("shifts", en);
 type Kind =
-  "published" | "timeoff" | "swap" | "asks" | "task" | "tasklate" | "notclocked" | "backup" | "orderdue" | "allergen" | "quote" | "news";
+  | "published"
+  | "timeoff"
+  | "swap"
+  | "asks"
+  | "task"
+  | "tasklate"
+  | "notclocked"
+  | "backup"
+  | "orderdue"
+  | "allergen"
+  | "quote"
+  | "news"
+  | "foodsafety";
 type Channel = "push" | "mail";
 type Choices = Record<Channel, Partial<Record<Kind, boolean>>>;
 /** `offered`: the kinds that make sense for this person, per way of telling (the server knows who plans and whether tasks are on). */
@@ -41,6 +53,7 @@ export function NotifyKinds({ channel }: { channel: Channel }) {
     orderdue: t("notify.orderdue"),
     allergen: t("notify.allergen"),
     quote: t("notify.quote"),
+    foodsafety: t("notify.foodsafety"),
     news: t("notify.news"),
   };
   async function choose(kind: Kind, on: boolean) {

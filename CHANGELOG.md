@@ -6,6 +6,11 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 ## Next: Editor for the wait time screen
 - Management, Templates, Customer screens has a new template, "Wait time screen", drawn from its data in your look, and "Open in the editor" opens it on the page `board`. In the editor each of the three columns (Received, Being prepared, Ready for pickup) has a grip and a corner handle, on a desk, tablet or phone grid, with the same refusals as the till's order screen (a column that is too small, outside the grid or on another one). "Save as a copy" keeps the places under a name. The style sheet section for this kind follows.
 
+## Next: Food safety, temperature checks (push and clean-up)
+
+- A reading outside its limits is told by push to whoever records temperatures (a new kind, "A temperature was outside its limits", a tick box on the notification screens): once for each issue, within half an hour, and only that there is one, never the place or the figure. Readings older than the months the business keeps them are now removed by a job every six hours (issues keep their own figure and time).
+- Not in yet: the Home block, the restore of these records and thermometers that send readings by themselves.
+
 ## Next: Food safety, temperature checks (screens)
 
 - The Stock app has a "Temperatures" screen (Stock menu, for whoever may see food safety): what is due at the site, a big box for each figure (a comma or a point), and, when a reading is outside its limit, a place to write what was done before the issue is closed. It needs signal: a reading is a record with a time, so it is not queued for later, and a try again is recorded once.

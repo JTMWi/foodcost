@@ -26,6 +26,7 @@
   "notifications.orderdue": "Een bestelling die vandaag moet vertrekken",
   "notifications.allergen": "Ingrediënten waarvan de allergenen een tweede blik nodig hebben",
   "notifications.quote": "Een klant heeft op een offerte geantwoord",
+  "notifications.foodsafety": "Een temperatuur viel buiten de grenzen",
   "notifications.saved": "Bewaard.",
   "notifications.notSaved": "Dat kon niet bewaard worden. Probeer opnieuw."
 }
