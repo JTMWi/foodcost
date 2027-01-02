@@ -8,7 +8,7 @@
   "templates.kindStaff": "Staff screens",
   "templates.kindStaffHint": "The pages staff use on their phones and tablets, and the kitchen display on a TV.",
   "templates.kindCustomer": "Customer screens",
-  "templates.kindCustomerHint": "What customers see: the menu on a TV and the ordering page on their own phone.",
+  "templates.kindCustomerHint": "What customers see: the wait time screen, the menu on a TV and the ordering page on their own phone.",
   "templates.kindTill": "Till and CheckOut",
   "templates.kindTillHint": "The screen of Foodcost-Till and CheckOut, sent to the till through the till contract.",
   "templates.allKinds": "All kinds of screen",
@@ -89,5 +89,11 @@
   "templates.editorOff": "The template editor is switched off for this business, so these templates can be looked at but not changed.",
   "templates.editorOffApps": "Switch it on under Apps.",
   "templates.backToStandard": "Back to the standard arrangement",
-  "templates.putBackDone": "The pages follow the standard arrangement again."
+  "templates.putBackDone": "The pages follow the standard arrangement again.",
+  "templates.waitBoard": "Wait time screen",
+  "templates.waitBoardHint": "Three columns for guests at the counter: received, being prepared and ready for pickup, each a number or a first name.",
+  "templates.boardNumber": "No. {{n}}",
+  "templates.boardName1": "Anna",
+  "templates.boardName2": "Bram",
+  "templates.boardName3": "Lotte"
 }

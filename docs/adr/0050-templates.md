@@ -133,3 +133,10 @@ three columns and may carry the checked style sheet.
   A column left out by the screen's own setting (`showReceived`) stays out where it stood. No template, no change: the screen's own layout.
 - The published class names gain the wait time screen's (`sc-board...`), declared by the screen app's style sheet; `published-names.test.ts` reads it.
 - Not in this part: the editor for the page and the style sheet section for the kind customer.
+
+### Eighth step, second part (2 January 2027): the editor for the wait time screen
+
+`STANDARD_TEMPLATES` gains `waitBoard` (kind customer; `menuTv` and `guestPage` still open the Look page). The gallery draws it, and the
+editor opens it as `#template/standard-customer/board`, through `BoardPage` in `template-page.tsx`: the three columns on the grid of the
+device chosen (desk, tablet, phone), each with the region grip and corner handle of the till's order screen, the same `tryPlace` refusals
+with `BOARD_MIN`, no blocks, no menus and no sidebar. The style sheet section stays off for this kind until the next part.
