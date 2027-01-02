@@ -7,6 +7,10 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - Home has a block "Temperatures" for whoever may see food safety (while stock and food safety are on): how many temperatures were outside their limits and are not closed, or how many checks are due today, with a link to the Temperatures screen. Counts only, never a place or a figure. It can be moved or hidden like the other blocks.
 
+## Next: One type scale and one touch size
+
+- Font sizes in pixels and the 44 px touch target are now written once, as `--fc-text-2xs` to `--fc-text-5xl` and `--fc-touch` at the top of the shared style sheet, and every app reads them. Nothing looks different today; a business's look or a template's style sheet can now reach them. A test refuses a new hand-written size.
+
 ## Next: Food safety, temperature checks (push and clean-up)
 
 - A reading outside its limits is told by push to whoever records temperatures (a new kind, "A temperature was outside its limits", a tick box on the notification screens): once for each issue, within half an hour, and only that there is one, never the place or the figure. Readings older than the months the business keeps them are now removed by a job every six hours (issues keep their own figure and time).
