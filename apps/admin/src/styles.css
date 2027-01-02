@@ -1760,7 +1760,7 @@ body .fc-screen {
   margin: 0 0 10px;
   padding-bottom: 6px;
   border-bottom: var(--fc-border) solid currentcolor;
-  font-size: 20px;
+  font-size: var(--fc-text-3xl);
 }
 .bo-board__ready {
   background: var(--fc-good);
@@ -1772,6 +1772,6 @@ body .fc-screen {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 24px;
+  font-size: calc(24px * var(--fc-text));
   font-weight: 700;
 }
