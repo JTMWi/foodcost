@@ -231,6 +231,8 @@
   "menuTab.production": "Productie",
   "menuTab.places": "Plaatsen en artikelen",
   "menuTab.numbers": "Cijfers",
+  "menuTab.temperatures": "Temperaturen",
+  "menuTab.foodSafety": "Voedselveiligheid",
   "menuTab.barcodeServices": "Barcode-diensten",
   "menuTab.kitchenOrders": "Keukenbestelling",
   "menuTab.till": "Kassa: producten",

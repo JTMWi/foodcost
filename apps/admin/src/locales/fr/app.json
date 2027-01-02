@@ -71,5 +71,8 @@
   "app.menus": "Menus sur écrans",
   "app.menusHint": "Compose ton menu pour une TV : un style, des couleurs, une police et ton logo, avec des horaires pour le déjeuner et le dîner.",
   "app.invite": "Inviter quelqu'un",
-  "app.inviteHint": "Invite une personne avec un lien. Elle est ajoutée à la liste des personnes et remplit ses propres informations."
+  "app.inviteHint": "Invite une personne avec un lien. Elle est ajoutée à la liste des personnes et remplit ses propres informations.",
+  "app.group_foodSafety": "Sécurité alimentaire",
+  "app.foodSafety": "Sécurité alimentaire",
+  "app.foodSafetyHint": "Les frigos, congélateurs et plats chauds que vous contrôlez, leurs limites et les mesures notées par le personnel."
 }
