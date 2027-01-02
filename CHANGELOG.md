@@ -3,6 +3,9 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Templates for the wait time screen
+- The kind "Customer screens" now has a page of its own in the template file, `board` (the wait time screen), with three regions: Received, Being prepared and Ready for pickup. They stand on the same coarse grid as the other pages (phone 1, tablet 8, desk 12 columns by 6 rows), each with a minimum size, and a page with no blocks. A screen paired for the wait time screen gets the business's customer template with its settings (`GET /screen/config` answers `template`) and draws the columns where it puts them; with none saved it draws as before. The editor for this page and the style sheet for it follow in the next changes; the gallery's two older customer entries still open the Look page.
+
 ## Next: Till orders on the wait time screen
 - A till can put an order on the wait time screen: `order.sent` in the till contract (0.16.0) may carry `board` and the guest's name, and Foodcost gives it the next number of the day. Left out, an order stays off the screen as before. Older tills keep working.
 

@@ -14,8 +14,12 @@ describe("the published class names", () => {
   it("are all declared by the shared style sheet, or by the back office's for the bo- names", () => {
     const shared = readFileSync(join(ROOT, "packages/ui/src/styles.css"), "utf8");
     const admin = readFileSync(join(ROOT, "apps/admin/src/styles.css"), "utf8");
+    const screens = readFileSync(join(ROOT, "apps/screen/src/styles.css"), "utf8");
     const missing = PUBLISHED_CLASSES.filter(
-      (name) => !new RegExp(`\\.${name.replace(/[-]/g, "\\-")}(?![A-Za-z0-9_-])`).test(name.startsWith("bo-") ? admin : shared),
+      (name) =>
+        !new RegExp(`\\.${name.replace(/[-]/g, "\\-")}(?![A-Za-z0-9_-])`).test(
+          name.startsWith("bo-") ? admin : name.startsWith("sc-") ? screens : shared,
+        ),
     );
     expect(missing).toEqual([]);
   });

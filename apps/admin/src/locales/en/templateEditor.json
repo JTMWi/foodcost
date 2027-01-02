@@ -188,5 +188,18 @@
   "templateEditor.cls.bo-main": "The back office's main column.",
   "templateEditor.cls.bo-cards": "The cards of the back office's overview.",
   "templateEditor.cls.bo-card": "One card of the overview.",
-  "templateEditor.cls.bo-panel": "A panel of a back office page."
+  "templateEditor.cls.bo-panel": "A panel of a back office page.",
+  "templateEditor.regionReceived": "Received",
+  "templateEditor.regionPreparing": "Being prepared",
+  "templateEditor.regionReady": "Ready for pickup",
+  "templateEditor.pageBoard": "Wait time screen",
+  "templateEditor.cls.sc-board": "The whole wait time screen.",
+  "templateEditor.cls.sc-board__columns": "The grid the three columns stand in.",
+  "templateEditor.cls.sc-board__column": "One column of the wait time screen.",
+  "templateEditor.cls.sc-board__column--ready": "The Ready for pickup column.",
+  "templateEditor.cls.sc-board__list": "The list of orders in a column.",
+  "templateEditor.cls.sc-board__order": "One order in a column.",
+  "templateEditor.cls.sc-board__who": "The number or first name of an order.",
+  "templateEditor.cls.sc-board__number": "The small number beside a name.",
+  "templateEditor.cls.sc-board__note": "The small note beside an order."
 }

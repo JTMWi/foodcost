@@ -38,4 +38,6 @@ export interface Config {
   canOrders?: boolean;
   /** The business's look (ADR 0047), as /api/me answers it to the apps. */
   look?: unknown;
+  /** The business's template for customer screens (ADR 0050), for the wait time screen: its columns and style sheet. */
+  template?: unknown;
 }

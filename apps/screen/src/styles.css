@@ -876,6 +876,18 @@ body {
 .sc-board__columns--2 {
   grid-template-columns: repeat(2, 1fr);
 }
+.sc-board__columns--placed {
+  /* The business's template places the columns on the coarse grid (custom properties from `layPlaces`). */
+  grid-template-columns: repeat(var(--fc-arr-cols, 3), minmax(0, 1fr));
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+}
+.sc-board__column--placed {
+  grid-column: var(--fc-arr-col) / span var(--fc-arr-span);
+  grid-row: var(--fc-arr-row) / span var(--fc-arr-rows);
+}
+.sc-board__who {
+  min-width: 0;
+}
 .sc-board__column {
   border: var(--fc-border) solid var(--fc-ink);
   padding: 2vmin;
