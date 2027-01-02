@@ -50,6 +50,8 @@ describe("Chip, LinkButton and DataTable", () => {
     expect(chip).toContain('type="button"');
     expect(renderToStaticMarkup(<Chip onClick={() => {}}>Plain</Chip>)).not.toContain("aria-pressed");
     expect(renderToStaticMarkup(<LinkButton onClick={() => {}}>Send now</LinkButton>)).toContain('class="fc-linkbutton"');
-    expect(renderToStaticMarkup(<DataTable className="bo-invoice__table" />)).toContain('class="fc-table bo-invoice__table"');
+    expect(renderToStaticMarkup(<DataTable className="bo-invoice__table">{null}</DataTable>)).toContain(
+      'class="fc-table bo-invoice__table"',
+    );
   });
 });
