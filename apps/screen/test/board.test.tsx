@@ -1,11 +1,13 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { rememberTemplates } from "@foodcost/ui";
 import { Board } from "../src/modes/Board.tsx";
 import { fakeServer } from "./server.ts";
 
 /* The wait time screen: three columns for guests, a first name or a number, never anything else. */
 afterEach(() => {
   cleanup();
+  rememberTemplates({ customer: null }, "customer");
   vi.unstubAllGlobals();
 });
 const config = (options: Record<string, unknown> = {}) => ({
@@ -52,5 +54,29 @@ describe("the wait time screen", () => {
     fakeServer({ "GET /board": { body: { orders: [] } } });
     render(<Board config={config()} />);
     expect((await screen.findAllByText("Nothing here")).length).toBe(3);
+  });
+
+  it("stands the columns where the business's template puts them, at the width of the screen", async () => {
+    fakeServer({ "GET /board": { body: { orders: [] } } });
+    const cell = (col: number, span: number, row: number, rows: number) => ({ col, span, row, rows });
+    const desk = { received: cell(1, 3, 1, 6), preparing: cell(4, 4, 1, 6), ready: cell(8, 5, 1, 6) };
+    const same = { received: cell(1, 1, 1, 2), preparing: cell(1, 1, 3, 2), ready: cell(1, 1, 5, 2) };
+    rememberTemplates(
+      {
+        customer: {
+          kind: "customer",
+          sidebar: "open",
+          menus: "locked",
+          pages: { board: { columns: { desk, tablet: same, phone: same } } },
+        },
+      },
+      "customer",
+    );
+    vi.stubGlobal("innerWidth", 1200);
+    render(<Board config={config()} />);
+    const ready = (await screen.findByRole("region", { name: "Ready for pickup" })) as HTMLElement;
+    expect(ready.className).toContain("sc-board__column--placed");
+    expect(ready.style.getPropertyValue("--fc-arr-col")).toBe("8");
+    expect(ready.style.getPropertyValue("--fc-arr-span")).toBe("5");
   });
 });

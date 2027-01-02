@@ -36,6 +36,16 @@ export const PUBLISHED_CLASSES = [
   "fc-tab-menu",
   "fc-view-menu",
   "fc-sidebar",
+  // The wait time screen (the screen app's own style sheet declares these)
+  "sc-board",
+  "sc-board__columns",
+  "sc-board__column",
+  "sc-board__column--ready",
+  "sc-board__list",
+  "sc-board__order",
+  "sc-board__who",
+  "sc-board__number",
+  "sc-board__note",
   // The template's regions and blocks
   "fc-arr",
   "fc-arr__filters",

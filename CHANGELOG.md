@@ -7,6 +7,12 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - Under Management, Look, a fieldset "Sizes": the text (normal, large, larger), the buttons and rows (normal, large) and the width of a page at a desk (normal, wide), for every page of every app. The kitchen display keeps its own text size. Standard sizes change nothing.
 
+## Next: Templates for the wait time screen
+- The kind "Customer screens" now has a page of its own in the template file, `board` (the wait time screen), with three regions: Received, Being prepared and Ready for pickup. They stand on the same coarse grid as the other pages (phone 1, tablet 8, desk 12 columns by 6 rows), each with a minimum size, and a page with no blocks. A screen paired for the wait time screen gets the business's customer template with its settings (`GET /screen/config` answers `template`) and draws the columns where it puts them; with none saved it draws as before. The editor for this page and the style sheet for it follow in the next changes; the gallery's two older customer entries still open the Look page.
+
+## Next: Till orders on the wait time screen
+- A till can put an order on the wait time screen: `order.sent` in the till contract (0.16.0) may carry `board` and the guest's name, and Foodcost gives it the next number of the day. Left out, an order stays off the screen as before. Older tills keep working.
+
 ## Next: A look says which details a kitchen card shows
 
 - Under Management, Look, the fieldset "Kitchen display" has tick boxes "A card shows": the number of guests, the order's note, dine in or takeout, when it was booked and accepted, add-ons and notes on a dish, and what the other stations make for the same course. An unticked detail is left off the cards of every kitchen display; the sample TV shows the result. All ticked is the standard and changes nothing.

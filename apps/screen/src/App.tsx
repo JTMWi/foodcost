@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { followDeviceLanguage, productName, rememberLook, textsOf } from "@foodcost/ui";
+import { followDeviceLanguage, productName, rememberLook, rememberTemplates, textsOf } from "@foodcost/ui";
 import { ask, Offline, SwitchedOff, Unpaired, type Config } from "./api.ts";
 import { Display } from "./modes/Display.tsx";
 import { Kitchen } from "./modes/Kitchen.tsx";
@@ -50,6 +50,7 @@ export function App() {
       setConfig(c);
       // The sizes of a look are for the apps: a kitchen display has its own text size in the look's kitchen choices.
       rememberLook(c.look && typeof c.look === "object" ? { ...(c.look as object), sizes: null } : c.look);
+      rememberTemplates({ customer: c.template ?? null }, "customer");
       followDeviceLanguage(typeof c.config?.language === "string" ? c.config.language : null);
       setPairing(null);
       setOffline(false);
