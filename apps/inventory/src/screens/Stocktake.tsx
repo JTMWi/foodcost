@@ -14,6 +14,7 @@ import {
   textsOf,
   unitShort,
   useStockGroup,
+  Chip,
 } from "@foodcost/ui";
 import { BarcodeInput } from "@foodcost/ui/scanner";
 import { inWalkOrder, type WalkMark } from "@foodcost/ui/walk-order";
@@ -455,13 +456,13 @@ function CountPanel({
       {hasPacks ? (
         <div className="fc-chips" role="group" aria-label={t("stocktake.openHowFull", { pack: item.packName! })}>
           <span className="fc-muted">{t("stocktake.openHowFull", { pack: item.packName! })}</span>
-          <button type="button" className="fc-chip" aria-pressed={openShare == null} onClick={() => setOpenShare(null)}>
+          <Chip pressed={openShare == null} onClick={() => setOpenShare(null)}>
             {t("stocktake.noneOpen")}
-          </button>
+          </Chip>
           {OPEN_SHARES.map(([share, key]) => (
-            <button type="button" key={share} className="fc-chip" aria-pressed={openShare === share} onClick={() => setOpenShare(share)}>
+            <Chip key={share} pressed={openShare === share} onClick={() => setOpenShare(share)}>
               {t(key)}
-            </button>
+            </Chip>
           ))}
         </div>
       ) : null}

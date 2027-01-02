@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, Actions, Button, Notice, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { Check, Actions, Button, Notice, SelectField, TextField, textsOf, Chip } from "@foodcost/ui";
 import { ColourField, SizeSlider } from "./floor-settings.tsx";
 import en from "../locales/en/floor.json";
 import {
@@ -83,18 +83,16 @@ export function Furniture({
       ) : null}
       <div className="fc-chips">
         {items.map((i, n) => (
-          <button
+          <Chip
             key={i.id}
-            type="button"
-            className="fc-chip"
-            aria-pressed={selected?.id === i.id}
+            pressed={selected?.id === i.id}
             onClick={() => {
               pick(i.id);
               setRemoving(false);
             }}
           >
             {t("floor.itemNumbered", { name: itemName(i.kind), n: n + 1 })}
-          </button>
+          </Chip>
         ))}
       </div>
       {canWrite && selected ? (
@@ -539,11 +537,9 @@ export function Walls({
       ) : null}
       <div className="fc-chips">
         {walls.map((w, i) => (
-          <button
+          <Chip
             key={w.id}
-            type="button"
-            className="fc-chip"
-            aria-pressed={selected?.id === w.id}
+            pressed={selected?.id === w.id}
             onClick={() => {
               pick(w.id);
               setThickness(String(w.thickness));
@@ -551,7 +547,7 @@ export function Walls({
             }}
           >
             {t("floor.wallName", { n: i + 1 })}
-          </button>
+          </Chip>
         ))}
       </div>
       {editor}

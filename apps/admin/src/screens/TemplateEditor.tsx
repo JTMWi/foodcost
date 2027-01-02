@@ -50,6 +50,7 @@ import {
   type Template,
   type TemplateKind,
   type TemplatePage,
+  Chip,
 } from "@foodcost/ui";
 import { api, ApiError, errorText } from "../api.ts";
 import en from "../locales/en/templateEditor.json";
@@ -714,9 +715,7 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                       {arrangement.menus ? (
                         <p className="fc-line__sub">
                           {t("templateEditor.menusOwn", { page: pages[page] })}{" "}
-                          <button type="button" className="fc-chip" onClick={() => changePage((a) => ({ ...a, menus: null }))}>
-                            {t("templateEditor.menusAsLook")}
-                          </button>
+                          <Chip onClick={() => changePage((a) => ({ ...a, menus: null }))}>{t("templateEditor.menusAsLook")}</Chip>
                         </p>
                       ) : null}
                     </>
@@ -732,16 +731,14 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                     {isTill
                       ? t("templateEditor.tillRegionsOwn", { device: deviceOn[gridWidth], count: GRID_COLUMNS[gridWidth] })
                       : t("templateEditor.regionsOwn", { device: deviceOn[gridWidth], count: GRID_COLUMNS[gridWidth] })}{" "}
-                    <button
-                      type="button"
-                      className="fc-chip"
+                    <Chip
                       onClick={() => {
                         cancelLift();
                         changePage((a) => withAnyPlaces(kind, a, gridWidth, null));
                       }}
                     >
                       {t("templateEditor.regionsStandard")}
-                    </button>
+                    </Chip>
                   </p>
                 ) : (
                   <p className="fc-field__hint">
@@ -772,14 +769,9 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                     ) : (
                       <div className="fc-chips">
                         {addable.map((b) => (
-                          <button
-                            key={b}
-                            type="button"
-                            className="fc-chip"
-                            onClick={() => putIn(b, BLOCK_SLOTS[b].includes("body") ? "body" : BLOCK_SLOTS[b][0]!)}
-                          >
+                          <Chip key={b} onClick={() => putIn(b, BLOCK_SLOTS[b].includes("body") ? "body" : BLOCK_SLOTS[b][0]!)}>
                             {t("templateEditor.add", { block: names[b] })}
-                          </button>
+                          </Chip>
                         ))}
                       </div>
                     )}
@@ -800,33 +792,23 @@ export function TemplateEditor({ id, page: startPage, go }: { id: string; page?:
                               <li key={b} className="bo-editor__block">
                                 <span>{names[b]}</span>
                                 <span className="bo-editor__tools">
-                                  <button
-                                    type="button"
-                                    className="fc-chip"
-                                    aria-label={t("templateEditor.up", { block: names[b] })}
-                                    disabled={i === 0}
-                                    onClick={() => shift(b, -1)}
-                                  >
+                                  <Chip label={t("templateEditor.up", { block: names[b] })} disabled={i === 0} onClick={() => shift(b, -1)}>
                                     ↑
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="fc-chip"
-                                    aria-label={t("templateEditor.down", { block: names[b] })}
+                                  </Chip>
+                                  <Chip
+                                    label={t("templateEditor.down", { block: names[b] })}
                                     disabled={i === arrangement[slot].length - 1}
                                     onClick={() => shift(b, 1)}
                                   >
                                     ↓
-                                  </button>
+                                  </Chip>
                                   {b === "content" ? null : (
-                                    <button
-                                      type="button"
-                                      className="fc-chip"
-                                      aria-label={t("templateEditor.remove", { block: names[b] })}
+                                    <Chip
+                                      label={t("templateEditor.remove", { block: names[b] })}
                                       onClick={() => changePage((a) => without(a, b))}
                                     >
                                       ×
-                                    </button>
+                                    </Chip>
                                   )}
                                 </span>
                               </li>

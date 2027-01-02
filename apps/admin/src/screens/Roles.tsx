@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Actions, Arranged, Body, Button, Notice, ScreenHeader, SelectField, TextField, ToggleChips, textsOf } from "@foodcost/ui";
+import { Actions, Arranged, Body, Button, Notice, ScreenHeader, SelectField, TextField, ToggleChips, textsOf, Chip } from "@foodcost/ui";
 import { api, ApiError, type Apps } from "../api.ts";
 import { areaShown, presetShown, roleShown } from "../hub.ts";
 import en from "../locales/en/roles.json";
@@ -374,9 +374,9 @@ export function RolesScreen({ company, canWrite }: { company: string; canWrite: 
           <p className="fc-line__sub">{t("roles.startFromHint")}</p>
           <div className="fc-chips" role="group" aria-label={t("roles.addOn")}>
             {smallPresets.map((p) => (
-              <button key={p.key} type="button" className="fc-chip" onClick={() => choose(p)}>
+              <Chip key={p.key} onClick={() => choose(p)}>
                 {WORDS(PRESET_WORDS(), p.key)}
-              </button>
+              </Chip>
             ))}
           </div>
           {before ? (

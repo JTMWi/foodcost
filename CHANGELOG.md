@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: One chip, one link button, one table
+
+- A small choice button (a filter, a kind to add) is now the shared `Chip`, an action that reads as a link (the stock app's "Send now") is the shared `LinkButton`, and the six tables of figures use the shared `DataTable` for their spacing. Nothing looks different; a test refuses a new hand-drawn one.
+
 ## Next: One type scale and one touch size
 
 - Font sizes in pixels and the 44 px touch target are now written once, as `--fc-text-2xs` to `--fc-text-5xl` and `--fc-touch` at the top of the shared style sheet, and every app reads them. Nothing looks different today; a business's look or a template's style sheet can now reach them. A test refuses a new hand-written size.
