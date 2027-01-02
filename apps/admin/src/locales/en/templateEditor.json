@@ -201,5 +201,7 @@
   "templateEditor.cls.sc-board__order": "One order in a column.",
   "templateEditor.cls.sc-board__who": "The number or first name of an order.",
   "templateEditor.cls.sc-board__number": "The small number beside a name.",
-  "templateEditor.cls.sc-board__note": "The small note beside an order."
+  "templateEditor.cls.sc-board__note": "The small note beside an order.",
+  "templateEditor.boardRegions": "The wait time screen has three columns: received, being prepared and ready for pickup. Drag a column's grip on the sample page, or tap it and use the arrow keys, to place it; the handle at its corner resizes it. A screen paired for the wait time screen draws what you save here.",
+  "templateEditor.boardRegionsStandard": "On {{device}} the columns stand side by side, as the screen draws them without a template."
 }

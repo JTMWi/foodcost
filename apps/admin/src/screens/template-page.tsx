@@ -2,8 +2,10 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import {
   BLOCK_SLOTS,
   SLOTS,
+  BOARD_REGIONS,
   TILL_REGIONS,
   layPlaces,
+  standardBoardPlaces,
   standardTillPlaces,
   textsOf,
   type AnyPlaces,
@@ -14,6 +16,8 @@ import {
   type RegionName,
   type SlotName,
   type TemplatePage,
+  type BoardPlaces,
+  type BoardRegion,
   type TillPlaces,
   type TillRegion,
 } from "@foodcost/ui";
@@ -126,6 +130,7 @@ export function ArrangedPage({
   const sample = editing?.sample;
   const panel = arrangement.sidePanel.length > 0 || editing?.moving.block;
   if (page === "order") return <TillOrderPage arrangement={arrangement} width={width} editing={editing} />;
+  if (page === "board") return <BoardPage arrangement={arrangement} width={width} editing={editing} />;
   const places = editing?.regions ? (editing.regions.places as Places | null) : (arrangement.places?.[width] ?? null);
   return (
     <>
@@ -341,6 +346,72 @@ function TillOrderPage({ arrangement, width, editing }: { arrangement: Arrangeme
         <span className="fc-button fc-button--secondary">{tg("templates.tillKitchen")}</span>
         <span className="fc-button fc-button--secondary">{tg("templates.tillPark")}</span>
       </section>
+    </main>
+  );
+}
+
+/**
+ * The wait time screen (ADR 0050, eighth step): Received, Being prepared and Ready for pickup on the grid of a width, always from
+ * places (the width's own, else the standard ones). Sample orders in the business's look, a number or a first name and nothing else,
+ * as the screen itself shows them; in the editor each column has the same grip and corner handle as any other region.
+ */
+function BoardPage({ arrangement, width, editing }: { arrangement: Arrangement; width: GridWidth; editing?: Editing }) {
+  const grid = useRef<HTMLDivElement>(null);
+  const columns = useRef<Partial<Record<BoardRegion, HTMLElement | null>>>({});
+  const moving = editing?.regions;
+  const places: BoardPlaces =
+    (moving ? (moving.places as BoardPlaces | null) : null) ?? arrangement.columns?.[width] ?? standardBoardPlaces(width);
+  useLayoutEffect(() => layPlaces(grid.current, columns.current, width, places, BOARD_REGIONS, "ready"), [width, places]);
+  const names = slotNames();
+  const cell = (x: number, y: number) => cellAt(grid.current!, width, x, y);
+  const orders: Record<BoardRegion, string[]> = {
+    received: [tg("templates.boardNumber", { n: 24 }), tg("templates.boardName1")],
+    preparing: [tg("templates.boardName2"), tg("templates.boardNumber", { n: 21 }), tg("templates.boardNumber", { n: 22 })],
+    ready: [tg("templates.boardName3"), tg("templates.boardNumber", { n: 19 })],
+  };
+  const tools = (region: BoardRegion) =>
+    moving ? (
+      <>
+        <Grip
+          label={t("templateEditor.moveRegion", { region: names[region] })}
+          grip={`region:${region}`}
+          moves={{
+            picked: moving.picked === region,
+            pick: () => moving.pick(moving.picked === region ? null : region),
+            dragOver: (x, y) => moving.dragOver(region, cell(x, y)),
+            dragEnd: (p) => moving.dragEnd(region, p ? cell(p.x, p.y) : null),
+          }}
+        />
+        <CornerHandle slot={region} label={t("templateEditor.resizeRegion", { region: names[region] })} moving={moving} cell={cell} />
+      </>
+    ) : null;
+  return (
+    <main
+      ref={grid}
+      className={["fc-arr fc-arr--placed bo-board", moving ? "bo-regions" : "", moving?.picked ? "bo-regions--active" : ""]
+        .filter(Boolean)
+        .join(" ")}
+      data-width={width}
+    >
+      {BOARD_REGIONS.map((region) => (
+        <section
+          key={region}
+          ref={(el) => {
+            columns.current[region] = el;
+          }}
+          className={[`fc-arr__region bo-board__column bo-board__${region}`, moving ? "bo-region" : ""].filter(Boolean).join(" ")}
+          data-region={region}
+          aria-label={names[region]}
+        >
+          {tools(region)}
+          <h3>{names[region]}</h3>
+          <ul className="bo-board__list">
+            {orders[region].map((o) => (
+              <li key={o}>{o}</li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </main>
   );
 }

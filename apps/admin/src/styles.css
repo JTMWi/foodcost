@@ -1756,3 +1756,34 @@ body .fc-screen {
   border: var(--fc-border) solid var(--fc-rule);
   border-radius: var(--fc-radius-control);
 }
+
+/* The wait time screen's sample page in the gallery and the editor (ADR 0050, eighth step): three columns on the grid, big type. */
+.bo-board {
+  gap: 12px;
+  min-height: 360px;
+  padding: 16px;
+}
+.bo-board__column {
+  padding: 12px 14px;
+  border: var(--fc-border) solid var(--fc-ink);
+  min-width: 0;
+}
+.bo-board__column h3 {
+  margin: 0 0 10px;
+  padding-bottom: 6px;
+  border-bottom: var(--fc-border) solid currentcolor;
+  font-size: var(--fc-text-3xl);
+}
+.bo-board__ready {
+  background: var(--fc-good);
+  color: var(--fc-paper);
+}
+.bo-board__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: calc(24px * var(--fc-text));
+  font-weight: 700;
+}

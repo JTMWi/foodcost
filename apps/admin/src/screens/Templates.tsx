@@ -57,6 +57,7 @@ const templateWords = (): Record<string, [string, string]> => ({
   kitchenDisplay: [t("templates.kitchenDisplay"), t("templates.kitchenDisplayHint")],
   menuTv: [t("templates.menuTv"), t("templates.menuTvHint")],
   guestPage: [t("templates.guestPage"), t("templates.guestPageHint")],
+  waitBoard: [t("templates.waitBoard"), t("templates.waitBoardHint")],
   tillGrid: [t("templates.tillGrid"), t("templates.tillGridHint")],
   tillTicketTop: [t("templates.tillTicketTop"), t("templates.tillTicketTopHint")],
   tillFocus: [t("templates.tillFocus"), t("templates.tillFocusHint")],
@@ -199,13 +200,24 @@ function ArrangedKindPage({
   const standard = standardTemplate(kind);
   const cards = templatesOf(kind);
   const isTill = kind === "till";
-  const width = kind === "backOffice" || isTill ? "desk" : "phone";
-  const firstPage = isTill ? "order" : "list";
+  const isBoard = kind === "customer";
+  // The till's order screen and the wait time screen have no sidebar and no blocks: only their regions.
+  const regionsOnly = isTill || isBoard;
+  const width = kind === "backOffice" || isTill || isBoard ? "desk" : "phone";
+  const firstPage = isTill ? "order" : isBoard ? "board" : "list";
   /** The standard templates of the gallery that are pages of the template file open in the editor on that page; the rest on the Look page. */
-  const pageOf = (id: string): "list" | "form" | "detail" | "order" | null =>
-    id === "backOffice" || id === "list" ? "list" : id === "form" || id === "detail" ? id : isReadyTill(id) ? "order" : null;
+  const pageOf = (id: string): "list" | "form" | "detail" | "order" | "board" | null =>
+    id === "backOffice" || id === "list"
+      ? "list"
+      : id === "form" || id === "detail"
+        ? id
+        : isReadyTill(id)
+          ? "order"
+          : id === "waitBoard"
+            ? "board"
+            : null;
   /** The till's ready-made arrangements (sixth step) are templates of their own; the first is the standard one. */
-  const arrangementOf = (id: string, page: "list" | "form" | "detail" | "order") =>
+  const arrangementOf = (id: string, page: "list" | "form" | "detail" | "order" | "board") =>
     isReadyTill(id) && id !== "tillGrid" ? readyTemplate(id).pages.order! : standard.pages[page]!;
   const editorId = (id: string) => (isReadyTill(id) && id !== "tillGrid" ? readyId(id) : standardId(kind));
   return (
@@ -233,7 +245,7 @@ function ArrangedKindPage({
               <h2 className="fc-h2">{names[s.id]?.[0]}</h2>
               <p className="fc-line__sub">{names[s.id]?.[1]}</p>
               {page ? (
-                <Fitted look={look} mode={mode} width={width} noSidebar={isTill}>
+                <Fitted look={look} mode={mode} width={width} noSidebar={regionsOnly}>
                   <ArrangedPage page={page} arrangement={arrangementOf(s.id, page)} width={gridWidthOf(width)} />
                 </Fitted>
               ) : (
@@ -265,7 +277,7 @@ function ArrangedKindPage({
               {own.map((s) => (
                 <li key={s.id} className="bo-templates__card">
                   <h3 className="fc-h2">{s.name}</h3>
-                  <Fitted look={look} mode={mode} width={width} fold={s.sidebar} noSidebar={isTill}>
+                  <Fitted look={look} mode={mode} width={width} fold={s.sidebar} noSidebar={regionsOnly}>
                     <ArrangedPage
                       page={firstPage}
                       arrangement={s.pages[firstPage] ?? standard.pages[firstPage]!}

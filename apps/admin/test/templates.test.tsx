@@ -178,11 +178,16 @@ describe("the Templates gallery", () => {
     cleanup();
     show("customer", [], null);
     const customer = await screen.findAllByRole("img", { name: "Preview" });
-    expect(customer).toHaveLength(2);
+    expect(customer).toHaveLength(3);
     expect(within(customer[0]!).getByText("Starters")).toBeTruthy();
     expect(within(customer[1]!).getByText("Order for pickup")).toBeTruthy();
     // A guest's phone has no sidebar of ours.
     expect(customer[1]!.querySelector(".fc-sidebar")).toBeNull();
+    // The wait time screen is drawn from template data (eighth step): three columns on the desk's grid, no sidebar.
+    const board = customer[2]!;
+    expect(within(board).getByText("Ready for pickup")).toBeTruthy();
+    expect(board.querySelector(".fc-sidebar")).toBeNull();
+    expect(board.querySelector<HTMLElement>('[data-region="ready"]')!.style.getPropertyValue("--fc-arr-col")).toBe("9");
   });
 
   it("opens each till arrangement in the editor on the order screen, and creates a new till template from the standard one", async () => {
