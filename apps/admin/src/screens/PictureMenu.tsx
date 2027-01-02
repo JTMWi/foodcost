@@ -25,6 +25,7 @@ import {
   ToggleChips,
   useLeaveWarning,
   useRecord,
+  Chip,
 } from "@foodcost/ui";
 import { PictureMenuView, priceText, type PictureBox, type PictureMenuData, type PriceFormat } from "@foodcost/ui/picture-menu";
 import { api, ApiError, errorText } from "../api.ts";
@@ -1064,9 +1065,9 @@ function Editor(props: {
                   : label;
             return (
               <li key={b.id}>
-                <button type="button" className="fc-chip" aria-pressed={b.id === selectedId} onClick={() => setSelectedId(b.id)}>
+                <Chip pressed={b.id === selectedId} onClick={() => setSelectedId(b.id)}>
                   {words}
-                </button>
+                </Chip>
               </li>
             );
           })}

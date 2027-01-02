@@ -12,6 +12,7 @@ import {
   TextField,
   textsOf,
   useRecord,
+  Chip,
 } from "@foodcost/ui";
 import { api, may } from "../api.ts";
 import en from "../locales/en/books.json";
@@ -194,9 +195,9 @@ function OpenBooks({ overview, tillOn, onReload }: { overview: Overview; tillOn:
       />
       <div className="fc-chips" role="group" aria-label={t("books.title")}>
         {tabs.map(([id, label]) => (
-          <button key={id} type="button" className="fc-chip" aria-pressed={tab === id} onClick={() => setTab(id)}>
+          <Chip key={id} pressed={tab === id} onClick={() => setTab(id)}>
             {label}
-          </button>
+          </Chip>
         ))}
       </div>
       {overview.may.write ? null : <p className="fc-line__sub">{t("books.readOnly")}</p>}

@@ -13,6 +13,7 @@ import {
   TextField,
   textsOf,
   useRecord,
+  Chip,
 } from "@foodcost/ui";
 import { api, may } from "../api.ts";
 import en from "../locales/en/quotes.json";
@@ -127,13 +128,13 @@ export function QuotesScreen({ role, go }: { role: string; go: (path: string) =>
                 <>
                   {rows!.length === 0 ? <EmptyState>{t("quotes.empty")}</EmptyState> : null}
                   {rows!.map((q) => (
-                    <button key={q.id} type="button" className="fc-chip" onClick={() => setOpen(q.id)}>
+                    <Chip key={q.id} onClick={() => setOpen(q.id)}>
                       <Line
                         label={t("quotes.listLine", { number: q.number, name: q.contactName })}
                         sub={t("quotes.listSub", { status: statusWord(q.status), day: q.eventDay ?? t("quotes.noDay") })}
                         value={euros(q.totalCents)}
                       />
-                    </button>
+                    </Chip>
                   ))}
                 </>
               )}

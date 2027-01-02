@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField, textsOf } from "@foodcost/ui";
+import { Actions, Body, Button, Notice, ScreenHeader, SelectField, TextField, textsOf, DataTable } from "@foodcost/ui";
 import { api, problemOf, type PeopleList, type Person, type Position } from "../api.ts";
 import { addDays, dayName, isDay, shortDate, today } from "../days.ts";
 import { Check } from "../form.tsx";
@@ -113,7 +113,7 @@ export function FreeScreen({ from, go }: { from: string; go: (path: string) => v
           <p>{onlyFree && rows.length > 0 ? t("free.nobody") : t("free.noPeople")}</p>
         ) : (
           <div className="sh-free" role="region" aria-label={t("free.title")} tabIndex={0}>
-            <table className="sh-free__table">
+            <DataTable className="sh-free__table">
               <thead>
                 <tr>
                   <th scope="col">{t("free.person")}</th>
@@ -143,7 +143,7 @@ export function FreeScreen({ from, go }: { from: string; go: (path: string) => v
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
         <Actions>

@@ -16,6 +16,7 @@ import {
   useStockGroup,
   wasteName,
   type PagePart,
+  Chip,
 } from "@foodcost/ui";
 import { GroupChips } from "../GroupChips.tsx";
 import { api, ApiError, countsStock, type StockView } from "../api.ts";
@@ -94,12 +95,12 @@ export function Items({ company, go }: { company: Company; go: (path: string) =>
         <>
           <GroupChips value={group} onChange={setGroup} />
           <div className="fc-chips" role="group" aria-label={t("items.showWhich")}>
-            <button type="button" className="fc-chip" aria-pressed={!onlyLow} onClick={() => setOnlyLow(false)}>
+            <Chip pressed={!onlyLow} onClick={() => setOnlyLow(false)}>
               {t("items.chipAll", { count: inGroup.length })}
-            </button>
-            <button type="button" className="fc-chip" aria-pressed={onlyLow} onClick={() => setOnlyLow(true)}>
+            </Chip>
+            <Chip pressed={onlyLow} onClick={() => setOnlyLow(true)}>
               {t("items.chipLow", { count: lowCount })}
-            </button>
+            </Chip>
           </div>
         </>
       ),

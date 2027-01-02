@@ -1,4 +1,4 @@
-import { Notice, textsOf } from "@foodcost/ui";
+import { Notice, textsOf, LinkButton } from "@foodcost/ui";
 import { dismissProblem, send, useOffline } from "../offline.ts";
 import en from "../locales/en/syncBar.json";
 
@@ -15,11 +15,7 @@ export function SyncBar() {
             {t("syncBar.countsKeptOnThisPhone", { count: queue.length })}{" "}
             {online ? (sending ? t("syncBar.sending") : t("syncBar.theyLlBeSentInA")) : t("syncBar.noSignalTheyLlBeSent")}
           </span>
-          {!sending ? (
-            <button type="button" className="inv-link" onClick={() => void send()}>
-              {t("syncBar.sendNow")}
-            </button>
-          ) : null}
+          {!sending ? <LinkButton onClick={() => void send()}>{t("syncBar.sendNow")}</LinkButton> : null}
         </div>
       ) : !online ? (
         <div className="inv-sync" role="status">
@@ -29,9 +25,7 @@ export function SyncBar() {
       {problems.map((p) => (
         <Notice key={p.count.eventId} tone="error">
           {t("syncBar.notSaved", { label: p.count.label, error: p.error })}{" "}
-          <button type="button" className="inv-link" onClick={() => dismissProblem(p.count.eventId)}>
-            {t("syncBar.ok")}
-          </button>
+          <LinkButton onClick={() => dismissProblem(p.count.eventId)}>{t("syncBar.ok")}</LinkButton>
         </Notice>
       ))}
     </>

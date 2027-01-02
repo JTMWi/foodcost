@@ -22,6 +22,7 @@ import {
   textsOf,
   unitShort,
   type PagePart,
+  Chip,
 } from "@foodcost/ui";
 import { api, ApiError, costReportHref, editsMenu, makesScreenMenus, seesCosts } from "../api.ts";
 import { PhotoEditor, PhotoGallery } from "./Photos.tsx";
@@ -426,9 +427,7 @@ export function MenuDetail({ id, currency, role, go }: { id: string; currency: s
         ) : null}
         {m.components.length && ticks.count ? (
           <div className="fc-chips">
-            <button type="button" className="fc-chip" onClick={ticks.clear}>
-              {t("menu.clearTicks")}
-            </button>
+            <Chip onClick={ticks.clear}>{t("menu.clearTicks")}</Chip>
           </div>
         ) : null}
         {m.components.length ? (
