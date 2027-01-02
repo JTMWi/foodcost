@@ -3,6 +3,11 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: Handed over on the kitchen display
+- A kitchen display shows "Ready for pickup" under its orders: the orders on the wait time screen that are all made, each by number or first name. A cook taps "Handed over" when the order is given to the guest, and it leaves the wait time screen (`POST /screen/tickets/:id/handed-over`; `GET /screen/tickets` answers `pickup`, with no dish, price or table).
+
+## Next: Handed over on the phone
+
 ## Next: Tab menu on the Security page
 
 - The back office's Security page has its tab menu again, drawn like on every other page; its "Back to the back office" link is gone, since the tab menu shows where you are.

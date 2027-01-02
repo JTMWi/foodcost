@@ -8,6 +8,8 @@ import {
   addWait,
   correctOrder,
   finishLines,
+  boardOrders,
+  handOver,
   markOut,
   openOrders,
   releaseOrder,
@@ -55,6 +57,10 @@ export function screenOrdersRoutes(db: Db) {
           stations: stations.map((x) => x.name),
           stationNames: Object.fromEntries(all.map((x) => [x.id, x.name])),
           courses: await getCourses(s),
+          // Orders on the wait time screen that are ready: a number or first name only, so the kitchen can hand them over.
+          pickup: (await boardOrders(s, { siteId: d.siteId, now: kit.now() }))
+            .filter((o) => o.state === "ready")
+            .map((o) => ({ id: o.id, number: o.number, name: o.name, since: o.since })),
         };
       });
       return c.json({ ...answer, now: kit.now() });
@@ -105,6 +111,14 @@ export function screenOrdersRoutes(db: Db) {
         }),
       );
       return c.json({ order });
+    });
+    // Someone hands a ready order to the guest: it leaves the wait time screen.
+    app.post("/tickets/:id/handed-over", kit.need(KITCHEN_SCREENS), async (c) => {
+      const d = c.get("screen");
+      const no = await closed(d);
+      if (no) return c.json({ error: no }, 403);
+      await withCompany(db, d.companyId, (s) => handOver(s, { orderId: c.req.param("id") ?? "", siteId: d.siteId }));
+      return c.json({ ok: true });
     });
     // A cook starts a parked order early: it is then a normal order on every display. The person who booked it is told.
     app.post("/tickets/:id/release", kit.need(KITCHEN_SCREENS), async (c) => {
