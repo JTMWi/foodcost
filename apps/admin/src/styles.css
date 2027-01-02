@@ -37,7 +37,7 @@ body .fc-screen {
   text-decoration: underline;
 }
 .bo-card__status {
-  font-size: 14px;
+  font-size: var(--fc-text-md);
   font-weight: 600;
 }
 /* What needs a look: the same card with a heavy edge in the warning colour, and the words say what it is. */
@@ -174,7 +174,7 @@ body .fc-screen {
 }
 .bo-choice__name {
   display: block;
-  font-size: 13px;
+  font-size: var(--fc-text-sm);
   font-weight: 600;
   margin-bottom: 6px;
 }
@@ -357,7 +357,7 @@ body .fc-screen {
   bottom: 6px;
   padding-left: 8px;
   pointer-events: none;
-  font-size: 12px;
+  font-size: var(--fc-text-xs);
   color: var(--fc-ink);
 }
 .bo-floor__scale-bar {
@@ -370,8 +370,8 @@ body .fc-screen {
 }
 .bo-floor__add {
   position: absolute;
-  width: 44px;
-  height: 44px;
+  width: var(--fc-touch);
+  height: var(--fc-touch);
   padding: 0;
   transform: translate(-50%, -50%);
   background: transparent;
@@ -385,7 +385,7 @@ body .fc-screen {
   width: 20px;
   height: 20px;
   margin: auto;
-  font-size: 16px;
+  font-size: var(--fc-text-xl);
   line-height: 17px;
   text-align: center;
   color: var(--fc-ink);
@@ -416,7 +416,7 @@ body .fc-screen {
 }
 .bo-slider input[type="range"] {
   flex: 1 1 140px;
-  min-height: 44px;
+  min-height: var(--fc-touch);
 }
 .bo-colour {
   display: flex;
@@ -426,7 +426,7 @@ body .fc-screen {
 }
 .bo-colour input[type="color"] {
   width: 56px;
-  height: 44px;
+  height: var(--fc-touch);
   padding: 0;
 }
 .bo-floor__chair {
@@ -466,8 +466,8 @@ body .fc-screen {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--fc-touch);
+  min-height: var(--fc-touch);
   padding: 0 2px;
   font: inherit;
   color: var(--fc-ink);
@@ -499,8 +499,8 @@ body .fc-screen {
 }
 .bo-floor__edge {
   position: absolute;
-  width: 44px;
-  height: 44px;
+  width: var(--fc-touch);
+  height: var(--fc-touch);
   padding: 0;
   transform: translate(-50%, -50%);
   background: transparent;
@@ -574,8 +574,8 @@ body .fc-screen {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--fc-touch);
+  min-height: var(--fc-touch);
   padding: 0 4px;
   font: inherit;
   color: var(--fc-ink);
@@ -637,8 +637,8 @@ body .fc-screen {
 }
 .bo-floor__anchor {
   position: absolute;
-  width: 44px;
-  height: 44px;
+  width: var(--fc-touch);
+  height: var(--fc-touch);
   padding: 0;
   transform: translate(-50%, -50%);
   background: transparent;
@@ -661,8 +661,8 @@ body .fc-screen {
 }
 .bo-floor__resize {
   position: absolute;
-  width: 44px;
-  height: 44px;
+  width: var(--fc-touch);
+  height: var(--fc-touch);
   padding: 0;
   transform: translate(-50%, -50%);
   background: transparent;
@@ -691,7 +691,7 @@ body .fc-screen {
   color: var(--fc-on-header);
 }
 .bo-floor__name {
-  font-size: 14px;
+  font-size: var(--fc-text-md);
   line-height: 1.2;
   font-weight: 700;
   max-width: 100%;
@@ -700,7 +700,7 @@ body .fc-screen {
   white-space: nowrap;
 }
 .bo-floor__seats {
-  font-size: 12px;
+  font-size: var(--fc-text-xs);
   line-height: 1.2;
 }
 
@@ -894,7 +894,7 @@ body .fc-screen {
 }
 .bo-colour__hex input {
   width: 9ch;
-  min-height: 44px;
+  min-height: var(--fc-touch);
   font: inherit;
   padding: 0 8px;
 }
@@ -962,7 +962,7 @@ body .fc-screen {
   opacity: 0.85;
 }
 .bo-lookpage__live {
-  font-size: 13px;
+  font-size: var(--fc-text-sm);
   font-weight: 600;
   padding: 2px 8px;
   border: 1px solid var(--fc-ink);
@@ -1063,7 +1063,7 @@ body .fc-screen {
   text-align: left;
   min-height: 0;
   padding: 7px 12px;
-  font-size: 15px;
+  font-size: var(--fc-text-lg);
   border-radius: var(--fc-radius-control);
 }
 .bo-sample--desk > .fc-sidebar a[aria-current="page"] {
@@ -1088,7 +1088,7 @@ body .fc-screen {
   min-height: 420px;
   padding: 20px 24px;
   box-sizing: border-box;
-  font-size: 18px;
+  font-size: var(--fc-text-2xl);
 }
 .bo-kds__head {
   display: flex;
@@ -1211,7 +1211,7 @@ body .fc-screen {
 .bo-kds__times,
 .bo-kds__others,
 .bo-kds__extra {
-  font-size: 13px;
+  font-size: var(--fc-text-sm);
   font-weight: 400;
 }
 .bo-kds__note {
@@ -1303,7 +1303,7 @@ body .fc-screen {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: var(--fc-touch);
   padding: 6px 12px;
   box-sizing: border-box;
   border: 2px dashed var(--fc-ink);
@@ -1372,9 +1372,9 @@ body .fc-screen {
 .bo-sample--desk[data-fc-sidebar="bottom"] > .fc-sidebar a {
   flex: 1;
   text-align: center;
-  min-height: 44px;
+  min-height: var(--fc-touch);
   padding: 12px 0 14px;
-  font-size: 13px;
+  font-size: var(--fc-text-sm);
   border-radius: 0;
 }
 .bo-sample--desk[data-fc-sidebar="bottom"] > .fc-sidebar a[aria-current="page"] {
@@ -1397,7 +1397,7 @@ body .fc-screen {
 /* The buttons beside and under the floor plan are one size: the shapes 44 px high in a column, the panel's buttons one width,
    44 px high, with the same gap (John, 30 Dec). */
 .bo-palette__item {
-  min-height: 44px;
+  min-height: var(--fc-touch);
 }
 .bo-panel .fc-actions,
 .fc-screen--desk .bo-panel .fc-actions {
@@ -1407,7 +1407,7 @@ body .fc-screen {
   gap: 8px;
 }
 .bo-panel .fc-button {
-  min-height: 44px;
+  min-height: var(--fc-touch);
   width: 100%;
 }
 
@@ -1459,7 +1459,7 @@ body .fc-screen {
   color: var(--fc-on-header);
 }
 .bo-menutv__head span {
-  font-size: 18px;
+  font-size: var(--fc-text-2xl);
   opacity: 0.85;
 }
 .bo-menutv__columns {
@@ -1473,7 +1473,7 @@ body .fc-screen {
   margin: 0 0 8px;
 }
 .bo-menutv .fc-line {
-  font-size: 20px;
+  font-size: var(--fc-text-3xl);
 }
 .bo-guest__line {
   align-items: center;
@@ -1503,7 +1503,7 @@ body .fc-screen {
 }
 .bo-till__ticket h3 {
   margin: 0 0 8px;
-  font-size: 22px;
+  font-size: var(--fc-text-4xl);
 }
 .bo-till__products {
   min-width: 0;
@@ -1534,7 +1534,7 @@ body .fc-screen {
 .bo-till__pay .fc-button {
   flex: 1;
   min-height: 64px;
-  font-size: 20px;
+  font-size: var(--fc-text-3xl);
 }
 
 /* The template editor (plan "Framework for making templates", second step): a sample page drawn from the template's arrangement.
@@ -1606,7 +1606,7 @@ body .fc-screen {
   justify-content: center;
   border-radius: 50%;
   background: color-mix(in srgb, var(--fc-ink) 8%, var(--fc-paper));
-  font-size: 15px;
+  font-size: var(--fc-text-lg);
   font-weight: 700;
 }
 .bo-sample--desk[data-fc-sidebar-fold] > .fc-sidebar a[aria-current="page"]::before {
@@ -1618,7 +1618,7 @@ body .fc-screen {
 }
 .bo-editor__slotName {
   margin: 0 0 4px;
-  font-size: 14px;
+  font-size: var(--fc-text-md);
   font-weight: 700;
 }
 .bo-editor__blocks {
@@ -1654,7 +1654,7 @@ body .fc-screen {
   background: var(--fc-surface);
   color: var(--fc-ink);
   font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
-  font-size: 13px;
+  font-size: var(--fc-text-sm);
   line-height: 1.5;
   tab-size: 2;
   resize: vertical;
@@ -1662,7 +1662,7 @@ body .fc-screen {
 .bo-editor__ref ul {
   margin: 0;
   padding-left: 18px;
-  font-size: 14px;
+  font-size: var(--fc-text-md);
 }
 .bo-editor__ref li + li {
   margin-top: 4px;
@@ -1670,7 +1670,7 @@ body .fc-screen {
 .bo-editor__props {
   margin: 0;
   font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
-  font-size: 13px;
+  font-size: var(--fc-text-sm);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -1680,7 +1680,7 @@ body .fc-screen {
    dashed box with its name, and while one is picked up the columns show through. The shrunk desk sample repeats the desk paddings. */
 .bo-regions > .bo-region {
   position: relative;
-  min-height: 44px;
+  min-height: var(--fc-touch);
 }
 .bo-regions > .bo-region--empty {
   outline: 1px dashed var(--fc-ink-muted);
@@ -1691,7 +1691,7 @@ body .fc-screen {
   display: block;
   padding: 10px 44px;
   color: var(--fc-ink-muted);
-  font-size: 13px;
+  font-size: var(--fc-text-sm);
 }
 .bo-regions > .bo-region > .bo-grip {
   position: absolute;
@@ -1713,7 +1713,7 @@ body .fc-screen {
   border-radius: var(--fc-radius-control);
   background: var(--fc-paper);
   color: inherit;
-  font-size: 12px;
+  font-size: var(--fc-text-xs);
   line-height: 1;
   cursor: nwse-resize;
   touch-action: none;

@@ -12,7 +12,7 @@
   margin: 0 0 12px;
 }
 .fc-lineedit legend {
-  font-size: 13px;
+  font-size: var(--fc-text-sm);
   font-weight: 600;
   padding: 0 4px;
 }
@@ -36,7 +36,7 @@ body {
 }
 .fc-lineedit .fc-button--secondary {
   min-height: 40px;
-  font-size: 14px;
+  font-size: var(--fc-text-md);
 }
 /* The folded ingredient list: highlighted, with words, while a line lacks allergen or nutrition information. */
 .fc-fold > summary {
@@ -51,7 +51,7 @@ body {
 }
 .fc-fold__flag {
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--fc-text-md);
 }
 .fc-gapicons {
   display: inline-flex;
@@ -59,7 +59,7 @@ body {
   margin-left: 6px;
 }
 .fc-gapicon {
-  font-size: 15px;
+  font-size: var(--fc-text-lg);
   line-height: 1;
 }
 /* The two kinds of gap differ in shape and in colour (red: allergens, blue: nutrition); the words always say which.
@@ -81,7 +81,7 @@ body {
 .fc-namelink {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--fc-touch);
   color: inherit;
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -98,7 +98,7 @@ body {
   display: flex;
   gap: 12px;
   align-items: flex-start;
-  min-height: 44px;
+  min-height: var(--fc-touch);
   padding: 8px 0;
   border-bottom: 1px dashed var(--fc-rule);
 }
@@ -156,15 +156,15 @@ body {
   border: var(--fc-border) solid var(--fc-ink);
 }
 .fc-photos__badge {
-  font-size: 13px;
+  font-size: var(--fc-text-sm);
   font-weight: 700;
-  min-height: 44px;
+  min-height: var(--fc-touch);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .fc-photos__btn {
-  min-height: 44px;
+  min-height: var(--fc-touch);
   padding: 8px 12px;
   font: 600 15px var(--fc-font-body);
   color: var(--fc-ink);
@@ -292,7 +292,7 @@ body {
   gap: 8px;
 }
 .fc-pickphoto legend {
-  font-size: 13px;
+  font-size: var(--fc-text-sm);
   font-weight: 600;
   margin-bottom: 6px;
 }
@@ -415,7 +415,7 @@ body {
 }
 .fc-segment button {
   font: 600 14px var(--fc-font-body);
-  min-height: 44px;
+  min-height: var(--fc-touch);
   padding: 0 14px;
   color: var(--fc-ink);
   background: transparent;
@@ -449,7 +449,7 @@ body {
   margin-bottom: 0;
 }
 .fc-invoice--compact .fc-invoice__head .fc-muted {
-  font-size: 14px;
+  font-size: var(--fc-text-md);
 }
 /* What a line is selected for: its price, the stock, or both */
 .fc-invoice__picks {
@@ -462,11 +462,11 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: var(--fc-text-md);
 }
 .fc-invoice__edit {
   font: 600 14px var(--fc-font-body);
-  min-height: 44px;
+  min-height: var(--fc-touch);
   min-width: 56px;
   color: var(--fc-ink);
   background: transparent;
@@ -516,7 +516,7 @@ body {
 }
 .team-person > .fc-button--secondary {
   min-height: 40px;
-  font-size: 14px;
+  font-size: var(--fc-text-md);
 }
 .team-panel {
   padding: 4px 0 8px;
@@ -541,7 +541,7 @@ body {
   letter-spacing: 0.02em;
 }
 .fc-code--wrap {
-  font-size: 14px;
+  font-size: var(--fc-text-md);
   overflow-wrap: anywhere;
 }
 
@@ -575,7 +575,7 @@ body {
   border: 0;
   background: none;
   color: inherit;
-  font-size: 22px;
+  font-size: var(--fc-text-4xl);
   cursor: pointer;
 }
 .fc-delete {
@@ -627,8 +627,8 @@ body {
 .fc-field__fixed {
   display: flex;
   align-items: center;
-  min-height: 44px;
-  font-size: 18px;
+  min-height: var(--fc-touch);
+  font-size: var(--fc-text-2xl);
 }
 
 /* You > Two-step sign-in */
@@ -695,7 +695,7 @@ body {
   font-weight: normal;
 }
 .fc-nuttable thead th {
-  font-size: 13px;
+  font-size: var(--fc-text-sm);
   color: var(--fc-ink-muted);
 }
 .fc-nuttable td {
@@ -880,7 +880,7 @@ body {
 }
 .fc-draft__name {
   font-weight: 700;
-  font-size: 18px;
+  font-size: var(--fc-text-2xl);
 }
 .fc-draft__top {
   display: grid;

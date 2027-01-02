@@ -3,6 +3,10 @@
 Newest first. The version and build are shown on the last tab of the app (Admin or You), so a person can say what
 they run, and which update to go back to (the `sha-` tag of the image, see README, "Updating").
 
+## Next: One type scale and one touch size
+
+- Font sizes in pixels and the 44 px touch target are now written once, as `--fc-text-2xs` to `--fc-text-5xl` and `--fc-touch` at the top of the shared style sheet, and every app reads them. Nothing looks different today; a business's look or a template's style sheet can now reach them. A test refuses a new hand-written size.
+
 ## Next: Food safety, temperature checks (screens)
 
 - The Stock app has a "Temperatures" screen (Stock menu, for whoever may see food safety): what is due at the site, a big box for each figure (a comma or a point), and, when a reading is outside its limit, a place to write what was done before the issue is closed. It needs signal: a reading is a record with a time, so it is not queued for later, and a try again is recorded once.
