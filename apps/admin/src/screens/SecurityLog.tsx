@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { EmptyState, Actions, Body, Button, BackLink, Line, Notice, ScreenHeader, textsOf, dateLocale } from "@foodcost/ui";
+import { EmptyState, Actions, Body, Button, Line, Notice, ScreenHeader, textsOf, dateLocale } from "@foodcost/ui";
 import { api, ApiError } from "../api.ts";
 import en from "../locales/en/securityLog.json";
 
@@ -81,44 +81,45 @@ export function SecurityLog() {
   }, []);
 
   return (
-    <Body>
-      <BackLink href="#home" label={t("securityLog.backToYou")} />
+    <>
       <ScreenHeader kicker={t("securityLog.account")} title={t("securityLog.securityLog")} />
-      <p className="fc-lead">{t("securityLog.keptFor180DaysWrongPasswords")}</p>
-      {error && (
-        <Notice tone="error" toast>
-          {error}
-        </Notice>
-      )}
-      {events === null && !error ? <EmptyState>{t("securityLog.loading")}</EmptyState> : null}
-      {events?.length === 0 ? <EmptyState>{t("securityLog.nothingLoggedYet")}</EmptyState> : null}
-      {events?.map((e) => (
-        <Line
-          key={e.id}
-          label={WHAT()[e.kind] ?? e.kind}
-          value={when(e.at)}
-          sub={
-            [
-              e.email,
-              e.ip ? `from ${e.ip}` : "",
-              e.detail?.role ? `role: ${String(e.detail.role)}` : "",
-              e.detail?.from ? `from ${String(e.detail.from)}` : "",
-              e.detail?.file ? String(e.detail.file) : "",
-              e.detail?.with ? `with ${String(e.detail.with)}` : "",
-              e.detail?.reason ? String(e.detail.reason).replaceAll("_", " ") : "",
-            ]
-              .filter(Boolean)
-              .join(" · ") || undefined
-          }
-        />
-      ))}
-      {events && events.length > 0 && more ? (
-        <Actions>
-          <Button variant="secondary" onClick={() => void load(events.at(-1)!.at)}>
-            {t("securityLog.showOlder")}
-          </Button>
-        </Actions>
-      ) : null}
-    </Body>
+      <Body>
+        <p className="fc-lead">{t("securityLog.keptFor180DaysWrongPasswords")}</p>
+        {error && (
+          <Notice tone="error" toast>
+            {error}
+          </Notice>
+        )}
+        {events === null && !error ? <EmptyState>{t("securityLog.loading")}</EmptyState> : null}
+        {events?.length === 0 ? <EmptyState>{t("securityLog.nothingLoggedYet")}</EmptyState> : null}
+        {events?.map((e) => (
+          <Line
+            key={e.id}
+            label={WHAT()[e.kind] ?? e.kind}
+            value={when(e.at)}
+            sub={
+              [
+                e.email,
+                e.ip ? `from ${e.ip}` : "",
+                e.detail?.role ? `role: ${String(e.detail.role)}` : "",
+                e.detail?.from ? `from ${String(e.detail.from)}` : "",
+                e.detail?.file ? String(e.detail.file) : "",
+                e.detail?.with ? `with ${String(e.detail.with)}` : "",
+                e.detail?.reason ? String(e.detail.reason).replaceAll("_", " ") : "",
+              ]
+                .filter(Boolean)
+                .join(" · ") || undefined
+            }
+          />
+        ))}
+        {events && events.length > 0 && more ? (
+          <Actions>
+            <Button variant="secondary" onClick={() => void load(events.at(-1)!.at)}>
+              {t("securityLog.showOlder")}
+            </Button>
+          </Actions>
+        ) : null}
+      </Body>
+    </>
   );
 }
