@@ -8,6 +8,18 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 - A new optional part, "Food safety" (back office, Apps; an add-on of Stock, on until switched off). Places to check (a fridge, a freezer, hot food) with limits and how often they are checked, readings typed by a person, corrections that keep the first figure, and an issue that wants a word about what was done when a reading is outside its limits. Only the server side is in: the screens come next.
 - A business records "only what is wrong" (the start) or every reading, and chooses how many months readings are kept. New rights: see, record and correct, set up.
 
+## Next: Tab menu on the Security page
+
+- The back office's Security page has its tab menu again, drawn like on every other page; its "Back to the back office" link is gone, since the tab menu shows where you are.
+
+## Next: One empty-list line in RentOut
+
+- When a list in RentOut has nothing in it (no items, bookings, customers, damage notes), the sentence is the shared empty-list line, the same as in the other apps.
+
+## Next: One empty-list line in the stock app
+
+- When a list in the stock app has nothing in it (no items, no places, no counts), the sentence is the shared empty-list line, the same as in the back office and Shifty.
+
 ## Next: One empty-list line in Shifty
 
 - When a list in Shifty has nothing in it (no people, no shifts, no days off, no tasks and so on), the sentence is the shared empty-list line, with the same spacing as in the back office.
@@ -73,7 +85,7 @@ they run, and which update to go back to (the `sha-` tag of the image, see READM
 
 - An owner can add a partner, another program that is told, with a signed message, when an order is sent from the till, a dish is marked ready in the kitchen, a sale or refund is closed or a drawer is counted. It sits in the back office under Integrations, Partners, with its own secret (shown once, a new one can be made, the old one works for a day), a pause switch, a test message and a log of what was sent. A partner that is down is tried again for a day and never slows the till or the kitchen. Nothing about a person goes out, and a partner can change nothing here.
 - A developer of a partner program can try it before any business has added it: a description in `docs/partners/` (the headers, the four events, retries, how to check the signature, with checking code for Node and Python) and two public test routes on every server, `GET /api/partner-sandbox/samples` (one signed sample message per event) and `POST /api/partner-sandbox/echo` (says whether a message's signature fits and what is in it). They touch no business and keep nothing.
-- A partner can also be asked something while a sale is going on, if the owner gives it questions on the Partners page (up to five): look something up (a guest's name), propose a discount, or accept a payment (such as a hotel room). The till asks Foodcost, Foodcost asks the partner within three seconds, and a partner that is late, down or wrong is simply skipped. The partner can never change a registered ticket. Adding or changing questions asks for the password again. Needs till contract 0.13.0.
+- A partner can also be asked something while a sale is going on, if the owner gives it questions on the Partners page (up to five): look something up (a guest's name), propose a discount, or accept a payment (such as a company account). The till asks Foodcost, Foodcost asks the partner within three seconds, and a partner that is late, down or wrong is simply skipped. The partner can never change a registered ticket. Adding or changing questions asks for the password again. Needs till contract 0.13.0.
 
 - A partner can now be told live while a sale is still open at the till (a sale started, a line added), best effort and with no price, name or note; a till that cannot send it just carries on. Needs till contract 0.14.0.
 

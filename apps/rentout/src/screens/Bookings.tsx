@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  EmptyState,
   Actions,
   Body,
   Button,
@@ -53,7 +54,7 @@ export function Bookings({ mayWrite, currency }: { mayWrite: boolean; currency: 
       />
       <Body>
         {error ? <Notice tone="error">{error}</Notice> : null}
-        {shown && shown.length === 0 ? <p>{t("bookings.empty")}</p> : null}
+        {shown && shown.length === 0 ? <EmptyState>{t("bookings.empty")}</EmptyState> : null}
         {shown?.map((b) => (
           <LinkLine
             key={b.id}

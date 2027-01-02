@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
+  EmptyState,
   Actions,
   Arranged,
   Body,
@@ -269,7 +270,7 @@ export function ItemDetail({ id, company, go, back }: { id: string; company: Com
             {error}
           </Notice>
         ) : null}
-        {history?.length === 0 ? <p className="fc-muted">{t("items.nothingYet")}</p> : null}
+        {history?.length === 0 ? <EmptyState>{t("items.nothingYet")}</EmptyState> : null}
         {history?.map((e) => (
           <Line
             key={e.eventId}

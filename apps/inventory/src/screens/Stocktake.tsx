@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  EmptyState,
   Actions,
   Body,
   Button,
@@ -271,7 +272,7 @@ export function Stocktake({ id, company, go }: { id: string; company: Company; g
             </Button>
           )}
         </div>
-        {items.length === 0 ? <p className="fc-muted">{t("stocktake.nothingIsCountedInThisLocation")}</p> : null}
+        {items.length === 0 ? <EmptyState>{t("stocktake.nothingIsCountedInThisLocation")}</EmptyState> : null}
         {arranging && here ? (
           <>
             <p className="fc-muted">{t("stocktake.shelfOrderExplain", { place: location?.name ?? "" })}</p>
