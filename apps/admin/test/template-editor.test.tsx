@@ -313,7 +313,7 @@ describe("the template editor", () => {
       const area = screen.getByRole("textbox", { name: "Style sheet" }) as HTMLTextAreaElement;
       expect(area.value).toBe(".fc-header { background: #123456; }");
       // The sample page shows it, scoped to itself.
-      expect(adopted()).toEqual([".bo-sample .fc-header {\n  background: #123456;\n}"]);
+      await vi.waitFor(() => expect(adopted()).toEqual([".bo-sample .fc-header {\n  background: #123456;\n}"]));
       expect(screen.getByText("Everything in order.")).toBeTruthy();
       // A rule on a name that is not published is named with its line, the preview comes off and a save is refused.
       fireEvent.change(area, { target: { value: ".fc-header { background: #123456; }\n.fc-secret { color: red; }" } });
@@ -429,5 +429,37 @@ describe("the template editor", () => {
       products: { col: 1, span: 12, row: 3, rows: 3 },
       pay: { col: 1, span: 12, row: 6, rows: 1 },
     });
+  });
+
+  it("arranges the wait time screen: three columns with a minimum size, no blocks, saved as a copy with their places", async () => {
+    const { server, go } = show("standard-customer", "board", []);
+    await screen.findByText("Wait time screen");
+    const regions = () => screen.getByRole("region", { name: "Regions" });
+    expect(screen.getByText(/The wait time screen has three columns/)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Add a block" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Sidebar at a desk" })).toBeNull();
+    expect(preview().querySelector(".fc-sidebar")).toBeNull();
+    expect(
+      within(regions()).getByText("On a desk the columns stand side by side, as the screen draws them without a template."),
+    ).toBeTruthy();
+    // Resized by the handle: the Received column shrinks to its minimum and no further; growing onto its neighbour is refused.
+    const corner = () => within(preview()).getByRole("button", { name: "Resize the region Received" });
+    fireEvent.keyDown(corner(), { key: "ArrowLeft" });
+    expect(within(regions()).getByText("On a desk: columns 1 to 3, rows 1 to 6.")).toBeTruthy();
+    fireEvent.keyDown(corner(), { key: "ArrowLeft" });
+    fireEvent.keyDown(corner(), { key: "ArrowLeft" });
+    expect(screen.getByRole("status").textContent).toContain("cannot be that small");
+    fireEvent.keyDown(corner(), { key: "ArrowRight" });
+    fireEvent.keyDown(corner(), { key: "ArrowRight" });
+    expect(screen.getByRole("status").textContent).toContain("it would overlap Being prepared");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Counter board" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Save as a copy" })[0]!);
+    await vi.waitFor(() => expect(go).toHaveBeenCalledWith("template/new-1/board"));
+    const sent = server.sent("/kitchen/templates").at(-1)?.body as {
+      kind: string;
+      pages: Record<string, { columns?: Record<string, unknown> }>;
+    };
+    expect(sent.kind).toBe("customer");
+    expect(Object.keys(sent.pages.board!.columns!)).toEqual(["desk"]);
   });
 });
