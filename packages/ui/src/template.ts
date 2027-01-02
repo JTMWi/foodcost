@@ -17,11 +17,11 @@ export type { TemplateKind };
 export const TEMPLATE_PAGES = {
   backOffice: ["list", "form", "detail"],
   staff: ["list", "form", "detail"],
-  customer: [],
+  customer: ["board"],
   till: ["order"],
 } as const satisfies Record<TemplateKind, readonly string[]>;
 export type TemplatePage = (typeof TEMPLATE_PAGES)[TemplateKind][number];
-export const ALL_PAGES: readonly TemplatePage[] = ["list", "form", "detail", "order"];
+export const ALL_PAGES: readonly TemplatePage[] = ["list", "form", "detail", "order", "board"];
 
 /**
  * The slots of a page, in the order they are drawn: a row under the action menu (`filters`), the page's body, a panel beside the
@@ -103,13 +103,28 @@ export const TILL_MIN: Record<GridWidth, Record<TillRegion, { span: number; rows
   tablet: { products: { span: 3, rows: 2 }, ticket: { span: 2, rows: 2 }, pay: { span: 2, rows: 1 } },
   desk: { products: { span: 4, rows: 2 }, ticket: { span: 3, rows: 2 }, pay: { span: 2, rows: 1 } },
 };
-/** Every name a region of any kind has: the four slots of the pages and the three regions of the till. */
-export type RegionName = SlotName | TillRegion;
+/**
+ * The wait time screen (ADR 0050, eighth step): the screen guests read, with no blocks and no menus. Its regions are its three
+ * columns, received, being prepared and ready for pickup, and a template says where each stands per width on the same coarse grid
+ * (a TV is the desk width). Every column is always there and none may shrink under its minimum (`BOARD_MIN`), so a template can
+ * never hide whose turn it is; a column the screen's own setting hides is left out where it stands.
+ */
+export const BOARD_REGIONS = ["received", "preparing", "ready"] as const;
+export type BoardRegion = (typeof BOARD_REGIONS)[number];
+export type BoardPlaces = Record<BoardRegion, Place>;
+/** The smallest a column of the wait time screen may be, in cells, per width. */
+export const BOARD_MIN: Record<GridWidth, Record<BoardRegion, { span: number; rows: number }>> = {
+  phone: { received: { span: 1, rows: 1 }, preparing: { span: 1, rows: 1 }, ready: { span: 1, rows: 1 } },
+  tablet: { received: { span: 2, rows: 2 }, preparing: { span: 2, rows: 2 }, ready: { span: 2, rows: 2 } },
+  desk: { received: { span: 3, rows: 2 }, preparing: { span: 3, rows: 2 }, ready: { span: 3, rows: 2 } },
+};
+/** Every name a region of any kind has: the four slots of the pages, the three regions of the till and the three columns of the wait time screen. */
+export type RegionName = SlotName | TillRegion | BoardRegion;
 /** The regions a kind's pages have. */
 export const REGIONS: Record<TemplateKind, readonly RegionName[]> = {
   backOffice: SLOTS,
   staff: SLOTS,
-  customer: SLOTS,
+  customer: BOARD_REGIONS,
   till: TILL_REGIONS,
 };
 /** Places of whichever kind, as the editor holds them: every region of the kind has one. */
@@ -122,6 +137,8 @@ export interface Arrangement extends Record<SlotName, BlockName[]> {
   places?: Partial<Record<GridWidth, Places>>;
   /** The till's order screen only: where its three regions stand per width; a width left out draws as the till's preset does. */
   regions?: Partial<Record<GridWidth, TillPlaces>>;
+  /** The wait time screen only: where its three columns stand per width; a width left out draws as the screen always did. */
+  columns?: Partial<Record<GridWidth, BoardPlaces>>;
 }
 export interface Template {
   kind: TemplateKind;
@@ -153,11 +170,34 @@ export function standardTemplate(kind: TemplateKind): Template {
         ? arrangement(["search", "filterRow", "content"])
         : page === "detail"
           ? arrangement(["figuresStrip", "content"])
-          : page === "order"
+          : page === "order" || page === "board"
             ? arrangement([])
             : arrangement(["content"]);
   }
   return { kind, sidebar: "open", menus: "locked", pages };
+}
+
+/** The places the wait time screen draws without any: three equal columns at a desk, the ready column widest on a tablet, stacked on a phone. */
+export function standardBoardPlaces(width: GridWidth): BoardPlaces {
+  if (width === "desk") {
+    return {
+      received: { col: 1, span: 4, row: 1, rows: 6 },
+      preparing: { col: 5, span: 4, row: 1, rows: 6 },
+      ready: { col: 9, span: 4, row: 1, rows: 6 },
+    };
+  }
+  if (width === "tablet") {
+    return {
+      received: { col: 1, span: 2, row: 1, rows: 6 },
+      preparing: { col: 3, span: 3, row: 1, rows: 6 },
+      ready: { col: 6, span: 3, row: 1, rows: 6 },
+    };
+  }
+  return {
+    received: { col: 1, span: 1, row: 1, rows: 2 },
+    preparing: { col: 1, span: 1, row: 3, rows: 2 },
+    ready: { col: 1, span: 1, row: 5, rows: 2 },
+  };
 }
 
 /** The places the till's order screen draws without any: the product grid at the left, the ticket at the right with the pay buttons under it. */
@@ -238,18 +278,34 @@ export function withRegions(a: Arrangement, width: GridWidth, places: TillPlaces
   const { regions: _gone, ...rest } = a;
   return Object.keys(next).length > 0 ? { ...rest, regions: next } : rest;
 }
-/** A page's places of whichever kind for a width: the till's regions on its order screen, the four slots elsewhere. */
+/** The wait time screen with a width's places set, or taken off (`null`). */
+export function withColumns(a: Arrangement, width: GridWidth, places: BoardPlaces | null): Arrangement {
+  const next = { ...a.columns };
+  if (places) next[width] = places;
+  else delete next[width];
+  const { columns: _gone, ...rest } = a;
+  return Object.keys(next).length > 0 ? { ...rest, columns: next } : rest;
+}
+/** A page's places of whichever kind for a width: the till's regions on its order screen, the three columns of the wait time screen, the four slots elsewhere. */
 export const anyPlaces = (kind: TemplateKind, a: Arrangement, width: GridWidth): AnyPlaces | null =>
-  kind === "till" ? (a.regions?.[width] ?? null) : (a.places?.[width] ?? null);
+  kind === "till" ? (a.regions?.[width] ?? null) : kind === "customer" ? (a.columns?.[width] ?? null) : (a.places?.[width] ?? null);
 /** The places a kind draws without any, for a width. */
 export const standardAnyPlaces = (kind: TemplateKind, width: GridWidth): AnyPlaces =>
-  kind === "till" ? standardTillPlaces(width) : standardPlaces(width);
+  kind === "till" ? standardTillPlaces(width) : kind === "customer" ? standardBoardPlaces(width) : standardPlaces(width);
 /** An arrangement of whichever kind with a width's places set or taken off. */
 export const withAnyPlaces = (kind: TemplateKind, a: Arrangement, width: GridWidth, places: AnyPlaces | null): Arrangement =>
-  kind === "till" ? withRegions(a, width, places as TillPlaces | null) : withPlaces(a, width, places as Places | null);
-/** The smallest a region may be for a kind and width: one cell, but for the till's regions (`TILL_MIN`). */
+  kind === "till"
+    ? withRegions(a, width, places as TillPlaces | null)
+    : kind === "customer"
+      ? withColumns(a, width, places as BoardPlaces | null)
+      : withPlaces(a, width, places as Places | null);
+/** The smallest a region may be for a kind and width: one cell, but for the till's regions (`TILL_MIN`) and the wait time screen's columns (`BOARD_MIN`). */
 export const minPlace = (kind: TemplateKind, width: GridWidth, region: RegionName): { span: number; rows: number } =>
-  kind === "till" ? TILL_MIN[width][region as TillRegion] : { span: 1, rows: 1 };
+  kind === "till"
+    ? TILL_MIN[width][region as TillRegion]
+    : kind === "customer"
+      ? BOARD_MIN[width][region as BoardRegion]
+      : { span: 1, rows: 1 };
 
 /** Whether any page of a template has places for a width (the tablet's widens the pages). */
 export const hasPlacesFor = (template: Template | null | undefined, width: GridWidth): boolean =>
@@ -381,6 +437,26 @@ export function templateProblems(template: Template): TemplateProblem[] {
       out.push({ page, problem: "noContent" });
       continue;
     }
+    if (page === "board") {
+      // The wait time screen: no blocks, and its three columns kept on the grid, apart and not under their minimum size.
+      if (SLOTS.some((s) => a[s].length > 0)) out.push({ page, problem: "noBlocks" });
+      for (const width of GRID_WIDTHS) {
+        const places = a.columns?.[width];
+        if (!places) continue;
+        for (const r of BOARD_REGIONS) {
+          if (!placeInside(width, places[r])) out.push({ page, problem: "placeOutside", slot: r, width });
+          else if (places[r].span < BOARD_MIN[width][r].span || places[r].rows < BOARD_MIN[width][r].rows)
+            out.push({ page, problem: "placeSmall", slot: r, width });
+        }
+        for (let i = 0; i < BOARD_REGIONS.length; i += 1) {
+          for (let j = i + 1; j < BOARD_REGIONS.length; j += 1) {
+            if (overlap(places[BOARD_REGIONS[i]!], places[BOARD_REGIONS[j]!]))
+              out.push({ page, problem: "placesOverlap", slot: BOARD_REGIONS[i], other: BOARD_REGIONS[j], width });
+          }
+        }
+      }
+      continue;
+    }
     if (page === "order") {
       // The till's order screen: no blocks, and its three regions kept on the grid, apart and not under their minimum size.
       if (SLOTS.some((s) => a[s].length > 0)) out.push({ page, problem: "noBlocks" });
@@ -498,6 +574,10 @@ export function parseTemplate(raw: unknown): Template | null {
     const placesRaw = slots.places && typeof slots.places === "object" ? (slots.places as Record<string, unknown>) : {};
     let arranged = a;
     for (const width of GRID_WIDTHS) arranged = withPlaces(arranged, width, placesIn(placesRaw[width]));
+    if (page === "board") {
+      const columnsRaw = slots.columns && typeof slots.columns === "object" ? (slots.columns as Record<string, unknown>) : {};
+      for (const width of GRID_WIDTHS) arranged = withColumns(arranged, width, regionPlacesIn(columnsRaw[width], BOARD_REGIONS));
+    }
     if (page === "order") {
       const regionsRaw = slots.regions && typeof slots.regions === "object" ? (slots.regions as Record<string, unknown>) : {};
       for (const width of GRID_WIDTHS) arranged = withRegions(arranged, width, regionPlacesIn(regionsRaw[width], TILL_REGIONS));

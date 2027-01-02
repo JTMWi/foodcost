@@ -28,6 +28,14 @@ export interface OrderSent extends EventBase {
    * earlier. Left out, or in the past: for now. At most a year ahead; displays list the next day.
    */
   readyAt?: number;
+  /**
+   * Optional (0.16.0). Put this order on the wait time screen (received, being prepared, ready for pickup), the screen that tells guests
+   * whose turn it is. Left out = not on it: a till's orders are table service or counter orders unless the person at the till says
+   * the guest waits for it. Foodcost gives it the next number of the day; it leaves the screen when someone hands it over.
+   */
+  board?: boolean;
+  /** Optional (0.16.0). The guest's name for the wait time screen; only the first word is shown. Only with `board`. */
+  boardName?: string | null;
   lines: OrderLine[];
 }
 export interface OrderLine {
@@ -186,6 +194,8 @@ export const orderSentSchema: Schema = {
     label: text(40),
     note: textOrNull(200),
     readyAt: { type: "integer", minimum: 0 },
+    board: { type: "boolean" },
+    boardName: textOrNull(40),
     lines: {
       type: "array",
       minItems: 1,

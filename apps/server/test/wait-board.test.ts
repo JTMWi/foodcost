@@ -57,6 +57,33 @@ describe("the wait time screen", () => {
     expect((await screen("/board", ids.kitchen!)).status).toBe(403);
   });
 
+  it("follows the business's template for customer screens: its columns are sent with the settings, and a wrong one is refused", async () => {
+    // Without a template the screen is told none; the other modes never get one.
+    expect((await json(await screen("/config", ids.board!))).template).toBeNull();
+    expect((await json(await screen("/config", ids.kitchen!))).template).toBeNull();
+    expect((await both.call("/apps", both.owner, "PUT", { templates: true })).status).toBe(200);
+    const cell = (col: number, span: number, row: number, rows: number) => ({ col, span, row, rows });
+    const columns = {
+      desk: { received: cell(1, 3, 1, 6), preparing: cell(4, 4, 1, 6), ready: cell(8, 5, 1, 6) },
+      tablet: { received: cell(1, 2, 1, 6), preparing: cell(3, 3, 1, 6), ready: cell(6, 3, 1, 6) },
+      phone: { received: cell(1, 1, 1, 2), preparing: cell(1, 1, 3, 2), ready: cell(1, 1, 5, 2) },
+    };
+    const template = { kind: "customer", sidebar: "open", menus: "locked", pages: { board: { columns } } };
+    const put = (t: unknown) => both.call("/template", both.owner, "PUT", t);
+    expect((await put(template)).status).toBe(200);
+    const sent = (await json(await screen("/config", ids.board!))).template;
+    expect(sent.pages.board.columns.desk.ready).toEqual(cell(8, 5, 1, 6));
+    // Overlapping columns, a column too small, and blocks on a page that has none are all refused with the page named.
+    const overlapping = { ...columns, desk: { ...columns.desk, ready: cell(3, 5, 1, 6) } };
+    const narrow = { ...columns, desk: { ...columns.desk, received: cell(1, 1, 1, 6), preparing: cell(2, 4, 1, 6) } };
+    for (const bad of [{ columns: overlapping }, { columns: narrow }, { columns, body: ["content"] }]) {
+      const r = await put({ ...template, pages: { board: bad } });
+      expect(r.status).toBe(400);
+      expect((await json(r)).field).toBe("pages.board");
+    }
+    expect((await both.call("/template?kind=customer", both.owner, "DELETE")).status).toBe(200);
+  });
+
   it("lists takeout orders by number and first name, in their column, and nothing else about them", async () => {
     expect((await wall()).length).toBe(0);
     const r = await book("Anna Peeters", { kind: "takeout", boardName: "Anna Peeters", note: "no onions" });

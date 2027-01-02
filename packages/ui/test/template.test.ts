@@ -35,8 +35,8 @@ import {
 
 /* The template file (plan "Framework for making templates", second step): data from fixed lists, checked by rules a screen can show live. */
 describe("the template of a kind of screen", () => {
-  it("has a standard arrangement per kind that keeps its own rules, and no pages yet for customers", () => {
-    expect(TEMPLATE_KINDS.filter(hasTemplatePages)).toEqual(["backOffice", "staff", "till"]);
+  it("has a standard arrangement per kind that keeps its own rules, and the wait time screen for customers", () => {
+    expect(TEMPLATE_KINDS.filter(hasTemplatePages)).toEqual(["backOffice", "staff", "customer", "till"]);
     for (const kind of TEMPLATE_KINDS) {
       const standard = standardTemplate(kind);
       expect(templateProblems(standard)).toEqual([]);
@@ -77,7 +77,7 @@ describe("the template of a kind of screen", () => {
 
   it("reads what the server answered, drops what it does not know, and fills in the standard pages", () => {
     expect(parseTemplate(null)).toBeNull();
-    expect(parseTemplate({ kind: "customer", pages: {} })).toBeNull();
+    expect(parseTemplate({ kind: "other", pages: {} })).toBeNull();
     const read = parseTemplate({
       kind: "staff",
       sidebar: "auto",

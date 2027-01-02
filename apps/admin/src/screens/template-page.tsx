@@ -52,12 +52,16 @@ export const slotNames = (): Record<RegionName, string> => ({
   products: t("templateEditor.regionProducts"),
   ticket: t("templateEditor.regionTicket"),
   pay: t("templateEditor.regionPay"),
+  received: t("templateEditor.regionReceived"),
+  preparing: t("templateEditor.regionPreparing"),
+  ready: t("templateEditor.regionReady"),
 });
 export const pageNames = (): Record<TemplatePage, string> => ({
   list: t("templateEditor.pageList"),
   form: t("templateEditor.pageForm"),
   detail: t("templateEditor.pageDetail"),
   order: t("templateEditor.pageOrder"),
+  board: t("templateEditor.pageBoard"),
 });
 
 /** A block being moved: which one, the slot under the pointer, and what the editor does with a pick-up or a drop. */
