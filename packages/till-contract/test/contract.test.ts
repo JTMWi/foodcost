@@ -451,6 +451,16 @@ describe("live events (0.14.0)", () => {
   });
 });
 
+describe("the wait time screen in order.sent (0.16.0)", () => {
+  it("an order may say it is on the wait time screen and for whom, and nothing else about it changes", () => {
+    expect(problems(orderSentSchema, sampleOrderSent)).toEqual([]);
+    expect(problems(orderSentSchema, { ...sampleOrderSent, board: true, boardName: "Lotte" })).toEqual([]);
+    expect(problems(orderSentSchema, { ...sampleOrderSent, board: true, boardName: null })).toEqual([]);
+    expect(fits(orderSentSchema, { ...sampleOrderSent, board: "yes" })).toBe(false);
+    expect(fits(orderSentSchema, { ...sampleOrderSent, board: true, boardName: "x".repeat(41) })).toBe(false);
+  });
+});
+
 describe("the order screen's regions (0.15.0)", () => {
   it("the settings may carry the regions per width, whole cells of a coarse grid, and nothing else", () => {
     expect(problems(tillSettingsSchema, sampleTillSettings)).toEqual([]);
