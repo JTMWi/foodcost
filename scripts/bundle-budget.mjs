@@ -62,7 +62,8 @@ const BUDGETS = [
   // 110 kB on 2026-12-27: the shared required-field code (next, #384) and the sidebar block "Other apps" (this branch) together passed 109.
   // 111 kB on 2026-12-29: the same preload code (`later.ts`) as in every app; it stood at 110.0.
   // 111 kB on 2026-12-29: it stood at 110.0 and the kitchen display choices of a look (ADR 0047, amendment of 29 Dec): the four lists and reading them (about 0.2 kB, in every app) tipped it over 110.
-  { app: "apps/shifts", kB: 113 },
+  // 2027-01-02, sizes as named values (ADR 0047 amendment) and the wait time screen in the template file (ADR 0050, eighth step) together: shifts stood at 113.0 on 113 and the screen app at 98.1 on 98: shifts 114, screen 99.
+  { app: "apps/shifts", kB: 114 },
   // The rental app (RentOut, ADR 0044), 2026-12-22: a home screen and the shared look; its screens will be fetched on first use.
   // 95 kB on 2026-12-27 (phase 1): the routes, the menu bar and the shared form fields; the screens themselves are fetched on first use.
   // 96 kB on 2026-12-27: the look of the business (ADR 0047): reading it, laying it on the page and the fonts it may name (about 0.6 kB, in every app) tipped it over 95.
@@ -88,7 +89,8 @@ const BUDGETS = [
   // 94 kB on 2026-12-17: the Dutch folder adds one loader line per catalogue file (the texts themselves are fetched on first use).
   // 96 kB on 2026-12-19: the light/dark look button on a kitchen display, its saved choice and its two words (about 0.3 kB) tipped it over.
   // 97 kB on 2026-12-29: it stood at 96.0 and the kitchen display choices of a look (ADR 0047, amendment of 29 Dec): the four lists and reading them (about 0.2 kB, in every app) tipped it over 96, together with the classes the display gives its orders.
-  { app: "apps/screen", kB: 98 },
+  // 2027-01-02, sizes as named values (ADR 0047 amendment) and the wait time screen in the template file (ADR 0050, eighth step) together: shifts stood at 113.0 on 113 and the screen app at 98.1 on 98: shifts 114, screen 99.
+  { app: "apps/screen", kB: 99 },
 ];
 
 let failed = false;
